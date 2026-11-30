@@ -2,7 +2,7 @@
 // aria-pressed, remembered in localStorage "nicheink.write.panel", blocked storage = closed, Escape in the
 // panel hides it, the amber Checks count while hidden), N2 the compact head (one row when wide, wraps when
 // narrow; Generate chapter grey with aria-disabled and its reason as the tip; "Select text to improve it."
-// in the toolbar; spacing; the 680 px text column, centered), N3 the header Export hidden on 01 to 07.
+// in the toolbar; spacing; the 760 px text column (E17.1 owner; design 78 draws 680), centered), N3 the header Export hidden on 01 to 07.
 // Keyboard (Enter, Space, Tab, the focus ring) and 200% text. Starts with the panel closed (no key).
 // Run: tests/browser/run.sh write t-e17-shell.js
 globalThis.__panelFresh = true;
@@ -122,8 +122,15 @@ const test = async page => {
   ok(h.ctlRight <= h.togLeft, `1440: controls end before the toggle (${Math.round(h.ctlRight)} ≤ ${Math.round(h.togLeft)})`);
   ok(h.mainPadTop === 16 && h.gap === 12 && h.edPadTop === 24, `spacing: main top ${h.mainPadTop}, head to card ${h.gap}, editor top ${h.edPadTop}`);
   ok(Math.round(h.cardTop - Math.max(h.titleBottom, h.ctlBottom)) === 12, `head to card is 12 px (${Math.round(h.cardTop - Math.max(h.titleBottom, h.ctlBottom))})`);
-  ok(h.measure === '680px', `--app-wr-measure: ${h.measure}`);
-  ok(Math.round(h.edW - h.edPadL - h.edPadR) === 680 && Math.abs(h.edPadL - h.edPadR) < 1, `1440: text column 680 px, centered (${Math.round(h.edW - h.edPadL - h.edPadR)}, pads ${h.edPadL} / ${h.edPadR})`);
+  ok(h.measure === '760px', `--app-wr-measure: ${h.measure} (E17.1 owner: 760)`);
+  ok(Math.round(h.edW - h.edPadL - h.edPadR) === 760 && Math.abs(h.edPadL - h.edPadR) < 1, `1440: text column 760 px, centered (${Math.round(h.edW - h.edPadL - h.edPadR)}, pads ${h.edPadL} / ${h.edPadR})`);
+  // E17.1: the generate stream and the hint read the same --wr-pad-x as the editor (a probe of each class in the card).
+  const pads = await g(() => {
+    const card = document.querySelector('.wr-card'), out = {};
+    for (const c of ['wr-stream', 'wr-hint']) { const e = document.createElement('div'); e.className = c; card.appendChild(e); const cs = getComputedStyle(e); out[c] = [parseFloat(cs.paddingLeft), parseFloat(cs.paddingRight)]; e.remove(); }
+    return out;
+  });
+  ok(pads['wr-stream'].join() === `${h.edPadL},${h.edPadR}` && pads['wr-hint'].join() === `${h.edPadL},${h.edPadR}`, `1440: stream and hint use the same column as the editor (${JSON.stringify(pads)})`);
   ok(!h.sideways, '1440: no sideways scroll');
 
   /* Generate chapter: the line is gone; the reason is the tip and the description (aria-disabled, focusable). */
@@ -166,6 +173,13 @@ const test = async page => {
   ok(!(await tog()).sideShown, '900: hidden too');
   ok(h.ctlTop >= h.titleBottom - 1 && h.togTop < h.titleBottom, `900: the toggle at the right of the title, the controls wrap under it`);
   ok((await overlaps()).length === 0 && !h.sideways, `900: no overlap (${JSON.stringify(await overlaps())}), no sideways scroll`);
+  // E17.1: at 900 the measure never binds: the editor pads are the same with 680 (before) and 760.
+  const at900 = await g(() => {
+    const ed = document.querySelector('.wr-editor'), root = document.documentElement.style, read = () => { const cs = getComputedStyle(ed); return `${cs.paddingLeft} ${cs.paddingRight} ${ed.clientWidth}`; };
+    const now = read(); root.setProperty('--app-wr-measure', '680px'); const old = read(); root.removeProperty('--app-wr-measure');
+    return { now, old };
+  });
+  ok(at900.now === at900.old, `900: the text column is the same as with 680 (${JSON.stringify(at900)})`);
   await page.click('[data-panel-toggle]');
   const under = await g(() => { const s = document.querySelector('.wr-side').getBoundingClientRect(), c = document.querySelector('.wr-main').getBoundingClientRect(); return { below: s.top >= c.bottom - 1, sameLeft: Math.abs(s.left - c.left) < 1 }; });
   ok(under.below && under.sameLeft, `900 open: the panel under the editor, as before (${JSON.stringify(under)})`);

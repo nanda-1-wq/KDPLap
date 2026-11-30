@@ -59,7 +59,7 @@
   --app-wr-name-min: 110px;   /* a manuscript row name before its pills wrap */
   --app-wr-ms-w: 260px;       /* step 06 manuscript list */
   --app-wr-side-w: 280px;     /* step 06 Versions / Checks / Brief */
-  --app-wr-measure: 680px;    /* E17 N2: the editor's text column, centered (design 78) */  --app-wr-count: 20px;       /* E17 N1: the amber Checks count on the panel toggle (design 78b) */
+  --app-wr-measure: 760px;    /* E17 N2: the editor's text column, centered (design 78 draws 680; E17.1 owner: 760) */  --app-wr-count: 20px;       /* E17 N1: the amber Checks count on the panel toggle (design 78b) */
   --app-wr-count-off: -7px;
   --app-wr-bar-h: 6px;        /* words written bars */
   --app-wr-bar-sm-w: 90px;
@@ -3778,6 +3778,10 @@ div.delete-text p { margin: 0; }
 .fmt-loading { flex-grow: 1; display: flex; align-items: center; justify-content: center; gap: var(--space-2); color: var(--graphite); font-size: var(--text-md); }
 .fmt-root .center-state { flex-grow: 1; padding: var(--space-8); }
 .fmt { flex-grow: 1; min-width: 0; display: grid; grid-template-columns: var(--app-fmt-settings-w) minmax(0, 1fr); height: 100%; min-height: 0; }
+/* E17.1: each scrolling column is the containing block of its absolute children (the .sr-only ": Name" of
+   every "Open in 06" link). Without it they escaped both columns, made the document taller than the screen,
+   and a wheel at the end of the settings column scrolled the whole page (the empty band under the rail). */
+.fmt-settings, .fmt-preview { position: relative; }
 
 .fmt-settings {
   min-height: 0; overflow-y: auto;
