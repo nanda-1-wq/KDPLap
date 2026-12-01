@@ -17,6 +17,9 @@
        E17 part_empty and part_not_final (group 1, design 84) have no section:
        the key starts with the part id. They read qc_json book_parts and the
        server's file list (data.book_parts); they have no Mark as OK (NO_OK).
+       E18 part_blanks (group 4, design 88): a part in the files (on and Final,
+       data.book_parts with its text, R2) that still has [ ] blanks
+       (js/blank-rules.js). Its key starts with the part id; no Mark as OK.
      more: { "1": n, … } open issues past the caps.
      A dismissed issue never takes the place of an open one, and past a cap it
      is left out, not counted in more: more holds open issues only.
@@ -44,9 +47,11 @@
     'chapter_missing', 'section_number', 'preview', 'leftover',
     'two_spellings', 'us_uk',
     'web_link', 'emoji', 'missing_char', 'length', 'disclaimer',
-    'part_empty', 'part_not_final'];
+    'part_empty', 'part_not_final',
+    'part_blanks'];
   // E17 (design 84): book part items have no Mark as OK (owner Q-P3). 0035 qc_dismissed refuses them.
-  const NO_OK = ['part_empty', 'part_not_final'];
+  // E18 (88): part_blanks neither; 0036 qc_dismissed refuses it too.
+  const NO_OK = ['part_empty', 'part_not_final', 'part_blanks'];
   // The numbers of 0028 (tests/limits-parity.test.js). bytes stays under its 400,000: results::text adds spaces.
   const CAPS = { perGroup: 100, total: 400, sources: 50, sourceSections: 400, citation: 200, message: 300, quote: 300, key: 300, bytes: 370000, words: 1000000 };
   // Owner Q5: 4 or more letters, 20 or more uses and 25 or more per 10,000 words, at most 5 words.
@@ -498,6 +503,28 @@
     return out;
   }
 
+  /**
+   * E18 (design 88, R2): the parts in the files (data.book_parts: on and Final, with their text)
+   * that still have [ ] blanks (js/blank-rules.js). No extra read: a Draft part is already a
+   * group 1 item and out of the files. The key is the part id and its version, so it clears
+   * when the blanks are filled (a new version) or the part is off (out of the files).
+   */
+  function partBlankItems(q) {
+    const F = root.kdpFormatRules, B = root.kdpBlanks;
+    if (!F || !B || !Array.isArray(q.book_parts)) return [];
+    const parts = new Map(q.book_parts.map((p) => [obj(p).kind, obj(p)]));
+    const out = [];
+    for (const f of Array.isArray(obj(q.data).book_parts) ? q.data.book_parts : []) {
+      const x = obj(f);
+      const p = parts.get(x.kind);
+      const row = F.PART_ROWS.find((r) => r.part && r.key === x.kind);
+      if (!row || !p || typeof p.id !== 'string' || typeof x.content !== 'string') continue;
+      const n = B.count(x.content);
+      if (n) out.push({ rule: 'part_blanks', key: `${p.id}|${x.version_id}`, message: `${row.name} still has ${fmt(n)} ${n === 1 ? 'blank' : 'blanks'}: ${B.list(x.content)}.` });
+    }
+    return out;
+  }
+
   /* ── The run ── */
 
   function context(qc) {
@@ -521,6 +548,7 @@
       bookTitles: [...titles, str(book.pen_name)],
       topicTexts: [...titles, str(brief.topic_text), str(brief.reader_problem), str(positioning.one_sentence), str(positioning.reader_promise)],
       parts: partItems(q),
+      blanks: partBlankItems(q),
       off: new Set((Array.isArray(q.dismissed) ? q.dismissed : []).map((d) => `${d.rule}\u0000${d.issue_key}`))
     };
   }
@@ -632,6 +660,8 @@
         }
       }
     }
+    // E18 (88): the parts in the files with [ ] blanks. No section, no spot (Open in 06 opens the part).
+    ctx.blanks.forEach((p, i) => { add(4, p.rule, p.key, null, p.message, null); all[all.length - 1].from = i; });
     yield { group: 4 };
 
     // 5. Consistency.

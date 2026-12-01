@@ -133,7 +133,7 @@ Deno.test("E17 parts: before 0035 (no book_parts) and a broken row give nothing;
 });
 
 Deno.test("E17 parts: no Mark as OK (NO_OK), and a dismissed row never hides one; the verdict counts them, never not ready", () => {
-  assertEquals(Q.NO_OK, ["part_empty", "part_not_final"]);
+  assertEquals(Q.NO_OK, ["part_empty", "part_not_final", "part_blanks"]);   // E18: part_blanks (tests/blank-rules.test.js)
   for (const r of Q.NO_OK) assert(Q.RULES.includes(r));
   const q = withParts(parts({ dedication: { enabled: true } }), []);
   const r = run(q);

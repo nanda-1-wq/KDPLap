@@ -213,7 +213,8 @@ const test = async page => {
   ok(part('preface').status === 'draft' && await g(() => document.querySelector('[data-status]').value) === 'draft', 'Accept: an empty Final part is Draft again');
   ok(new RegExp(`Saved as version ${vA.version_no} · AI draft\\.`).test(await live()), 'Accept: announced "· AI draft"');
   await until(() => /AI draft/.test((document.querySelector('#wrSide') || {}).textContent || ''));
-  ok(/AI draft/.test(await text('#wrSide')), 'Accept: the Versions list names it "AI draft"');
+  // E18 Part 4 (design 87): the row says "v1" and carries the AI DRAFT tag (the tag holds the name).
+  ok(/AI DRAFT/.test(await text('#wrSide')), 'Accept: the Versions list tags it "AI DRAFT"');
   ok(await g(() => document.activeElement && document.activeElement.matches('[data-editor]')), 'Accept: the focus is in the editor');
 
   /* ══ Acknowledgments: the C2 refusals ══ */

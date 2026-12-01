@@ -4301,3 +4301,15 @@ label.fmt-row { cursor: pointer; }
   .wr-draft { padding: var(--space-5); }
   .wr-card.is-drafting .wr-draft { padding-top: var(--space-5); }
 }
+
+/* ── E18 Part 4: [ ] blanks in a book part (designs 87, 88; js/blank-rules.js) ── */
+/* 06: the mark in the editor (a highlight draws no box, so the line under it stands in for the design's inset line). */
+::highlight(kdp-blank) { background-color: var(--warning-bg); text-decoration: underline var(--warning); }
+/* 06: the amber bar under the toolbar, "N blanks to fill." */
+.wr-blank-bar { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--mist); background: var(--warning-bg); font-size: var(--text-sm); color: var(--ink-2); }
+.wr-blank-bar[hidden] { display: none; }
+.wr-blank-bar svg { flex-shrink: 0; color: var(--warning); }
+.wr-blank-bar p { margin: 0; min-width: 0; }
+.wr-blank-bar strong { font-weight: 600; color: var(--ink); }
+/* 06 Versions: "AI DRAFT" on a version the AI wrote (0036 source ai_draft). */
+.wr-tag-src { margin-left: var(--space-1); font-family: var(--font-label); font-weight: 500; font-size: var(--text-xs); letter-spacing: 0.06em; }

@@ -42,6 +42,9 @@
    kdpFormatRules.partPill(part)  → 'empty' | 'draft' | null (Final) | 'fixed' | 'books'
    kdpFormatRules.partsNotReady(parts, files) → the parts on but not in the files (files: 0035 book_parts_files)
    kdpFormatRules.partWhyText(x)  → "Dedication is on but empty."
+   kdpFormatRules.partsWithBlanks(files) → E18 (88): the parts in the files whose text still has
+                                    [ ] blanks (js/blank-rules.js): [{ kind, name, n }], book order
+   kdpFormatRules.partBlanksText(x) → "Acknowledgments has 4 [ ] blanks."
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
@@ -323,6 +326,26 @@
     return `${x.name} is on but empty.`;
   }
 
+  /**
+   * E18 (design 88): the parts in the files (book_parts_files: on and Final, with their text) whose
+   * text still has [ ] blanks. They print as they are: a warning in the Ready box, never a block.
+   * [] when js/blank-rules.js is not loaded (the print engine pages).
+   */
+  function partsWithBlanks(files) {
+    const B = root.kdpBlanks;
+    if (!B) return [];
+    const out = [];
+    for (const f of Array.isArray(files) ? files : []) {
+      const row = f && PART_ROWS.find((r) => r.part && r.key === f.kind);
+      const n = row && typeof f.content === 'string' ? B.count(f.content) : 0;
+      if (n) out.push({ kind: row.key, name: row.name, n });
+    }
+    return out;
+  }
+
+  /** One Ready box line: "Acknowledgments has 4 [ ] blanks." */
+  const partBlanksText = (x) => `${x.name} has ${Number(x.n).toLocaleString('en-US')} [ ] ${x.n === 1 ? 'blank' : 'blanks'}.`;
+
   function fileName(title, trim) {
     const slug = String(title || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
       .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/, '');
@@ -333,6 +356,6 @@
     STYLES, CHAPTER_LABELS, PAPERS, TRIMS, LARGE, PART_KEYS, PART_ROWS, ALSO_BY_MAX, HEADER_TITLE_MAX, SPINE_PER_PAGE, MARGIN,
     defaults, normalize, isGroupA, isLarge, layout, maxPages, trimSize, trimText, trimsText, isbnOk, isbnClean, kdpMargin, spine, marginNote, modelOf, fileName,
     pageInfo, spineText, ready,
-    PART_FIXED, partPill, partsNotReady, partWhyText
+    PART_FIXED, partPill, partsNotReady, partWhyText, partsWithBlanks, partBlanksText
   };
 })(globalThis);

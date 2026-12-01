@@ -145,6 +145,8 @@
   const filesList = () => (exp && Array.isArray(exp.book_parts) ? exp.book_parts : null);
   const alsoByBooks = () => (bp.data ? (bp.data.also_by || []).filter((e) => e && e.valid !== false).length : 0);
   const notReady = () => (bp.state === 'ready' && filesList() ? F().partsNotReady(partsList(), filesList()) : []);
+  // E18 (88): the parts in the files with [ ] blanks, each with its id for Open in 06 (warn only).
+  const withBlanks = () => (bp.state === 'ready' && filesList() ? F().partsWithBlanks(filesList()).map((x) => ({ ...x, id: (partOf(x.kind) || {}).id })).filter((x) => x.id) : []);
   const partHref = (id) => `book.html?id=${encodeURIComponent(book.id)}&step=6&part=${encodeURIComponent(id)}`;
   /** Also by books left out: with 0035, ticks that are no longer valid while Also by is on; before it, the 0027 list. */
   const droppedAlsoBy = () => {
@@ -837,8 +839,20 @@
         ${n === 1 ? 'It is left out of the files until it is Final.' : 'They are left out of the files until they are Final.'}</span>
         ${list.map((x) => `<span class="fmt-parts-line">${esc(F().partWhyText(x))} <a href="${partHref(x.id)}" class="fmt-ready-link" data-fmt-open-part="${esc(x.kind)}">Open in 06<span class="sr-only">: ${esc(x.name)}</span></a></span>`).join('')}</div></div>`;
   }
+  /**
+   * E18 (design 88): the parts in the files that still have [ ] blanks, each with "Open in 06".
+   * '' when there are none. A warning only: it never blocks export, never changes the 08 done mark.
+   */
+  function blanksBoxHtml(list = withBlanks()) {
+    if (!list.length) return '';
+    const n = list.length;
+    return `<div class="alert alert-warning fmt-alert fmt-parts-alert" role="status" data-fmt-blanks>${ICON.warn(18)}
+      <div class="fmt-alert-body"><span><strong>${n === 1 ? '1 book part has' : `${n} book parts have`} blanks.</strong> They print as they are.</span>
+        ${list.map((x) => `<span class="fmt-parts-line">${esc(F().partBlanksText(x))} <a href="${partHref(x.id)}" class="fmt-ready-link" data-fmt-open-part="${esc(x.kind)}">Open in 06<span class="sr-only">: ${esc(x.name)}</span></a></span>`).join('')}</div></div>`;
+  }
   /** The line under the parts box (design 83). */
-  const partsNote = () => `<p class="fmt-note fmt-parts-note">${IC.info}<span>A warning only: you can still export. Chapters and sections follow the same Final rule as today.</span></p>`;
+  // E18: with only blanks (every part is in the files) the Final sentence does not apply.
+  const partsNote = (finalRule = true) => `<p class="fmt-note fmt-parts-note">${IC.info}<span>A warning only: you can still export.${finalRule ? ' Chapters and sections follow the same Final rule as today.' : ''}</span></p>`;
 
   function paintReady() {
     const el = sel('[data-fmt-ready]');
@@ -851,7 +865,8 @@
           <button type="button" class="link-btn" data-fmt-retry-build>Try again</button></div></div>` : '';
     const r = F().ready({ model, missing, pages: build.pages, dropped: droppedAlsoBy(), trim: bookTrim(), paper: settings.paper });
     const nr = notReady();
-    const warns = r.warnings.length + nr.length;
+    const nb = withBlanks();   // E18 (88)
+    const warns = r.warnings.length + nr.length + nb.length;
     const things = warns + (rebuildError ? 1 : 0);
     if (things) paintToCheck(warns ? `${things === 1 ? '1 thing' : `${things} things`} to check` : 'Preview not updated');
     if (warns) {
@@ -861,8 +876,8 @@
         <div class="alert alert-warning fmt-alert" role="status">${ICON.warn(18)}
           <div class="fmt-alert-body"><strong>${r.warnings.length === 1 ? '1 thing' : `${r.warnings.length} things`} to check</strong>
           ${r.warnings.map((w) => `<span>${esc(w.text)}</span>`).join('')}${link}</div></div>` : '';
-      el.innerHTML = `${rebuildError}${partsBoxHtml(nr)}${other}
-        ${nr.length ? partsNote() : '<p class="fmt-note">You can still export.</p>'}
+      el.innerHTML = `${rebuildError}${partsBoxHtml(nr)}${blanksBoxHtml(nb)}${other}
+        ${nr.length || nb.length ? partsNote(!!nr.length) : '<p class="fmt-note">You can still export.</p>'}
         <p class="fmt-note fmt-qc-line">${qcLine()}</p>`;
       return;
     }
@@ -881,15 +896,16 @@
     if (!hasFinal()) { el.innerHTML = ''; return; }   // 41e C: the preview area says why
     const ws = kindleWarnings();
     const nr = notReady();   // E17: the EPUB leaves them out too
+    const nb = withBlanks();   // E18 (88): the EPUB keeps them as they are
     const link = (l) => (l.go
       ? `<a href="?id=${encodeURIComponent(book.id)}&step=${l.go}" data-fmt-go="${l.go}" class="fmt-ready-link">${esc(l.text)}</a>`
       : `<a href="${l.href}" class="fmt-ready-link">${esc(l.text)}</a>`);
-    if (ws.length || nr.length) {
-      el.innerHTML = `${partsBoxHtml(nr)}${ws.length ? `<div class="alert alert-warning fmt-alert" role="status">${ICON.warn(18)}
+    if (ws.length || nr.length || nb.length) {
+      el.innerHTML = `${partsBoxHtml(nr)}${blanksBoxHtml(nb)}${ws.length ? `<div class="alert alert-warning fmt-alert" role="status">${ICON.warn(18)}
         <div class="fmt-alert-body"><strong>Check before you export the EPUB.</strong>
           <ul class="kp-warn-list">${ws.map((w) => `<li>${esc(w.text)} ${link(w.link)}</li>`).join('')}</ul>
           <span class="kp-warn-foot">The reader picks the font, so there is no font check.</span></div></div>` : ''}
-        ${nr.length ? `${partsNote()}<p class="fmt-note fmt-qc-line">${qcLine()}</p>` : ''}`;
+        ${nr.length || nb.length ? `${partsNote(!!nr.length)}<p class="fmt-note fmt-qc-line">${qcLine()}</p>` : ''}`;
       return;
     }
     const n = model.sections.length;

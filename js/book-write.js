@@ -82,6 +82,7 @@
     shorten: 'Shortened', humanize: 'Humanized', custom: 'Custom edit', restore: 'Restored', bio_copy: 'Copied from pen name', ai_draft: 'AI draft' };   // E18: ai_draft (0036)
   // A run in another tab is fresh while its heartbeat is newer than 20 s and it started under 160 s ago (0020).
   const RUN_FRESH = { heartbeatMs: 20000, startedMs: 160000 };
+  const BLANK_MARK = 'kdp-blank';   // E18 (87): the ::highlight name of the [ ] blanks in a book part
   const SPARKLE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>';
 
   const CHEVRON = (open) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>`;
@@ -1339,6 +1340,7 @@
           ${quote ? `<span class="wr-tool-sep" aria-hidden="true"></span><span class="wr-imp-hint" id="wrImpHint" data-quote-hint>${INFO}<span>Improve is off for quotes. Use your own words or a public domain quote.</span></span>` : `${imp.toolbarHtml()}<span class="wr-imp-hint" id="wrImpHint" data-imp-hint hidden></span>`}
           <div class="wr-words" data-words></div>
         </div>
+        <div class="wr-blank-bar" data-blank-bar hidden>${ICON.warn(16)}<p><strong data-blank-n></strong> Replace each [ ] with your own words before you set this part to Final.</p></div>
         <div class="wr-editor" id="wrEditor" data-editor role="textbox" aria-multiline="true" aria-labelledby="wrSecTitle"${quote ? ' aria-describedby="wrImpHint"' : ''}
              contenteditable="${ro ? 'false' : 'true'}" spellcheck="true" aria-readonly="${ro}" data-placeholder="${esc(P.hint(cur.kind))}"></div>
         <div class="wr-draft" data-draft hidden></div>
@@ -1511,7 +1513,39 @@
     box.innerHTML = parts.join('');
   }
 
+  /**
+   * E18 (87, P-4): the [ ] blanks of a book part (js/blank-rules.js), marked with ::highlight(kdp-blank)
+   * and counted in the amber bar under the toolbar. Book parts only, never chapter sections. It never
+   * blocks Final: 07 and 08 only warn too (Q5). Runs from renderWords, so it follows every text change.
+   */
+  function paintBlanks() {
+    const reg = window.CSS && CSS.highlights;
+    if (reg) reg.delete(BLANK_MARK);
+    const ed = els && isPart() && cur && cur.state === 'ready' ? els.main.querySelector('[data-editor]') : null;
+    const bar = ed && els.main.querySelector('[data-blank-bar]');
+    if (!bar) return;
+    const n = kdpBlanks.count(cur.text);
+    bar.hidden = !n;
+    if (!n) return;
+    bar.querySelector('[data-blank-n]').textContent = `${fmt(n)} ${n === 1 ? 'blank' : 'blanks'} to fill.`;
+    if (!reg || !window.Highlight) return;   // no Highlight API: the bar alone
+    const map = MD.fromDomMap(ed);
+    const ranges = [];
+    for (const b of kdpBlanks.find(map.md)) {
+      const p = map.domPoint(b.start, 'start'), q = map.domPoint(b.end, 'end');
+      if (!p || !q) continue;
+      try {
+        const r = document.createRange();
+        r.setStart(p.node, p.offset);
+        r.setEnd(q.node, q.offset);
+        ranges.push(r);
+      } catch (err) { /* a point that moved: no mark there */ }
+    }
+    if (ranges.length) reg.set(BLANK_MARK, new window.Highlight(...ranges));
+  }
+
   function renderWords() {
+    paintBlanks();
     const box = els && els.main.querySelector('[data-words]');
     if (!box || !cur || cur.state !== 'ready') return;
     const hit = isPart() ? null : findSection(cur.id);
@@ -1549,7 +1583,7 @@
     else if (G.busyOn(cur.id)) text = 'The editor is read only while the AI writes.';
     else if (dirty()) text = v ? `Unsaved changes since v${v.version_no}. Kept as a draft while you type.` : 'Not saved as a version yet. Kept as a draft while you type.';
     else if (v && v.source === 'bio_copy') text = penName() ? `Saved as v${v.version_no} · copied from the pen name ${penName()}` : `Saved as v${v.version_no} · copied from the pen name`;
-    else if (v) text = `Saved as v${v.version_no} · ${relTime(v.created_at)}`;
+    else if (v) text = `Saved as v${v.version_no}${v.source === 'ai_draft' ? ' · AI draft' : ''} · ${relTime(v.created_at)}`;   // E18 (87)
     else text = 'Nothing written yet.';
     box.innerHTML = `<span class="wr-foot-text" data-foot-text>${esc(text)}</span>${saveBtn}`;
   }
@@ -1595,8 +1629,8 @@
     for (const v of list) {
       const isCur = v.id === cur.base;
       items.push(`<li class="wr-ver${isCur ? ' is-current' : ''}">
-          <div class="wr-ver-top"><strong>v${v.version_no} · ${esc(versionName(v))}</strong><span>${isCur ? 'Current' : esc(relTime(v.created_at))}</span></div>
-          <p class="wr-ver-meta">${isCur ? `${esc(relTime(v.created_at))} · ` : ''}${fmt(v.word_count)} words${v.partial ? ' <span class="wr-tag">Partial</span>' : ''}</p>
+          <div class="wr-ver-top"><strong>v${v.version_no}${v.source === 'ai_draft' ? '' : ` · ${esc(versionName(v))}`}</strong><span>${isCur ? 'Current' : esc(relTime(v.created_at))}</span></div>
+          <p class="wr-ver-meta">${isCur ? `${esc(relTime(v.created_at))} · ` : ''}${fmt(v.word_count)} words${v.partial ? ' <span class="wr-tag">Partial</span>' : ''}${v.source === 'ai_draft' ? ' <span class="wr-tag wr-tag-src">AI DRAFT</span>' : ''}</p>
           ${isCur ? '' : `<div class="wr-ver-actions">
             <button type="button" class="btn btn-secondary btn-sm" data-compare="${v.id}" aria-label="Compare v${v.version_no} with the current text">Compare</button>
             <button type="button" class="btn btn-secondary btn-sm" data-restore="${v.id}" aria-label="Restore v${v.version_no}"${cur.conflict || cur.busy || genBusy() ? ' disabled' : ''}>Restore</button>
@@ -2104,7 +2138,7 @@
     blockers: () => 0,
     flush: () => (saver ? saver.flush() : Promise.resolve()),
     /** Leaving the step or the page: the typed text becomes a version (owner, E10). */
-    leave: () => { Q.end(); return makeVersion('leave'); },
+    leave: () => { Q.end(); if (window.CSS && CSS.highlights) CSS.highlights.delete(BLANK_MARK); return makeVersion('leave'); },
     /** Another step, Back/Forward or Exit while the AI writes: ask first (E10.2). Resolves false to stay. */
     confirmLeave: () => confirmLeave(),
     /** "&section=<id>" for the open section (book.js puts the address back after a cancelled Back). */

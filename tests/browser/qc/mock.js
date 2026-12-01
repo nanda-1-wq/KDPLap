@@ -12,7 +12,8 @@
 //   number waits until the test clears it), usage (usage_month reply), usageFail, usageSlow (ms).
 //   E17 Part 8 (0035): store.parts (8 rows, all off), store.alsoBy. qc_json has book_parts and data.book_parts (a mirror
 //   of part_file_list, mock only); the key adds [kind, status, version] of every part that is on (qc_inputs_key);
-//   qc_dismissed refuses part_empty and part_not_final (23514, as 0035). __modes.parts answers the 06 part reads.
+//   qc_dismissed refuses part_empty and part_not_final (23514, as 0035), and E18 part_blanks (as 0036). __modes.parts
+//   answers the 06 part reads.
 const U = '00000000-0000-4000-8000-000000000001';
 const PA = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const QB = 'c1c1c1c1-0000-4000-8000-000000000001';   // the book of design 52, 53
@@ -161,7 +162,7 @@ async function setupQc(page) {
 
   const RULES = ['not_final', 'no_text', 'needs_review', 'chapter_review', 'under_target', 'stopped_run', 'cut_off', 'verify_mark', 'number_no_source', 'source_not_named',
     'same_sentence', 'same_sentence_here', 'same_paragraph', 'overused_word', 'chapter_missing', 'section_number', 'preview', 'leftover', 'two_spellings', 'us_uk', 'web_link', 'emoji', 'missing_char', 'length', 'disclaimer',
-    'part_empty', 'part_not_final'];   // 0035 qc_rule_ok
+    'part_empty', 'part_not_final', 'part_blanks'];   // 0036 qc_rule_ok (E18: part_blanks)
   /** The 0028 shape checks that a page can break. */
   function badRun(p) {
     if (!/^[0-9a-f]{32}$/.test(p.inputs_key)) return 'inputs_key';
@@ -239,7 +240,7 @@ async function setupQc(page) {
       if (mode('okFail') > 0) { globalThis.__modes.okFail--; return json(r, 500, { message: 'mock: dismiss down' }); }
       if (mode('okLimit')) return fail(r, 400, 'P0001', 'qc_dismissed_limit');
       // 0035 qc_dismissed_rule_check: a book part item has no Mark as OK (Q-P3).
-      if (['part_empty', 'part_not_final'].includes(p.rule)) return fail(r, 400, '23514', 'new row for relation "qc_dismissed" violates check constraint "qc_dismissed_rule_check"');
+      if (['part_empty', 'part_not_final', 'part_blanks'].includes(p.rule)) return fail(r, 400, '23514', 'new row for relation "qc_dismissed" violates check constraint "qc_dismissed_rule_check"');
       if (mode('okRace')) {
         // Another tab marked it first.
         globalThis.__modes.okRace = false;

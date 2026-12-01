@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════
    NicheInk — Step 06 Write: the AI start of an empty book part (E18 Part 3, designs 85, 85b, 86, 87)
-   /js/write-part-draft.js   (used by app/book.html, loaded before js/book-write.js)
+   /js/write-part-draft.js   (used by app/book.html, loaded before js/book-write.js; needs js/blank-rules.js)
 
    - Only on an empty Preface, Dedication or Acknowledgments: one button under the
      editor's hint ("Write a first draft", "Suggest 3 ideas", "Start with a frame")
@@ -64,11 +64,17 @@
     suggestion_used: 'This draft is older than 1 hour. Write a new one.'
   };
 
-  // P-3 (plan): a [ ] blank, never "[Verify: no source]", never a link. Shown in the card only.
-  // Part 4 moves this rule to js/blank-rules.js (kdpBlanks) for the editor, 07 and 08.
-  const BLANK = /\[(?!Verify: no source\])([^[\]\n<>]{3,200})\](?!\()/g;
-  const NOT_BLANK = new Set(['sic', 'sic!', '...', '…', 'emphasis added', 'emphasis mine', 'italics added', 'italics mine']);
-  const markBlanks = (html) => html.replace(BLANK, (m, inner) => (NOT_BLANK.has(inner.trim().toLowerCase()) ? m : `<span class="wr-draft-blank">${m}</span>`));
+  // P-3 (plan): the [ ] blanks of the card text, by the one rule (js/blank-rules.js, kdpBlanks).
+  // The rule runs on each text piece between tags, so a mark never crosses a tag.
+  const markBlanks = (html) => html.split(/(<[^>]*>)/).map((piece) => {
+    if (piece.startsWith('<')) return piece;
+    let out = '', at = 0;
+    for (const b of kdpBlanks.find(piece)) {
+      out += `${piece.slice(at, b.start)}<span class="wr-draft-blank">${piece.slice(b.start, b.end)}</span>`;
+      at = b.end;
+    }
+    return out + piece.slice(at);
+  }).join('');
 
   const wordsText = (n) => `${Number(n || 0).toLocaleString('en-US')} ${n === 1 ? 'word' : 'words'}`;
 

@@ -384,6 +384,13 @@ tests/browser/run.sh write t-shots-e17.js   # STOP 3 compare shots (78, 78b at 1
 # E18 Part 3 (plan docs/reviews/2026-11-30-e18-plan.md; the write mock answers part_draft through window.__drf and runs apply_part_draft as 0036)
 tests/browser/run.sh write t-e18-draft.js   # designs 85, 85b, 86: the AI button on an empty Preface, Dedication, Acknowledgments only, typing hides it, gray states, writing, cards, errors, Accept, the C2 refusals, 1287 x 728
 tests/browser/run.sh write t-shots-e18.js   # STOP 3 compare shots (85, 85b, 86 at 1440 and 900, 1287 x 728) → docs/reviews/e18-stop3/ (never in a sweep)
+# E18 Part 4 ([ ] blanks: js/blank-rules.js, the same rule as generate lib/blanks.ts; deno test --allow-read tests/blank-rules.test.js)
+tests/browser/run.sh write t-e18-blanks.js    # design 87: the kdp-blank marks, the bar words (singular), typing updates, sections untouched, Final not blocked, AI DRAFT tag and foot, 1287 x 728
+tests/browser/run.sh qc t-e18-blanks.js       # design 88: part_blanks in group 4 for parts in the files only, no Mark as OK (the mock refuses it as 0036), clears when filled or off, Open in 06
+tests/browser/run.sh format t-e18-ready.js    # design 88: the Ready box lines and links, Print and Kindle, export not blocked, done mark unchanged, 1287 x 728
+tests/browser/run.sh write t-shots-e18-4.js   # STOP 4 compare shots (87 at 1440 and 900, 1287 x 728 with the bar) → docs/reviews/e18-stop4/ (never in a sweep)
+tests/browser/run.sh qc t-shots-e18-4.js      # STOP 4: the 07 group 4 crops for 88 (run before the format one; never in a sweep)
+tests/browser/run.sh format t-shots-e18-4.js  # STOP 4: the 08 Ready box crops, 08 at 1287 x 728, the 88 sheets → docs/reviews/e18-stop4/ (never in a sweep)
 COVER_OUT=<scratch> node tests/browser/cover/safari-p10.mjs   # real Safari, the export: real clicks, the real engine (real CDNs), KDP checks, zip read back, Stop
 COVER_OUT=<scratch> node tests/browser/cover/safari-editor.mjs   # real Safari, the editor (text, effects, shapes, images, PDF, crop, undo, save); every Supabase call answered in the page (safari-stub.js), none reaches the host
 ```

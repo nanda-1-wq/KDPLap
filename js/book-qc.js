@@ -27,6 +27,8 @@
    E17 (design 84): group 1 lists a book part that is on and empty, or on and
    not Final (js/qc-rules.js). Its row is "Book part", the part name in bold,
    and "Open in 06" goes to that part by its address. No Mark as OK (Q-P3).
+   E18 (design 88): group 4 lists a part in the files that still has [ ] blanks
+   (part_blanks), with the same row: it is in kdpQcRules.NO_OK.
    Out of date after a part change comes from qc_json current (0035
    qc_inputs_key), never from a rule here.
 
