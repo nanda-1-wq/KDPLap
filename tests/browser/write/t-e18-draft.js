@@ -4,7 +4,7 @@
 // once; the gray states (positioning not locked with Open 03, the monthly limit with its date); the request
 // (ids only); the writing state with the editor read only; the Preface card (title, words, scrolling text,
 // blanks, amber note, Reject / Accept); the Dedication ideas (Use this, None of these, the cost line); the
-// errors with Close / Try again (ai_new_facts, no connection, the limits); Accept (apply_part_draft, source
+// errors with Close / Try again (ai_new_facts, its own words for Dedication and Acknowledgments, no connection, the limits); Accept (apply_part_draft, source
 // ai_draft, an empty Final part back to Draft); the C2 refusals (exact words, card closed, no new version,
 // button back); 06 at 1287 x 728 with no page scroll.
 // Run: tests/browser/run.sh write t-e18-draft.js
@@ -221,6 +221,15 @@ const test = async page => {
   await open('acknowledgments');
   s = await slot();
   ok(s.btn === 'Start with a frame' && s.cost === 'Uses AI · about 1 cent' && s.under === 'A short frame with blanks like [name] for you to fill. The AI never adds real names.', `acknowledgments: the button and its under-text (${s.btn})`);
+  // Part 6: a dropped Dedication or Acknowledgments draft says "a name or a number" (the Preface keeps "your Brief").
+  await ask();
+  await reply(502, { error: 'ai_new_facts' });
+  await waitCard('error');
+  ew = await errWords();
+  ok(ew[0] === 'The draft added a name or a number, so we didn’t show it.' && ew[1] === 'Your text is safe. This attempt was not counted in your usage.', `acknowledgments ai_new_facts: the words (${ew.join(' / ')})`);
+  ok(!!(await page.$('[data-draft-retry]')) && !(await g(() => document.querySelector('[data-draft-card="error"]').classList.contains('is-error'))), 'acknowledgments ai_new_facts: Try again, amber');
+  await page.click('[data-draft-close]');
+  await until(() => !!document.querySelector('[data-draft-start]'));
   const c2 = async (setup, want, label, after) => {
     await ask();
     const id = await draftReply('acknowledgments', ACK);
@@ -273,6 +282,13 @@ const test = async page => {
   await open('dedication');
   s = await slot();
   ok(s.btn === 'Suggest 3 ideas' && s.cost === 'Uses AI · about 1 cent' && s.under === '', `dedication: the button, no under-text (${s.btn})`);
+  await ask();
+  await reply(502, { error: 'ai_new_facts' });
+  await waitCard('error');
+  ew = await errWords();
+  ok(ew[0] === 'The draft added a name or a number, so we didn’t show it.' && ew[1] === 'Your text is safe. This attempt was not counted in your usage.', `dedication ai_new_facts: the words (${ew.join(' / ')})`);
+  await page.click('[data-draft-close]');
+  await until(() => !!document.querySelector('[data-draft-start]'));
   await ask();
   ok(await text('[data-draft-card="writing"]') === 'Writing 3 ideas… This takes a few seconds.', 'dedication: the writing line');
   await draftReply('dedication', IDEAS);

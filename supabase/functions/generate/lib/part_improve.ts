@@ -127,7 +127,6 @@ function partNameKnown(job: Pick<PartImproveJob, "ctx" | "selection" | "before" 
 }
 
 // Number words a new fact may use ("ten years", "a dozen clients"). Not "one": it is a common word ("one of the").
-// part_draft (E18) uses the same list for the Preface.
 export const NUMBER_WORDS = /\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|hundreds|thousand|thousands|million|millions|billion|dozen|dozens)\b/gi;
 
 /**
@@ -143,8 +142,8 @@ export function aboutNewFacts(output: string, job: Pick<PartImproveJob, "ctx" | 
 }
 
 /**
- * The scanner behind aboutNewFacts (part_draft reuses it for the Preface, E18):
- * the numbers and names of `output` that are not in `input`, by the rules above.
+ * The scanner behind aboutNewFacts: the numbers and names of `output` that
+ * are not in `input`, by the rules above. (part_draft has its own, Part 6.)
  */
 export function factsNotIn(output: string, input: string): { numbers: string[]; names: string[] } {
   const text = output.split(MARKER).join(" ");

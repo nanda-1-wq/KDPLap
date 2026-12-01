@@ -69,7 +69,7 @@ export {
   ABOUT_IMPROVE_SYSTEM, aboutNewFacts, factsNotIn, interpretPartImprove, NUMBER_WORDS, PART_IMPROVE_SYSTEM, PART_NAME, type PartContext, type PartImproveJob, partImproveSystem, partImproveUserMessage, partKnown, type PartRow,
 } from "./lib/part_improve.ts";
 export {
-  DRAFT_IDEA_WORDS, DRAFT_IDEAS, draftNewFacts, interpretPartDraft, isBlankText, type PartDraftContext, type PartDraftJob, type PartDraftKind, type PartDraftResult,
+  DRAFT_IDEA_WORDS, DRAFT_IDEAS, draftNewFacts, DROP_CATEGORIES, type DraftDropped, type DropCategory, interpretPartDraft, isBlankText, type PartDraftContext, type PartDraftJob, type PartDraftKind, type PartDraftResult,
   partDraftSchema, partDraftSystem, partDraftUserMessage,
 } from "./lib/part_draft.ts";
 export { type Blank, BLANK_ALLOW, BLANK_RE, findBlanks, sameBlanks, withoutBlanks } from "./lib/blanks.ts";

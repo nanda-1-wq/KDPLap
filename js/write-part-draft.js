@@ -264,7 +264,7 @@
 
     /* ── Errors (the same words as Improve) ──── */
 
-    function errorOf(code) {
+    function errorOf(code, kind) {
       const line = {
         ai_unavailable: 'The AI service did not respond.',
         ai_stopped: 'The AI service stopped.',
@@ -273,7 +273,10 @@
         server_error: 'Something went wrong on our side.',
         unauthorized: 'Your session ended. Sign in again, then try again.',
         positioning_not_locked: 'Lock your Positioning in 03 first.',
-        ai_new_facts: 'The draft added facts that are not in your Brief, so we didn’t show it.',
+        // The Preface may use what the author gave; the Dedication and Acknowledgments may use no name and no number at all (Part 6).
+        ai_new_facts: kind === 'preface'
+          ? 'The draft added facts that are not in your Brief, so we didn’t show it.'
+          : 'The draft added a name or a number, so we didn’t show it.',
         part_not_empty: 'This part has text now, so no draft was written.',
         part_off: 'This part is off.',
         part_no_draft: 'A first draft is not available for this part.',
@@ -316,7 +319,7 @@
       const here = () => { const x = host.cur(); return !!x && x.id === id; };
       if (res.error || !goodReply(kind, res.data)) {
         const code = res.error ? res.error.code : 'ai_unavailable';
-        st = { partId: id, kind, state: 'error', error: errorOf(code) };
+        st = { partId: id, kind, state: 'error', error: errorOf(code, kind) };
         if (code === 'monthly_limit') usage = { state: 'ready', full: true, resets: kdpUsage.resetsText() };
         if (here()) { host.render(); paint('[data-draft-focus]'); host.announce(st.error.line); }
         return;
