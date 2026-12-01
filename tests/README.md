@@ -381,6 +381,9 @@ tests/browser/run.sh cover t-shots-e163.js  # STOP 2 compare shots (the preview 
 # E17 Part 3 (plan docs/reviews/2026-11-25-e17-plan.md, 06 shell N1 to N3; the write mock opens the panel unless __panelFresh)
 tests/browser/run.sh write t-e17-shell.js   # designs 78, 78b: panel hidden by default, the 44 px toggle (aria-pressed, stored, blocked storage, Escape), the amber count, compact head, Generate chapter tip, toolbar hint, spacing, 680 px column, 200% text, header Export hidden on 01 to 07
 tests/browser/run.sh write t-shots-e17.js   # STOP 3 compare shots (78, 78b at 1440 and 900, the toggle states) → docs/reviews/e17-stop3/ (never in a sweep)
+# E18 Part 3 (plan docs/reviews/2026-11-30-e18-plan.md; the write mock answers part_draft through window.__drf and runs apply_part_draft as 0036)
+tests/browser/run.sh write t-e18-draft.js   # designs 85, 85b, 86: the AI button on an empty Preface, Dedication, Acknowledgments only, typing hides it, gray states, writing, cards, errors, Accept, the C2 refusals, 1287 x 728
+tests/browser/run.sh write t-shots-e18.js   # STOP 3 compare shots (85, 85b, 86 at 1440 and 900, 1287 x 728) → docs/reviews/e18-stop3/ (never in a sweep)
 COVER_OUT=<scratch> node tests/browser/cover/safari-p10.mjs   # real Safari, the export: real clicks, the real engine (real CDNs), KDP checks, zip read back, Stop
 COVER_OUT=<scratch> node tests/browser/cover/safari-editor.mjs   # real Safari, the editor (text, effects, shapes, images, PDF, crop, undo, save); every Supabase call answered in the page (safari-stub.js), none reaches the host
 ```

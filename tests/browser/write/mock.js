@@ -424,7 +424,7 @@ const setup = async page => {
     }
     if (path === '/rest/v1/pen_names' && method === 'GET') return json(r, 200, [{ id: PA, name: 'Nora Hale', voice: {} }]);
     // E17 Part 4: book parts (0035), only with globalThis.__modes.parts (other tests see no parts, as before 0035).
-    if (mode('parts') && /^\/rest\/v1\/(rpc\/(book_parts_json|save_part_version|restore_part_version|apply_part_suggestion|copy_bio_to_about|set_also_by)|book_parts|book_part_versions|book_part_drafts)$/.test(path)) {
+    if (mode('parts') && /^\/rest\/v1\/(rpc\/(book_parts_json|save_part_version|restore_part_version|apply_part_suggestion|apply_part_draft|copy_bio_to_about|set_also_by)|book_parts|book_part_versions|book_part_drafts)$/.test(path)) {
       const P = store.parts;
       const partById = (id) => { for (const bid of Object.keys(P.rows)) { const x = P.rows[bid].find((y) => y.id === id); if (x) return x; } return null; };
       const pv = (id) => P.versions.find((v) => v.id === id) || null;
@@ -577,6 +577,39 @@ const setup = async page => {
         sg.version_id = v.id;
         return json(r, 200, { id: v.id, version_no: v.version_no, word_count: v.word_count, created_at: v.created_at, source: v.source });
       }
+      // E18 (0036 apply_part_draft): a first draft on an empty part, with the checks of 0036 in its order.
+      // The test puts the row in store.parts.suggestions: { id, part_id, action: 'ai_draft', output, notes, used_at, created_at }.
+      if (path === '/rest/v1/rpc/apply_part_draft') {
+        const f = body();
+        store.writes.push({ table: 'rpc', fn: 'apply_part_draft', body: f });
+        if (mode('applyDraftError')) { globalThis.__modes.applyDraftError--; return json(r, 500, { message: 'mock' }); }
+        if (mode('applyDraftDelay')) await delay(mode('applyDraftDelay'));
+        const sg = P.suggestions[f.p_suggestion_id];
+        if (!sg) return json(r, 400, { code: 'P0002', message: 'suggestion_not_found' });
+        const x = partById(sg.part_id);
+        if (!x) return json(r, 400, { code: 'P0002', message: 'part_not_found' });
+        if (sg.action !== 'ai_draft') return fail(r, 'P0001', 'suggestion_mismatch');
+        if (sg.used_at) return fail(r, 'P0001', 'suggestion_used');
+        if (Date.now() - Date.parse(sg.created_at) > 3600e3) return fail(r, 'P0001', 'suggestion_expired');
+        if (!x.enabled) return fail(r, 'P0001', 'part_off');
+        const c = pv(x.current_version_id);
+        const d = P.drafts[x.id];
+        if ((c && c.content.trim()) || (d && d.content.trim())) return fail(r, 'P0001', 'part_not_empty');
+        let t;
+        if (x.kind === 'dedication') {
+          if (!Number.isInteger(f.p_pick) || f.p_pick < 1 || f.p_pick > 3) return json(r, 400, { code: '22023', message: 'bad_pick' });
+          t = sg.notes.ideas[f.p_pick - 1];
+        } else {
+          if (f.p_pick != null) return json(r, 400, { code: '22023', message: 'bad_pick' });
+          t = sg.output;
+        }
+        const v = addPv(x, t, 'ai_draft');
+        if (x.status === 'final') x.status = 'draft';
+        delete P.drafts[x.id];
+        sg.used_at = now();
+        sg.version_id = v.id;
+        return json(r, 200, { id: v.id, version_no: v.version_no, word_count: v.word_count, source: v.source });
+      }
       if (path === '/rest/v1/rpc/restore_part_version') {
         const f = body();
         store.writes.push({ table: 'rpc', fn: 'restore_part_version', body: f });
@@ -651,6 +684,18 @@ const setup = async page => {
         if (p) p.reject(new TypeError('Failed to fetch'));
         return !!p;
       } };
+    // E18: part_draft. .requests: what Write sent; .reply(status, body); .fail(): the connection is lost.
+    const drf = window.__drf = { requests: [], pending: [],
+      reply(status, body) {
+        const p = drf.pending.shift();
+        if (p) p.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
+        return !!p;
+      },
+      fail() {
+        const p = drf.pending.shift();
+        if (p) p.reject(new TypeError('Failed to fetch'));
+        return !!p;
+      } };
     const orig = window.fetch;
     window.fetch = function (url, init) {
       if (!/\/functions\/v1\/generate$/.test(String(url))) return orig.apply(this, arguments);
@@ -658,6 +703,11 @@ const setup = async page => {
       if (sent.stage === 'section_check') {
         chk.requests.push({ body: sent, at: Date.now() });
         return new Promise((resolve, reject) => chk.pending.push({ resolve, reject }));
+      }
+      // E18: a part's first draft (not streamed). The test answers: window.__drf.reply(status, body) or .fail().
+      if (sent.stage === 'part_draft') {
+        drf.requests.push({ body: sent, headers: init.headers });
+        return new Promise((resolve, reject) => drf.pending.push({ resolve, reject }));
       }
       if (sent.stage === 'section_improve' || sent.stage === 'part_improve') {   // E17: part_improve answers the same way
         imp.requests.push({ body: sent, headers: init.headers });

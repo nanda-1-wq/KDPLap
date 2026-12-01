@@ -74,6 +74,24 @@ Deno.test("every server stage has a plain name", () => {
   assertEquals(Object.keys(U.STAGE_NAMES).sort(), [...stages].sort());
 });
 
+/* ── E18 P-6: "Uses AI · about 1 cent" next to the first draft button (design 85) ── */
+
+Deno.test("part_draft: the typical first draft costs about 1 cent (between $0.005 and $0.015)", () => {
+  const limits = Deno.readTextFileSync(new URL("../supabase/functions/generate/lib/limits.ts", import.meta.url));
+  const model = limits.match(/part_draft: MODELS\.(\w+)/)[1];
+  const id = limits.match(new RegExp(`${model}: "([^"]+)"`))[1];
+  const p = U.PRICES[id];
+  assertEquals(typeof p, "object", `a price for ${id}`);
+  // Plan P-6: about 2,500 tokens in (Brief, Positioning, voice, chapter titles), a Preface of about 500 tokens out.
+  const typical = (2500 * p.in + 500 * p.out) / 1e6;
+  assertEquals(typical >= 0.005 && typical <= 0.015, true, `typical ${typical}`);
+  const max = Number(limits.match(/MAX_TOKENS[^\n]*part_draft: (\d+)/)[1]);
+  assertEquals(max, 1000, "the reply cap the worst case (R7) is based on");
+  const page = Deno.readTextFileSync(new URL("../js/write-part-draft.js", import.meta.url));
+  assertEquals(page.includes("const COST = 'Uses AI · about 1 cent';"), true);
+  assertEquals(U.STAGE_NAMES.part_draft, "First draft");
+});
+
 /* ── E12 fix batch 2: the Generate chapter cost line (design 23b) ── */
 
 Deno.test("chapterEstimate: this month's average Write input, targets × 1.7 output, Sonnet prices", () => {

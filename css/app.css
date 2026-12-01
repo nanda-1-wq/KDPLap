@@ -74,6 +74,8 @@
   --app-wr-fixed-w: 560px;      /* E17 Part 4: the text column of a fixed page (design 81) */
   --app-ab-side-w: 300px;       /* E17 Part 5: the Also by print preview column (design 82) */
   --app-imp-spin: 18px;         /* the loading spinner (design 22b) */
+  --app-wr-draft-text-max: 300px;   /* E18 (85b): the first draft's text scrolls inside its card */
+  --app-wr-draft-text-min: 96px;    /* the text box shrinks to this on a short window, never less */
   --app-imp-gap: calc(var(--control-h) + var(--space-4));   /* room for the floating button under a block */
   --app-mini-cover-w: 46px;
   --app-mini-cover-h: 69px;
@@ -4245,3 +4247,57 @@ label.fmt-row { cursor: pointer; }
 .wr-ab-titles { list-style: none; margin: 0; padding: 0; font-style: italic; font-size: var(--text-md); }
 .wr-ab-titles li + li { margin-top: var(--space-2); }
 .wr-ab-none { margin: 0; font-family: var(--font-ui); font-size: var(--text-sm); color: var(--graphite); }
+
+/* ── E18 Part 3: the AI start of an empty book part (designs 85, 85b, 86, js/write-part-draft.js) ── */
+/* The button sits under the editor's gray hint: the editor keeps its own height, the slot takes the rest. */
+.wr-draft[hidden] { display: none; }
+.wr-draft { flex: 1 1 auto; min-height: 0; padding: var(--space-5) var(--wr-pad-x) var(--space-8); }
+.wr-card.has-draft .wr-editor { flex: 0 0 auto; padding-bottom: 0; }
+/* Writing, the card or an error: the (empty) editor goes; the card takes its place in the text column. */
+.wr-card.is-drafting .wr-editor { display: none; }
+.wr-card.is-drafting .wr-draft { display: flex; flex-direction: column; padding-top: var(--space-6); }
+.wr-draft-start { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.wr-draft-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.wr-draft-btn { color: var(--ink); }
+.wr-draft-cost { font-size: var(--text-sm); color: var(--graphite); }
+.wr-draft-under, .wr-draft-why { margin: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--graphite); }
+.wr-draft-why { display: flex; align-items: flex-start; gap: var(--space-2); }
+.wr-draft-why svg { flex-shrink: 0; margin-top: 1px; }
+.wr-draft-why a { color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: var(--app-qc-underline); }
+.wr-draft-card { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--ink); border-radius: var(--radius-xl); font-family: var(--font-ui); }
+.wr-draft-card.is-error { border-color: var(--danger); }
+.wr-draft-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--mist); font-size: var(--text-md); }
+.wr-draft-head svg { flex-shrink: 0; }
+.wr-draft-head h3 { margin: 0; font-size: var(--text-md); font-weight: 600; overflow-wrap: anywhere; }
+.wr-draft-head span { font-size: var(--text-sm); color: var(--graphite); }
+.wr-draft-body { flex: 0 1 auto; min-height: var(--app-wr-draft-text-min); max-height: var(--app-wr-draft-text-max); overflow-y: auto; padding: var(--space-4) var(--space-5); font-family: var(--font-read); font-size: var(--text-lg); line-height: var(--leading-read); color: var(--ink); overflow-wrap: anywhere; }
+.wr-draft-body p, .wr-draft-body ul, .wr-draft-body ol { margin: 0 0 var(--space-3); }
+.wr-draft-body > :last-child { margin-bottom: 0; }
+/* 85b: the last visible line fades while more text is below (is-more, set on scroll); it adds no height.
+   Sticky stops at the padding, so bottom pulls it down over the bottom padding to the card's edge. */
+.wr-draft-body.is-more::after { content: ''; display: block; position: sticky; bottom: calc(-1 * var(--space-4)); height: calc(var(--space-8) + var(--space-4)); margin: calc(-1 * (var(--space-8) + var(--space-4))) calc(-1 * var(--space-5)) 0; background: linear-gradient(to bottom, transparent, var(--surface)); pointer-events: none; }
+.wr-draft-body h2 { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-xl); font-weight: 600; line-height: 1.3; }
+.wr-draft-body:focus-visible, .wr-draft-card:focus-visible, .wr-draft-head h3:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.wr-draft-blank { padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--warning-bg); box-shadow: inset 0 -1px 0 var(--warning); font-family: var(--font-ui); font-size: var(--text-md); color: var(--ink); }
+.wr-draft-note { margin: 0; display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--warning-bg); color: var(--ink-2); font-size: var(--text-sm); line-height: 1.45; }
+.wr-draft-note svg { flex-shrink: 0; margin-top: 1px; color: var(--warning); }
+.wr-draft-note.is-error { background: var(--danger-bg); }
+.wr-draft-note.is-error svg { color: var(--danger); }
+.wr-draft-card > .wr-draft-note:first-child { border-radius: calc(var(--radius-xl) - 1px) calc(var(--radius-xl) - 1px) 0 0; }
+.wr-draft-acc-err { margin: 0; display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) var(--space-4) 0; color: var(--danger); font-size: var(--text-sm); line-height: 1.45; }
+.wr-draft-acc-err svg { flex-shrink: 0; margin-top: 1px; }
+.wr-draft-acc-err span { color: var(--ink-2); }
+.wr-draft-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--mist); }
+.wr-draft-foot .btn-secondary { color: var(--ink); }
+.wr-draft-foot-l { margin-right: auto; }
+.wr-draft-busy { margin: 0; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-5) var(--space-4); font-size: var(--text-md); color: var(--ink-2); }
+.wr-draft-ideas { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-5); font-size: var(--text-md); }
+.wr-draft-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.wr-draft-idea { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--stone); border-radius: var(--radius-lg); }
+.wr-draft-idea q { flex: 1 1 auto; min-width: 0; quotes: none; font-family: var(--font-read); font-style: italic; font-size: var(--text-lg); line-height: 1.5; overflow-wrap: anywhere; }
+.wr-draft-idea .btn { flex-shrink: 0; color: var(--ink); }
+.wr-draft-ideas .wr-draft-under { margin-top: var(--space-3); }
+@media (max-width: 900px) {
+  .wr-draft { padding: var(--space-5); }
+  .wr-card.is-drafting .wr-draft { padding-top: var(--space-5); }
+}

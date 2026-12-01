@@ -79,7 +79,7 @@
   const RANK = { not_started: 0, draft: 1, reviewed: 2, final: 3 };
   // What a version's source says in the list (the AI sources arrive in E10.2 and E10.3).
   const SOURCE_NAME = { manual: 'Saved', generate: 'First draft', edit_format: 'Edited', improve: 'Improved', expand: 'Expanded',
-    shorten: 'Shortened', humanize: 'Humanized', custom: 'Custom edit', restore: 'Restored', bio_copy: 'Copied from pen name' };
+    shorten: 'Shortened', humanize: 'Humanized', custom: 'Custom edit', restore: 'Restored', bio_copy: 'Copied from pen name', ai_draft: 'AI draft' };   // E18: ai_draft (0036)
   // A run in another tab is fresh while its heartbeat is newer than 20 s and it started under 160 s ago (0020).
   const RUN_FRESH = { heartbeatMs: 20000, startedMs: 160000 };
   const SPARKLE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>';
@@ -115,6 +115,7 @@
   let ask = null;                     // the confirm dialog (rule B, leave while writing)
   let P = null;                       // E17: the book parts (js/write-parts.js)
   let AB = null;                      // E17 Part 5: the Also by page (js/write-also-by.js)
+  let D = null;                       // E18 Part 3: the AI start of an empty part (js/write-part-draft.js)
   let wantPart = null;                // ?part= from the first URL
   let G = null;                       // Generate (js/write-generate.js)
   let imp = null;                     // the Improve menu (js/write-improve.js)
@@ -214,7 +215,8 @@
   const active = () => !!els && ctx.isActive(6);
   /** Generate is saving first, writing or stopping: the section is read only. */
   const genBusy = () => G.busy();
-  const locked = () => !!cur && (!!cur.conflict || cur.busy === 'apply' || cur.busy === 'copy' || G.busyOn(cur.id));
+  // E18: also while a part's first draft is written or its card is open (the editor is hidden then).
+  const locked = () => !!cur && (!!cur.conflict || cur.busy === 'apply' || cur.busy === 'copy' || G.busyOn(cur.id) || (!!D && D.open(cur.id)));
 
   /* ── Autosave: the draft ─────────────────── */
 
@@ -1339,6 +1341,7 @@
         </div>
         <div class="wr-editor" id="wrEditor" data-editor role="textbox" aria-multiline="true" aria-labelledby="wrSecTitle"${quote ? ' aria-describedby="wrImpHint"' : ''}
              contenteditable="${ro ? 'false' : 'true'}" spellcheck="true" aria-readonly="${ro}" data-placeholder="${esc(P.hint(cur.kind))}"></div>
+        <div class="wr-draft" data-draft hidden></div>
         <div class="wr-foot" data-foot></div>
       </div>`;
     const ed = els.main.querySelector('[data-editor]');
@@ -1351,6 +1354,7 @@
     renderWords();
     renderFoot();
     if (!quote) imp.render();
+    D.mount(els.main.querySelector('[data-draft]'));   // E18 (85): the button, or the card, under the editor
   }
 
   /** Generate section, and in a chapter Generate chapter (design 23b; E17 N2: in the head row, design 78). */
@@ -1813,6 +1817,7 @@
     cur.text = md;
     imp.onInput();
     if (!isPart()) chk.onInput();
+    else D.onInput();   // E18: typing hides the AI button at once
     saver.edit('draft', 800);
     armIdle();
     renderWords();
@@ -1921,6 +1926,41 @@
       },
       error: (text) => { note = { kind: 'error', text }; if (active()) renderNotes(); },
       announce
+    });
+    // E18 Part 3 (designs 85, 85b, 86): a first draft for an empty Preface, Dedication or Acknowledgments.
+    D = kdpWritePartDraft.create({
+      cur: () => cur,
+      book: () => book,
+      els: () => els,
+      editor: () => (els ? els.main.querySelector('[data-editor]') : null),
+      posLocked,
+      announce,
+      render: () => { if (active() && isPart() && cur.state === 'ready' && !cur.fixed) renderPartShell(); },
+      reload: (id) => (cur && cur.id === id ? openTarget('part', id, { keepNote: true }) : undefined),
+      // Accept (0036 apply_part_draft): the draft is the new current version, source ai_draft.
+      applied: async (id, v) => {
+        const p = P.byId(id);
+        if (p && p.status === 'final') p.status = 'draft';   // R4: an empty Final part goes back to Draft
+        ctx.refresh();
+        if (!cur || cur.id !== id) return;
+        note = null;
+        await openTarget('part', id, { keepNote: true });
+        if (!cur || cur.id !== id) return;
+        const ed = els && els.main.querySelector('[data-editor]');
+        if (ed) ed.focus();
+        announce(`Saved as version ${v.version_no} · ${SOURCE_NAME.ai_draft}.`);
+      },
+      // C2: Accept was refused. The card is closed, nothing was saved; the exact words show above the editor.
+      refused: async (id, words, code) => {
+        if (!cur || cur.id !== id) return;
+        note = { kind: 'warning', text: words };
+        // The part has text now (another tab): it loads, so the writer sees it.
+        if (code === 'part_not_empty') { await openTarget('part', id, { keepNote: true }); return; }
+        if (active()) renderPartShell();
+        const b = els && els.main.querySelector('[data-draft-start]');
+        if (b) b.focus();
+        announce(words);
+      }
     });
     AB = kdpWriteAlsoBy.create({
       data: () => P.raw(),

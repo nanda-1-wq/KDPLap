@@ -1016,6 +1016,30 @@ window.kdp = {
     /** Improve on a part (E17 Part 6 adds the stage): apply_part_suggestion, as applySuggestion. */
     async applySuggestion(suggestionId, baseVersionId, fullText) {
       return window.sb.rpc('apply_part_suggestion', { p_suggestion_id: suggestionId, p_base_version_id: baseVersionId, p_full_text: fullText });
+    },
+
+    /**
+     * E18: a first draft for an empty Preface, Dedication or Acknowledgments (stage part_draft, not streamed).
+     * Only the ids go up. data: { stage, suggestionId, kind, text, words }, or for a dedication
+     * { stage, suggestionId, kind, ideas: [3] }. error.code: part_no_draft, part_off, part_not_empty,
+     * positioning_not_locked, monthly_limit, rate_limited, ai_new_facts, ai_unavailable, ..., or 'network'.
+     */
+    async draft(bookId, partId) {
+      const sent = await postGenerate({ stage: 'part_draft', bookId, partId });
+      if (sent.fail) return { data: null, error: { code: sent.fail } };
+      let body = null;
+      try { body = await sent.res.json(); } catch (err) { /* not JSON */ }
+      return generateReply(sent.res, body, 'part_draft');
+    },
+
+    /**
+     * E18 (0036 apply_part_draft): the draft becomes the current version (source ai_draft). The text
+     * comes from the server row; pick (1 to 3) chooses a dedication idea, null otherwise.
+     * data: { id, version_no, word_count, source }. error.message: part_not_empty, part_off,
+     * suggestion_expired, suggestion_used, suggestion_not_found, suggestion_mismatch, bad_pick.
+     */
+    async applyDraft(suggestionId, pick) {
+      return window.sb.rpc('apply_part_draft', { p_suggestion_id: suggestionId, p_pick: pick == null ? null : pick });
     }
   },
 
