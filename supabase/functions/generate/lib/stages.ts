@@ -5,7 +5,7 @@
      check      pre-checks before any money is spent; the Job, or an error code
      prompt     [system, schema, user message]
      interpret  the provider reply as an Outcome
-     save       optional: drift_check, title_ideas, outline_ideas, outline_check, section_improve, part_improve, section_check and promise_check save their own results
+     save       optional: drift_check, title_ideas, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check and promise_check save their own results
                 (cover_blurb saves nothing: the browser saves the version when the writer accepts)
      reply      the 200 body
    A stage with no entry throws "generate: unknown stage". */
@@ -26,8 +26,9 @@ import { interpretOutlineCheck, OUTLINE_CHECK_SCHEMA, OUTLINE_CHECK_SYSTEM, type
 import { locateSection, mdWords, runIsFresh, WRITE_SYSTEM, type WriteContext, writeAim, writeUserMessage, estimateTokens } from "./section_write.ts";
 import type { WriteJob } from "./write_run.ts";
 import { IMPROVE_SCHEMA, IMPROVE_SYSTEM, improveMaxTokens, improveMaxWords, type ImproveJob, improveUserMessage, improveWords, interpretImprove, selectionInText } from "./section_improve.ts";
-import { CHECK, IMPROVE, partCanImprove, PROMISE, SECTION_MAX_CHARS } from "./limits.ts";
+import { CHECK, IMPROVE, partCanDraft, partCanImprove, PROMISE, SECTION_MAX_CHARS } from "./limits.ts";
 import { interpretPartImprove, type PartContext, type PartImproveJob, partImproveSystem, partImproveUserMessage } from "./part_improve.ts";
+import { interpretPartDraft, isBlankText, type PartDraftContext, type PartDraftJob, type PartDraftKind, partDraftSchema, partDraftSystem, partDraftUserMessage } from "./part_draft.ts";
 import { checkKeyOf, type CheckJob, checkKnown, checkUserMessage, hasVoice, interpretSectionCheck, SECTION_CHECK_SCHEMA, SECTION_CHECK_SYSTEM, sectionRefs } from "./section_check.ts";
 import { chapterOf, interpretPromiseCheck, PROMISE_SCHEMA, PROMISE_SYSTEM, type PromiseContext, type PromiseJob, promiseKey, promiseKnown, promiseSections, promiseUserMessage } from "./promise_check.ts";
 import { bioText, COVER_BLURB_SYSTEM, type CoverBlurbContext, type CoverBlurbJob, coverBlurbSchema, coverBlurbUserMessage, interpretCoverBlurb } from "./cover_blurb.ts";
@@ -47,6 +48,7 @@ export type Job =
   | WriteJob
   | ImproveJob
   | PartImproveJob
+  | PartDraftJob
   | CheckJob
   | PromiseJob
   | CoverBlurbJob;
@@ -431,7 +433,8 @@ const partImprove: StageDef<"part_improve", PartContext> = {
   interpret: (job, httpOk, body) => {
     const out = interpretPartImprove(job, httpOk, body);
     // The drop is logged with counts only (never the text): the usage row says failed, not counted.
-    if (out.dropped) console.warn(`generate: part_improve dropped a suggestion (about_author): ${out.dropped.numbers} new numbers, ${out.dropped.names} new names`);
+    if (out.dropped?.blanks) console.warn("generate: part_improve dropped a suggestion: the blanks changed");
+    else if (out.dropped) console.warn(`generate: part_improve dropped a suggestion (about_author): ${out.dropped.numbers} new numbers, ${out.dropped.names} new names`);
     const { dropped: _d, ...rest } = out;
     return rest;
   },
@@ -457,6 +460,74 @@ const partImprove: StageDef<"part_improve", PartContext> = {
       stage: "part_improve", suggestionId: (saved as { id: string }).id, action: job.action, text: r.text,
       words: improveWords(job, r.text), flagged: r.flagged, notes: r.notes,
     };
+  },
+};
+
+/**
+ * part_draft (E18): a first draft for an empty Preface, Dedication or
+ * Acknowledgments. Checks before any money is spent, in this order (every
+ * refusal writes no usage row):
+ *   1. the part is in the caller's book (read through RLS; checked again here),
+ *   2. the part is the preface, the dedication or the acknowledgments (part_no_draft),
+ *   3. the part is on (part_off),
+ *   4. the part is empty: no current version or a blank one, and no draft or
+ *      a blank one (part_not_empty; apply_part_draft checks it again),
+ *   5. the positioning is locked (the prompt sends it as locked).
+ * Then the handler's monthly and per-minute limits, from server constants only.
+ * No run lock: runs exist only for section_write (plan C3). A reply with the
+ * wrong shape (ai_unavailable) or a dropped reply (ai_new_facts) is failed and
+ * not counted toward the month; every call still counts toward the per-minute
+ * limit (countCallsSince counts every ai_usage row).
+ */
+const partDraft: StageDef<"part_draft", PartDraftContext> = {
+  read: (store, input) => store.getPartDraftContext(input.bookId, input.partId),
+  check: (input, ctx) => {
+    const part = ctx.part;
+    // 1. The caller's book and this part of it.
+    if (part.id !== input.partId || part.book_id !== input.bookId || ctx.bookId !== input.bookId) return { fail: "not_found" };
+    // 2. Only these three kinds get a first draft.
+    if (!partCanDraft(part.kind)) return { fail: "part_no_draft" };
+    // 3. The part is on.
+    if (!part.enabled) return { fail: "part_off" };
+    // 4. Empty: the current version (if any) and the draft (if any) are blank (0019 text_is_blank).
+    if (!isBlankText(ctx.current?.content) || !isBlankText(ctx.draft)) return { fail: "part_not_empty" };
+    // 5. The positioning is locked.
+    if (!ctx.positioning?.locked_at) return { fail: "positioning_not_locked" };
+    const kind = part.kind as PartDraftKind;
+    return {
+      stage: "part_draft", ctx, bookId: input.bookId, partId: input.partId, kind,
+      baseVersionId: ctx.current?.id ?? null, user: partDraftUserMessage({ ctx, kind }),
+    };
+  },
+  prompt: (job) => [partDraftSystem(job.kind), partDraftSchema(job.kind), job.user],
+  interpret: (job, httpOk, body) => {
+    const out = interpretPartDraft(job, httpOk, body);
+    // The drop is logged with counts only (never the text): the usage row says failed, not counted.
+    if (out.dropped) console.warn(`generate: part_draft dropped a draft (${job.kind}): ${out.dropped.numbers} new numbers, ${out.dropped.names} names`);
+    const { dropped: _d, ...rest } = out;
+    return rest;
+  },
+  save: async (store, job, out, run) => {
+    let saved: { id: string; created_at: string } | null = null;
+    try {
+      // 0036: one row, action ai_draft, selection ''; a dedication keeps its 3 ideas in notes (P-1).
+      saved = await store.savePartSuggestion({
+        userId: run.userId, bookId: job.bookId, partId: job.partId, action: "ai_draft", instruction: null,
+        baseVersionId: job.baseVersionId, selection: "", output: out.draft!.text, flagged: 0,
+        notes: out.draft!.ideas ? { ideas: out.draft!.ideas } : {},
+      });
+    } catch (err) {
+      console.error(`generate: part draft save failed: ${(err as { code?: string })?.code ?? "unknown"}`);
+      out = { ...out, counted: false, code: "server_error" };
+    }
+    return { out, saved };
+  },
+  reply: (job, out, saved) => {
+    const d = out.draft!;
+    const suggestionId = (saved as { id: string }).id;
+    return d.ideas
+      ? { stage: "part_draft", suggestionId, kind: job.kind, ideas: d.ideas }
+      : { stage: "part_draft", suggestionId, kind: job.kind, text: d.text, words: mdWords(d.text) };
   },
 };
 
@@ -613,6 +684,7 @@ export const STAGE_TABLE: { [S in Stage]: StageDef<S, any> } = {
   section_write: sectionWrite,
   section_improve: sectionImprove,
   part_improve: partImprove,
+  part_draft: partDraft,
   section_check: sectionCheck,
   promise_check: promiseCheck,
   cover_blurb: coverBlurb,
@@ -666,7 +738,7 @@ export function interpretJob(job: Job, httpOk: boolean, body: unknown): Outcome 
 /**
  * Map a reply without the job. Only for bio, amazon_import, brief_help (no
  * sources) and review_insights. positioning_help, drift_check, title_ideas,
- * competitor_import, outline_ideas, outline_check, section_improve, part_improve, section_check, promise_check and cover_blurb need their job's data: they throw (use interpretJob).
+ * competitor_import, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check, promise_check and cover_blurb need their job's data: they throw (use interpretJob).
  */
 export function interpretResponse(stage: Stage, httpOk: boolean, body: unknown, books: Competitor[] = []): Outcome {
   const def = stageDef(stage);

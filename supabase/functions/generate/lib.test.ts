@@ -50,15 +50,14 @@ Deno.test("limitError: monthly first, then per minute", () => {
   assertEquals(L.limitError({ monthTokens: 500, monthlyLimit: 100, callsLastMinute: 10 }), "monthly_limit");
 });
 
-Deno.test("corsHeaders allows only the listed origins (nicheink.com, Pages, 5500, 5501)", () => {
+Deno.test("corsHeaders allows only the listed origins (nicheink.com, 5500, 5501); github.io is gone (E18)", () => {
   assertEquals(L.ALLOWED_ORIGINS, [
     "https://nicheink.com", "https://www.nicheink.com",
-    "https://nanda-1-wq.github.io",
     "http://127.0.0.1:5500", "http://localhost:5500",
     "http://127.0.0.1:5501", "http://localhost:5501",
   ]);
   for (const o of L.ALLOWED_ORIGINS) assertEquals(L.corsHeaders(o)["Access-Control-Allow-Origin"], o);
-  for (const o of [null, "https://evil.example", "http://127.0.0.1:5502", "http://127.0.0.1:55010", "https://nanda-1-wq.github.io.evil.example",
+  for (const o of [null, "https://evil.example", "http://127.0.0.1:5502", "http://127.0.0.1:55010", "https://nanda-1-wq.github.io", "https://nanda-1-wq.github.io.evil.example",
     "http://nicheink.com", "https://nicheink.com.evil.example", "https://evil-nicheink.com", "https://app.nicheink.com", "https://nicheink.com/", "https://NicheInk.com"]) {
     assertEquals(L.corsHeaders(o)["Access-Control-Allow-Origin"], undefined, String(o));
   }
@@ -115,7 +114,7 @@ Deno.test("buildRequest: bio uses Sonnet 5.5, small max_tokens, schema output", 
 });
 
 Deno.test("model map: Sonnet 5.5 for every stage, no Haiku", () => {
-  assertEquals(L.MODEL_FOR_STAGE, { bio: "claude-sonnet-5-5", amazon_import: "claude-sonnet-5-5", brief_help: "claude-sonnet-5-5", review_insights: "claude-sonnet-5-5", positioning_help: "claude-sonnet-5-5", drift_check: "claude-sonnet-5-5", title_ideas: "claude-sonnet-5-5", competitor_import: "claude-sonnet-5-5", outline_ideas: "claude-sonnet-5-5", outline_check: "claude-sonnet-5-5", section_write: "claude-sonnet-5-5", section_improve: "claude-sonnet-5-5", part_improve: "claude-sonnet-5-5", section_check: "claude-sonnet-5-5", promise_check: "claude-sonnet-5-5", cover_blurb: "claude-sonnet-5-5" });
+  assertEquals(L.MODEL_FOR_STAGE, { bio: "claude-sonnet-5-5", amazon_import: "claude-sonnet-5-5", brief_help: "claude-sonnet-5-5", review_insights: "claude-sonnet-5-5", positioning_help: "claude-sonnet-5-5", drift_check: "claude-sonnet-5-5", title_ideas: "claude-sonnet-5-5", competitor_import: "claude-sonnet-5-5", outline_ideas: "claude-sonnet-5-5", outline_check: "claude-sonnet-5-5", section_write: "claude-sonnet-5-5", section_improve: "claude-sonnet-5-5", part_improve: "claude-sonnet-5-5", part_draft: "claude-sonnet-5-5", section_check: "claude-sonnet-5-5", promise_check: "claude-sonnet-5-5", cover_blurb: "claude-sonnet-5-5" });
   assertEquals(Object.values(L.MODELS), ["claude-sonnet-5-5"]);
   assert(!JSON.stringify(L.MODELS).includes("haiku"));
 });

@@ -6,7 +6,9 @@
    suggestion goes to part_suggestions (0035) and the writer applies it with
    apply_part_suggestion. About the author keeps only the facts already in its
    text: the prompt says so, and our code drops a reply with a new number or a
-   new name (aboutNewFacts). The stage entry is in lib/stages.ts.
+   new name (aboutNewFacts). E18 (C4): Improve keeps every [ ] blank (the
+   prompt says so, and our code drops a reply that changed one, except
+   custom). The stage entry is in lib/stages.ts.
    lib.ts re-exports the public names. */
 
 import { asData, type Outcome, str } from "./common.ts";
@@ -15,6 +17,7 @@ import type { ImproveAction } from "./limits.ts";
 import { MARKER, numbersIn, sentencesOf, withoutFigures } from "./numbers.ts";
 import { voiceBlock, writeVoice } from "./section_write.ts";
 import { improveSystem, improveTask, interpretImproveWith, namesNotIn } from "./section_improve.ts";
+import { sameBlanks } from "./blanks.ts";
 
 /** The part row, read through RLS (0035 book_parts). */
 export type PartRow = {
@@ -68,7 +71,7 @@ export const PART_NAME: Record<string, string> = {
 
 /* ── Prompt ── */
 
-const PART_FIT = `Stay on what this part is for (<kind> in <part>) and on the locked positioning: its reader, reader promise and approach. No new audience, goal or angle. A book part is not a chapter: no new teaching, steps or exercises. Keep the point of view the passage has (an About the author page in the third person stays in the third person), even when <perspective> says another. Where the task says "section", it means this part.`;
+const PART_FIT = `Stay on what this part is for (<kind> in <part>) and on the locked positioning: its reader, reader promise and approach. No new audience, goal or angle. A book part is not a chapter: no new teaching, steps or exercises. Keep the point of view the passage has (an About the author page in the third person stays in the third person), even when <perspective> says another. Where the task says "section", it means this part. Keep every [ ] blank exactly as it is.`;
 
 const ABOUT_FACTS = `- This part is About the author. Keep only the facts about the author that are already in <passage>, <before> or <after>. Never add a degree, job, title, award, number, year, place, name, employer, client, book or credential, even one that seems likely. Never make a fact bigger ("for years" never becomes "for 20 years", "a teacher" never becomes "a leading expert"). Expand explains the facts already there; it adds no new ones.`;
 
@@ -124,7 +127,8 @@ function partNameKnown(job: Pick<PartImproveJob, "ctx" | "selection" | "before" 
 }
 
 // Number words a new fact may use ("ten years", "a dozen clients"). Not "one": it is a common word ("one of the").
-const NUMBER_WORDS = /\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|hundreds|thousand|thousands|million|millions|billion|dozen|dozens)\b/gi;
+// part_draft (E18) uses the same list for the Preface.
+export const NUMBER_WORDS = /\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|hundreds|thousand|thousands|million|millions|billion|dozen|dozens)\b/gi;
 
 /**
  * About the author (§5: no invented credentials): the numbers and names of
@@ -135,7 +139,14 @@ const NUMBER_WORDS = /\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|t
  * PhD, NYU), anywhere in a sentence. Each once, in order.
  */
 export function aboutNewFacts(output: string, job: Pick<PartImproveJob, "ctx" | "selection" | "before" | "after">): { numbers: string[]; names: string[] } {
-  const input = [job.selection, job.before, job.after, str(job.ctx.penName)].join("\n");
+  return factsNotIn(output, [job.selection, job.before, job.after, str(job.ctx.penName)].join("\n"));
+}
+
+/**
+ * The scanner behind aboutNewFacts (part_draft reuses it for the Preface, E18):
+ * the numbers and names of `output` that are not in `input`, by the rules above.
+ */
+export function factsNotIn(output: string, input: string): { numbers: string[]; names: string[] } {
   const text = output.split(MARKER).join(" ");
   const have = new Set(numbersIn(withoutFigures(input)));
   const haveWords = new Set((input.match(NUMBER_WORDS) ?? []).map((w) => w.toLowerCase()));
@@ -157,18 +168,26 @@ export function aboutNewFacts(output: string, job: Pick<PartImproveJob, "ctx" | 
   return { numbers, names };
 }
 
+// E18 C4: the actions that must keep every blank. Custom may fill one (the author asked for it).
+const KEEPS_BLANKS: readonly ImproveAction[] = ["edit_format", "improve", "expand", "shorten", "humanize"];
+
 /**
  * The reply as an Outcome: the section_improve rules (interpretImproveWith)
- * with the part's own number sources and name note. Then, for About the
- * author only: a new number or a new name drops the suggestion (status
- * failed, not counted, code ai_new_facts; `dropped` says how many of each,
- * for the log). "No changes" is never dropped.
+ * with the part's own number sources and name note. Then two drop rules
+ * (status failed, not counted, code ai_new_facts; `dropped` says why, for
+ * the log). "No changes" is never dropped.
+ *   E18 C4, every kind: for every action but custom, the reply's blanks
+ *   (lib/blanks.ts) must be the passage's, in the same order and text.
+ *   About the author only: a new number or a new name.
  */
-export function interpretPartImprove(job: PartImproveJob, httpOk: boolean, body: unknown): Outcome & { dropped?: { numbers: number; names: number } } {
+export function interpretPartImprove(job: PartImproveJob, httpOk: boolean, body: unknown): Outcome & { dropped?: { numbers: number; names: number; blanks: boolean } } {
   const out = interpretImproveWith(job, httpOk, body, { known: partKnown(job), names: (text) => namesNotIn(text, partNameKnown(job)) });
-  if (job.kind !== "about_author" || out.code || !out.improve || out.improve.unchanged) return out;
+  if (out.code || !out.improve || out.improve.unchanged) return out;
+  const { improve: _drop, ...rest } = out;
+  const drop = (d: { numbers: number; names: number; blanks: boolean }) => ({ ...rest, status: "failed" as const, counted: false, code: "ai_new_facts" as const, dropped: d });
+  if (KEEPS_BLANKS.includes(job.action) && !sameBlanks(job.selection, out.improve.text)) return drop({ numbers: 0, names: 0, blanks: true });
+  if (job.kind !== "about_author") return out;
   const added = aboutNewFacts(out.improve.text, job);
   if (!added.numbers.length && !added.names.length) return out;
-  const { improve: _drop, ...rest } = out;
-  return { ...rest, status: "failed", counted: false, code: "ai_new_facts", dropped: { numbers: added.numbers.length, names: added.names.length } };
+  return drop({ numbers: added.numbers.length, names: added.names.length, blanks: false });
 }

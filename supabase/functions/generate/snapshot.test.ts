@@ -11,6 +11,7 @@ import {
   iid, IMPROVE_SEL, improveCtx, improveReply,
   checkCtx, chkid, sectionCheckReply, pid, promiseCtx,
   cbid, coverCtx,
+  ptid, partCtx, pdid, partDraftCtx, PREFACE, THANKS, IDEAS, draftReply,
 } from "./test_fakes.ts";
 
 /* ── buildRequest: the full provider request for every stage ── */
@@ -72,6 +73,8 @@ async function run(s: Setup, req: Request) {
       ...(f.suggestionSaves.length ? { suggestionSaves: f.suggestionSaves } : {}),
       // E10.4: the same, for the section check saves.
       ...(f.sectionCheckSaves.length ? { sectionCheckSaves: f.sectionCheckSaves } : {}),
+      // E18: the same, for the part suggestion saves (part_draft).
+      ...(f.partSuggestionSaves.length ? { partSuggestionSaves: f.partSuggestionSaves } : {}),
       provider: await Promise.all(f.calls.map(async (c) => ({
         url: c.url,
         headers: c.init.headers,
@@ -333,4 +336,47 @@ Deno.test("snapshot: cover_blurb request and replies", async (t) => {
     ["v27 body", {}, () => post({ stage: "cover_blurb", bookId: cbid.bookId })],
   ];
   for (const [name, s, req] of cases) await assertSnapshot(t, await run(s, req()), { name: `handler cover_blurb ${name}` });
+});
+
+/* ── part_improve (E17 Part 6; E18 C4): the requests. Its replies are in handler.part_improve.test.ts. ── */
+
+Deno.test("snapshot: part_improve requests", async (t) => {
+  for (const kind of ["about_author", "preface"]) {
+    const job = L.stageDef("part_improve").check(L.parseInput(JSON.stringify(ptid))!, partCtx({}, { kind })) as L.PartImproveJob;
+    await assertSnapshot(t, L.buildRequest(job), { name: `buildRequest part_improve improve ${kind}` });
+  }
+});
+
+/* ── part_draft (E18): the request for each kind and every reply and error shape ── */
+
+Deno.test("snapshot: part_draft requests and replies", async (t) => {
+  for (const kind of ["preface", "dedication", "acknowledgments"]) {
+    const job = L.stageDef("part_draft").check(L.parseInput(JSON.stringify(pdid))!, partDraftCtx({}, { kind })) as L.PartDraftJob;
+    await assertSnapshot(t, L.buildRequest(job), { name: `buildRequest part_draft ${kind}` });
+  }
+  const ded = partDraftCtx({}, { kind: "dedication" });
+  const ack = partDraftCtx({}, { kind: "acknowledgments" });
+  const cases: [string, Setup, () => Request][] = [
+    ["preface", { provider: draftReply({ text: PREFACE }) }, () => post(pdid)],
+    ["dedication", { partDraft: ded, provider: draftReply({ ideas: IDEAS }) }, () => post(pdid)],
+    ["acknowledgments", { partDraft: ack, provider: draftReply({ text: THANKS }) }, () => post(pdid)],
+    ["two ideas", { partDraft: ded, provider: draftReply({ ideas: IDEAS.slice(0, 2) }) }, () => post(pdid)],
+    ["preface with no blank", { provider: draftReply({ text: "Most yoga books assume a mat." }) }, () => post(pdid)],
+    ["a name", { partDraft: ack, provider: draftReply({ text: "Thank you to John Smith." }) }, () => post(pdid)],
+    ["save fails", { provider: draftReply({ text: PREFACE }), partSuggestionSaveThrows: true }, () => post(pdid)],
+    ["max_tokens", { provider: reply("max_tokens", '{"text":"Most') }, () => post(pdid)],
+    ["refusal", { provider: reply("refusal", "") }, () => post(pdid)],
+    ["timeout", { provider: timeout }, () => post(pdid)],
+    ["not visible", { partDraft: null }, () => post(pdid)],
+    ["foreword", { partDraft: partDraftCtx({}, { kind: "foreword" }) }, () => post(pdid)],
+    ["off", { partDraft: partDraftCtx({}, { enabled: false }) }, () => post(pdid)],
+    ["not empty", { partDraft: partDraftCtx({ draft: "Typed." }) }, () => post(pdid)],
+    ["not locked", { partDraft: partDraftCtx({ positioning: posRow() }) }, () => post(pdid)],
+    ["extra key", {}, () => post({ ...pdid, text: "Mine." })],
+  ];
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    for (const [name, s, req] of cases) await assertSnapshot(t, await run(s, req()), { name: `handler part_draft ${name}` });
+  } finally { console.warn = warn; }
 });

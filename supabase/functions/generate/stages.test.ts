@@ -10,7 +10,7 @@ Deno.test("stage table: one entry per stage, nothing else", () => {
     for (const k of ["read", "check", "prompt", "interpret", "reply"] as const) assertEquals(typeof d[k], "function", `${s}.${k}`);
   }
   // Only the stages that save their own results have a save step.
-  assertEquals(L.STAGES.filter((s) => L.stageDef(s).save), ["drift_check", "title_ideas", "outline_ideas", "outline_check", "section_improve", "part_improve", "section_check", "promise_check"]);
+  assertEquals(L.STAGES.filter((s) => L.stageDef(s).save), ["drift_check", "title_ideas", "outline_ideas", "outline_check", "section_improve", "part_improve", "part_draft", "section_check", "promise_check"]);
   // E10.2: only section_write streams; it never goes through buildRequest or interpret.
   assertEquals(L.STAGES.filter((s) => L.stageDef(s).stream), ["section_write"]);
   assertThrows(() => L.buildRequest({ stage: "section_write" } as unknown as L.Job), Error, "generate: section_write streams, use writeRequest");

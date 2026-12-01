@@ -65,7 +65,7 @@ Deno.test("part_improve interpret: About drops (failed, not counted, ai_new_fact
   const full = (kind: string, ctx = partCtx({}, { kind })) =>
     ({ ...job, ctx, stage: "part_improve" as const, bookId: ptid.bookId, partId: ptid.partId, kind, baseVersionId: ptid.baseVersionId, action: "improve" as const, instruction: null, words: L.mdWords(ABOUT_SEL), maxTokens: 900, user: "", inputEstimate: 1, reserve: 901 });
   const out = L.interpretPartImprove(full("about_author"), true, reply("She has taught for 30 years at Yale."));
-  assertEquals([out.status, out.counted, out.code, out.inputTokens, out.outputTokens, "improve" in out, out.dropped], ["failed", false, "ai_new_facts", 400, 90, false, { numbers: 1, names: 1 }]);
+  assertEquals([out.status, out.counted, out.code, out.inputTokens, out.outputTokens, "improve" in out, out.dropped], ["failed", false, "ai_new_facts", 400, 90, false, { numbers: 1, names: 1, blanks: false }]);
   // Another kind: kept, with the name note and the source mark on a claim (as sections).
   const kept = L.interpretPartImprove(full("acknowledgments"), true, reply("Thanks to Yale, where studies show 52% of readers feel better."));
   assertEquals([kept.status, kept.counted, kept.code, kept.improve?.notes.newNames, kept.improve?.flagged], ["ok", true, null, ["Yale"], 1]);
@@ -88,4 +88,48 @@ Deno.test("part_improve stage table and limits: a JSON stage that saves; the sam
   assertEquals([...L.PART_IMPROVE_KINDS], ["dedication", "foreword", "preface", "acknowledgments", "about_author"]);
   assertEquals(L.PART_KINDS.filter((k) => !L.partCanImprove(k)), ["epigraph", "review_request", "also_by"]);
   for (const k of L.PART_IMPROVE_KINDS) assert(L.PART_NAME[k], k);
+});
+
+/* ── E18 C4: Improve keeps every [ ] blank ── */
+
+const BLANK_SEL = "Thank you to [name], who read the first pages and told me the truth about them. Thank you to [name] for [what they did].";
+const blankJob = (action: L.ImproveAction, kind = "acknowledgments") => ({
+  ctx: partCtx({}, { kind }), selection: BLANK_SEL, before: "", after: "", stage: "part_improve" as const, bookId: ptid.bookId, partId: ptid.partId, kind,
+  baseVersionId: ptid.baseVersionId, action, instruction: action === "custom" ? "Fill in the names." : null, words: L.mdWords(BLANK_SEL), maxTokens: 900, user: "", inputEstimate: 1, reserve: 901,
+});
+const blankReply = (text: string) => ({ stop_reason: "end_turn", usage: { input_tokens: 400, output_tokens: 90 }, content: [{ type: "text", text: JSON.stringify({ text }) }] });
+
+Deno.test("C4 prompt: both part systems say to keep every blank; the section system does not change", () => {
+  for (const sys of [L.PART_IMPROVE_SYSTEM, L.ABOUT_IMPROVE_SYSTEM]) assert(sys.includes(`Where the task says "section", it means this part. Keep every [ ] blank exactly as it is.`));
+  assert(!L.IMPROVE_SYSTEM.includes("Keep every [ ] blank"));
+});
+
+Deno.test("C4: each of the 5 actions is dropped when a blank is removed, changed or moved; kept when the blanks are the same", () => {
+  const removed = "Thank you to the friend who read the first pages and told me the truth. Thank you to [name] for [what they did].";
+  const changed = "Thank you to [a name], who read the first pages and told me the truth about them. Thank you to [name] for [what they did].";
+  const filled = "Thank you to Sam, who read the first pages and told me the truth about them. Thank you to [name] for [what they did].";
+  const moved = "Thank you to [name] for [what they did]. Thank you to [name], who read the first pages and told me the truth.";
+  const same = "Thank you to [name], who read my first pages and told me the truth about them. My thanks to [name] for [what they did].";
+  for (const action of ["improve", "expand", "shorten", "humanize", "edit_format"] as const) {
+    for (const text of [removed, changed, filled, moved]) {
+      const out = L.interpretPartImprove(blankJob(action), true, blankReply(text));
+      assertEquals([out.status, out.counted, out.code, "improve" in out, out.dropped], ["failed", false, "ai_new_facts", false, { numbers: 0, names: 0, blanks: true }], `${action}: ${text}`);
+    }
+    const kept = L.interpretPartImprove(blankJob(action), true, blankReply(same));
+    assertEquals([kept.status, kept.counted, kept.code, kept.improve?.text, kept.dropped], ["ok", true, null, same, undefined], action);
+    // "No changes" is never dropped.
+    assertEquals(L.interpretPartImprove(blankJob(action), true, blankReply(BLANK_SEL)).improve?.unchanged, true, action);
+  }
+});
+
+Deno.test("C4: Custom may fill a blank; About the author keeps its own rule", () => {
+  const filled = "Thank you to Sam, who read the first pages and told me the truth about them. Thank you to Ana for the long walks.";
+  const custom = L.interpretPartImprove(blankJob("custom"), true, blankReply(filled));
+  assertEquals([custom.status, custom.counted, custom.code, custom.improve?.text], ["ok", true, null, filled]);
+  // About the author: blanks kept, but a new name is still dropped by the About rule.
+  const about = L.interpretPartImprove(blankJob("improve", "about_author"), true, blankReply("Thank you to [name], who read the first pages at Yale and told me the truth. Thank you to [name] for [what they did]."));
+  assertEquals([about.code, about.counted, about.dropped], ["ai_new_facts", false, { numbers: 0, names: 1, blanks: false }]);
+  // A passage with no blank: a reply that adds one is dropped too (the list changed).
+  const plain = { ...blankJob("improve"), selection: "Thank you to my family." };
+  assertEquals(L.interpretPartImprove(plain, true, blankReply("Thank you to my family and to [name].")).code, "ai_new_facts");
 });

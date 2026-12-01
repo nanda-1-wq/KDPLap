@@ -18,6 +18,7 @@ import type { CheckAreas, SectionFinding } from "./section_check.ts";
 import type { PromiseContext, PromiseResult } from "./promise_check.ts";
 import type { CoverBlurbContext } from "./cover_blurb.ts";
 import type { PartContext } from "./part_improve.ts";
+import type { PartDraftContext } from "./part_draft.ts";
 
 export type UsageRow = {
   user_id: string;
@@ -101,6 +102,12 @@ export interface Store {
    */
   savePartSuggestion(s: PartSuggestionSave): Promise<{ id: string; created_at: string }>;
   /**
+   * part_draft (E18): getPartContext and the book's chapter titles in order
+   * (chapters of kind "chapter", title only, never their text), through RLS.
+   * null = not the caller's book, or a part that is not in it.
+   */
+  getPartDraftContext(bookId: string, partId: string): Promise<PartDraftContext | null>;
+  /**
    * section_check (E10.4): save the last AI check of a section (service role,
    * 0022: only that role writes section_checks; its guard checks the
    * section's owner, book and version). One row per section: an upsert.
@@ -139,8 +146,16 @@ export type SuggestionSave = {
   baseVersionId: string | null; selection: string; output: string; flagged: number; notes: ImproveNotes;
 };
 
-/** part_improve (E17 Part 6): the same row as a section's, for a part (0035 part_suggestions). */
-export type PartSuggestionSave = Omit<SuggestionSave, "sectionId"> & { partId: string };
+/**
+ * part_improve (E17 Part 6): the same row as a section's, for a part (0035
+ * part_suggestions). part_draft (E18, 0036): action "ai_draft", selection "",
+ * notes {} or, for a dedication, { ideas } (the 3 lines).
+ */
+export type PartSuggestionSave = Omit<SuggestionSave, "sectionId" | "action" | "notes"> & {
+  partId: string;
+  action: ImproveAction | "ai_draft";
+  notes: ImproveNotes | { ideas?: string[] };
+};
 
 export type SectionCheckSave = {
   sectionId: string; bookId: string; userId: string; versionId: string; findings: SectionFinding[]; areas: CheckAreas;

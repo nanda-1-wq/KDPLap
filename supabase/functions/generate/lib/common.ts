@@ -15,6 +15,7 @@ import { type ImproveResult } from "./section_improve.ts";
 import { type SectionCheckResult } from "./section_check.ts";
 import { type PromiseResult } from "./promise_check.ts";
 import { type CoverBlurbResult } from "./cover_blurb.ts";
+import { type PartDraftResult } from "./part_draft.ts";
 
 const TONES: Record<string, string> = {
   warm: "Warm", encouraging: "Encouraging", practical: "Practical",
@@ -85,6 +86,7 @@ export type Outcome = {
   check?: SectionCheckResult;    // section_check (E10.4)
   promise?: PromiseResult;       // promise_check (E14.5)
   coverBlurb?: CoverBlurbResult; // cover_blurb (E15 Part 5)
+  draft?: PartDraftResult;       // part_draft (E18)
 };
 
 

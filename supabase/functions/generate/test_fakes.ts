@@ -2,7 +2,7 @@
 import { assert } from "jsr:@std/assert@1";
 import { type DriftSave, makeHandler, type OutlineCheckSave, type RunBegin, type RunFinish, type RunSaved, type SavedTitleOption, type PartSuggestionSave, type SectionCheckSave, type Store, type SuggestionSave, type UsageRow } from "./handler.ts";
 import type { PromiseCheckSave } from "./lib/types.ts";
-import type { BriefContext, Competitor, CoverBlurbContext, OutlineCheckContext, OutlineContext, OutlineDraft, OutlineRow, PartContext, PenRow, PositioningContext, PositioningRow, PromiseContext, ReviewContext, TitleContext, TitleIdea, TopicRow, WriteChapterRow, WriteContext, WriteTiming } from "./lib.ts";
+import type { BriefContext, Competitor, CoverBlurbContext, OutlineCheckContext, OutlineContext, OutlineDraft, OutlineRow, PartContext, PartDraftContext, PenRow, PositioningContext, PositioningRow, PromiseContext, ReviewContext, TitleContext, TitleIdea, TopicRow, WriteChapterRow, WriteContext, WriteTiming } from "./lib.ts";
 export const ID = "3f1c2a9e-8b7d-4c6e-9a5b-1d2e3f4a5b6c";
 export const USER = "11111111-2222-4333-8444-555555555555";
 export const ORIGIN = "http://127.0.0.1:5500";
@@ -207,6 +207,36 @@ export const ptid = {
   selection: ABOUT_SEL, before: ABOUT_BEFORE, after: ABOUT_AFTER,
 };
 
+/* ── part_draft (E18) ── */
+
+export const CHAPTER_TITLES = ["Getting Ready to Sit and Move", "Neck and Shoulder Rolls", "Gentle Seated Twists", "Your 4-Week Plan"];
+/** An empty Preface (no version, no draft) in a book with a locked positioning and 4 chapters. */
+export const partDraftCtx = (extra: Partial<PartDraftContext> = {}, part: Partial<PartContext["part"]> = {}): PartDraftContext => ({
+  ...partCtx({ current: null, draft: null }, { kind: "preface", current_version_id: null, ...part }),
+  chapters: CHAPTER_TITLES,
+  ...extra,
+});
+export const pdid = { stage: "part_draft" as const, bookId: BOOK_ID, partId: PART_ID };
+/** A Preface as P-5 asks (3 or 4 paragraphs, one blank). Every capital mid-sentence is a chapter title word. */
+export const PREFACE = [
+  "Most yoga books assume a mat and flexible joints. If floor poses hurt and classes move too fast for you, this book was written for you. You can still move every day, safely, from a sturdy chair at home.",
+  "I wrote it because I know how it feels to want to move and not know where to start. [Add one sentence about your own experience with the topic.] Since then, I have seen that gentle movement every day helps more than one hard class.",
+  "This book is for adults over 60 with stiff knees, hips or shoulders. You do not need a mat, a gym or flexible joints. Every pose has a version that keeps your arms below your shoulders, so you can start where you are.",
+  "Start with Getting Ready to Sit and Move, then follow the chapters in order. Neck and Shoulder Rolls and Gentle Seated Twists build on each other, and Your 4-Week Plan brings them together into a short routine. Go at your own pace.",
+].join("\n\n");
+/** Acknowledgments as P-5 asks: no real name, blanks for the names. */
+export const THANKS = [
+  "Thank you to [name], who read the first pages and told me the truth about them. Thank you to [name] for [what they did]. This book is better because of you.",
+  "I am grateful to the people who shared their own stories of stiff joints and slow mornings. Your questions shaped every chapter.",
+  "Thank you to [group], who tried each move from a chair and told me what worked. And thank you to my family, for the quiet hours and the cups of tea.",
+].join("\n\n");
+export const IDEAS = [
+  "For anyone who thought it was too late to learn. It is not.",
+  "To the readers who move slowly and keep going anyway.",
+  "For every stiff morning that became a gentle one.",
+];
+export const draftReply = (out: unknown) => () => Promise.resolve(anthropic("end_turn", out));
+
 /* ── section_check (E10.4) ── */
 
 /**
@@ -373,6 +403,10 @@ export type Setup = {
   // part_improve (E17 Part 6)
   part?: PartContext | null;
   partSuggestionSaveThrows?: boolean;
+  // part_draft (E18)
+  partDraft?: PartDraftContext | null;
+  /** The per-minute count includes every row logged so far, as countCallsSince counts every ai_usage row (C3). */
+  countLogged?: boolean;
   // section_check (E10.4); the context comes from `write`
   sectionCheckSaveThrows?: boolean;
   // promise_check (E14.5)
@@ -395,6 +429,7 @@ export function setup(s: Setup = {}) {
   const suggestionSaves: SuggestionSave[] = [];
   const partSuggestionSaves: PartSuggestionSave[] = [];
   const partReads: { bookId: string; partId: string }[] = [];
+  const partDraftReads: { bookId: string; partId: string }[] = [];
   const sectionCheckSaves: SectionCheckSave[] = [];
   const promiseSaves: PromiseCheckSave[] = [];
   const writeReads: { bookId: string; sectionId: string; opts?: { soFar?: boolean } }[] = [];
@@ -481,6 +516,10 @@ export function setup(s: Setup = {}) {
       if (s.partSuggestionSaveThrows) return Promise.reject({ code: "P0001" });
       return Promise.resolve({ id: "5c000001-0000-4000-8000-000000000000", created_at: "2026-09-29T12:00:00.12+00:00" });
     },
+    getPartDraftContext: (id, partId) => {
+      partDraftReads.push({ bookId: id, partId });
+      return Promise.resolve(s.partDraft === undefined ? (id === BOOK_ID && partId === PART_ID ? partDraftCtx() : null) : s.partDraft);
+    },
     saveSectionCheck: (save) => {
       sectionCheckSaves.push(save);
       if (s.sectionCheckSaveThrows) return Promise.reject({ code: "23514" });
@@ -495,7 +534,7 @@ export function setup(s: Setup = {}) {
     getCoverBlurbContext: (id) => Promise.resolve(s.coverBlurb === undefined ? (id === BOOK_ID ? coverCtx() : null) : s.coverBlurb),
     getMonthlyLimit: () => Promise.resolve(s.limit === undefined ? 2_000_000 : s.limit),
     sumCountedTokensSince: () => Promise.resolve(s.monthTokens ?? 0),
-    countCallsSince: () => Promise.resolve(s.recent ?? 0),
+    countCallsSince: () => Promise.resolve((s.recent ?? 0) + (s.countLogged ? logged.length : 0)),
     logUsage: (row) => { logged.push(row); return s.logThrows ? Promise.reject({ code: "42501" }) : Promise.resolve(); },
   };
   const env = s.env ?? { ANTHROPIC_API_KEY: FAKE_KEY };
@@ -514,7 +553,7 @@ export function setup(s: Setup = {}) {
   });
   /** Waits for every run handed to waitUntil (the save happens there). */
   const settle = () => Promise.all(runs);
-  return { handle, logged, calls, saves, titleSaves, outlineSaves, checkSaves, begins, beats, finishes, runs, settle, suggestionSaves, sectionCheckSaves, promiseSaves, writeReads, partSuggestionSaves, partReads };
+  return { handle, logged, calls, saves, titleSaves, outlineSaves, checkSaves, begins, beats, finishes, runs, settle, suggestionSaves, sectionCheckSaves, promiseSaves, writeReads, partSuggestionSaves, partReads, partDraftReads };
 }
 
 export function anthropic(stop: string, out: unknown, status = 200) {

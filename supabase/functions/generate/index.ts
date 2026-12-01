@@ -28,6 +28,9 @@
    POST { stage: "cover_blurb", bookId, length, tone, authorLine } → { stage, blurb, words, unsourced }  (v28)
                                                   (E15 Part 5, not streamed; nothing is saved: the
                                                   browser saves the blurb version and the headline)
+   POST { stage: "part_draft", bookId, partId }  → { stage, suggestionId, kind, text, words } or, for a dedication,
+                                                  { stage, suggestionId, kind, ideas }   (E18, not streamed; saved to
+                                                  part_suggestions, accepted with apply_part_draft)
    or { error: <code> }.
    Deploy with verify_jwt ON (the default; never --no-verify-jwt).
    Secret: ANTHROPIC_API_KEY. SUPABASE_URL, SUPABASE_ANON_KEY and
@@ -47,7 +50,7 @@
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { makeHandler, type SavedTitleOption, type Store, type UsageRow } from "./handler.ts";
-import type { BriefContext, Competitor, CoverBlurbContext, OutlineContext, OutlineRow, PartContext, PartRow, PenRow, PositioningContext, PromiseContext, ReviewContext, TitleContext, TopicRow, WriteChapterRow, WriteContext } from "./lib.ts";
+import type { BriefContext, Competitor, CoverBlurbContext, OutlineContext, OutlineRow, PartContext, PartDraftContext, PartRow, PenRow, PositioningContext, PromiseContext, ReviewContext, TitleContext, TopicRow, WriteChapterRow, WriteContext } from "./lib.ts";
 import { outlineHasWriting, RUN_STALE, stopAllRuns, WRITE_TIMING } from "./lib.ts";
 
 const PAGE = 1000; // PostgREST returns at most 1000 rows per request
@@ -106,6 +109,37 @@ function openStore(authHeader: string): Store {
     if (error) throw error;
     // deno-lint-ignore no-explicit-any
     return data as any;
+  }
+
+  // part_improve (E17 Part 6) and part_draft (E18), through RLS as the caller:
+  // the book with its Brief, pen name and voice, Research (number sources
+  // only) and positioning; the part (only a part of this book: book_id is in
+  // the filter), its current version and its draft. No chapter text.
+  // null = not the caller's book, or a part that is not in it.
+  async function readPartContext(bookId: string, partId: string): Promise<PartContext | null> {
+    const [data, part] = await Promise.all([
+      readBook(bookId, `${POSITIONING_SELECT}, pen_name:pen_names ( name )`),
+      asUser.from("book_parts").select("id, book_id, kind, enabled, status, current_version_id").eq("id", partId).eq("book_id", bookId).maybeSingle(),
+    ]);
+    const ctx = data && positioningContext(data);
+    if (!ctx) return null;
+    if (part.error) throw part.error;
+    const row = part.data as PartRow | null;
+    if (!row) return null;
+    const [version, draft] = await Promise.all([
+      row.current_version_id
+        ? asUser.from("book_part_versions").select("id, content").eq("id", row.current_version_id).eq("part_id", row.id).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      asUser.from("book_part_drafts").select("content").eq("part_id", row.id).maybeSingle(),
+    ]);
+    for (const r of [version, draft]) if (r.error) throw r.error;
+    return {
+      ...ctx,
+      penName: (one(data.pen_name) as { name: string } | null)?.name ?? null,
+      part: row,
+      current: (version.data as { id: string; content: string } | null) ?? null,
+      draft: (draft.data as { content: string } | null)?.content ?? null,
+    } satisfies PartContext;
   }
 
   return {
@@ -402,35 +436,21 @@ function openStore(authHeader: string): Store {
       return data as { id: string; created_at: string };
     },
 
-    // part_improve (E17 Part 6), through RLS as the caller: the book with its
-    // Brief, pen name and voice, Research (number sources only) and
-    // positioning; the part (only a part of this book: book_id is in the
-    // filter), its current version and its draft. No chapter text.
-    // null = not the caller's book, or a part that is not in it.
-    async getPartContext(bookId, partId) {
-      const [data, part] = await Promise.all([
-        readBook(bookId, `${POSITIONING_SELECT}, pen_name:pen_names ( name )`),
-        asUser.from("book_parts").select("id, book_id, kind, enabled, status, current_version_id").eq("id", partId).eq("book_id", bookId).maybeSingle(),
+    // part_improve (E17 Part 6): see readPartContext.
+    getPartContext: readPartContext,
+
+    // part_draft (E18): readPartContext and the chapter titles, in order,
+    // through RLS. Chapters of kind "chapter" only, the title column only:
+    // never a chapter's objective or any section text.
+    async getPartDraftContext(bookId, partId) {
+      const [ctx, chapters] = await Promise.all([
+        readPartContext(bookId, partId),
+        asUser.from("chapters").select("title").eq("book_id", bookId).eq("kind", "chapter").order("position"),
       ]);
-      const ctx = data && positioningContext(data);
       if (!ctx) return null;
-      if (part.error) throw part.error;
-      const row = part.data as PartRow | null;
-      if (!row) return null;
-      const [version, draft] = await Promise.all([
-        row.current_version_id
-          ? asUser.from("book_part_versions").select("id, content").eq("id", row.current_version_id).eq("part_id", row.id).maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
-        asUser.from("book_part_drafts").select("content").eq("part_id", row.id).maybeSingle(),
-      ]);
-      for (const r of [version, draft]) if (r.error) throw r.error;
-      return {
-        ...ctx,
-        penName: (one(data.pen_name) as { name: string } | null)?.name ?? null,
-        part: row,
-        current: (version.data as { id: string; content: string } | null) ?? null,
-        draft: (draft.data as { content: string } | null)?.content ?? null,
-      } satisfies PartContext;
+      if (chapters.error) throw chapters.error;
+      const titles = ((chapters.data ?? []) as { title: string | null }[]).map((c) => (c.title ?? "").trim()).filter(Boolean);
+      return { ...ctx, chapters: titles } satisfies PartDraftContext;
     },
 
     // Service role (0035 lets only this role write part_suggestions). The part

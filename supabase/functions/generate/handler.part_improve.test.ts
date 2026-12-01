@@ -238,3 +238,19 @@ Deno.test("part_improve input: exactly its keys (partId, never sectionId), the s
   assertEquals(L.parseInput(JSON.stringify({ ...ptid, stage: "section_improve" })), null);
   assertEquals(LOCKED.locked_at !== null, true);
 });
+
+Deno.test("E18 C4 through the handler: a reply that fills a blank is 502 ai_new_facts, not counted; Custom may fill it", quiet(async () => {
+  const SEL = "Thank you to [name], who read the first pages and told me the truth about them.";
+  const ctx = () => partCtx({ current: { id: PV_ID, content: SEL } }, { kind: "acknowledgments" });
+  const body = { ...ptid, selection: SEL, before: "", after: "" };
+  const filled = "Thank you to Sam, who read the first pages and told me the truth about them.";
+  let t = setup({ part: ctx(), provider: improveReply(filled) });
+  let r!: Response;
+  const lines = await warnings(async () => { r = await t.handle(post(body)); });
+  assertEquals([r.status, await json(r)], [502, { error: "ai_new_facts" }]);
+  assertEquals([t.partSuggestionSaves.length, t.logged[0].status, t.logged[0].counted], [0, "failed", false]);
+  assertEquals(lines, ["generate: part_improve dropped a suggestion: the blanks changed"]);
+  t = setup({ part: ctx(), provider: improveReply(filled) });
+  r = await t.handle(post({ ...body, action: "custom", instruction: "Use Sam for the name." }));
+  assertEquals([r.status, (await json(r)).text, t.logged[0].counted], [200, filled, true]);
+}));

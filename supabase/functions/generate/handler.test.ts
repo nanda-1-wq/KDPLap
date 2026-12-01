@@ -13,13 +13,22 @@ Deno.test("OPTIONS preflight: 204 with CORS for an allowed origin only", quiet(a
   assertEquals(other.headers.get("access-control-allow-origin"), null);
 }));
 
-Deno.test("nicheink.com (and www) get CORS on the preflight and the call; github.io still does", quiet(async () => {
-  for (const origin of ["https://nicheink.com", "https://www.nicheink.com", "https://nanda-1-wq.github.io"]) {
+Deno.test("nicheink.com (and www) get CORS on the preflight and the call; github.io no longer does (E18)", quiet(async () => {
+  for (const origin of ["https://nicheink.com", "https://www.nicheink.com"]) {
     const { handle } = setup();
     const pre = await handle(new Request("http://x", { method: "OPTIONS", headers: { origin } }));
     assertEquals([pre.status, pre.headers.get("access-control-allow-origin")], [204, origin]);
     const r = await handle(post(good, { origin }));
     assertEquals([r.status, r.headers.get("access-control-allow-origin")], [200, origin]);
+  }
+  {
+    // E18 (plan R6): the github.io origin is gone. The browser blocks the reply: no Allow-Origin on either.
+    const origin = "https://nanda-1-wq.github.io";
+    const { handle } = setup();
+    const pre = await handle(new Request("http://x", { method: "OPTIONS", headers: { origin } }));
+    assertEquals([pre.status, pre.headers.get("access-control-allow-origin")], [204, null]);
+    const r = await handle(post(good, { origin }));
+    assertEquals(r.headers.get("access-control-allow-origin"), null);
   }
   const { handle } = setup();
   const http = await handle(new Request("http://x", { method: "OPTIONS", headers: { origin: "http://nicheink.com" } }));
@@ -110,6 +119,8 @@ Deno.test("a failed usage log still returns the bio", quiet(async () => {
       // E10.3 (section_improve): not used by this test.
       saveSuggestion: () => Promise.resolve({ id: "", created_at: "" }),
       getPartContext: () => Promise.resolve(null), savePartSuggestion: () => Promise.resolve({ id: "", created_at: "" }),
+      // E18 (part_draft): not used by this test.
+      getPartDraftContext: () => Promise.resolve(null),
       // E10.4 (section_check): not used by this test.
       saveSectionCheck: () => Promise.resolve({ checked_at: "", inputs_key: "" }),
       // E14.5 (promise_check): not used by this test.
