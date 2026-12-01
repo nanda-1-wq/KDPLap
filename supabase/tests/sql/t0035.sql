@@ -283,7 +283,8 @@ select pg_temp.chk('format_json and export_json carry the same book_parts',
   public.format_json(:BOOK1) -> 'book_parts' = public.book_parts_files(:BOOK1) and public.export_json(:BOOK1) -> 'book_parts' = public.book_parts_files(:BOOK1));
 select pg_temp.chk('qc_json carries the 8 part states and the nested data text',
   (select jsonb_array_length(j -> 'book_parts') = 8 and j -> 'data' -> 'book_parts' = public.book_parts_files(:BOOK1) from (select public.qc_json(:BOOK1) j) s));
-select pg_temp.chk('format_json keeps also_by_valid for the live 08', public.format_json(:BOOK1) ? 'also_by_valid');
+-- E18.2 (0038): the old Also by keys left format_json (the live 08 no longer reads them).
+select pg_temp.chk('format_json has no also_by_valid or candidates (0038)', not (public.format_json(:BOOK1) ?| array['also_by_valid', 'candidates']));
 select pg_temp.chk('part_key_extra: only the new parts that are on, version only when in the file',
   public.part_key_extra(:BOOK1) = jsonb_build_object('book_parts', jsonb_build_array(
     jsonb_build_array('dedication', true, pg_temp.cur(:BOOK1, 'dedication')),

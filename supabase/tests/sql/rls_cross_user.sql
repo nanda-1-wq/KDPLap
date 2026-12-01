@@ -51,11 +51,11 @@ insert into public.book_exports (user_id, book_id, format, include, parts, versi
   ('00000000-0000-4000-8000-00000000000a', 'a3000000-0000-4000-8000-000000000001', 'docx', 'all',
    '{"title": true, "copyright": true, "contents": true, "intro": true, "conclusion": true, "about": false}',
    array['a6000000-0000-4000-8000-000000000001']::uuid[]);
--- 0027: A's format row (A's second book, same pen name, ticked in Also by), and B's own row.
+-- 0027: A's format row (A's second book, same pen name), and B's own row. (E18.2: no also_by column.)
 insert into public.books (id, user_id, pen_name_id, title) values
   ('a3000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-00000000000a', 'a1000000-0000-4000-8000-000000000001', 'Book A2');
-insert into public.book_formats (book_id, user_id, also_by) values
-  ('a3000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-00000000000a', array['a3000000-0000-4000-8000-000000000002']::uuid[]);
+insert into public.book_formats (book_id, user_id) values
+  ('a3000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-00000000000a');
 insert into public.book_formats (book_id, user_id) values ('b3000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-00000000000b');
 update public.sections set status = 'final' where id = 'a5000000-0000-4000-8000-000000000001';
 insert into public.book_exports (user_id, book_id, format, include, parts, versions, page_count, settings_key, engine) values
@@ -220,7 +220,7 @@ select pg_temp.expect('books: B cannot reopen A''s book', $q$update public.books
 select pg_temp.expect('books: B cannot touch A''s completed_at', $q$update public.books set completed_at = null where id = 'a3000000-0000-4000-8000-000000000001'$q$, 'OK 0');
 select pg_temp.expect('words_month: none of A''s words', $q$select 1 where (public.words_month() ->> 'words')::int = 0$q$, 'OK 1');
 select pg_temp.expect('book_formats: on A''s book refused', $q$insert into public.book_formats (book_id) values ('a3000000-0000-4000-8000-000000000002')$q$, '42501%');
-select pg_temp.expect('book_formats: B cannot tick A''s book in Also by', $q$update public.book_formats set also_by = array['a3000000-0000-4000-8000-000000000002']::uuid[] where book_id = 'b3000000-0000-4000-8000-000000000001'$q$, 'P0001 also_by_not_allowed%');
+select pg_temp.expect('set_also_by: B cannot tick A''s book in Also by (E18.2: was the old column)', $q$select public.set_also_by('b3000000-0000-4000-8000-000000000001', '[{"book_id": "a3000000-0000-4000-8000-000000000002"}]')$q$, 'P0001 also_by_not_allowed%');
 select pg_temp.expect('book_formats: B cannot move B''s row to A''s book', $q$update public.book_formats set book_id = 'a3000000-0000-4000-8000-000000000002' where book_id = 'b3000000-0000-4000-8000-000000000001'$q$, 'P0001 format_fixed%');
 select pg_temp.expect('book_exports: B cannot record a Print PDF of A''s book', $q$insert into public.book_exports (book_id, format, include, parts, versions, page_count, settings_key, engine) values ('a3000000-0000-4000-8000-000000000001', 'pdf', 'final', '{"title": true, "copyright": true, "contents": true, "intro": true, "conclusion": true, "about": false}', array['a6000000-0000-4000-8000-000000000001']::uuid[], 36, '0123456789abcdef0123456789abcdef', 'typst 0.14.2 · t1')$q$, '42501%');
 select pg_temp.expect('format_json: A''s book reads as null', $q$select 1 where public.format_json('a3000000-0000-4000-8000-000000000001') is null$q$, 'OK 1');
@@ -235,7 +235,7 @@ select pg_temp.expect('(0034) epub_marks: none of A''s books', $q$select 1 from 
 select pg_temp.expect('(0034) epub_marks(A''s book): no row', $q$select 1 from public.epub_marks('a3000000-0000-4000-8000-000000000001')$q$, 'OK 0');
 select pg_temp.expect('(0034) format_json: A''s book reads as null (no epub_key, no last_epub)', $q$select 1 where public.format_json('a3000000-0000-4000-8000-000000000001') is null$q$, 'OK 1');
 select pg_temp.expect('pdf_version_ids: none of A''s versions', $q$select 1 where public.pdf_version_ids('a3000000-0000-4000-8000-000000000001') = '{}'::uuid[]$q$, 'OK 1');
-select pg_temp.expect('also_by_valid: none of A''s ticks', $q$select 1 where public.also_by_valid('a3000000-0000-4000-8000-000000000001') = '{}'::uuid[]$q$, 'OK 1');
+select pg_temp.expect('also_by_entries: none of A''s entries (E18.2: was also_by_valid)', $q$select 1 from public.also_by_entries('a3000000-0000-4000-8000-000000000001')$q$, 'OK 0');
 select pg_temp.expect('qc_runs: B cannot record a run of A''s book', $q$insert into public.qc_runs (book_id, versions, inputs_key, results, sections, words, style) values ('a3000000-0000-4000-8000-000000000001', array['a6000000-0000-4000-8000-000000000001']::uuid[], '0123456789abcdef0123456789abcdef', '{"items": [], "more": {}, "sources": [], "notes": {"unsaved": 0, "running": 0}}', 1, 2, 'classic')$q$, '42501%');
 select pg_temp.expect('qc_runs: B''s book with A''s version list is stale', $q$insert into public.qc_runs (book_id, versions, inputs_key, results, sections, words, style) values ('b3000000-0000-4000-8000-000000000001', array['a6000000-0000-4000-8000-000000000001']::uuid[], '0123456789abcdef0123456789abcdef', '{"items": [], "more": {}, "sources": [], "notes": {"unsaved": 0, "running": 0}}', 1, 2, 'classic')$q$, 'P0001 qc_stale%');
 select pg_temp.expect('qc_dismissed: on A''s book refused', $q$insert into public.qc_dismissed (book_id, rule, issue_key, label) values ('a3000000-0000-4000-8000-000000000001', 'length', 'length', 'X')$q$, '42501%');

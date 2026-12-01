@@ -5,6 +5,8 @@
 -- input changes it, each print-only input does not), epub_marks, the
 -- format_json keys, 20 rows per format, the other readers (export_badges,
 -- pdf_marks, cover_pdf) unchanged, user B, and the grants.
+-- E18.2 (0038): the format row's parts have 5 keys; format_json has no
+-- also_by_valid or candidates.
 -- Run: supabase/tests/sql/run.sh t0034.sql
 \ir helpers.sql
 
@@ -58,9 +60,8 @@ grant execute on all functions in schema pg_temp to public;
 -- E17 (0035): About and Also by now come from book_parts and book_also_by.
 create function pg_temp.part_on(b uuid, k text, flag boolean) returns void language sql as $$
   update public.book_parts set enabled = flag where book_id = b and kind = k $$;
--- Ticks both the old column (kept until 0036) and the new list.
+-- Ticks the Also by list (book_also_by).
 create function pg_temp.ticks(b uuid, ids uuid[]) returns void language sql as $$
-  update public.book_formats set also_by = ids where book_id = b;
   select public.set_also_by(b, (select jsonb_agg(jsonb_build_object('book_id', u.x) order by u.o) from unnest(ids) with ordinality u(x, o))) $$;
 create function pg_temp.about(b uuid, t text) returns void language sql as $$
   select public.save_part_version(p.id, t, p.current_version_id) from public.book_parts p where p.book_id = b and p.kind = 'about_author';
@@ -176,8 +177,8 @@ select pg_temp.chk('no EPUB row was saved by the refused inserts', not exists (s
 :ASA
 select pg_temp.expect('EPUB: a good row passes (parts sent wrong on purpose)',
   pg_temp.epub_sql(:BOOK1, at => '2030-01-03 00:00+00', parts => '{"title": false, "copyright": false, "contents": false, "intro": false, "conclusion": false, "about": false}'), 'OK 1');
-select pg_temp.chk('EPUB parts: the format row''s parts without also_by, contents forced on',
-  (select e.parts = (f.parts - 'also_by') || '{"contents": true, "about": true}' and (f.parts ->> 'contents')::boolean = false
+select pg_temp.chk('EPUB parts: the format row''s parts, contents forced on',
+  (select e.parts = f.parts || '{"contents": true, "about": true}' and (f.parts ->> 'contents')::boolean = false
      from public.book_exports e join public.book_formats f on f.book_id = e.book_id where e.format = 'epub'),
   (select parts::text from public.book_exports where format = 'epub'));
 select pg_temp.chk('EPUB parts: exactly the six export keys',
@@ -207,8 +208,8 @@ select pg_temp.chk('format_json: every 0027 key holds the same value as before t
   (public.format_json(:BOOK1) - array['epub_key', 'last_epub', 'epub_changed', 'now']) = :'fj'::jsonb);
 -- A Print PDF after the EPUB still follows the 0027 rules: its parts as the row (contents off), paper in the snapshot.
 select pg_temp.expect('A records a Print PDF after the EPUB (40 pages)', pg_temp.pdf_sql(:BOOK1, 40, '2030-01-04 00:00+00'), 'OK 1');
-select pg_temp.chk('PDF parts: the row''s parts without also_by (contents not forced)',
-  (select e.parts = (f.parts - 'also_by') || '{"about": true}' and not (e.parts ->> 'contents')::boolean
+select pg_temp.chk('PDF parts: the row''s parts (contents not forced)',
+  (select e.parts = f.parts || '{"about": true}' and not (e.parts ->> 'contents')::boolean
      from public.book_exports e join public.book_formats f on f.book_id = e.book_id where e.format = 'pdf' and e.page_count = 40));
 select pg_temp.chk('PDF snapshot: style and paper, as 0027',
   (select snapshot ? 'paper' and snapshot ? 'style' from public.book_exports where format = 'pdf' and page_count = 40));
@@ -369,9 +370,9 @@ select pg_temp.chk('epub_marks: input p_book_id; columns book_id, exported_at, c
 select pg_temp.chk('epub_marks: one row per book with an EPUB', (select count(*) from public.epub_marks()) = 1);
 select pg_temp.chk('epub_marks(book): the same row', (select exported_at from public.epub_marks(:BOOK1)) = '2030-01-05 00:00+00');
 select pg_temp.chk('epub_marks(another book): no row', not exists (select 1 from public.epub_marks(:BOOK2)));
-select pg_temp.chk('format_json: top-level keys (the 0027 keys, the 3 EPUB keys and 0035 book_parts)',
+select pg_temp.chk('format_json: top-level keys (the 0027 keys, the 3 EPUB keys and 0035 book_parts; 0038 drops also_by_valid and candidates)',
   (select array_agg(k order by k) from jsonb_object_keys(public.format_json(:BOOK1)) k)
-    = array['also_by_valid', 'book', 'book_parts', 'candidates', 'changed', 'epub_changed', 'epub_key', 'key', 'last_epub', 'last_pdf', 'now', 'settings'],
+    = array['book', 'book_parts', 'changed', 'epub_changed', 'epub_key', 'key', 'last_epub', 'last_pdf', 'now', 'settings'],
   (select array_agg(k order by k) from jsonb_object_keys(public.format_json(:BOOK1)) k)::text);
 select pg_temp.chk('format_json: epub_key is today''s epub_key, key is still format_key',
   public.format_json(:BOOK1) ->> 'epub_key' = public.epub_key(:BOOK1) and public.format_json(:BOOK1) ->> 'key' = public.format_key(:BOOK1));

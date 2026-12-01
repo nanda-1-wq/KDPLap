@@ -83,8 +83,9 @@ reset role;
 -- E13.1 (0027): the Print PDF takes Final sections only (owner, Nov 3). For
 -- every "final" case, a format row with the case's parts gives exactly the
 -- dialog's list from pdf_version_ids, the list the PDF export records.
+-- E18.2 (0038): a format row has 5 parts keys (the cases' export parts less about).
 insert into public.book_formats (book_id, user_id, parts)
-  select md5((c ->> 'name') || ':book')::uuid, '00000000-0000-4000-8000-00000000000a', (c -> 'parts') || '{"also_by": false}'
+  select md5((c ->> 'name') || ':book')::uuid, '00000000-0000-4000-8000-00000000000a', (c -> 'parts') - 'about'
     from cases where c ->> 'include' = 'final';
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-4000-8000-00000000000a';

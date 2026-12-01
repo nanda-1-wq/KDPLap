@@ -271,7 +271,8 @@ select pg_temp.stays('books.current_step', format($q$update public.books set cur
 select pg_temp.stays('the positioning approach', format($q$update public.positioning set approach = 'Other approach.' where book_id = %L$q$, :BOOK1));
 select pg_temp.stays('08 chapter label', format($q$update public.book_formats set chapter_label = 'none' where book_id = %L$q$, :BOOK1));
 select pg_temp.stays('08 paper', format($q$update public.book_formats set paper = 'cream' where book_id = %L$q$, :BOOK1));
-select pg_temp.stays('08 About part', format($q$update public.book_formats set parts = parts || '{"about": true}' where book_id = %L$q$, :BOOK1));
+-- E18.2 (0038): parts has no About key now; Intro is an 08 part 07 does not read.
+select pg_temp.stays('08 Intro part', format($q$update public.book_formats set parts = parts || '{"intro": false}' where book_id = %L$q$, :BOOK1));
 :ASA
 select pg_temp.stays('a saved version that is not made current', format($q$select public.save_version(%L, 'Side copy.', %L, false)$q$, :S11, :V11));
 

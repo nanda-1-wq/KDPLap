@@ -1,9 +1,11 @@
 -- 0027 format and Print PDF (E13.1 Part 1): book_formats (shape, defaults,
--- RLS, the guard: fixed row, owner, Also by), the touch, pdf_sections and
--- pdf_version_ids (Final only), also_by_valid, format_key (what changes it and
+-- RLS, the guard: fixed row, owner), the touch, pdf_sections and
+-- pdf_version_ids (Final only), format_key (what changes it and
 -- what does not), book_exports PDF rows (fields, the guard: format_missing,
 -- export_pdf_final, export_stale, export_pdf_versions, parts and snapshot from
 -- the database), pdf_marks, format_json and the grants.
+-- E18.2 (0038): parts has 5 keys; the also_by column, also_by_shape_ok,
+-- also_by_valid and the guard's Also by block are gone (t0038 checks that).
 -- Run: supabase/tests/sql/run.sh t0027.sql
 \ir helpers.sql
 
@@ -46,9 +48,8 @@
 -- E17 (0035): About and Also by now come from book_parts and book_also_by.
 create function pg_temp.part_on(b uuid, k text, flag boolean) returns void language sql as $$
   update public.book_parts set enabled = flag where book_id = b and kind = k $$;
--- Ticks both the old column (kept until 0036) and the new list.
+-- Ticks the Also by list (book_also_by).
 create function pg_temp.ticks(b uuid, ids uuid[]) returns void language sql as $$
-  update public.book_formats set also_by = ids where book_id = b;
   select public.set_also_by(b, (select jsonb_agg(jsonb_build_object('book_id', u.x) order by u.o) from unnest(ids) with ordinality u(x, o))) $$;
 create function pg_temp.about(b uuid, t text) returns void language sql as $$
   select public.save_part_version(p.id, t, p.current_version_id) from public.book_parts p where p.book_id = b and p.kind = 'about_author';
@@ -105,17 +106,17 @@ select pg_temp.expect('format_json: settings null before the row', format($q$sel
 select pg_temp.expect('A makes the row with defaults', format($q$insert into public.book_formats (book_id) values (%L)$q$, :BOOK1), 'OK 1');
 select pg_temp.chk('defaults: classic, chapter label, recto, header on, white, no drop cap',
   (select style = 'classic' and chapter_label = 'chapter' and recto_start and running_header and paper = 'white' and not drop_cap
-          and not contents_sections and header_title is null and isbn is null and also_by = '{}' and user_id = :A
+          and not contents_sections and header_title is null and isbn is null and user_id = :A
      from public.book_formats where book_id = :BOOK1));
-select pg_temp.chk('default parts: about and also_by off, the rest on',
-  (select parts = '{"title": true, "copyright": true, "contents": true, "intro": true, "conclusion": true, "about": false, "also_by": false}'::jsonb from public.book_formats where book_id = :BOOK1));
+select pg_temp.chk('default parts: the five keys, all on',
+  (select parts = '{"title": true, "copyright": true, "contents": true, "intro": true, "conclusion": true}'::jsonb from public.book_formats where book_id = :BOOK1));
 select pg_temp.expect('a second row for the same book refused', format($q$insert into public.book_formats (book_id) values (%L)$q$, :BOOK1), '23505%');
 select pg_temp.expect('A cannot delete the row', format($q$delete from public.book_formats where book_id = %L$q$, :BOOK1), '42501%');
 
 -- ── 2. Shape checks ──
 select pg_temp.expect('style outside the list refused', $q$update public.book_formats set style = 'fancy'$q$, '23514%book_formats_style_check%');
 select pg_temp.expect('each style passes', $q$update public.book_formats set style = s from unnest(array['modern', 'clean', 'warm', 'classic']) s$q$, 'OK 1');
-select pg_temp.expect('parts: a missing key refused', $q$update public.book_formats set parts = parts - 'also_by'$q$, '23514%book_formats_parts_check%');
+select pg_temp.expect('parts: a missing key refused', $q$update public.book_formats set parts = parts - 'intro'$q$, '23514%book_formats_parts_check%');
 select pg_temp.expect('parts: an extra key refused', $q$update public.book_formats set parts = parts || '{"dedication": true}'$q$, '23514%book_formats_parts_check%');
 select pg_temp.expect('parts: a string value refused', $q$update public.book_formats set parts = parts || '{"title": "yes"}'$q$, '23514%book_formats_parts_check%');
 select pg_temp.expect('parts: an array refused', $q$update public.book_formats set parts = '[]'$q$, '23514%book_formats_parts_check%');
@@ -143,11 +144,6 @@ select pg_temp.expect('ISBN 14 digits refused', $q$update public.book_formats se
 select pg_temp.expect('ISBN empty refused', $q$update public.book_formats set isbn = ''$q$, '23514%book_formats_isbn_check%');
 select pg_temp.expect('ISBN back to null passes', $q$update public.book_formats set isbn = null$q$, 'OK 1');
 select pg_temp.chk('isbn_ok: null is false', not public.isbn_ok(null));
-select pg_temp.chk('also_by_shape_ok: 20 distinct ids pass', public.also_by_shape_ok((select array_agg(gen_random_uuid()) from generate_series(1, 20))));
-select pg_temp.chk('also_by_shape_ok: 21 ids fail', not public.also_by_shape_ok((select array_agg(gen_random_uuid()) from generate_series(1, 21))));
-select pg_temp.chk('also_by_shape_ok: a repeat fails', not public.also_by_shape_ok(array[:BOOK2, :BOOK2]::uuid[]));
-select pg_temp.chk('also_by_shape_ok: a null fails', not public.also_by_shape_ok(array[:BOOK2, null]::uuid[]));
-select pg_temp.chk('also_by_shape_ok: empty passes', public.also_by_shape_ok('{}'));
 :OWNER
 update public.book_formats set style = 'classic', chapter_label = 'chapter', paper = 'white' where book_id = :BOOK1;
 
@@ -162,45 +158,13 @@ select pg_temp.expect('A cannot make a row in B''s name', format($q$insert into 
 select pg_temp.expect('a row in another user''s name refused (no RLS)', format($q$insert into public.book_formats (book_id, user_id) values (%L, %L)$q$, :BOOK2, :B), 'P0001 format_owner%');
 set role service_role;
 select pg_temp.expect('the service role: owner checked too', format($q$insert into public.book_formats (book_id, user_id) values (%L, %L)$q$, :BOOK2, :B), 'P0001 format_owner%');
-select pg_temp.expect('the service role: Also by checked too', format($q$update public.book_formats set also_by = array[%L]::uuid[] where book_id = %L$q$, :BOOKB, :BOOK1), 'P0001 also_by_not_allowed%');
 :OWNER
 select pg_temp.expect('a row for a book that does not exist refused', $q$insert into public.book_formats (book_id, user_id) values ('b0000000-0000-4000-8000-0000000000ff', '00000000-0000-4000-8000-00000000000a')$q$, '23503%');
 
--- ── 4. Also by ──
+-- ── 4. More rows (E18.2: the old Also by column and its checks are gone, t0038) ──
 :ASA
-select pg_temp.expect('Also by: two books with the same pen name pass', format($q$update public.book_formats set also_by = array[%L, %L]::uuid[] where book_id = %L$q$, :BOOK3, :BOOK2, :BOOK1), 'OK 1');
-select pg_temp.chk('also_by_valid keeps the print order', public.also_by_valid(:BOOK1) = array[:BOOK3, :BOOK2]::uuid[], public.also_by_valid(:BOOK1)::text);
-select pg_temp.expect('Also by: another pen name refused', format($q$update public.book_formats set also_by = also_by || %L::uuid where book_id = %L$q$, :BOOK4, :BOOK1), 'P0001 also_by_not_allowed%');
-select pg_temp.expect('Also by: a book with no pen name refused', format($q$update public.book_formats set also_by = also_by || %L::uuid where book_id = %L$q$, :BOOK5, :BOOK1), 'P0001 also_by_not_allowed%');
-select pg_temp.expect('Also by: the book itself refused', format($q$update public.book_formats set also_by = also_by || %L::uuid where book_id = %L$q$, :BOOK1, :BOOK1), 'P0001 also_by_not_allowed%');
-select pg_temp.expect('Also by: another user''s book refused', format($q$update public.book_formats set also_by = also_by || %L::uuid where book_id = %L$q$, :BOOKB, :BOOK1), 'P0001 also_by_not_allowed%');
-select pg_temp.expect('Also by: a book that does not exist refused', format($q$update public.book_formats set also_by = also_by || 'b0000000-0000-4000-8000-0000000000ff'::uuid where book_id = %L$q$, :BOOK1), 'P0001 also_by_not_allowed%');
-select pg_temp.expect('Also by: a repeat refused', format($q$update public.book_formats set also_by = also_by || %L::uuid where book_id = %L$q$, :BOOK2, :BOOK1), '23514%book_formats_also_by_check%');
-select pg_temp.expect('Also by: a null refused', format($q$update public.book_formats set also_by = also_by || null::uuid where book_id = %L$q$, :BOOK1), '23514%book_formats_also_by_check%');
-select pg_temp.expect('Also by: 21 ids refused', format($q$update public.book_formats set also_by = (select array_agg(gen_random_uuid()) from generate_series(1, 21)) where book_id = %L$q$, :BOOK1), 'P0001 also_by_not_allowed%');
-select pg_temp.expect('Also by: reorder passes (nothing new)', format($q$update public.book_formats set also_by = array[%L, %L]::uuid[] where book_id = %L$q$, :BOOK2, :BOOK3, :BOOK1), 'OK 1');
-select pg_temp.expect('a book with no pen name: ticks refused', format($q$insert into public.book_formats (book_id, also_by) values (%L, array[%L]::uuid[])$q$, :BOOK5, :BOOK2), 'P0001 also_by_not_allowed%');
-select pg_temp.expect('a book with no pen name: empty Also by passes', format($q$insert into public.book_formats (book_id) values (%L)$q$, :BOOK5), 'OK 1');
-select pg_temp.expect('insert with valid ticks passes', format($q$insert into public.book_formats (book_id, also_by) values (%L, array[%L]::uuid[])$q$, :BOOK2, :BOOK1), 'OK 1');
--- A pen name change on BOOK3: it drops from the PDF, not from the row.
-:OWNER
-update public.books set pen_name_id = :P2 where id = :BOOK3;
-:ASA
-select pg_temp.chk('pen name change: also_by_valid drops the book', public.also_by_valid(:BOOK1) = array[:BOOK2]::uuid[], public.also_by_valid(:BOOK1)::text);
-select pg_temp.chk('pen name change: the row keeps it', (select also_by from public.book_formats where book_id = :BOOK1) = array[:BOOK2, :BOOK3]::uuid[]);
-select pg_temp.expect('a stale tick is not checked again on another edit', format($q$update public.book_formats set drop_cap = true where book_id = %L$q$, :BOOK1), 'OK 1');
-select pg_temp.expect('a stale tick added again is checked', format($q$update public.book_formats set also_by = array[%L]::uuid[] where book_id = %L$q$, :BOOK2, :BOOK1), 'OK 1');
-select pg_temp.expect('... and refused', format($q$update public.book_formats set also_by = array[%L, %L]::uuid[] where book_id = %L$q$, :BOOK2, :BOOK3, :BOOK1), 'P0001 also_by_not_allowed%');
-:OWNER
-update public.books set pen_name_id = :P1 where id = :BOOK3;
-update public.book_formats set drop_cap = false where book_id = :BOOK1;
-:ASA
-select pg_temp.chk('format_json: candidates are the other books with the same pen name, by age',
-  (select array_agg((x ->> 'id')::uuid order by o) from jsonb_array_elements(public.format_json(:BOOK1) -> 'candidates') with ordinality j(x, o)) = array[:BOOK2, :BOOK3]::uuid[],
-  (public.format_json(:BOOK1) -> 'candidates')::text);
-select pg_temp.chk('format_json: candidate shape (id, title, subtitle)',
-  (select array_agg(k order by k) from jsonb_object_keys(public.format_json(:BOOK1) -> 'candidates' -> 0) k) = array['id', 'subtitle', 'title']);
-select pg_temp.chk('format_json: no candidates without a pen name', public.format_json(:BOOK5) -> 'candidates' = '[]'::jsonb);
+select pg_temp.expect('a book with no pen name: the row passes', format($q$insert into public.book_formats (book_id) values (%L)$q$, :BOOK5), 'OK 1');
+select pg_temp.expect('a second book''s row passes', format($q$insert into public.book_formats (book_id) values (%L)$q$, :BOOK2), 'OK 1');
 
 -- ── 5. The touch: a format edit moves the book to the top of Books ──
 -- (books_set_updated_at always writes now(), so the test compares with the stored time.)
@@ -365,8 +329,8 @@ select pg_temp.expect('DOCX: a page count refused', format($q$insert into public
 select pg_temp.expect('DOCX: a settings key refused', format($q$insert into public.book_exports (book_id, format, include, parts, versions, settings_key) values (%L, 'docx', 'all', %L, array[%L]::uuid[], public.format_key(%L))$q$, :BOOK1, :PARTS6, :VI, :BOOK1), '23514%book_exports_file_fields_check%');
 select pg_temp.expect('PDF: page count 2 passes', format($q$insert into public.book_exports (book_id, format, include, parts, versions, page_count, settings_key, engine, created_at) values (%L, 'pdf', 'final', %L, public.pdf_version_ids(%L), 2, public.format_key(%L), %L, '2030-01-01 00:00+00')$q$, :BOOK1, :PARTS6, :BOOK1, :BOOK1, :ENGINE), 'OK 1');
 select pg_temp.expect('PDF: a good row passes (parts sent wrong on purpose)', format($q$insert into public.book_exports (book_id, format, include, parts, versions, page_count, settings_key, engine, created_at) values (%L, 'pdf', 'final', '{"title": false, "copyright": false, "contents": false, "intro": false, "conclusion": false, "about": false}', public.pdf_version_ids(%L), 36, public.format_key(%L), %L, '2030-01-02 00:00+00')$q$, :BOOK1, :BOOK1, :BOOK1, :ENGINE), 'OK 1');
-select pg_temp.chk('PDF: parts come from the database (six keys; E17: about from book_parts)',
-  (select e.parts = (f.parts - 'also_by') || '{"about": true}' from public.book_exports e join public.book_formats f on f.book_id = e.book_id where e.format = 'pdf' and e.page_count = 36),
+select pg_temp.chk('PDF: parts come from the database (six keys; E17: about from book_parts; E18.2: the row has 5)',
+  (select e.parts = f.parts || '{"about": true}' and (select count(*) from jsonb_object_keys(e.parts)) = 6 from public.book_exports e join public.book_formats f on f.book_id = e.book_id where e.format = 'pdf' and e.page_count = 36),
   (select parts::text from public.book_exports where format = 'pdf' and page_count = 36));
 select pg_temp.chk('PDF: the snapshot adds style and paper',
   (select snapshot ->> 'style' = 'warm' and snapshot ->> 'paper' = 'cream' and snapshot ->> 'trim' = '5.25x8' and snapshot ->> 'include' = 'final'
@@ -384,7 +348,7 @@ select pg_temp.chk('format_json: last_pdf and changed',
   (select (j -> 'last_pdf' ->> 'page_count')::int = 36 and j ->> 'changed' = 'false' and j ->> 'key' = (j -> 'last_pdf' ->> 'settings_key')
           and j -> 'last_pdf' ->> 'engine' = 'typst 0.14.2 · t1' from (select public.format_json(:BOOK1) j) s));
 select pg_temp.chk('format_json: top-level keys (every 0027 key; 0034 adds the EPUB keys, t0034 checks the full list)',
-  (select array_agg(k order by k) from jsonb_object_keys(public.format_json(:BOOK1)) k) @> array['also_by_valid', 'book', 'candidates', 'changed', 'key', 'last_pdf', 'now', 'settings']);
+  (select array_agg(k order by k) from jsonb_object_keys(public.format_json(:BOOK1)) k) @> array['book', 'changed', 'key', 'last_pdf', 'now', 'settings']);
 select pg_temp.chk('format_json: book fields',
   (select j -> 'book' ->> 'trim' = '5.25x8' and j -> 'book' ->> 'pen_name' = 'Nora B. Hale' and (j -> 'book' ->> 'pen_name_id')::uuid = :P1 from (select public.format_json(:BOOK1) j) s));
 select pg_temp.chk('format_json: settings without user_id', not (public.format_json(:BOOK1) -> 'settings' ? 'user_id') and public.format_json(:BOOK1) -> 'settings' ->> 'style' = 'warm');
@@ -422,7 +386,9 @@ select pg_temp.chk('prune: the DOCX row stays', (select count(*) from public.boo
 -- ── 10. A deleted Also by book ──
 :ASA
 select pg_temp.expect('A deletes BOOK3', format($q$delete from public.books where id = %L$q$, :BOOK3), 'OK 1');
-select pg_temp.chk('deleted book: also_by_valid drops it', public.also_by_valid(:BOOK1) = array[:BOOK2]::uuid[], public.also_by_valid(:BOOK1)::text);
+select pg_temp.chk('deleted book: the Also by list drops it',
+  (select array_agg(e.other_book_id order by e.list_position) from public.also_by_entries(:BOOK1) e) = array[:BOOK2]::uuid[],
+  (select array_agg(e.other_book_id order by e.list_position) from public.also_by_entries(:BOOK1) e)::text);
 select pg_temp.chk('deleted book: the PDF reads as changed (Also by on)', (select changed from public.pdf_marks(:BOOK1)));
 select pg_temp.expect('deleted book: other edits still save', format($q$update public.book_formats set drop_cap = false where book_id = %L$q$, :BOOK1), 'OK 1');
 
@@ -433,25 +399,24 @@ select pg_temp.expect('B updates none of A''s format rows', $q$update public.boo
 select pg_temp.expect('B: format_json of A''s book is null', format($q$select 1 where public.format_json(%L) is null$q$, :BOOK1), 'OK 1');
 select pg_temp.expect('B: no pdf_marks', $q$select 1 from public.pdf_marks()$q$, 'OK 0');
 select pg_temp.expect('B makes a row for B''s book', format($q$insert into public.book_formats (book_id) values (%L)$q$, :BOOKB), 'OK 1');
-select pg_temp.expect('B cannot tick A''s book', format($q$update public.book_formats set also_by = array[%L]::uuid[]$q$, :BOOK2), 'P0001 also_by_not_allowed%');
 
 -- ── 12. Grants ──
 :OWNER
 select pg_temp.chk(f || ': authenticated may execute', has_function_privilege('authenticated', f, 'execute'))
-  from unnest(array['public.format_json(uuid)', 'public.format_key(uuid)', 'public.pdf_marks(uuid)', 'public.pdf_version_ids(uuid)', 'public.pdf_sections(uuid)', 'public.also_by_valid(uuid)']) f order by f;
+  from unnest(array['public.format_json(uuid)', 'public.format_key(uuid)', 'public.pdf_marks(uuid)', 'public.pdf_version_ids(uuid)', 'public.pdf_sections(uuid)']) f order by f;
 select pg_temp.chk(f || ': anon may not execute', not has_function_privilege('anon', f, 'execute'))
-  from unnest(array['public.format_json(uuid)', 'public.format_key(uuid)', 'public.pdf_marks(uuid)', 'public.pdf_version_ids(uuid)', 'public.pdf_sections(uuid)', 'public.also_by_valid(uuid)']) f order by f;
+  from unnest(array['public.format_json(uuid)', 'public.format_key(uuid)', 'public.pdf_marks(uuid)', 'public.pdf_version_ids(uuid)', 'public.pdf_sections(uuid)']) f order by f;
 select pg_temp.chk(f || ': no API role may execute the trigger', not has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'))
   from unnest(array['public.book_formats_guard()', 'public.book_exports_guard()']) f order by f;
 select pg_temp.chk('functions: search_path is empty',
   (select bool_and(p.proconfig = array['search_path=""']) from pg_proc p
     where p.pronamespace = 'public'::regnamespace
-      and p.proname in ('format_parts_ok', 'isbn_ok', 'also_by_shape_ok', 'book_formats_guard', 'pdf_sections', 'pdf_version_ids',
-                        'also_by_valid', 'format_key', 'book_exports_guard', 'pdf_marks', 'format_json')));
+      and p.proname in ('format_parts_ok', 'isbn_ok', 'book_formats_guard', 'pdf_sections', 'pdf_version_ids',
+                        'format_key', 'book_exports_guard', 'pdf_marks', 'format_json')));
 select pg_temp.chk('only book_exports_guard is SECURITY DEFINER',
   (select array_agg(p.proname::text) from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.prosecdef
-      and p.proname in ('format_parts_ok', 'isbn_ok', 'also_by_shape_ok', 'book_formats_guard', 'pdf_sections', 'pdf_version_ids',
-                        'also_by_valid', 'format_key', 'book_exports_guard', 'pdf_marks', 'format_json')) = array['book_exports_guard']);
+      and p.proname in ('format_parts_ok', 'isbn_ok', 'book_formats_guard', 'pdf_sections', 'pdf_version_ids',
+                        'format_key', 'book_exports_guard', 'pdf_marks', 'format_json')) = array['book_exports_guard']);
 set role anon;
 select pg_temp.expect('anon reads no format rows', $q$select 1 from public.book_formats$q$, 'OK 0');
