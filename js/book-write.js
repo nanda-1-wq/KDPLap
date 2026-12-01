@@ -1489,7 +1489,7 @@
     if (cur && cur.conflict) {
       const busy = cur.busy === 'conflict';
       parts.push(`<div class="alert alert-warning wr-note" role="alert">${ICON.warn(16)}<div>
-          <p class="alert-text"><strong>This ${noun()} changed in another tab.</strong> Your typed text (${fmt(W.count(cur.conflict.content))} words, ${esc(relTime(cur.conflict.at))}) is kept as a draft. Choose which text to keep. Nothing is lost.</p>
+          <p class="alert-text"><strong>This ${noun()} changed in another tab.</strong> Your typed text (${W.label(W.count(cur.conflict.content))}, ${esc(relTime(cur.conflict.at))}) is kept as a draft. Choose which text to keep. Nothing is lost.</p>
           <div class="wr-note-actions">
             <button type="button" class="btn btn-primary btn-sm" data-use-draft${busy ? ' disabled' : ''}>Use my draft</button>
             <button type="button" class="btn btn-secondary btn-sm" data-keep-saved${busy ? ' disabled' : ''}>Keep saved version</button>
@@ -1553,13 +1553,13 @@
     const t = hit ? hit.s.word_target || 0 : 0;
     // E17 (80): a part has no word target. Near the epigraph's limit the characters show too (80c).
     if (epigraph() && cur.text.length >= P.EPIGRAPH_MAX - 100) {
-      box.innerHTML = `<span>${fmt(n)} words · ${fmt(cur.text.length)} / ${fmt(P.EPIGRAPH_MAX)} characters</span>`;
+      box.innerHTML = `<span>${W.label(n)} · ${fmt(cur.text.length)} / ${fmt(P.EPIGRAPH_MAX)} characters</span>`;
       return;
     }
     const pct = t ? Math.min(100, Math.round((n / t) * 100)) : 0;
     box.innerHTML = t
       ? `<span class="wr-bar wr-bar-sm" aria-hidden="true"><span style="width: ${pct}%"></span></span><span>${fmt(n)} / ${fmt(t)} words</span>`
-      : `<span>${fmt(n)} words</span>`;
+      : `<span>${W.label(n)}</span>`;
   }
 
   function renderFoot() {
@@ -1623,14 +1623,14 @@
     const list = cur.versions || [];
     const items = [];
     if (dirty() && !cur.conflict) {
-      items.push(`<li class="wr-ver is-unsaved"><div class="wr-ver-top"><strong>Unsaved changes</strong><span>${fmt(curWords())} words</span></div>
+      items.push(`<li class="wr-ver is-unsaved"><div class="wr-ver-top"><strong>Unsaved changes</strong><span>${W.label(curWords())}</span></div>
         <p class="wr-ver-meta">A draft. It becomes a version when you save, leave the ${noun()}, or after 10 minutes.</p></li>`);
     }
     for (const v of list) {
       const isCur = v.id === cur.base;
       items.push(`<li class="wr-ver${isCur ? ' is-current' : ''}">
           <div class="wr-ver-top"><strong>v${v.version_no}${v.source === 'ai_draft' ? '' : ` · ${esc(versionName(v))}`}</strong><span>${isCur ? 'Current' : esc(relTime(v.created_at))}</span></div>
-          <p class="wr-ver-meta">${isCur ? `${esc(relTime(v.created_at))} · ` : ''}${fmt(v.word_count)} words${v.partial ? ' <span class="wr-tag">Partial</span>' : ''}${v.source === 'ai_draft' ? ' <span class="wr-tag wr-tag-src">AI DRAFT</span>' : ''}</p>
+          <p class="wr-ver-meta">${isCur ? `${esc(relTime(v.created_at))} · ` : ''}${W.label(v.word_count)}${v.partial ? ' <span class="wr-tag">Partial</span>' : ''}${v.source === 'ai_draft' ? ' <span class="wr-tag wr-tag-src">AI DRAFT</span>' : ''}</p>
           ${isCur ? '' : `<div class="wr-ver-actions">
             <button type="button" class="btn btn-secondary btn-sm" data-compare="${v.id}" aria-label="Compare v${v.version_no} with the current text">Compare</button>
             <button type="button" class="btn btn-secondary btn-sm" data-restore="${v.id}" aria-label="Restore v${v.version_no}"${cur.conflict || cur.busy || genBusy() ? ' disabled' : ''}>Restore</button>
@@ -1875,7 +1875,7 @@
   function renderUnsavedRow() {
     const row = els.side.querySelector('[data-panel-kind="versions"] .wr-vers > .wr-ver.is-unsaved');
     if (!row || !dirty() || cur.conflict) { renderSide(); return; }
-    row.querySelector('.wr-ver-top > span').textContent = `${fmt(curWords())} words`;
+    row.querySelector('.wr-ver-top > span').textContent = W.label(curWords());
   }
 
   /** Only the words-written line, so typing does not rebuild the list. */

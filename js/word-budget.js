@@ -18,6 +18,8 @@
      A custom target counts as met within 10% either side.
    kdpWords.within(words, target) → true | false (null target: false)
    kdpWords.short(n)         8000 → "8K", 12500 → "12.5K"
+   kdpWords.label(n)         1 → "1 word", 1200 → "1,200 words" (E18.1: one
+     place for the singular; "N / T words" counters keep the plural)
    kdpWords.count(md)        words in a section's Markdown text (E10.1). Same
      rule as md_word_count in migration 0018, which sets the saved count:
      markers at the start of a line (# to ######, -, +, 1. or 1)) and every *
@@ -63,6 +65,12 @@
     return `${Number.isInteger(k) ? k : k.toFixed(1)}K`;
   }
 
+  /** "1 word" or "N words", en-US grouping (E18.1 item 7). */
+  function label(n) {
+    const v = Number(n || 0);
+    return `${v.toLocaleString('en-US')} ${v === 1 ? 'word' : 'words'}`;
+  }
+
   /** The Brief's word target (a range OR a custom number, 0014), or null. */
   function target(brief) {
     const b = brief || {};
@@ -91,7 +99,7 @@
     const num = (n) => n.toLocaleString('en-US');
     const sections = (b.chapters || []).flatMap((c) => c.sections || []);
     const words = sections.reduce((a, s) => a + ((one(s.current) || {}).word_count || 0), 0);
-    if (b.status === 'completed') return { text: `${num(words)} words`, pct: 1 };
+    if (b.status === 'completed') return { text: label(words), pct: 1 };
     const fill = (aim) => Math.min(1, words / aim);
     const planned = sections.reduce((a, s) => a + (s.word_target || 0), 0);
     if (planned > 0) return { text: `${num(words)} of ${num(planned)} words`, pct: fill(planned) };
@@ -103,8 +111,8 @@
       const span = t.max ? `${num(t.min)} to ${num(t.max)}` : `${num(t.min)}+`;
       return words ? { text: `${num(words)} of ${span} words`, pct: fill(t.min) } : { text: `Target ${span} words`, pct: 0 };
     }
-    return words ? { text: `${num(words)} words · no target yet`, pct: 0 } : { text: 'No word target yet', pct: 0 };
+    return words ? { text: `${label(words)} · no target yet`, pct: 0 } : { text: 'No word target yet', pct: 0 };
   }
 
-  root.kdpWords = { WORDS_PER_PAGE, LARGE_FACTOR, RANGES, pages, perPage, target, within, short, count, bookProgress };
+  root.kdpWords = { WORDS_PER_PAGE, LARGE_FACTOR, RANGES, pages, perPage, target, within, short, label, count, bookProgress };
 })(globalThis);

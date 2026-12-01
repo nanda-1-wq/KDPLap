@@ -107,10 +107,14 @@ const test = async page => {
   const geo = await g(() => { const e = document.querySelector('[data-editor]').getBoundingClientRect(); const b = document.querySelector('[data-draft-start]').getBoundingClientRect(); return { gap: b.top - e.bottom, h: b.height, left: b.left - e.left }; });
   ok(geo.gap >= 0 && geo.gap <= 40 && geo.h >= 44, `preface: the button sits under the hint, 44 px high (gap ${Math.round(geo.gap)}, h ${geo.h})`);
   await page.click('[data-editor]');
-  await page.keyboard.type('A');
+  await page.keyboard.type('Thanks');
   s = await slot();
   ok(!s.shown && s.btn === null, 'typing hides the button at once');
-  await page.keyboard.press('Backspace');
+  // E18.1 item 7 (live note 7): one word is "1 word", never "1 words".
+  ok(await until(() => document.querySelector('[data-words]').textContent.trim() === '1 word'), `footer: "1 word" (${await text('[data-words]')})`);
+  await page.keyboard.type(' all');
+  ok(await until(() => document.querySelector('[data-words]').textContent.trim() === '2 words'), `footer: "2 words" (${await text('[data-words]')})`);
+  for (let i = 0; i < 'Thanks all'.length; i++) await page.keyboard.press('Backspace');
   s = await slot();
   ok(s.shown && s.btn === 'Write a first draft', 'an empty part again: the button is back');
   await page.waitForTimeout(1000);   // the draft autosave of the typed and deleted letter

@@ -56,6 +56,9 @@ const test = async page => {
   await page.waitForFunction(() => { const x = window.kdpBookSteps[8]._debug(); return x.kb.state === 'ready' && x.kp && x.kp.state().ready; }, null, { timeout: 15000 });
   await page.waitForSelector(box, { timeout: 5000 });
   ok((await FM.txt(page, `${box} strong`)) === '2 book parts have blanks.' && (await lines()) === L, `Kindle: the same box and lines (${await lines()})`);
+  // E18.1 item 6 (live note 5): the EPUB has no print, so the Kindle box says the file keeps them.
+  ok((await FM.txt(page, box)).startsWith('2 book parts have blanks. They stay in the Kindle file as they are.'), `Kindle: "They stay in the Kindle file as they are." (${await FM.txt(page, box)})`);
+  ok(!(await FM.txt(page, box)).includes('print'), 'Kindle: no "print" in the box');
   ok(await page.$eval('[data-step="8"]', (a) => a.classList.contains('is-done')), 'Kindle: the done mark stays');
   await page.click('[data-fmt-mode="print"]');
 

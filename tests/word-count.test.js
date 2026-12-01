@@ -47,6 +47,19 @@ Deno.test("word count: the SQL file has the same cases", () => {
   assertEquals(got, CASES);
 });
 
+// E18.1 item 7: one label for every "N words" counter (live note 7, "1 words").
+Deno.test("word label: singular at 1, en-US grouping", () => {
+  const LABELS = [[0, "0 words"], [1, "1 word"], [2, "2 words"], [1200, "1,200 words"], [null, "0 words"], [undefined, "0 words"]];
+  for (const [n, want] of LABELS) assertEquals(W.label(n), want, String(n));
+});
+
+Deno.test("word label: the Books card uses it", () => {
+  const book = (status, words) => ({ status, chapters: [{ sections: [{ current: { word_count: words } }] }] });
+  assertEquals(W.bookProgress(book("completed", 1)).text, "1 word");
+  assertEquals(W.bookProgress(book("completed", 1200)).text, "1,200 words");
+  assertEquals(W.bookProgress(book("writing", 1)).text, "1 word · no target yet");
+});
+
 /** A SQL literal ('...' or E'...') as a JS string. */
 function unquote(lit) {
   const e = lit.startsWith("E");

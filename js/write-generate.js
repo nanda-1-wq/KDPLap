@@ -416,7 +416,7 @@
       const pct = goal ? Math.min(100, Math.round((n / goal) * 100)) : 0;
       const stopping = gen.phase === 'stopping';
       const title = gen.phase === 'saving' ? 'Saving your text first…' : stopping ? 'Stopping and saving…' : `Writing ${esc(gen.label)}`;
-      const count = goal ? `≈ ${fmt(n)} / ${fmt(goal)} words` : `≈ ${fmt(n)} words`;
+      const count = goal ? `≈ ${fmt(n)} / ${fmt(goal)} words` : `≈ ${W.label(n)}`;
       return `<section class="wr-gen" aria-labelledby="wrGenTitle">
           <div class="chip-label">GENERATING</div>
           <h3 id="wrGenTitle">${title}</h3>
@@ -488,7 +488,7 @@
       const count = els().main.querySelector('[data-gen-count]');
       if (count && gen.phase === 'writing') {
         const n = W.count(gen.text);
-        count.textContent = gen.aim ? `≈ ${fmt(n)} / ${fmt(gen.aim)} words` : `≈ ${fmt(n)} words`;
+        count.textContent = gen.aim ? `≈ ${fmt(n)} / ${fmt(gen.aim)} words` : `≈ ${W.label(n)}`;
         const bar = els().main.querySelector('.wr-gen-bar span');
         if (bar && gen.aim) bar.style.width = `${Math.min(100, Math.round((n / gen.aim) * 100))}%`;
       }
@@ -754,7 +754,7 @@
       const rows = c.items.map((it) => {
         let st;
         switch (it.status) {
-          case 'done': st = ok(c.state === 'run' ? `Written · ${fmt(it.words)} words` : `${fmt(it.words)} words`); break;
+          case 'done': st = ok(c.state === 'run' ? `Written · ${W.label(it.words)}` : W.label(it.words)); break;
           case 'now': st = '<span class="wr-q-st is-now"><span class="wr-imp-spin" aria-hidden="true"></span>Writing now</span>'; break;
           case 'stopped': st = '<span class="wr-q-st is-now">Stopped</span>'; break;
           case 'failed': st = `<span class="wr-q-st is-bad">${ICON.x(14)}Failed</span>`; break;
@@ -781,7 +781,7 @@
             <h3 id="wrChapTitle">${title}</h3>
             <div class="wr-gen-row">
               ${goal ? `<span class="wr-bar wr-gen-bar" aria-hidden="true"><span style="width: ${pct}%"></span></span>` : ''}
-              <span class="wr-gen-count" data-gen-count>${goal ? `≈ ${fmt(words)} / ${fmt(goal)} words` : `≈ ${fmt(words)} words`}</span>
+              <span class="wr-gen-count" data-gen-count>${goal ? `≈ ${fmt(words)} / ${fmt(goal)} words` : `≈ ${W.label(words)}`}</span>
             </div>
             <button type="button" class="btn btn-secondary wr-gen-stop" data-chap-stop${stopping || !g || g.phase === 'saving' ? ' disabled' : ''}>${stopping ? 'Stopping…' : 'Stop'}</button>
             <p class="wr-chap-small">Stop ends this section's writing (its text so far is saved in Versions) and cancels the rest.</p>

@@ -843,11 +843,11 @@
    * E18 (design 88): the parts in the files that still have [ ] blanks, each with "Open in 06".
    * '' when there are none. A warning only: it never blocks export, never changes the 08 done mark.
    */
-  function blanksBoxHtml(list = withBlanks()) {
+  function blanksBoxHtml(list = withBlanks(), epub = false) {
     if (!list.length) return '';
     const n = list.length;
     return `<div class="alert alert-warning fmt-alert fmt-parts-alert" role="status" data-fmt-blanks>${ICON.warn(18)}
-      <div class="fmt-alert-body"><span><strong>${n === 1 ? '1 book part has' : `${n} book parts have`} blanks.</strong> They print as they are.</span>
+      <div class="fmt-alert-body"><span><strong>${n === 1 ? '1 book part has' : `${n} book parts have`} blanks.</strong> ${epub ? 'They stay in the Kindle file as they are.' : 'They print as they are.'}</span>
         ${list.map((x) => `<span class="fmt-parts-line">${esc(F().partBlanksText(x))} <a href="${partHref(x.id)}" class="fmt-ready-link" data-fmt-open-part="${esc(x.kind)}">Open in 06<span class="sr-only">: ${esc(x.name)}</span></a></span>`).join('')}</div></div>`;
   }
   /** The line under the parts box (design 83). */
@@ -901,7 +901,7 @@
       ? `<a href="?id=${encodeURIComponent(book.id)}&step=${l.go}" data-fmt-go="${l.go}" class="fmt-ready-link">${esc(l.text)}</a>`
       : `<a href="${l.href}" class="fmt-ready-link">${esc(l.text)}</a>`);
     if (ws.length || nr.length || nb.length) {
-      el.innerHTML = `${partsBoxHtml(nr)}${blanksBoxHtml(nb)}${ws.length ? `<div class="alert alert-warning fmt-alert" role="status">${ICON.warn(18)}
+      el.innerHTML = `${partsBoxHtml(nr)}${blanksBoxHtml(nb, true)}${ws.length ? `<div class="alert alert-warning fmt-alert" role="status">${ICON.warn(18)}
         <div class="fmt-alert-body"><strong>Check before you export the EPUB.</strong>
           <ul class="kp-warn-list">${ws.map((w) => `<li>${esc(w.text)} ${link(w.link)}</li>`).join('')}</ul>
           <span class="kp-warn-foot">The reader picks the font, so there is no font check.</span></div></div>` : ''}

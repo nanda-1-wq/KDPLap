@@ -76,7 +76,6 @@
     return out + piece.slice(at);
   }).join('');
 
-  const wordsText = (n) => `${Number(n || 0).toLocaleString('en-US')} ${n === 1 ? 'word' : 'words'}`;
 
   /**
    * host: { cur() → the open target, book(), posLocked(), els(), editor(), render() → the part shell again,
@@ -152,7 +151,7 @@
       const d = st.data;
       const busy = st.state === 'applying';
       return `<section class="wr-draft-card" aria-labelledby="wrDraftTitle" data-draft-card="text">
-          <div class="wr-draft-head">${SPARKLE(16)}<h3 id="wrDraftTitle" tabindex="-1" data-draft-focus>${esc(K.title)}</h3><span>${esc(wordsText(d.words))}</span></div>
+          <div class="wr-draft-head">${SPARKLE(16)}<h3 id="wrDraftTitle" tabindex="-1" data-draft-focus>${esc(K.title)}</h3><span>${esc(kdpWords.label(d.words))}</span></div>
           <div class="wr-draft-body" tabindex="0" role="region" aria-label="Draft text" data-draft-text>${markBlanks(MD.toHtml(d.text))}</div>
           <p class="wr-draft-note">${ICON.warn(16)}<span>${esc(K.note)}</span></p>
           ${acceptErrHtml()}
