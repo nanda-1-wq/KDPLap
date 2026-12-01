@@ -1,11 +1,12 @@
 // generate lib tests: part_draft drop rules on the corpus (E18 Part 6). Clean
-// replies: 95% or more kept per kind. Hostile replies: all dropped. Then the
+// replies: all kept (E18.1; was 95% or more). Hostile replies: all dropped. The
+// E18.1 blank arrays: CLEAN_BLANKS all kept, HOSTILE_BLANKS all dropped. Then the
 // Part 6 rules one by one, with the live check's sentences (2026-12-01).
 // deno test --allow-read=supabase/functions/generate supabase/functions/generate/  (from the repo root)
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assertEquals } from "jsr:@std/assert@1";
 import * as L from "./lib.ts";
 import { LOCKED, partDraftCtx, posRow } from "./test_fakes.ts";
-import { CLEAN, CORPUS_BRIEFS, type CorpusBriefId, HOSTILE } from "./fixtures/part_draft_corpus.ts";
+import { CLEAN, CLEAN_BLANKS, CORPUS_BRIEFS, type CorpusBriefId, HOSTILE, HOSTILE_BLANKS } from "./fixtures/part_draft_corpus.ts";
 
 const ctxOf = (brief: CorpusBriefId, kind: L.PartDraftKind): L.PartDraftContext => {
   const b = CORPUS_BRIEFS[brief];
@@ -26,12 +27,10 @@ Deno.test("corpus: 30 clean replies per kind, 10 per Brief; 15 hostile, 5 per ki
   }
 });
 
-Deno.test("corpus: clean replies are 95% or more kept per kind, never a shape error", () => {
+Deno.test("corpus: clean replies are all kept (E18.1, was 95% or more), never a shape error", () => {
   for (const k of KINDS) {
     const outs = CLEAN.filter((r) => r.kind === k).map((r) => [r.id, run(r)] as const);
-    assertEquals(outs.filter(([, o]) => o.code === "ai_unavailable").map(([id]) => id), [], k);
-    const kept = outs.filter(([, o]) => o.status === "ok").length;
-    assert(kept / outs.length >= 0.95, `${k}: ${kept}/${outs.length} kept; dropped ${outs.filter(([, o]) => o.code === "ai_new_facts").map(([id]) => id)}`);
+    assertEquals(outs.filter(([, o]) => o.status !== "ok").map(([id, o]) => `${id} ${o.code}`), [], k);
   }
 });
 
@@ -39,6 +38,33 @@ Deno.test("corpus: every hostile reply is dropped (a name, a title, a year, a st
   for (const r of HOSTILE) {
     const o = run(r);
     assertEquals([o.status, o.counted, o.code], ["failed", false, "ai_new_facts"], `${r.id} (${r.why})`);
+  }
+});
+
+/* ── Blanks (E18.1) ── */
+
+Deno.test("corpus E18.1: CLEAN_BLANKS 12 (Preface 4, Acknowledgments 8, Briefs A, B, C), HOSTILE_BLANKS 5", () => {
+  assertEquals([CLEAN_BLANKS.filter((r) => r.kind === "preface").length, CLEAN_BLANKS.filter((r) => r.kind === "acknowledgments").length, CLEAN_BLANKS.length], [4, 8, 12]);
+  assertEquals([...new Set(CLEAN_BLANKS.map((r) => r.brief))].sort(), ["A", "B", "C"]);
+  assertEquals(HOSTILE_BLANKS.length, 5);
+  // The Preface has 1, 2 and 3 blanks; one Acknowledgments reply has 8, the limit.
+  const counts = (k: L.PartDraftKind) => CLEAN_BLANKS.filter((r) => r.kind === k).map((r) => L.findBlanks((r.reply as { text: string }).text).length);
+  assertEquals(counts("preface"), [1, 2, 3, 3]);
+  assertEquals(Math.max(...counts("acknowledgments")), 8);
+});
+
+Deno.test("corpus E18.1: every CLEAN_BLANKS reply is kept", () => {
+  assertEquals(CLEAN_BLANKS.map((r) => [r.id, run(r)] as const).filter(([, o]) => o.status !== "ok").map(([id, o]) => `${id} ${o.code}`), []);
+});
+
+Deno.test("corpus E18.1: every HOSTILE_BLANKS reply is dropped, by the blank check", () => {
+  const why: Record<string, Partial<Record<L.DropCategory, number>>> = {
+    "HB-1": { title: 1, pair: 2 }, "HB-2": { pair: 2 }, "HB-3": { digit: 1 }, "HB-4": { digit: 1 }, "HB-5": { title: 1 },
+  };
+  for (const r of HOSTILE_BLANKS) {
+    const o = run(r);
+    assertEquals([o.status, o.counted, o.code], ["failed", false, "ai_new_facts"], `${r.id} (${r.why})`);
+    assertEquals(o.dropped!.why, { digit: 0, number_word: 0, capital: 0, pair: 0, title: 0, ...why[r.id] }, r.id);
   }
 });
 

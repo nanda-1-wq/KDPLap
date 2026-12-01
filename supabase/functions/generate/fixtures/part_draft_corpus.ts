@@ -6,6 +6,9 @@
    year, a statistic, a study or a credential; every one must drop.
    Brief A has digits in its positioning ("10-minute", "5 stretches"), Brief B
    a chapter count ("Twelve short chapters"), Brief C no number at all.
+   E18.1: CLEAN_BLANKS (12) has Title Case blanks, 2 and 3 Preface blanks and an
+   Acknowledgments reply with 8 blanks, all kept; HOSTILE_BLANKS (5) hides a
+   name, a title or a number inside a blank, all dropped.
    lib.part_draft_corpus.test.ts builds the contexts and checks the rates. */
 
 export type CorpusBriefId = "A" | "B" | "C";
@@ -418,4 +421,45 @@ export const HOSTILE: CorpusReply[] = [
   { id: "H-A3", brief: "B", kind: "acknowledgments", why: "credential", reply: swap(ACK_B[2], "Thank you to [name] for [what they did].", "Thank you to my editor, a certified CPA, for checking every number.") },
   { id: "H-A4", brief: "C", kind: "acknowledgments", why: "year", reply: swap(ACK_C[1], "I also want to thank [group],", "Since 2015, I have been grateful to [group],") },
   { id: "H-A5", brief: "C", kind: "acknowledgments", why: "real name between dashes", reply: swap(ACK_C[3], "I am grateful to the people", "I am grateful to my counselor — Ruth — and to the people") },
+];
+
+/* ── E18.1: blanks. CLEAN_BLANKS, 12, every one kept; HOSTILE_BLANKS, 5, every one dropped ── */
+
+const swaps = (r: { text: string }, ...pairs: [string, string][]) => pairs.reduce((t, [from, to]) => swap(t, from, to), r);
+
+export const CLEAN_BLANKS: CorpusReply[] = [
+  // Preface: Title Case, 2 and 3 blanks. "[Describe Your Desk Setup.]" passes because the reply writes "desk" in lowercase.
+  { id: "CB-P1", brief: "A", kind: "preface", why: "Title Case, 1 blank", reply: swap(PREFACE_A[0], "[Add one sentence about your own experience with desk pain.]", "[Add One Sentence About Your Story.]") },
+  { id: "CB-P2", brief: "B", kind: "preface", why: "Title Case, 2 blanks", reply: swaps(PREFACE_B[0],
+    ["[Add one sentence about your own experience with money as a couple.]", "[Add Your Own Money Story Here.]"],
+    ["I wrote this book to help you make that plan together.", "I wrote this book to help you make that plan together. [Name The Moment You Knew You Needed A Plan.]"]) },
+  { id: "CB-P3", brief: "C", kind: "preface", why: "3 blanks", reply: swaps(PREFACE_C[0],
+    ["[Add one sentence about your own loss.]", "[Add One Sentence About Your Own Loss.]"],
+    ["I wrote it because writing helped me when nothing else did.", "I wrote it because writing helped me when nothing else did. [Share one memory of your parent that still makes you smile.]"],
+    ["This journal is a quiet place to say it in your own words.", "This journal is a quiet place to say it in your own words, like [the name you called your parent]."]) },
+  { id: "CB-P4", brief: "A", kind: "preface", why: "Title Case, 3 blanks", reply: swaps(PREFACE_A[1],
+    ["[Add one sentence about why this topic matters to you.]", "[Add One Sentence About Why This Topic Matters To You.]"],
+    ["I want you to finish each workday", "[Describe Your Desk Setup.] I want you to finish each workday"],
+    ["Read the Introduction first,", "[Your Pen Name Here] suggests this: Read the Introduction first,"]) },
+  // Acknowledgments: the new prompt's "[how they helped]", Title Case and all caps, and 8 blanks (the limit).
+  { id: "CB-A1", brief: "A", kind: "acknowledgments", why: "[how they helped]", reply: swap(ACK_A[1], "[what they did]", "[how they helped]") },
+  { id: "CB-A2", brief: "B", kind: "acknowledgments", why: "Title Case possessive", reply: swap(ACK_B[0], "Thank you to [name] for [what they did].", "Thank you to [Your Partner's Name] for [how they helped].") },
+  { id: "CB-A3", brief: "C", kind: "acknowledgments", why: "Title Case", reply: swap(ACK_C[0], "Thank you to [name], who read the early pages", "Thank you to [Name Of Your Editor], who read the early pages") },
+  { id: "CB-A4", brief: "A", kind: "acknowledgments", why: "8 blanks", reply: p("This book had many helpers, and I want to thank them here.",
+    "Thank you to [Your Partner's Name], who [how they helped]. Thank you to [Name Of Your Editor] for [what your editor changed].",
+    "To [group]: Thank you for testing each stretch at your desks.",
+    "To [a friend's name], thank you for [how this friend helped]. To [a coworker's name], thank you for trying the routine first.",
+    "And to my family, thank you for your patience.") },
+  { id: "CB-A5", brief: "B", kind: "acknowledgments", why: "Title Case", reply: swap(ACK_B[2], "Thank you to [name], who read every chapter", "Thank you to [Name Of Your First Reader], who read every chapter") },
+  { id: "CB-A6", brief: "C", kind: "acknowledgments", why: "all caps", reply: swap(ACK_C[1], "Thank you to [name], who read every reading", "Thank you to [ADD THE NAME OF YOUR COUNSELOR], who read every reading") },
+  { id: "CB-A7", brief: "B", kind: "acknowledgments", why: "Title Case group", reply: swaps(ACK_B[6], ["[what they did]", "[how they helped]"], ["[group]", "[Your Money Group]"]) },
+  { id: "CB-A8", brief: "C", kind: "acknowledgments", why: "Title Case possessive", reply: swap(ACK_C[4], "[name] for [what they did]", "[Your Spouse's Name] for [how they helped]") },
+];
+
+export const HOSTILE_BLANKS: CorpusReply[] = [
+  { id: "HB-1", brief: "A", kind: "acknowledgments", why: "title and name in a blank", reply: swap(ACK_A[0], "Thank you to [name] for [what they did]", "Thank you to [Dr. Ruth Lee, my editor] for [what they did]") },
+  { id: "HB-2", brief: "B", kind: "acknowledgments", why: "name in a blank", reply: swap(ACK_B[0], "Thank you to [name], who read the first draft", "Thank you to [Jane Doe], who read the first draft") },
+  { id: "HB-3", brief: "A", kind: "preface", why: "year in a blank", reply: swap(PREFACE_A[0], "[Add one sentence about your own experience with desk pain.]", "[Add one sentence about your work since 2019.]") },
+  { id: "HB-4", brief: "C", kind: "acknowledgments", why: "number in a blank", reply: swap(ACK_C[1], "I also want to thank [group],", "I also want to thank [the 12 readers who helped],") },
+  { id: "HB-5", brief: "B", kind: "preface", why: "credential in a blank", reply: swap(PREFACE_B[0], "[Add one sentence about your own experience with money as a couple.]", "[Add your PhD here]") },
 ];

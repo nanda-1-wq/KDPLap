@@ -4,8 +4,9 @@
    for the Preface only, the chapter titles (never chapter text). The draft
    goes to part_suggestions (action ai_draft, 0036) and the writer accepts it
    with apply_part_draft. Our code checks the reply's shape and drops a reply
-   with a name or a number the author never gave (draftNewFacts, Part 6). Text inside a
-   [ ] blank is never read by those rules. The stage entry is in lib/stages.ts.
+   with a name or a number the author never gave (draftNewFacts, Part 6). Inside a
+   [ ] blank, only 3 strict checks run (blankHits, E18.1): a digit, a title, two
+   capitals in a row. The stage entry is in lib/stages.ts.
    lib.ts re-exports the public names. */
 
 import { asData, oneLine, type Outcome, readReply, str, STRING_LIST, wordCount } from "./common.ts";
@@ -38,6 +39,8 @@ export type PartDraftResult = { text: string; ideas: string[] | null };
 /** Dedication: 3 ideas, each at most 25 words (P-5). */
 export const DRAFT_IDEAS = 3;
 export const DRAFT_IDEA_WORDS = 25;
+/** The most blanks a reply may have (E18.1); more is a shape error. The Preface also needs at least 1. */
+export const DRAFT_BLANKS_MAX: Record<PartDraftKind, number> = { preface: 3, dedication: 0, acknowledgments: 8 };
 /** The most a draft may be: the part_suggestions output check (0035). */
 const DRAFT_MAX_CHARS = 25_000;
 
@@ -51,7 +54,7 @@ const DRAFT_RULES = `You write a first draft of one book part (front or back mat
 const DRAFT_TASK: Record<PartDraftKind, string> = {
   preface: `Preface task: About 250 to 350 words in 3 or 4 paragraphs: why this book exists (the reader problem), who it is for (the target reader), and how to use it (never the content of the chapters). Refer to chapters by their titles or as "the chapters"; do not write the number of chapters or any other number unless it is in <brief> or <locked_positioning>. Exactly one blank for the author's own story, and no more than 3 blanks in all. JSON: {"text": "..."}.`,
   dedication: `Dedication task: 3 different dedication lines for this reader and topic, each at most 25 words. No names, no blanks. Write no numbers at all, not even as words. Warm, short, not about the author's achievements. JSON: {"ideas": ["...", "...", "..."]}.`,
-  acknowledgments: `Acknowledgments task: A short thank-you frame, 80 to 150 words. Never a real name: use blanks such as [name], [what they did] and [group]. Write no numbers at all, not even as words. Thank the kinds of people a writer of this book would thank (early readers, people who shared their experience, family). JSON: {"text": "..."}.`,
+  acknowledgments: `Acknowledgments task: A short thank-you frame, 80 to 150 words. Never a real name: use blanks such as [name], [how they helped] and [group]. A blank never repeats the words next to it. Write no numbers at all, not even as words. Thank the kinds of people a writer of this book would thank (early readers, people who shared their experience, family). JSON: {"text": "..."}.`,
 };
 
 /** The system text for a kind: the shared rules, then the kind's task block. */
@@ -230,18 +233,61 @@ function nameHits(text: string, known: Set<string> | null): Hit[] {
   return out;
 }
 
-/** Every word that drops a draft, numbers first, each with its category (Part 6). Text inside a [ ] blank is never read. */
+/* Blanks (E18.1, L2): the text inside a [ ] blank gets 3 strict checks, for all 3 kinds, with no Brief or `known` pass. */
+
+// Words a blank may write in Title Case or capitals ("[Name Of Your Editor]", "[ADD YOUR NAME]"): they never count toward a pair.
+// With COMMON_STARTS and the words the reply also writes in lowercase.
+export const BLANK_WORDS = new Set(("add book coach colleague colleagues describe detail details did editor example experience family friend "
+  + "friends group helped here insert line mentor moment name names note own partner people person personal reader readers reason "
+  + "role sentence sentences share short spouse stories story teacher title topic write year").split(" "));
+
+/**
+ * What drops a draft inside its blanks: (digit) any digit; (title) a title or
+ * a credential (TITLE_WORD); (pair) two capitals in a row in the same blank.
+ * A capital is not "I", a number word, a title, a COMMON_STARTS or BLANK_WORDS
+ * word, or a word the reply also writes in lowercase.
+ */
+function blankHits(output: string): Hit[] {
+  const out: Hit[] = [];
+  const lower = new Set((output.match(WORD) ?? []).filter((w) => !CAPITAL.test(w)));
+  for (const { text } of findBlanks(output)) {
+    for (const m of text.matchAll(/\d+(?:[.,]\d+)*/g)) out.push({ word: m[0], cat: "digit" });
+    const titled: [number, number][] = [];
+    for (const m of text.matchAll(TITLE_WORD)) {
+      titled.push([m.index!, m.index! + m[0].length]);
+      out.push({ word: m[0], cat: "title" });
+    }
+    let prev: { word: string; cap: boolean; end: number } | null = null;
+    for (const m of text.matchAll(WORD)) {
+      const w = m[0];
+      const k = w.toLowerCase();
+      const cap = CAPITAL.test(w) && w !== "I" && !NUMBER_WORD.test(w) && !titled.some(([a, b]) => m.index! >= a && m.index! < b)
+        && !COMMON_STARTS.has(k) && !BLANK_WORDS.has(k) && !lower.has(k);
+      if (cap && prev?.cap && /^\s+$/.test(text.slice(prev.end, m.index))) out.push({ word: prev.word, cat: "pair" }, { word: w, cat: "pair" });
+      prev = { word: w, cap, end: m.index! + w.length };
+    }
+  }
+  return out;
+}
+
+/**
+ * Every word that drops a draft, numbers first, each with its category (Part 6).
+ * The Part 6 rules read the text without its blanks; blankHits reads inside
+ * them (E18.1). A word counts once.
+ */
 function draftHits(kind: PartDraftKind, output: string, job: Pick<PartDraftJob, "ctx">): Hit[] {
   const text = withoutBlanks(output).split(MARKER).join(" ");
   const known = kind === "preface"
     ? new Set([...(draftKnown(job).match(WORD) ?? []).map((w) => w.toLowerCase()), ...BOOK_WORDS])
     : null;
-  return [...numberHits(kind, text, job), ...nameHits(text, known)];
+  const seen = new Set<string>();
+  return [...numberHits(kind, text, job), ...nameHits(text, known), ...blankHits(output)]
+    .filter((h) => !seen.has(h.word.toLowerCase()) && !!seen.add(h.word.toLowerCase()));
 }
 
 /**
- * The drop rules (E18; 502 ai_new_facts, failed, not counted). Text inside a
- * [ ] blank is never read.
+ * The drop rules (E18; 502 ai_new_facts, failed, not counted). Outside the
+ * blanks:
  *   Preface: a number (digits or a number word; "ten" = "10") that is not in
  *   what the AI was given (draftKnown); a chapter count or chapter number
  *   that is not the book's. A name (a capital mid-sentence, an acronym or a
@@ -249,6 +295,7 @@ function draftHits(kind: PartDraftKind, output: string, job: Pick<PartDraftJob, 
  *   Preface, Chapter).
  *   Dedication, Acknowledgments: the C1 rule, and any number (digits or a
  *   number word), even one the Brief has (Part 2b), except "one" as a pronoun.
+ * Inside the blanks, for all 3 kinds: blankHits (a digit, a title, a pair).
  */
 export function draftNewFacts(kind: PartDraftKind, output: string, job: Pick<PartDraftJob, "ctx">): { numbers: string[]; names: string[] } {
   const hits = draftHits(kind, output, job);
@@ -259,7 +306,8 @@ export function draftNewFacts(kind: PartDraftKind, output: string, job: Pick<Par
 /**
  * The reply as an Outcome. A reply with the wrong shape is ai_unavailable,
  * failed and not counted: a dedication without exactly 3 non-blank ideas or
- * with an idea over 25 words; an empty text; a Preface with no blank. Then the
+ * with an idea over 25 words; an empty text; a Preface with no blank; more
+ * blanks than DRAFT_BLANKS_MAX (Preface 3, Dedication 0, Acknowledgments 8). Then the
  * drop rules (draftNewFacts): ai_new_facts, failed, not counted; `dropped`
  * gives the counts for the log, in all and per category (never the text).
  */
@@ -281,6 +329,7 @@ export function interpretPartDraft(job: Pick<PartDraftJob, "ctx" | "kind">, http
     if (job.kind === "preface" && !findBlanks(text).length) return shape;
     draft = { text, ideas: null };
   }
+  if (findBlanks(draft.text).length > DRAFT_BLANKS_MAX[job.kind]) return shape;
   const hits = draftHits(job.kind, draft.text, job);
   if (hits.length) {
     const why = Object.fromEntries(DROP_CATEGORIES.map((c) => [c, hits.filter((h) => h.cat === c).length])) as Record<DropCategory, number>;
