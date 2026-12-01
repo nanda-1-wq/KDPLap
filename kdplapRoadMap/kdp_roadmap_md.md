@@ -116,8 +116,40 @@ Status: ✅ done (E1 to E12, both review gates)
 - [x] Live check on the test account (A) and the owner's book as a KDP eBook draft (B): the online Kindle Previewer converted it, 544 locations, 0 quality issues
 - Plan: `docs/reviews/2026-11-23-e13-3-plan.md`; reports: `docs/reviews/2026-11-23-e13-3-stop1.md` to `2026-11-24-e13-3-stop4.md` and the security review `2026-11-25-e13-3-security.md`; numbers `docs/reviews/e13-3-live/results.md`
 
+## E17 · 06 Book parts + Also by · ✅ done (Nov 28; merged to main 182e403, live on nicheink.com)
+- [x] Migration 0035 (book parts) live since Nov 28; generate v29 (`part_improve`) live
+- [x] 06 Book parts (designs 78 to 84): front and back matter with their own editor, versions and Improve, About the author and Also by in 06, the 06 shell (panel toggle, compact head, Export from 08); book parts in Print PDF, EPUB, Word and Markdown, in the 08 rows and Ready box, and as 07 items
+- [x] Live check on the test account: all steps pass, EPUBCheck 0 errors, 0 warnings; security review 0 high, 0 medium, 4 low
+- Plan / reports: plan `docs/reviews/2026-11-25-e17-plan.md`; reports `docs/reviews/2026-11-27-e17-stop3.md` to `2026-11-28-e17-stop8.md`, the live check `2026-11-28-e17-live.md` and the security review `2026-11-28-e17-security.md`
+
+## E17.1 · 08 scroll bug + 06 text column 760 px · ✅ done (Nov 30; merged to main 3b60e27, live on nicheink.com)
+- [x] 08 Format no longer scrolls and leaves an empty band (the hidden "Open in 06" labels are held by their column)
+- [x] 06 Write text column 760 px (was 680)
+- [x] Checked in the browser at 1287 × 728 and 1440 × 900 (before and after shots); no migration
+- Plan / reports: `docs/reviews/2026-11-29-e17-1-stop1.md`; shots `docs/reviews/e17-1/`
+
+## E18 · AI drafts for book parts · ✅ done (Dec 1; merged to main 70224a9, live on nicheink.com)
+- [x] Migration 0036 (part drafts) live since Dec 1; generate `part_draft` live (v31)
+- [x] 06 AI draft button for Preface, Dedication and Acknowledgments (designs 85 to 88): draft cards and states, [ ] blanks in 06, 07 and 08, the AI DRAFT tag, drop rules for new facts
+- [x] Live check on the test account: Part 5a stopped early (drop rules too strict), Part 6 fixed them, Part 5b re-run all 6 steps pass; security review 0 high, 0 medium, 3 low
+- Plan / reports: plan `docs/reviews/2026-11-30-e18-plan.md`; reports `docs/reviews/2026-12-01-e18-stop4.md`, `2026-12-01-e18-part6.md`, the live check `2026-12-01-e18-live.md` and the security review `2026-12-01-e18-security.md`
+
+## E18.1 · Security lows L2 + L3, blank limits, Kindle words · ✅ done (Dec 1; merged to main 2fdc9ca, live on nicheink.com)
+- [x] Migration 0037 live since Dec 1: applying a draft deletes its row only after a check (L3); generate platform version 34 live
+- [x] Drop rules read inside the [ ] blanks (L2), blank limits per part (Preface 3, Dedication 0, Acknowledgments 8), the 08 Kindle Ready box says "They stay in the Kindle file as they are.", "1 word" (not "1 words")
+- [x] Live check on the test account: all steps pass, 2 AI calls, no drop; security review 0 high, 0 medium, 3 low
+- Plan / reports: plan `docs/reviews/2026-12-01-e18-1-plan.md`; reports `docs/reviews/2026-12-01-e18-1-stop3.md`, the live check `2026-12-01-e18-1-live.md` and the security review `2026-12-01-e18-1-security.md`
+
+## E18.2 · Drop the old 0027 About / Also by fields · ✅ done (Dec 1; front end merged to main 892a029, docs main ca9dc92, live on nicheink.com)
+- [x] The app no longer reads the old 08 About and Also by fields (E17 moved them to 06 book parts)
+- [x] Migration 0038 applied Dec 1: drops the old `also_by` column and the 2 old `parts` keys (L0 backup taken before)
+- [x] Live check on the test account: L0 and L1 all steps pass, 0 AI calls; security review 0 high, 0 medium, 3 low
+- Plan / reports: plan `docs/reviews/2026-12-01-e18-2-plan.md`; reports `docs/reviews/2026-12-01-e18-2-stop1.md`, `2026-12-01-e18-2-stop2.md`, the security review `2026-12-01-e18-2-security.md` and the live check `2026-12-01-e18-2-live.md`; backup and read-back `docs/reviews/e18-2-live/`
+
 ## Next
-E13.3 EPUB live Nov 25 (main 2a92ba8, 0034). Next the owner publishes the real book.
+Everything planned is live up to 0038 (Dec 1). Next is the owner's pick: part-draft prompt drift, the builders' dead
+pre-0035 path cleanup (new print baseline), Notes and references, AI cover images, or the PACKAGE review gate.
+The owner publishes the real book when he chooses.
 
 ## v2 · KDP-ready files
 Scope: owner decisions, v2 step A (Oct 31).
@@ -128,7 +160,7 @@ Scope: owner decisions, v2 step A (Oct 31).
 3. Owner publishes the real book "Micro Study Habits for Busy Adult Learners"
 
 **v2b · complete**
-4. 06 Book parts (front and back matter) + Also by
+4. 06 Book parts (front and back matter) + Also by ✅ done Nov 28 (E17); AI drafts Dec 1 (E18)
 5. 07 Quality Control ✅ done Nov 6 (E14)
 6. AI cover images
 7. PACKAGE review gate
