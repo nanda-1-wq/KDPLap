@@ -11889,7 +11889,7 @@ Facts:
 
 Fit:
 - The passage must read smoothly after <before> and before <after>. Do not repeat them.
-- Stay on what this part is for (<kind> in <part>) and on the locked positioning: its reader, reader promise and approach. No new audience, goal or angle. A book part is not a chapter: no new teaching, steps or exercises. Keep the point of view the passage has (an About the author page in the third person stays in the third person), even when <perspective> says another. Where the task says "section", it means this part. Keep every [ ] blank exactly as it is.
+- Stay on what this part is for (<kind> in <part>) and on the locked positioning: its reader, reader promise and approach. No new audience, goal or angle. A book part is not a chapter: no new teaching, steps or exercises. Keep the point of view the passage has (an About the author page in the third person stays in the third person), even when <perspective> says another. Where the task says "section", it means this part. Keep every [ ] blank exactly as it is, unless <instruction> asks to fill it.
 - Never write section or chapter numbers in the text ("section 3.1", "Chapter 4"). Refer to another part by what it covers, for example "the breathing practice earlier in this chapter".
 
 Voice:
@@ -11996,7 +11996,7 @@ Facts:
 
 Fit:
 - The passage must read smoothly after <before> and before <after>. Do not repeat them.
-- Stay on what this part is for (<kind> in <part>) and on the locked positioning: its reader, reader promise and approach. No new audience, goal or angle. A book part is not a chapter: no new teaching, steps or exercises. Keep the point of view the passage has (an About the author page in the third person stays in the third person), even when <perspective> says another. Where the task says "section", it means this part. Keep every [ ] blank exactly as it is.
+- Stay on what this part is for (<kind> in <part>) and on the locked positioning: its reader, reader promise and approach. No new audience, goal or angle. A book part is not a chapter: no new teaching, steps or exercises. Keep the point of view the passage has (an About the author page in the third person stays in the third person), even when <perspective> says another. Where the task says "section", it means this part. Keep every [ ] blank exactly as it is, unless <instruction> asks to fill it.
 - Never write section or chapter numbers in the text ("section 3.1", "Chapter 4"). Refer to another part by what it covers, for example "the breathing practice earlier in this chapter".
 
 Voice:

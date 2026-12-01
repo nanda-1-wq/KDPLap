@@ -125,7 +125,7 @@ Deno.test("part_draft drop: a name or a number is 502 ai_new_facts, not counted,
   });
   assertEquals([r.status, await json(r)], [502, { error: "ai_new_facts" }]);
   assertEquals([t.logged, t.partSuggestionSaves.length], [[row(false)], 0]);
-  assertEquals(lines, ["generate: part_draft dropped a draft (acknowledgments): 0 new numbers, 3 names"]);
+  assertEquals(lines, ["generate: part_draft dropped a draft (acknowledgments): 1 new numbers, 3 names"]);
   assert(!lines.join("").includes("Smith"));
 }));
 

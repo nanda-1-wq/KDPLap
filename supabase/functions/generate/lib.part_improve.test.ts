@@ -100,7 +100,7 @@ const blankJob = (action: L.ImproveAction, kind = "acknowledgments") => ({
 const blankReply = (text: string) => ({ stop_reason: "end_turn", usage: { input_tokens: 400, output_tokens: 90 }, content: [{ type: "text", text: JSON.stringify({ text }) }] });
 
 Deno.test("C4 prompt: both part systems say to keep every blank; the section system does not change", () => {
-  for (const sys of [L.PART_IMPROVE_SYSTEM, L.ABOUT_IMPROVE_SYSTEM]) assert(sys.includes(`Where the task says "section", it means this part. Keep every [ ] blank exactly as it is.`));
+  for (const sys of [L.PART_IMPROVE_SYSTEM, L.ABOUT_IMPROVE_SYSTEM]) assert(sys.includes(`Where the task says "section", it means this part. Keep every [ ] blank exactly as it is, unless <instruction> asks to fill it.`));
   assert(!L.IMPROVE_SYSTEM.includes("Keep every [ ] blank"));
 });
 

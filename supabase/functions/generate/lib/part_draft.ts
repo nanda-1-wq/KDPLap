@@ -135,12 +135,13 @@ function strictNames(text: string): string[] {
  *   Preface: a number (digits or a number word) or a name (a capitalized word
  *   not at a sentence start, or an acronym anywhere) that is not in what the
  *   AI was given (draftKnown). As About the author (factsNotIn).
- *   Dedication, Acknowledgments: the C1 rule (strictNames); no number rule.
+ *   Dedication, Acknowledgments: the C1 rule (strictNames), and any number
+ *   (digits or a number word), even one the Brief has (E18 Part 2b).
  */
 export function draftNewFacts(kind: PartDraftKind, output: string, job: Pick<PartDraftJob, "ctx">): { numbers: string[]; names: string[] } {
   const text = withoutBlanks(output);
   if (kind === "preface") return factsNotIn(text, draftKnown(job));
-  return { numbers: [], names: strictNames(text) };
+  return { numbers: factsNotIn(text, "").numbers, names: strictNames(text) };
 }
 
 /**

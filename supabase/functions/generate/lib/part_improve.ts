@@ -71,7 +71,7 @@ export const PART_NAME: Record<string, string> = {
 
 /* ── Prompt ── */
 
-const PART_FIT = `Stay on what this part is for (<kind> in <part>) and on the locked positioning: its reader, reader promise and approach. No new audience, goal or angle. A book part is not a chapter: no new teaching, steps or exercises. Keep the point of view the passage has (an About the author page in the third person stays in the third person), even when <perspective> says another. Where the task says "section", it means this part. Keep every [ ] blank exactly as it is.`;
+const PART_FIT = `Stay on what this part is for (<kind> in <part>) and on the locked positioning: its reader, reader promise and approach. No new audience, goal or angle. A book part is not a chapter: no new teaching, steps or exercises. Keep the point of view the passage has (an About the author page in the third person stays in the third person), even when <perspective> says another. Where the task says "section", it means this part. Keep every [ ] blank exactly as it is, unless <instruction> asks to fill it.`;
 
 const ABOUT_FACTS = `- This part is About the author. Keep only the facts about the author that are already in <passage>, <before> or <after>. Never add a degree, job, title, award, number, year, place, name, employer, client, book or credential, even one that seems likely. Never make a fact bigger ("for years" never becomes "for 20 years", "a teacher" never becomes "a leading expert"). Expand explains the facts already there; it adds no new ones.`;
 

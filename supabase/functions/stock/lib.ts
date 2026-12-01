@@ -57,10 +57,10 @@ export const ERROR_STATUS = {
 export type ErrorCode = keyof typeof ERROR_STATUS;
 
 /* ── CORS (the same list as generate; lib.test.ts holds them equal) ── */
+// E18: github.io removed (plan R6). A rollback to github.io needs a stock redeploy with it back.
 export const ALLOWED_ORIGINS = [
   "https://nicheink.com",
   "https://www.nicheink.com",
-  "https://nanda-1-wq.github.io",
   "http://127.0.0.1:5500",
   "http://localhost:5500",
   "http://127.0.0.1:5501",
