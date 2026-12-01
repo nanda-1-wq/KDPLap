@@ -13,6 +13,11 @@
    kdpFormatRules.LARGE           → E13.2b: KDP's large trims among them (8x10, 8.5x11)
    kdpFormatRules.defaults()      → a book_formats row with the 0027 defaults
    kdpFormatRules.normalize(row)  → a full, valid settings object (missing or wrong values → defaults)
+   kdpFormatRules.fromRow(row)    → E18.2: normalize with only the 5 parts keys 08 owns (DB_PART_KEYS), so
+                                    the old 0027 parts.about / parts.also_by are always false in the app
+                                    (About and Also by are book_parts since 0035)
+   kdpFormatRules.partsForSave(rowParts, parts) → E18.2: the parts object 08 saves: the keys the row has, with
+                                    the 5 that 08 owns overwritten (7 keys before 0038, 5 after it)
    kdpFormatRules.trimSize(trim)  → { w, h } in inches (group A, else 6 x 9)
    kdpFormatRules.isGroupA(trim)  → Print PDF works only for these
    kdpFormatRules.isLarge(trim)   → E13.2b: 8x10 or 8.5x11 (KDP "large trim": over 6.12 in wide or 9 in high)
@@ -54,8 +59,10 @@
   // E13.2b (owner Q6): the large trims after the group A ones.
   const TRIMS = ['6x9', '5.5x8.5', '5.25x8', '5x8', '8x10', '8.5x11'];
   const LARGE = ['8x10', '8.5x11'];
+  // The builders' in-memory parts (md2typst, epub, font-cmap): about and also_by stay for their pre-0035
+  // path (print fingerprint 1575accf, E18.2 owner decision). The app reads and saves only DB_PART_KEYS.
   const PART_KEYS = ['title', 'copyright', 'contents', 'intro', 'conclusion', 'about', 'also_by'];
-  const ALSO_BY_MAX = 20;
+  const DB_PART_KEYS = ['title', 'copyright', 'contents', 'intro', 'conclusion'];
   const HEADER_TITLE_MAX = 80;
   // KDP paperback spine, inches per page (no bleed).
   const SPINE_PER_PAGE = { white: 0.002252, cream: 0.0025 };
@@ -105,8 +112,7 @@
       running_header: true,
       header_title: null,
       paper: 'white',
-      isbn: null,
-      also_by: []
+      isbn: null
     };
   }
 
@@ -147,9 +153,32 @@
       running_header: bool(r.running_header, d.running_header),
       header_title: headerTitle(r.header_title),
       paper: PAPERS.includes(r.paper) ? r.paper : d.paper,
-      isbn: isbnOk(r.isbn) ? r.isbn : null,
-      also_by: Array.isArray(r.also_by) ? [...new Set(r.also_by.filter((x) => typeof x === 'string'))].slice(0, ALSO_BY_MAX) : []
+      isbn: isbnOk(r.isbn) ? r.isbn : null
     };
+  }
+
+  /** E18.2: a book_formats row (format_json settings) → settings, with about and also_by always false. */
+  function fromRow(row) {
+    const r = row || {};
+    const parts = {};
+    if (r.parts && typeof r.parts === 'object') for (const k of DB_PART_KEYS) if (k in r.parts) parts[k] = r.parts[k];
+    return normalize({ ...r, parts });
+  }
+
+  /**
+   * E18.2: the parts 08 saves. The database checks the exact key set (0027: 7 keys, 0038: 5), and the
+   * front end goes live before 0038. So: every key the row has, in its order, with the 5 that 08 owns
+   * overwritten; any of the 5 the row lacks is added. Other keys (about, also_by before 0038) go back
+   * as read, never decided by the app.
+   */
+  function partsForSave(rowParts, parts) {
+    const row = rowParts && typeof rowParts === 'object' && !Array.isArray(rowParts) ? rowParts : {};
+    const p = parts || {};
+    const d = defaults().parts;
+    const out = {};
+    for (const k of Object.keys(row)) out[k] = DB_PART_KEYS.includes(k) ? bool(p[k], d[k]) : row[k];
+    for (const k of DB_PART_KEYS) if (!(k in out)) out[k] = bool(p[k], d[k]);
+    return out;
   }
 
   const isGroupA = (trim) => TRIMS.includes(trim);
@@ -353,8 +382,8 @@
   }
 
   root.kdpFormatRules = {
-    STYLES, CHAPTER_LABELS, PAPERS, TRIMS, LARGE, PART_KEYS, PART_ROWS, ALSO_BY_MAX, HEADER_TITLE_MAX, SPINE_PER_PAGE, MARGIN,
-    defaults, normalize, isGroupA, isLarge, layout, maxPages, trimSize, trimText, trimsText, isbnOk, isbnClean, kdpMargin, spine, marginNote, modelOf, fileName,
+    STYLES, CHAPTER_LABELS, PAPERS, TRIMS, LARGE, PART_KEYS, DB_PART_KEYS, PART_ROWS, HEADER_TITLE_MAX, SPINE_PER_PAGE, MARGIN,
+    defaults, normalize, fromRow, partsForSave, isGroupA, isLarge, layout, maxPages, trimSize, trimText, trimsText, isbnOk, isbnClean, kdpMargin, spine, marginNote, modelOf, fileName,
     pageInfo, spineText, ready,
     PART_FIXED, partPill, partsNotReady, partWhyText, partsWithBlanks, partBlanksText
   };

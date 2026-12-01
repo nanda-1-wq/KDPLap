@@ -14,6 +14,8 @@
 //   of part_file_list, mock only); the key adds [kind, status, version] of every part that is on (qc_inputs_key);
 //   qc_dismissed refuses part_empty and part_not_final (23514, as 0035), and E18 part_blanks (as 0036). __modes.parts
 //   answers the 06 part reads.
+// E18.2: __modes.s0038 serves format_json as after 0038 (5 parts keys, no also_by column, no also_by_valid or
+//   candidates); the default is the live shape (7 keys, the column, both keys).
 const U = '00000000-0000-4000-8000-000000000001';
 const PA = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const QB = 'c1c1c1c1-0000-4000-8000-000000000001';   // the book of design 52, 53
@@ -329,11 +331,13 @@ async function setupQc(page) {
     // 08 Format (E13.2): what "Go to 08 Format" and "How to add one" open.
     if (path === '/rest/v1/rpc/format_json') {
       if (body().p_book_id !== QB) return json(r, 200, null);
-      const parts = { title: true, copyright: true, contents: true, intro: true, conclusion: true, about: false, also_by: false, ...((store.format && store.format.parts) || {}) };
+      // E18.2: __modes.s0038 = the row after 0038 (5 parts keys, no also_by column, no also_by_valid or candidates).
+      const s38 = mode('s0038');
+      const parts = { title: true, copyright: true, contents: true, intro: true, conclusion: true, ...(s38 ? {} : { about: false, also_by: false }), ...((store.format && store.format.parts) || {}) };
       return json(r, 200, {
         book: { id: QB, title: store.book.title, subtitle: store.book.subtitle, pen_name_id: PA, pen_name: store.book.pen_name, trim: store.brief.trim_size },
-        settings: store.format ? { book_id: QB, ...copy(store.format), parts } : null,
-        also_by_valid: [], candidates: [], key: store.key, last_pdf: null, changed: false, now: now()
+        settings: store.format ? { book_id: QB, ...copy(store.format), parts, ...(s38 ? {} : { also_by: [] }) } : null,
+        ...(s38 ? {} : { also_by_valid: [], candidates: [] }), key: store.key, last_pdf: null, changed: false, now: now()
       });
     }
     if (path === '/rest/v1/book_formats' && method === 'POST') {

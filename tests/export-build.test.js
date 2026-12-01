@@ -58,18 +58,17 @@ Deno.test("the cached docx 9.5.1 matches the SRI in js/export-dialog.js", () => 
   assertEquals(read("js/export-dialog.js").match(/DOCX_SRC = '([^']+)'/)[1], "https://cdn.jsdelivr.net/npm/docx@9.5.1/dist/index.iife.js");
 });
 
-Deno.test("Markdown: the whole book, exactly", () => {
+Deno.test("Markdown: the whole book, exactly (E18.2: parts.about on and no book_parts → no pen name bio)", () => {
   const md = X.toMarkdown(model({ parts: { about: true } }), { year: 2026 });
   assertEquals(md, [
     "# Chair Yoga for Seniors", "*Gentle moves*", "by Nora Hale",
     R.copyright("Nora Hale", 2026),
-    "# Contents", "- Introduction\n- Chapter 1: Getting started\n- Chapter 2: Seated twists\n- Conclusion\n- About the author",
+    "# Contents", "- Introduction\n- Chapter 1: Getting started\n- Chapter 2: Seated twists\n- Conclusion",
     "# Introduction", "## Why chair yoga", "Chair yoga is **gentle** and *safe*.\nIt needs only a chair.\n\nStart today.",
     "# Chapter 1: Getting started", "## Your chair", "### Pick a chair\n\nUse a chair with no wheels.\n\n- Firm seat\n- Flat feet\n\n1. Sit\n2. Breathe",
     "A price of 5 \\* 3 stars.",
     "# Chapter 2: Seated twists", "## Twist one", "Turn slowly.\n\n1. Left\n2. Right",
-    "# Conclusion", "## Keep going", "The end.",
-    "# About the author", "Nora teaches chair yoga.", "She lives by the sea."
+    "# Conclusion", "## Keep going", "The end."
   ].join("\n\n") + "\n");
 });
 
@@ -143,18 +142,18 @@ Deno.test("DOCX: contents links go to the chapter bookmarks; no page numbers the
   const { doc } = await build({ parts: { about: true } });
   const marks = [...doc.matchAll(/<w:bookmarkStart w:name="([^"]+)"/g)].map((m) => m[1]);
   const links = [...doc.matchAll(/<w:hyperlink[^>]*w:anchor="([^"]+)"/g)].map((m) => m[1]);
-  assertEquals(marks, ["chapter-1", "chapter-2", "chapter-3", "chapter-4", "about-the-author"]);
+  assertEquals(marks, ["chapter-1", "chapter-2", "chapter-3", "chapter-4"]);
   assertEquals(links, marks);
   assert(!/PAGEREF|TOC \\/.test(doc), "a linked list, not a Word TOC field");
 });
 
-Deno.test("DOCX: no marks, the copyright text, About only when on", async () => {
+Deno.test("DOCX: no marks, the copyright text, never the pen name bio (E18.2: not even with parts.about on)", async () => {
   const off = await build();
   assert(!off.doc.includes("Verify"));
   assert(off.doc.includes(R.copyright("Nora Hale", 2026).replace(/&/g, "&amp;")));
   assert(!off.doc.includes("About the author") && !off.doc.includes("She lives by the sea"));
   const on = await build({ parts: { about: true } });
-  assert(on.doc.includes(">About the author<") && on.doc.includes("She lives by the sea."));
+  assert(!on.doc.includes("About the author") && !on.doc.includes("She lives by the sea") && !on.doc.includes("about-the-author"));
 });
 
 Deno.test("DOCX: no front matter → one section, numbered from 1", async () => {
@@ -248,9 +247,16 @@ Deno.test("E17 Markdown: parts in book order, contents lists foreword, preface, 
   assertEquals(md.split("\n").filter((l) => l === "# Foreword").length, 1);
 });
 
-Deno.test("E17 Markdown: no book_parts → the old About; [] → none", () => {
-  assert(mdOf({ ...DATA }).includes("# About the author\n\nNora teaches chair yoga."));
-  assert(!mdOf(dataP([])).includes("About the author"));
+Deno.test("E18.2 Markdown and DOCX: no book_parts → no About (the old bio path is gone); [] → none", async () => {
+  for (const d of [{ ...DATA }, dataP([])]) {
+    const md = mdOf(d);
+    assert(!md.includes("About the author") && !md.includes("Nora teaches chair yoga."), md.slice(0, 200));
+    const { doc } = await build(ON, d);
+    assert(!doc.includes("About the author") && !doc.includes("Nora teaches chair yoga.") && !doc.includes("about-the-author"));
+  }
+  // With the part, About is the part's text (Q-4), never the bio.
+  const withPart = mdOf(dataP());
+  assert(withPart.includes("# About the author") && !withPart.includes("Nora teaches chair yoga."));
 });
 
 Deno.test("E17 Markdown hostile text (C4): part text is the writer's Markdown, typed text is escaped", () => {

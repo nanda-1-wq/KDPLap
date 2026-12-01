@@ -1575,8 +1575,8 @@ window.kdp = {
 
   /**
    * Everything 08 reads besides export_json (0027 format_json): book, settings
-   * (null before the first open), also_by_valid, candidates, key, last_pdf,
-   * changed, now; after 0034 also epub_key, last_epub and epub_changed (absent
+   * (null before the first open), key, last_pdf, changed, now (also_by_valid
+   * and candidates until 0038: never read since E18.2); after 0034 also epub_key, last_epub and epub_changed (absent
    * before 0034: the EPUB row reads that as "never exported"). data is null
    * when the book is not the user's.
    */
@@ -1600,7 +1600,10 @@ window.kdp = {
     return this.getFormat(bookId);
   },
 
-  /** Writes 08 settings (style, parts, isbn, also_by …). The database checks every value (0027). 0 rows is an error. */
+  /**
+   * Writes 08 settings (style, parts, isbn …). The database checks every value (0027). 0 rows is an error.
+   * E18.2: never the old also_by column; parts carries the row's own keys (kdpFormatRules.partsForSave).
+   */
   async saveFormat(bookId, fields) {
     const { data, error } = await window.sb
       .from('book_formats')

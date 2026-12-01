@@ -14,6 +14,10 @@
 // A switch changes format_key and epub_key (part_key_extra): the 08 mark turns "changed".
 //   __modes: partSaveFail (n part saves fail), partSaveOffline (n saves fail as a network error),
 //   partsReadFail (n book_parts_json reads fail), partsSlow (ms)
+// E18.2: two row shapes. Default = "live today" (0027 + 0035: 7 parts keys, the also_by column, format_json with
+// also_by_valid and candidates). __modes.s0038 = "after 0038" (5 parts keys, no also_by column, format_json
+// without also_by_valid and candidates, the parts check needs exactly the 5 keys, an also_by field is refused
+// as an unknown column, PGRST204). The export guards set parts as 0035: (row parts - also_by) || about (in the file).
 // E13.3 Part 4: EPUB rows follow the 0034 guard in its order (versions in the book, format_missing,
 // export_epub_final, export_stale against epub_key, export_epub_versions, then the table check);
 // epub_key is a real hash of the 0034 inputs, so print-only settings never change it.
@@ -43,7 +47,11 @@ async function setupFormat(page) {
     ...['Start small', 'Five minute reviews', 'Spaced practice', 'Quiet corners', 'Busy weeks'].map((t, i) => chap(i + 1, 'chapter', t, [1, 2, 3].map((n) => sec(n, `${t} part ${n}`)))),
     chap(6, 'conclusion', 'Conclusion', [sec(1, '')])
   ];
-  const DEFAULTS = () => ({
+  const DEFAULTS = () => (mode('s0038') ? {
+    style: 'classic', parts: { title: true, copyright: true, contents: true, intro: true, conclusion: true },
+    contents_sections: false, chapter_label: 'chapter', drop_cap: false, recto_start: true, running_header: true, header_title: null,
+    paper: 'white', isbn: null, created_at: now(), updated_at: now()
+  } : {
     style: 'classic', parts: { title: true, copyright: true, contents: true, intro: true, conclusion: true, about: false, also_by: false },
     contents_sections: false, chapter_label: 'chapter', drop_cap: false, recto_start: true, running_header: true, header_title: null,
     paper: 'white', isbn: null, also_by: [], created_at: now(), updated_at: now()
@@ -78,6 +86,7 @@ async function setupFormat(page) {
     .map((p) => ({ kind: p.kind, version_id: p.version ? p.version.id : null, content: p.version ? p.version.content : null,
       ...(p.kind === 'also_by' ? { entries: store.alsoBy.filter((e) => e.valid).map((e) => ({ title: e.title, subtitle: e.subtitle || null })) } : {}) }));
   store.partsFiles = partsFiles;
+  store.DEFAULTS = DEFAULTS;           // E18.2: the row shape of the mode (7 keys, or 5 with s0038)
   /** 0035 book_parts_json. */
   const partsJson = () => ({
     parts: store.parts.map((p) => ({ id: p.id, kind: p.kind, enabled: p.enabled, status: p.status, version_id: p.version ? p.version.id : null,
@@ -120,7 +129,7 @@ async function setupFormat(page) {
   const epubKey = () => {
     const f = store.format;
     if (!f) return null;
-    const valid = f.also_by.filter((id) => store.candidates.some((c) => c.id === id));
+    const valid = (f.also_by || []).filter((id) => store.candidates.some((c) => c.id === id));
     return hash(JSON.stringify({
       style: f.style,
       parts: { intro: f.parts.intro, conclusion: f.parts.conclusion, about: f.parts.about, also_by: f.parts.also_by },
@@ -140,8 +149,10 @@ async function setupFormat(page) {
   const formatJson = () => ({
     book: { id: FB, title: store.book.title, subtitle: store.book.subtitle, pen_name_id: PA, pen_name: store.book.pen_name, trim: store.brief.trim_size },
     settings: store.format ? { book_id: FB, ...copy(store.format) } : null,
-    also_by_valid: store.format ? store.format.also_by.filter((id) => store.candidates.some((c) => c.id === id)) : [],
-    candidates: store.candidates.map(({ id, title, subtitle }) => ({ id, title, subtitle })),
+    ...(mode('s0038') ? {} : {
+      also_by_valid: store.format ? (store.format.also_by || []).filter((id) => store.candidates.some((c) => c.id === id)) : [],
+      candidates: store.candidates.map(({ id, title, subtitle }) => ({ id, title, subtitle }))
+    }),
     key: '0'.repeat(31) + '1',
     book_parts: partsFiles(),
     last_pdf: store.lastPdf ? copy(store.lastPdf) : null,
@@ -169,7 +180,8 @@ async function setupFormat(page) {
     if ('paper' in p && !['white', 'cream'].includes(p.paper)) return 'paper';
     if ('parts' in p) {
       const keys = Object.keys(p.parts).sort().join();
-      if (keys !== 'about,also_by,conclusion,contents,copyright,intro,title' || Object.values(p.parts).some((v) => typeof v !== 'boolean')) return 'parts';
+      const want = mode('s0038') ? 'conclusion,contents,copyright,intro,title' : 'about,also_by,conclusion,contents,copyright,intro,title';
+      if (keys !== want || Object.values(p.parts).some((v) => typeof v !== 'boolean')) return 'parts';
     }
     if ('header_title' in p && p.header_title !== null && (p.header_title !== p.header_title.trim() || [...p.header_title].length < 1 || [...p.header_title].length > 80)) return 'header_title';
     if ('isbn' in p && p.isbn !== null) {
@@ -177,6 +189,7 @@ async function setupFormat(page) {
       let s = 0; for (let i = 0; i < 13; i++) s += Number(p.isbn[i]) * (i % 2 ? 3 : 1);
       if (s % 10) return 'isbn';
     }
+    if ('also_by' in p && mode('s0038')) return 'no_column';
     if ('also_by' in p && (!Array.isArray(p.also_by) || p.also_by.length > 20 || p.also_by.some((id) => !store.candidates.some((c) => c.id === id)))) return 'also_by';
     return '';
   }
@@ -247,6 +260,7 @@ async function setupFormat(page) {
       if (mode('saveSlow')) await wait(mode('saveSlow'));
       if (mode('saveFail') > 0) { globalThis.__modes.saveFail--; return json(r, 500, { message: 'mock: save down' }); }
       const bad = badFormat(p);
+      if (bad === 'no_column') return fail(r, 400, 'PGRST204', "Could not find the 'also_by' column of 'book_formats' in the schema cache");
       if (bad) return fail(r, 400, '23514', `mock: bad format: ${bad}`);
       if (!store.format) return json(r, 200, []);
       Object.assign(store.format, copy(p), { updated_at: now() });
@@ -286,9 +300,10 @@ async function setupFormat(page) {
         if (JSON.stringify(p.versions) !== JSON.stringify(pdfSections().map((x) => x[5]))) return fail(r, 400, 'P0001', 'export_epub_versions');
         // The table check runs after the trigger (book_exports_file_fields_check).
         if (p.page_count != null || !p.settings_key || !p.engine) return fail(r, 400, '23514', 'new row for relation "book_exports" violates check constraint "book_exports_file_fields_check"');
-        // The guard sets parts (the format row without also_by, contents on) and the snapshot (with style).
-        const parts = { ...store.format.parts, contents: true };
+        // The guard sets parts (the format row without also_by, About from the file, contents on) and the snapshot (with style).
+        const parts = { ...store.format.parts };
         delete parts.also_by;
+        Object.assign(parts, { about: partsFiles().some((x) => x.kind === 'about_author'), contents: true });
         const snapshot = { title: store.book.title, subtitle: store.book.subtitle, pen_name: store.book.pen_name, trim: store.brief.trim_size, bio_md5: hash(store.book.bio || ''), include: 'final', parts, style: store.format.style };
         store.lastEpub = { id: uid('e', ++seq), created_at: now(), settings_key: p.settings_key, engine: p.engine, parts, snapshot };
         return json(r, 201, [{ id: store.lastEpub.id, created_at: store.lastEpub.created_at }]);

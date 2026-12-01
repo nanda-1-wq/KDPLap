@@ -52,7 +52,6 @@
   }
 
   const anchorOf = (c, i) => `chapter-${i + 1}`;
-  const bioParas = (bio) => String(bio || '').replace(/\r\n?/g, '\n').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
 
   /* ── Markdown ──────────────────────────── */
 
@@ -63,7 +62,8 @@
 
   /** E17: typed text (titles, the pen name) as Markdown that shows it as typed: ASCII punctuation gets a backslash (CommonMark). */
   const mdText = (s) => str(s).replace(/[\\`*_{}\[\]<>()#+\-.!|~&$@"']/g, (c) => `\\${c}`);
-  // E17: the parts of the model, or null before 0035 (the old About path).
+  // E17: the parts of the model (null when data.book_parts is missing: then no parts print; E18.2 removed
+  // the old pen name bio About, so About is only ever the about_author part).
   const partOf = (m, kind) => (m.bookParts ? m.bookParts.find((p) => p.kind === kind) || null : null);
   const contentsParts = (m, front) => (m.bookParts || []).filter((p) => p.title && p.front === front);
 
@@ -82,7 +82,6 @@
     if (m.parts.contents) {
       out.push('# Contents');
       const items = [...contentsParts(m, true).map((p) => p.title), ...m.chapters.map(chapterHeading), ...contentsParts(m, false).map((p) => p.title)];
-      if (!bp && m.parts.about && bioParas(b.bio).length) items.push('About the author');
       out.push(items.map((t) => `- ${t}`).join('\n'));
     }
     for (const k of ['foreword', 'preface']) if (partOf(m, k)) out.push(...textPart(partOf(m, k)));
@@ -102,9 +101,6 @@
       }
       const also = partOf(m, 'also_by');
       if (also) out.push(`# Also by${str(b.pen_name) ? ` ${mdText(str(b.pen_name))}` : ''}`, also.entries.map((e) => `- *${mdText(e.title)}*`).join('\n'));
-    } else if (m.parts.about) {
-      const paras = bioParas(b.bio);
-      if (paras.length) out.push('# About the author', ...paras);
     }
     return `${out.join('\n\n')}\n`;
   }
@@ -190,7 +186,6 @@
       front.push(new Paragraph({ style: 'Copyright', pageBreakBefore: newPage(), children: [new TextRun(R().copyright(b.pen_name, year))] }));
     }
     const bp = m.bookParts;
-    const aboutParas = !bp && m.parts.about ? bioParas(b.bio) : [];
     const anchorPart = (p) => `part-${p.kind.replace('_', '-')}`;
     const contentsItem = (anchor, text) => new Paragraph({ style: 'ContentsItem', children: [
       new InternalHyperlink({ anchor, children: [new TextRun({ text, style: 'Hyperlink' })] })] });
@@ -213,7 +208,6 @@
       for (const p of contentsParts(m, true)) front.push(contentsItem(anchorPart(p), p.title));
       m.chapters.forEach((c, i) => front.push(contentsItem(anchorOf(c, i), chapterHeading(c))));
       for (const p of contentsParts(m, false)) front.push(contentsItem(anchorPart(p), p.title));
-      if (aboutParas.length) front.push(contentsItem('about-the-author', 'About the author'));
     }
     // E17 (Q-3): foreword and preface stay in the front section: no page numbers.
     for (const k of ['foreword', 'preface']) if (partOf(m, k)) front.push(...partParas(partOf(m, k), newPage()));
@@ -243,11 +237,6 @@
           children: [new TextRun(str(b.pen_name) ? `Also by ${str(b.pen_name)}` : 'Also by')] }),
           ...also.entries.map((e) => new Paragraph({ style: 'BodyFirst', alignment: AlignmentType.CENTER, spacing: { before: 240 }, children: [new TextRun({ text: e.title, italics: true })] })));
       }
-    }
-    if (aboutParas.length) {
-      main.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: main.length > 0, keepNext: true,
-        children: [new Bookmark({ id: 'about-the-author', children: [new TextRun('About the author')] })] }));
-      aboutParas.forEach((p, i) => main.push(new Paragraph({ style: i ? 'Body' : 'BodyFirst', children: [new TextRun(p)] })));
     }
 
     const numberFooter = new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, style: 'PageNo', children: [new TextRun({ children: [PageNumber.CURRENT] })] })] });

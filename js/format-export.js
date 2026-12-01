@@ -88,13 +88,13 @@
   function blocked() {
     const { fmt, exp } = st.data;
     if (!F().isGroupA(fmt.book.trim)) return `Print PDF needs ${F().trimsText('or')}. This book is ${F().trimText(fmt.book.trim)}. Change it under Trim size.`;
-    const model = F().modelOf(exp, F().normalize(fmt.settings));
+    const model = F().modelOf(exp, F().fromRow(fmt.settings));
     if (model.empty) return 'Nothing to format yet. Mark sections Final in 06 Write.';
     return '';
   }
 
   /** The EPUB works for any trim; it needs one Final section, as the PDF. */
-  const epubEmpty = () => F().modelOf(st.data.exp, F().normalize(st.data.fmt.settings)).empty;
+  const epubEmpty = () => F().modelOf(st.data.exp, F().fromRow(st.data.fmt.settings)).empty;
 
   const progress = (label, kind, [pct, text]) => `<div class="fmt-exp-row" role="status" aria-live="polite"><span class="fmt-exp-text"><strong>${label}</strong><span>${text}</span>
       <span class="fmt-progress is-wide" role="progressbar" aria-label="${label} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width: ${pct}%"></span></span></span>
@@ -199,13 +199,12 @@
   const fail = (title, text) => { st.run = null; st.error = { title, text }; render(); const b = d.querySelector('[data-pdf]'); if (b) b.focus(); };
   const failEpub = (title, text) => { st.run = null; st.epubError = { title, text }; render(); const b = d.querySelector('[data-epub]'); if (b) b.focus(); };
 
-  /** What the book prints besides the model, for the PDF and the EPUB (as book-format.js extrasFor). */
-  function extrasOf(fmt, settings) {
-    const byId = new Map((fmt.candidates || []).map((c) => [c.id, c]));
+  /** What the book prints besides the model, for the PDF and the EPUB (as book-format.js extrasFor).
+      Also by and About come from model.bookParts (E18.2: the old 0027 fields are never read). */
+  function extrasOf(fmt) {
     return {
       year: new Date(fmt.now || Date.now()).getFullYear(),
-      trim: fmt.book.trim,
-      alsoBy: settings.parts.also_by ? (fmt.also_by_valid || []).map((id) => byId.get(id)).filter(Boolean).map((c) => ({ title: c.title || '', subtitle: c.subtitle || null })) : []
+      trim: fmt.book.trim
     };
   }
 
@@ -228,9 +227,9 @@
     const why = blocked();
     if (why) { fail('Print PDF could not be built', why); return; }
     const { fmt, exp } = data;
-    const settings = F().normalize(fmt.settings);
+    const settings = F().fromRow(fmt.settings);
     const model = F().modelOf(exp, settings);
-    const extras = extrasOf(fmt, settings);
+    const extras = extrasOf(fmt);
     run.phase = 'build';
     render();
     let r;
@@ -259,9 +258,10 @@
     if (bad) { fail(`The PDF failed a check: ${bad.name}`, 'Nothing was downloaded. Try again. If it fails again, change the text style and export.'); return; }
     run.phase = 'save';
     render();
+    // E18.2: about is always false here; the 0035 guard sets the row's parts from the database (book_parts).
     const rec = {
       bookId: o.bookId, versionIds: R().versionIds(model), pageCount: r.pages, settingsKey: fmt.key,
-      engine: kdpFormatFiles.ENGINE_ID, parts: { title: true, copyright: true, contents: settings.parts.contents, intro: settings.parts.intro, conclusion: settings.parts.conclusion, about: settings.parts.about }
+      engine: kdpFormatFiles.ENGINE_ID, parts: { title: true, copyright: true, contents: settings.parts.contents, intro: settings.parts.intro, conclusion: settings.parts.conclusion, about: false }
     };
     let res;
     try { res = await kdp.recordPdfExport(rec); } catch (e) { res = { error: e }; }
@@ -306,10 +306,10 @@
     if (!live()) return;
     if (!data) { failEpub('EPUB could not be built', 'We couldn\'t read the book. Check your connection, then try again.'); return; }
     const { fmt, exp } = data;
-    const settings = F().normalize(fmt.settings);
+    const settings = F().fromRow(fmt.settings);
     const model = F().modelOf(exp, settings);
     if (model.empty) { failEpub('EPUB could not be built', 'Nothing to format yet. Mark sections Final in 06 Write.'); return; }
-    const extras = { ...extrasOf(fmt, settings), bookId: o.bookId, now: fmt.now };
+    const extras = { ...extrasOf(fmt), bookId: o.bookId, now: fmt.now };
     run.phase = 'build';
     render();
     await paint();

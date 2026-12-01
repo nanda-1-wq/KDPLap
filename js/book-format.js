@@ -136,8 +136,6 @@
   const one = (rel) => (Array.isArray(rel) ? rel[0] : rel) || null;
   const bookTrim = () => (fmt && fmt.book && fmt.book.trim) || (one(book.book_briefs) || {}).trim_size || '6x9';
   const groupA = () => F().isGroupA(bookTrim());
-  const candidates = () => (fmt && fmt.candidates) || [];
-  const validAlsoBy = () => { const ok = new Set(candidates().map((c) => c.id)); return settings.also_by.filter((id) => ok.has(id)); };
   const hasPdf = () => !!(fmt && fmt.last_pdf);
   /* E17: the parts (book_parts_json) and the parts in the file (export_json book_parts = 0035 part_file_list). */
   const partsList = () => (bp.state === 'ready' && bp.data ? bp.data.parts : []);
@@ -148,25 +146,20 @@
   // E18 (88): the parts in the files with [ ] blanks, each with its id for Open in 06 (warn only).
   const withBlanks = () => (bp.state === 'ready' && filesList() ? F().partsWithBlanks(filesList()).map((x) => ({ ...x, id: (partOf(x.kind) || {}).id })).filter((x) => x.id) : []);
   const partHref = (id) => `book.html?id=${encodeURIComponent(book.id)}&step=6&part=${encodeURIComponent(id)}`;
-  /** Also by books left out: with 0035, ticks that are no longer valid while Also by is on; before it, the 0027 list. */
+  /** Also by books left out: ticks that are no longer valid while Also by is on (0035 book_parts). */
   const droppedAlsoBy = () => {
-    if (filesList()) {
-      const ab = partOf('also_by');
-      return ab && ab.enabled && bp.data ? (bp.data.also_by || []).filter((e) => e && e.valid === false).length : 0;
-    }
-    return settings.parts.also_by ? settings.also_by.length - validAlsoBy().length : 0;
+    const ab = filesList() && partOf('also_by');
+    return ab && ab.enabled && bp.data ? (bp.data.also_by || []).filter((e) => e && e.valid === false).length : 0;
   };
   const hasFinal = () => !!model && model.sections.length > 0;
   const canPreview = () => load.state === 'ready' && hasFinal() && groupA();
   const sectionHref = (id) => `book.html?id=${encodeURIComponent(book.id)}&step=6${id ? `&section=${encodeURIComponent(id)}` : ''}`;
 
-  /** What the PDF prints besides the model (md2typst extras). */
-  function extrasFor(st) {
-    const byId = new Map(candidates().map((c) => [c.id, c]));
+  /** What the PDF prints besides the model (md2typst extras). Also by and About come from model.bookParts (E18.2). */
+  function extrasFor() {
     return {
       year: new Date((fmt && fmt.now) || Date.now()).getFullYear(),
-      trim: bookTrim(),
-      alsoBy: st.parts.also_by ? validAlsoBy().map((id) => byId.get(id)).filter(Boolean).map((c) => ({ title: c.title || '', subtitle: c.subtitle || null })) : []
+      trim: bookTrim()
     };
   }
 
@@ -174,7 +167,7 @@
   function ensureModel() {
     // E17: the parts in the file (kind, version, Also by titles) are part of the key.
     const files = (filesList() || []).map((p) => [p.kind, p.version_id || null, (p.entries || []).map((e) => e && e.title)]);
-    const key = `${settings.parts.intro}|${settings.parts.conclusion}|${settings.parts.about}|${JSON.stringify(files)}`;
+    const key = `${settings.parts.intro}|${settings.parts.conclusion}|${JSON.stringify(files)}`;
     if (model && key === modelKey) return;
     model = F().modelOf(exp, settings);
     modelKey = key;
@@ -187,23 +180,22 @@
    * always agree (tools/qc-glyphs.mjs --check proves the table = the fonts).
    */
   function checkChars() {
-    const ex = extrasFor(settings);
+    const ex = extrasFor();
     const head = settings.running_header ? (settings.header_title || '') : '';
-    const key = `${settings.style}|${modelKey}|${JSON.stringify(ex.alsoBy)}|${head}|${settings.parts.about}`;
+    const key = `${settings.style}|${modelKey}|${head}`;
     if (missingFor === key) return;
     const G = window.kdpQcGlyphs;
     const style = settings.style;
     const face = { name: G.FONT[style] || style, cmap: { has: (cp) => G.has(style, cp) } };
     const b = model.book || {};
-    // E17: with model.bookParts the parts print (About and Also by among them), never the pen name bio.
-    const bpm = model.bookParts;
-    const parts = (bpm || []).flatMap((p) => {
+    // E17: the parts print (About and Also by among them), never the pen name bio (E18.2: no old path).
+    const parts = (model.bookParts || []).flatMap((p) => {
       const name = (F().PART_ROWS.find((r) => r.key === p.kind) || {}).name || p.kind;
       return [{ text: R().strip(p.content || ''), label: name }, ...(p.entries || []).map((e) => ({ text: e.title, label: name }))];
     });
     const collected = kdpFontCmap.collect(model, {
-      about: !bpm && settings.parts.about, copyright: R().copyright(b.pen_name, ex.year),
-      alsoBy: bpm ? [] : ex.alsoBy, headerTitle: head || null, parts
+      about: false, copyright: R().copyright(b.pen_name, ex.year),
+      alsoBy: [], headerTitle: head || null, parts
     });
     missing = kdpFontCmap.missing(collected, { body: [face], head: [] });
     missingFor = key;
@@ -299,7 +291,7 @@
     bpSave = {};
     // Local edits not saved yet win over the read (a failed save keeps them for Retry).
     const local = saver && saver.hasUnsaved() && settings ? settings : null;
-    settings = local || F().normalize(fmt.settings);
+    settings = local || F().fromRow(fmt.settings);
     marks = marksFrom(fmt);
     marksRead = true;
     load = { state: 'ready' };
@@ -385,7 +377,7 @@
     paintUpdating();
     let r = null, err = null;
     try {
-      r = await engine.build({ bookId: book.id, style: st.style, model, settings: st, extras: extrasFor(st), onMainThread: async () => paintUpdating() });
+      r = await engine.build({ bookId: book.id, style: st.style, model, settings: st, extras: extrasFor(), onMainThread: async () => paintUpdating() });
       if (seq === buildSeq && root) {
         // The stage is shown (and sized) before the first pages are drawn.
         if (!build.pages) { build.pages = r.pages; build.info = F().pageInfo(r.meta); paintPreview(); }
@@ -406,7 +398,7 @@
   /* ── Kindle preview (E13.3, 41d, 41e) ────── */
 
   /** What changes the EPUB: the model (Final sections, parts), the style, contents, label, Also by. Never print-only settings. */
-  const kindleKey = () => JSON.stringify([modelKey, settings.style, settings.parts, settings.contents_sections, settings.chapter_label, extrasFor(settings).alsoBy]);
+  const kindleKey = () => JSON.stringify([modelKey, settings.style, settings.parts, settings.contents_sections, settings.chapter_label]);
 
   /** Build again: now (first open, Try again) or 300 ms after a change. A change that does not touch the EPUB does nothing. */
   function scheduleKindle(now) {
@@ -436,7 +428,7 @@
     const t0 = performance.now();
     let built, r;
     try {
-      built = kdpEpub.build(model, st, { ...extrasFor(st), bookId: book.id, now: fmt.now });
+      built = kdpEpub.build(model, st, { ...extrasFor(), bookId: book.id, now: fmt.now });
       const tBuilt = performance.now();
       if (!kp) kp = kdpKindlePreview.create(kDev.querySelector('[data-kp-host]'), { onChange: paintKindleNav, onEscape: () => { if (full && full.kind === 'kindle') closeFull(true); } });
       kp.size(kSize);
@@ -530,8 +522,8 @@
       if ([...t].length > F().HEADER_TITLE_MAX) return { error: `use ${F().HEADER_TITLE_MAX} characters or fewer for the header title.` };
       return t || null;
     }
-    if (f === 'parts') return { ...settings.parts };
-    if (f === 'also_by') return settings.also_by.slice();
+    // E18.2: the row's own keys go back (7 before 0038, 5 after), with the 5 that 08 owns from the screen.
+    if (f === 'parts') return F().partsForSave(fmt && fmt.settings && fmt.settings.parts, settings.parts);
     return settings[f];
   }
 

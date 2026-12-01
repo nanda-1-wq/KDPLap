@@ -1,7 +1,8 @@
 // deno test --allow-read tests/format-rules.test.js   (from the repo root)
 // 08 Format, E13.1: the rules (js/format-rules.js). The styles, chapter
-// labels, papers, defaults, header title limit, Also by limit and the ISBN
-// rule are read from migration 0027 and must match it. Then normalize, the
+// labels, papers, defaults, header title limit and the ISBN rule are read
+// from migration 0027 and must match it (E18.2: the old also_by column and
+// its limit are no longer a setting; fromRow and partsForSave below). Then normalize, the
 // group A trims, the KDP margin tiers, the spine, the Final-only model and
 // the file name.
 import { assert, assertEquals } from "jsr:@std/assert@1";
@@ -34,16 +35,16 @@ Deno.test("0027 parity: every default", () => {
   assertEquals(col("recto_start"), String(d.recto_start));
   assertEquals(col("running_header"), String(d.running_header));
   assertEquals(col("paper"), `'${d.paper}'`);
-  assertEquals(col("also_by"), "'{}'");
+  assert(!("also_by" in d), "E18.2: the old also_by column is not a setting");
   assertEquals(d.header_title, null);
   assertEquals(d.isbn, null);
   assertEquals(Object.keys(d.parts).sort(), list(/is distinct from array\[([^\]]*)\]/));
   assertEquals([...F.PART_KEYS].sort(), Object.keys(d.parts).sort());
 });
 
-Deno.test("0027 parity: header title 80, Also by 20, the ISBN pattern", () => {
+Deno.test("0027 parity: header title 80, the ISBN pattern", () => {
   assert(SQL.includes(`char_length(header_title) between 1 and ${F.HEADER_TITLE_MAX}`));
-  assert(SQL.includes(`cardinality(p) > ${F.ALSO_BY_MAX}`));
+  assertEquals(F.ALSO_BY_MAX, undefined, "E18.2: the old also_by limit is gone");
   assert(SQL.includes("p !~ '^97[89][0-9]{10}$'"));
   assert(SQL.includes("case when i % 2 = 1 then 1 else 3 end"));
 });
@@ -73,7 +74,7 @@ Deno.test("normalize: missing or wrong values become the defaults", () => {
   assertEquals(F.normalize(null), F.defaults());
   assertEquals(F.normalize({}), F.defaults());
   const n = F.normalize({ style: "fancy", parts: { title: false, about: "yes" }, chapter_label: "roman", drop_cap: 1, paper: "cream",
-    header_title: "  My title  ", isbn: "9780306406158", also_by: ["a", "a", 3, "b"] });
+    header_title: "  My title  ", isbn: "9780306406158", also_by: ["a", "b"] });
   assertEquals(n.style, "classic");
   assertEquals(n.parts, { ...F.defaults().parts, title: false });
   assertEquals(n.chapter_label, "chapter");
@@ -81,12 +82,71 @@ Deno.test("normalize: missing or wrong values become the defaults", () => {
   assertEquals(n.paper, "cream");
   assertEquals(n.header_title, "My title");
   assertEquals(n.isbn, null);
-  assertEquals(n.also_by, ["a", "b"]);
+  assert(!("also_by" in n), "E18.2: the old also_by column is never read");
   assertEquals(F.normalize({ header_title: "x".repeat(81) }).header_title, null);
   assertEquals(F.normalize({ header_title: "x".repeat(80) }).header_title, "x".repeat(80));
   assertEquals(F.normalize({ header_title: "   " }).header_title, null);
-  assertEquals(F.normalize({ also_by: Array.from({ length: 25 }, (_, i) => `b${i}`) }).also_by.length, 20);
   for (const s of F.STYLES) assertEquals(F.normalize({ style: s }).style, s);
+});
+
+/* ── E18.2: the two row shapes (live today: 7 keys + the also_by column; after 0038: 5 keys) ── */
+
+const ROW7 = { style: "modern", parts: { title: true, copyright: true, contents: false, intro: true, conclusion: false, about: true, also_by: true },
+  contents_sections: true, chapter_label: "number", drop_cap: true, recto_start: false, running_header: true, header_title: "Head",
+  paper: "cream", isbn: "9780306406157", also_by: ["b2", "b3"] };
+const ROW5 = { ...ROW7, parts: { title: true, copyright: true, contents: false, intro: true, conclusion: false } };
+delete ROW5.also_by;
+
+Deno.test("E18.2 DB_PART_KEYS: the 5 keys 08 owns, all in PART_KEYS", () => {
+  assertEquals(F.DB_PART_KEYS, ["title", "copyright", "contents", "intro", "conclusion"]);
+  for (const k of F.DB_PART_KEYS) assert(F.PART_KEYS.includes(k), k);
+  assertEquals(F.PART_KEYS.filter((k) => !F.DB_PART_KEYS.includes(k)), ["about", "also_by"]);
+});
+
+Deno.test("E18.2 fromRow: about and also_by always false, the 5 keys and every other setting as read", () => {
+  for (const row of [ROW7, ROW5]) {
+    const s = F.fromRow(row);
+    assertEquals(s.parts, { title: true, copyright: true, contents: false, intro: true, conclusion: false, about: false, also_by: false });
+    assert(!("also_by" in s));
+    assertEquals({ ...s, parts: null }, { ...F.normalize(row), parts: null });
+  }
+  assertEquals(F.fromRow(ROW7), F.fromRow(ROW5), "both shapes read the same");
+  assertEquals(F.fromRow(null), F.defaults());
+  assertEquals(F.fromRow({}), F.defaults());
+  assertEquals(F.fromRow({ parts: null }), F.defaults());
+  assertEquals(F.fromRow({ parts: { about: true, also_by: true } }).parts, F.defaults().parts);
+  assertEquals(F.fromRow({ parts: { intro: "yes" } }).parts.intro, true, "a wrong value → the default");
+  const row = JSON.parse(JSON.stringify(ROW7));
+  F.fromRow(row);
+  assertEquals(row, ROW7, "the row is not changed");
+});
+
+Deno.test("E18.2 partsForSave: a 7-key row gets 7 keys back, about and also_by as read", () => {
+  const screen = { ...F.fromRow(ROW7).parts, intro: false, conclusion: true };
+  const out = F.partsForSave(ROW7.parts, screen);
+  assertEquals(Object.keys(out), Object.keys(ROW7.parts), "the row's keys, in its order");
+  assertEquals(out, { title: true, copyright: true, contents: false, intro: false, conclusion: true, about: true, also_by: true });
+  // The screen's about/also_by (always false) never reach the row.
+  const off = F.partsForSave({ ...ROW7.parts, about: false, also_by: false }, { ...screen, about: true, also_by: true });
+  assertEquals([off.about, off.also_by], [false, false]);
+});
+
+Deno.test("E18.2 partsForSave: a 5-key row gets exactly the 5 keys", () => {
+  const screen = { ...F.fromRow(ROW5).parts, intro: false, contents: true };
+  const out = F.partsForSave(ROW5.parts, screen);
+  assertEquals(Object.keys(out), F.DB_PART_KEYS);
+  assertEquals(out, { title: true, copyright: true, contents: true, intro: false, conclusion: false });
+});
+
+Deno.test("E18.2 partsForSave: no row parts → the 5 keys; missing or wrong screen values → defaults; inputs unchanged", () => {
+  for (const rp of [null, undefined, "x", [], 3]) assertEquals(Object.keys(F.partsForSave(rp, F.defaults().parts)), F.DB_PART_KEYS, String(rp));
+  assertEquals(F.partsForSave({}, {}), { title: true, copyright: true, contents: true, intro: true, conclusion: true });
+  assertEquals(F.partsForSave({ intro: true }, { intro: "no" }).intro, true);
+  assertEquals(F.partsForSave(ROW5.parts, null), { title: true, copyright: true, contents: true, intro: true, conclusion: true });
+  const rp = { ...ROW7.parts }, sp = { ...F.defaults().parts };
+  F.partsForSave(rp, sp);
+  assertEquals(rp, ROW7.parts);
+  assertEquals(sp, F.defaults().parts);
 });
 
 Deno.test("trims: group A in the 08 order, then 8 x 10 and 8.5 x 11 (E13.2b); anything else reads as 6 x 9", () => {
