@@ -1,0 +1,11 @@
+E18.2 L0 backup, taken by Claude chat (read-only, Supabase MCP) on 2026-12-01 ~20:52Z, after the front-end merge (main 892a029), before 0038.
+Query: select book_id, format_key(book_id), epub_key(book_id), updated_at, parts, cardinality(also_by), also_by, books.updated_at from book_formats order by 1;
+
+book_id | format_key | epub_key | book_formats.updated_at | parts (7 keys) | n | also_by | books.updated_at
+4e2dde85-11f5-49bf-8a8c-7027c3a7e365 | 4e95ec7ca4d33e9947b52d5a4b64892c | ee49b273c2989ebc51e0e60951ec2bd4 | 2026-12-01 14:23:59.149579+00 | about false, also_by false, title/copyright/contents/intro/conclusion true | 0 | {} | 2026-12-01 17:10:57.269665+00
+919ca117-a3bc-4dc3-83cd-4032d7448a5c | 78ffa06921e01a211e943fa0d35b544e | ad74a563bbd2c1763856b7bfc260ca0d | 2026-11-25 10:13:12.406313+00 | about true, also_by false, title/copyright/contents/intro/conclusion true | 0 | {} | 2026-11-28 23:31:15.507573+00
+a5224e83-e85b-4f9e-9292-c9e0c7522fdf | b0d728b6f64aae2493f3686ec5857620 | 43128765a09cb29aae5cebb1aa716e31 | 2026-11-24 15:08:53.033489+00 | about false, also_by true, title/copyright/contents/intro/conclusion true | 2 | {f1870c31-aae1-4630-b3b3-6199e521a8cb, 973763de-d3dd-458c-ba55-6439a302d6bd} | 2026-11-28 17:33:15.38796+00
+aeec9a0c-b1a0-4c76-82c3-047753ff55d4 | 786b6807c6cfe292a185436c2b9e3bc6 | 24a4106863cc9780720564e6828e7e39 | 2026-12-01 16:47:03.694322+00 | about false, also_by false, title/copyright/contents/intro/conclusion true | 0 | {} | 2026-12-01 16:47:03.694322+00
+e5209d67-82da-4e8c-ad28-0c1b965e6023 | 492a06c6638c06974db2a947abb07f43 | 849baf0c46328de0e3e7fa648098d0dd | 2026-11-18 08:14:38.825801+00 | about false, also_by false, title/copyright/contents/intro/conclusion true | 0 | {} | 2026-11-18 08:17:51.124397+00
+
+Note: the comparison snapshot for the apply is taken again right before "apply", after Claude Code's L0 browser step on 4e2dde85 (that step saves 08 and moves 4e2dde85's book_formats.updated_at).

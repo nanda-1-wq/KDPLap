@@ -1,0 +1,21 @@
+E18.2 apply of 0038, by Claude chat (owner "apply" 20:57Z), Dec 1 2026.
+- 0038 from git show 892a029, sha256 32bb7857bc1edc97a95c911a6183008a74719106767f217cd2241bdc49755c99 checked; run.sql = begin + file + schema_migrations insert (20261201205800 drop_old_format_about_also_by) + commit; supabase db query --linked; temp folder deleted.
+
+Comparison snapshot right before apply (~20:58Z) vs right after (read-only, Supabase MCP): ALL EQUAL
+book     | format_key                       | epub_key                         | book_formats.updated_at        | books.updated_at               | qc_inputs_key
+4e2dde85 | 4e95ec7ca4d33e9947b52d5a4b64892c | ee49b273c2989ebc51e0e60951ec2bd4 | 2026-12-01 20:53:53.743159+00 | 2026-12-01 20:53:53.743159+00 | b7cf03d12167902968bf5aad98fbd112
+919ca117 | 78ffa06921e01a211e943fa0d35b544e | ad74a563bbd2c1763856b7bfc260ca0d | 2026-11-25 10:13:12.406313+00 | 2026-11-28 23:31:15.507573+00 | 38fe1b6b73dba852b4bd2f45cd4fe4d9
+a5224e83 | b0d728b6f64aae2493f3686ec5857620 | 43128765a09cb29aae5cebb1aa716e31 | 2026-11-24 15:08:53.033489+00 | 2026-11-28 17:33:15.38796+00  | d7c6438b99fd8eaceb73c9bed7f25000
+aeec9a0c | 786b6807c6cfe292a185436c2b9e3bc6 | 24a4106863cc9780720564e6828e7e39 | 2026-12-01 16:47:03.694322+00 | 2026-12-01 16:47:03.694322+00 | 18453e5d2a2f23dada6a34c85acc29f7
+e5209d67 | 492a06c6638c06974db2a947abb07f43 | 849baf0c46328de0e3e7fa648098d0dd | 2026-11-18 08:14:38.825801+00 | 2026-11-18 08:17:51.124397+00 | 1660b57955bb0b787abcfaed62e70643
+- pdf_marks()/epub_marks() md5 (as the SQL role) b22ec9f2.../06a1d222... before and after; book_exports 40, book_parts 88, book_also_by 4 before and after.
+
+After apply:
+- every parts = the 5 keys (title, copyright, contents, intro, conclusion); column book_formats.also_by gone; default = the 5 keys
+- triggers: book_formats_guard=O, book_formats_set_updated_at=O, book_formats_touch_book=O (L1 of the security check: 3 rows, all on)
+- also_by_valid and also_by_shape_ok gone
+- book_formats_guard: prosecdef f, search_path "", md5 97e91af3b1beb526f6ff535f5ccb99ec (923), execute anon no / authenticated no (trigger only)
+- format_json: prosecdef f, search_path "", md5 dd46bd178039a1b22d48847b324432ee (1495), anon no / authenticated yes
+- format_parts_ok: prosecdef f, search_path "", md5 b9de67414e80f6dd2dc18f04f53e9c28 (429), anon yes / authenticated yes (as isbn_ok; security L2)
+- comments kept (E18.2 text); definers 10; advisors unchanged (2 expected stock WARNs + leaked password)
+- last migration 20261201205800 drop_old_format_about_also_by
