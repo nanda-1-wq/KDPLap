@@ -146,10 +146,16 @@ Status: ✅ done (E1 to E12, both review gates)
 - [x] Live check on the test account: L0 and L1 all steps pass, 0 AI calls; security review 0 high, 0 medium, 3 low
 - Plan / reports: plan `docs/reviews/2026-12-01-e18-2-plan.md`; reports `docs/reviews/2026-12-01-e18-2-stop1.md`, `2026-12-01-e18-2-stop2.md`, the security review `2026-12-01-e18-2-security.md` and the live check `2026-12-01-e18-2-live.md`; backup and read-back `docs/reviews/e18-2-live/`
 
+## E18.3 · Part-draft feature check · ✅ done (Dec 2; merged to main 641fb11, live on nicheink.com)
+- [x] AI drafts for the Preface, Dedication and Acknowledgments no longer name a book feature (photos, diagrams, worksheets, a website...) that the author's own texts never name; generate platform version 35 live
+- [x] Dedication and Acknowledgments drop message: "The draft added a name, a number or something not in your Brief, so we didn't show it."; no migration
+- [x] Live check on the test account: 3 AI calls, all kept correctly; security review 0 high, 0 medium, 3 low
+- Plan / reports: plan `docs/reviews/2026-12-02-e18-3-plan.md`; reports the security review `docs/reviews/2026-12-02-e18-3-security.md` and the live check `2026-12-02-e18-3-live.md`; shots `docs/reviews/e18-3-stop2/` and `docs/reviews/e18-3-live/`
+
 ## Next
-Everything planned is live up to 0038 (Dec 1). Next is the owner's pick: part-draft prompt drift, the builders' dead
-pre-0035 path cleanup (new print baseline), Notes and references, AI cover images, or the PACKAGE review gate.
-The owner publishes the real book when he chooses.
+Everything planned is live up to 0038 and generate platform version 35 (Dec 2). Next is the owner's pick: the builders'
+dead pre-0035 path cleanup (new print baseline), drafts that make claims about the author (watch item), Notes and
+references, AI cover images, or the PACKAGE review gate. The owner publishes the real book when he chooses.
 
 ## v2 · KDP-ready files
 Scope: owner decisions, v2 step A (Oct 31).
