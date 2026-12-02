@@ -505,8 +505,9 @@ const partDraft: StageDef<"part_draft", PartDraftContext> = {
     // The drop is logged with counts only (never the text): the usage row says failed, not counted.
     if (out.dropped) {
       const w = out.dropped.why;   // the counts per category only, never the words (Part 6)
-      console.warn(`generate: part_draft dropped a draft (${job.kind}): ${out.dropped.numbers} new numbers, ${out.dropped.names} names `
-        + `(digit ${w.digit}, number word ${w.number_word}, mid-sentence capital ${w.capital}, capital pair ${w.pair}, title ${w.title})`);
+      console.warn(`generate: part_draft dropped a draft (${job.kind}): ${out.dropped.numbers} new numbers, ${out.dropped.names} names, `
+        + `${out.dropped.features} book features (digit ${w.digit}, number word ${w.number_word}, mid-sentence capital ${w.capital}, `
+        + `capital pair ${w.pair}, title ${w.title}, feature ${w.feature})`);
     }
     const { dropped: _d, ...rest } = out;
     return rest;

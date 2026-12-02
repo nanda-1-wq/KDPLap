@@ -441,16 +441,21 @@ function openStore(authHeader: string): Store {
 
     // part_draft (E18): readPartContext and the chapter titles, in order,
     // through RLS. Chapters of kind "chapter" only, the title column only:
-    // never a chapter's objective or any section text.
+    // never a chapter's objective or any section text. E18.3: the book's title
+    // and subtitle, read only for the feature check (featureKnown), never sent
+    // to the AI.
     async getPartDraftContext(bookId, partId) {
-      const [ctx, chapters] = await Promise.all([
+      const [ctx, chapters, book] = await Promise.all([
         readPartContext(bookId, partId),
         asUser.from("chapters").select("title").eq("book_id", bookId).eq("kind", "chapter").order("position"),
+        asUser.from("books").select("title, subtitle").eq("id", bookId).maybeSingle(),
       ]);
       if (!ctx) return null;
       if (chapters.error) throw chapters.error;
+      if (book.error) throw book.error;
       const titles = ((chapters.data ?? []) as { title: string | null }[]).map((c) => (c.title ?? "").trim()).filter(Boolean);
-      return { ...ctx, chapters: titles } satisfies PartDraftContext;
+      const b = book.data as { title: string | null; subtitle: string | null } | null;
+      return { ...ctx, chapters: titles, title: b?.title ?? null, subtitle: b?.subtitle ?? null } satisfies PartDraftContext;
     },
 
     // Service role (0035 lets only this role write part_suggestions). The part

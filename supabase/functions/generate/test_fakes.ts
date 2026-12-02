@@ -210,10 +210,12 @@ export const ptid = {
 /* ── part_draft (E18) ── */
 
 export const CHAPTER_TITLES = ["Getting Ready to Sit and Move", "Neck and Shoulder Rolls", "Gentle Seated Twists", "Your 4-Week Plan"];
-/** An empty Preface (no version, no draft) in a book with a locked positioning and 4 chapters. */
+/** An empty Preface (no version, no draft) in a book with a locked positioning and 4 chapters. Title and subtitle have no feature word (E18.3). */
 export const partDraftCtx = (extra: Partial<PartDraftContext> = {}, part: Partial<PartContext["part"]> = {}): PartDraftContext => ({
   ...partCtx({ current: null, draft: null }, { kind: "preface", current_version_id: null, ...part }),
   chapters: CHAPTER_TITLES,
+  title: "Chair Yoga for Every Body",
+  subtitle: "Gentle Moves for Stiff Joints, Done from a Chair",
   ...extra,
 });
 export const pdid = { stage: "part_draft" as const, bookId: BOOK_ID, partId: PART_ID };

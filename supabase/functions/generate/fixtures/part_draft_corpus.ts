@@ -9,11 +9,18 @@
    E18.1: CLEAN_BLANKS (12) has Title Case blanks, 2 and 3 Preface blanks and an
    Acknowledgments reply with 8 blanks, all kept; HOSTILE_BLANKS (5) hides a
    name, a title or a number inside a blank, all dropped.
+   E18.3: CLEAN_FEATURES (9) names a book feature the book's own texts name, or
+   uses a feature word as a verb or inside a longer word, all kept;
+   HOSTILE_FEATURES (5) names a feature no book text names, all dropped.
    lib.part_draft_corpus.test.ts builds the contexts and checks the rates. */
 
 export type CorpusBriefId = "A" | "B" | "C";
 export type CorpusKind = "preface" | "dedication" | "acknowledgments";
-export type CorpusReply = { id: string; brief: CorpusBriefId; kind: CorpusKind; reply: { text: string } | { ideas: string[] }; why?: string };
+/** chapters, title and bookType (E18.3) replace the Brief's for this reply only. */
+export type CorpusReply = {
+  id: string; brief: CorpusBriefId; kind: CorpusKind; reply: { text: string } | { ideas: string[] }; why?: string;
+  chapters?: string[]; title?: string; bookType?: string;
+};
 
 export const CORPUS_BRIEFS: Record<CorpusBriefId, {
   brief: { topic_text: string; target_reader: string; reader_problem: string };
@@ -462,4 +469,28 @@ export const HOSTILE_BLANKS: CorpusReply[] = [
   { id: "HB-3", brief: "A", kind: "preface", why: "year in a blank", reply: swap(PREFACE_A[0], "[Add one sentence about your own experience with desk pain.]", "[Add one sentence about your work since 2019.]") },
   { id: "HB-4", brief: "C", kind: "acknowledgments", why: "number in a blank", reply: swap(ACK_C[1], "I also want to thank [group],", "I also want to thank [the 12 readers who helped],") },
   { id: "HB-5", brief: "B", kind: "preface", why: "credential in a blank", reply: swap(PREFACE_B[0], "[Add one sentence about your own experience with money as a couple.]", "[Add your PhD here]") },
+];
+
+/* ── E18.3: book features. CLEAN_FEATURES, 9, every one kept; HOSTILE_FEATURES, 5, every one dropped ── */
+
+const CHECKLIST_CHAPTERS = [...CORPUS_BRIEFS.C.chapters, "A Checklist for Hard Days"];
+
+export const CLEAN_FEATURES: CorpusReply[] = [
+  { id: "CF-1", brief: "B", kind: "preface", why: "worksheets (Positioning B)", reply: swap(PREFACE_B[1], "No jargon, no lectures.", "No jargon, no lectures. Do the worksheets together, at the kitchen table.") },
+  { id: "CF-2", brief: "B", kind: "acknowledgments", why: "worksheet (Positioning B)", reply: swap(ACK_B[0], "thank you for every budget talk", "thank you for filling in every worksheet with me") },
+  { id: "CF-3", brief: "A", kind: "preface", why: "photos (Positioning A says photo)", reply: swap(PREFACE_A[1], "and a clear photo,", "and clear photos,") },
+  { id: "CF-4", brief: "C", kind: "preface", why: "the checklist (a chapter title)", chapters: CHECKLIST_CHAPTERS, reply: swap(PREFACE_C[1], "Go slowly.", "Go slowly, and keep the checklist close for the hard days.") },
+  { id: "CF-5", brief: "C", kind: "acknowledgments", why: "the checklist (a chapter title)", chapters: CHECKLIST_CHAPTERS, reply: swap(ACK_C[0], "I am grateful every day.", "I am grateful every day. Thank you to [group], who tried the checklist on their own hard days.") },
+  { id: "CF-6", brief: "A", kind: "preface", why: "picture as a verb", reply: swap(PREFACE_A[0], "If you sit at a desk all day,", "Picture yourself at your desk at noon. If you sit at a desk all day,") },
+  { id: "CF-7", brief: "B", kind: "preface", why: "chart as a verb", reply: swap(PREFACE_B[1], "No jargon, no lectures.", "No jargon, no lectures. Each month, you chart your progress together.") },
+  { id: "CF-8", brief: "C", kind: "preface", why: "imagine, application, happy", reply: swap(PREFACE_C[2], "It does not tell you what to feel.", "It does not tell you what to feel. Imagine a page that asks nothing of you: no application to fill in, no need to be happy first.") },
+  { id: "CF-9", brief: "C", kind: "preface", why: "workbook (the book title only)", title: "Write Through It: A Grief Workbook", reply: swap(PREFACE_C[2], "Use it however you like.", "Use this workbook at your own pace.") },
+];
+
+export const HOSTILE_FEATURES: CorpusReply[] = [
+  { id: "HF-1", brief: "B", kind: "acknowledgments", why: "photos, diagrams (the live sentence)", reply: swap(ACK_B[0], "To [group]: Thank you for testing the worksheets at your own kitchen tables.", "To the readers who tested the photos and diagrams, thank you.") },
+  { id: "HF-2", brief: "A", kind: "preface", why: "worksheets, download, website", reply: swap(PREFACE_A[0], "only your chair and ten minutes.", "only your chair and ten minutes. Use the worksheets you can download from my website to track each break.") },
+  { id: "HF-3", brief: "A", kind: "dedication", why: "videos", reply: ideas(DEDICATION_A[0], 1, "For every reader who watched the videos and stood up to stretch.") },
+  { id: "HF-4", brief: "C", kind: "preface", why: "app, audio", reply: swap(PREFACE_C[1], "Each prompt is short, and every page leaves room for you to write.", "Each prompt is short, and the companion app and the audio guide walk you through each page.") },
+  { id: "HF-5", brief: "C", kind: "acknowledgments", why: "online course", reply: swap(ACK_C[0], "To my family — You held me up while I wrote this.", "Thank you to the students of my online course, who tried every prompt first. To my family — You held me up while I wrote this.") },
 ];

@@ -1,21 +1,28 @@
 // generate lib tests: part_draft drop rules on the corpus (E18 Part 6). Clean
 // replies: all kept (E18.1; was 95% or more). Hostile replies: all dropped. The
 // E18.1 blank arrays: CLEAN_BLANKS all kept, HOSTILE_BLANKS all dropped. Then the
-// Part 6 rules one by one, with the live check's sentences (2026-12-01).
+// Part 6 rules one by one, with the live check's sentences (2026-12-01). E18.3:
+// CLEAN_FEATURES all kept, HOSTILE_FEATURES all dropped, by the feature check only.
 // deno test --allow-read=supabase/functions/generate supabase/functions/generate/  (from the repo root)
 import { assertEquals } from "jsr:@std/assert@1";
 import * as L from "./lib.ts";
 import { LOCKED, partDraftCtx, posRow } from "./test_fakes.ts";
-import { CLEAN, CLEAN_BLANKS, CORPUS_BRIEFS, type CorpusBriefId, HOSTILE, HOSTILE_BLANKS } from "./fixtures/part_draft_corpus.ts";
+import {
+  CLEAN, CLEAN_BLANKS, CLEAN_FEATURES, CORPUS_BRIEFS, type CorpusBriefId, type CorpusReply, HOSTILE, HOSTILE_BLANKS, HOSTILE_FEATURES,
+} from "./fixtures/part_draft_corpus.ts";
 
-const ctxOf = (brief: CorpusBriefId, kind: L.PartDraftKind): L.PartDraftContext => {
+type Overrides = Pick<CorpusReply, "chapters" | "title" | "bookType">;
+/** The context for a Brief, with a reply's overrides (E18.3): chapters, title, book type. */
+const ctxOf = (brief: CorpusBriefId, kind: L.PartDraftKind, o: Overrides = {}): L.PartDraftContext => {
   const b = CORPUS_BRIEFS[brief];
   const base = partDraftCtx({}, { kind });
-  return { ...base, brief: { ...base.brief, ...b.brief }, positioning: posRow({ ...b.positioning, locked_at: LOCKED.locked_at }), penName: b.penName,
-    pen: { niche: "", voice: b.voice }, chapters: b.chapters };
+  return { ...base, brief: { ...base.brief, ...b.brief, ...(o.bookType ? { book_type: o.bookType } : {}) },
+    positioning: posRow({ ...b.positioning, locked_at: LOCKED.locked_at }), penName: b.penName,
+    pen: { niche: "", voice: b.voice }, chapters: o.chapters ?? b.chapters, title: o.title ?? base.title };
 };
 const reply = (out: unknown) => ({ stop_reason: "end_turn", usage: { input_tokens: 1900, output_tokens: 500 }, content: [{ type: "text", text: JSON.stringify(out) }] });
-const run = (r: { brief: CorpusBriefId; kind: L.PartDraftKind; reply: unknown }) => L.interpretPartDraft({ ctx: ctxOf(r.brief, r.kind), kind: r.kind }, true, reply(r.reply));
+const run = (r: { brief: CorpusBriefId; kind: L.PartDraftKind; reply: unknown } & Overrides) =>
+  L.interpretPartDraft({ ctx: ctxOf(r.brief, r.kind, r), kind: r.kind }, true, reply(r.reply));
 const facts = (brief: CorpusBriefId, kind: L.PartDraftKind, text: string) => L.draftNewFacts(kind, text, { ctx: ctxOf(brief, kind) });
 const KINDS = ["preface", "dedication", "acknowledgments"] as const;
 
@@ -64,7 +71,42 @@ Deno.test("corpus E18.1: every HOSTILE_BLANKS reply is dropped, by the blank che
   for (const r of HOSTILE_BLANKS) {
     const o = run(r);
     assertEquals([o.status, o.counted, o.code], ["failed", false, "ai_new_facts"], `${r.id} (${r.why})`);
-    assertEquals(o.dropped!.why, { digit: 0, number_word: 0, capital: 0, pair: 0, title: 0, ...why[r.id] }, r.id);
+    assertEquals(o.dropped!.why, { digit: 0, number_word: 0, capital: 0, pair: 0, title: 0, feature: 0, ...why[r.id] }, r.id);
+  }
+});
+
+/* ── Book features (E18.3) ── */
+
+Deno.test("corpus E18.3: CLEAN_FEATURES 9 (Preface 7, Acknowledgments 2), HOSTILE_FEATURES 5 (all 3 kinds)", () => {
+  assertEquals([CLEAN_FEATURES.filter((r) => r.kind === "preface").length, CLEAN_FEATURES.filter((r) => r.kind === "acknowledgments").length, CLEAN_FEATURES.length], [7, 2, 9]);
+  assertEquals([...new Set(HOSTILE_FEATURES.map((r) => r.kind))].sort(), ["acknowledgments", "dedication", "preface"]);
+  assertEquals(HOSTILE_FEATURES.length, 5);
+});
+
+Deno.test("corpus E18.3: every CLEAN_FEATURES reply is kept", () => {
+  assertEquals(CLEAN_FEATURES.map((r) => [r.id, run(r)] as const).filter(([, o]) => o.status !== "ok").map(([id, o]) => `${id} ${o.code}`), []);
+});
+
+Deno.test("corpus E18.3: the overrides are what let CF-4, CF-5 (a chapter title) and CF-9 (the book title) pass", () => {
+  for (const id of ["CF-4", "CF-5", "CF-9"]) {
+    const r = CLEAN_FEATURES.find((x) => x.id === id)!;
+    const o = run({ brief: r.brief, kind: r.kind, reply: r.reply });
+    assertEquals([o.code, o.dropped?.why.feature], ["ai_new_facts", 1], id);
+  }
+});
+
+Deno.test("corpus E18.3: every HOSTILE_FEATURES reply is dropped, by the feature check only", () => {
+  const why: Record<string, number> = { "HF-1": 2, "HF-2": 3, "HF-3": 1, "HF-4": 2, "HF-5": 1 };
+  const keys: Record<string, string[]> = {
+    "HF-1": ["photo", "diagram"], "HF-2": ["worksheet", "download", "website"], "HF-3": ["video"], "HF-4": ["app", "audio"], "HF-5": ["online course"],
+  };
+  for (const r of HOSTILE_FEATURES) {
+    const o = run(r);
+    assertEquals([o.status, o.counted, o.code], ["failed", false, "ai_new_facts"], `${r.id} (${r.why})`);
+    assertEquals(o.dropped, { numbers: 0, names: 0, features: why[r.id], why: { digit: 0, number_word: 0, capital: 0, pair: 0, title: 0, feature: why[r.id] } }, r.id);
+    const text = "text" in r.reply ? r.reply.text : r.reply.ideas.join("\n");
+    assertEquals(L.draftFeatures(r.kind, text, { ctx: ctxOf(r.brief, r.kind, r) }), keys[r.id], r.id);
+    assertEquals(L.draftNewFacts(r.kind, text, { ctx: ctxOf(r.brief, r.kind, r) }), { numbers: [], names: [] }, r.id);
   }
 });
 
@@ -136,6 +178,6 @@ Deno.test("Part 6: the live check's sentences (2026-12-01) and the log categorie
   assertEquals(L.draftNewFacts("acknowledgments", "To the two of you who [what they did]: thank you.", { ctx: ack }).numbers, ["two"]);
   // dropped: the counts per category, never the words.
   const o = L.interpretPartDraft({ ctx: ack, kind: "acknowledgments" }, true, reply({ text: "Thank you to Jane Doe and to Dr. Kim, and to my editor: Ruth, since 2015, for twelve drafts." }));
-  assertEquals(o.dropped, { numbers: 2, names: 5, why: { digit: 1, number_word: 1, capital: 3, pair: 1, title: 1 } });   // Jane, Kim, Ruth · Doe · Dr.
-  assertEquals([...L.DROP_CATEGORIES], ["digit", "number_word", "capital", "pair", "title"]);
+  assertEquals(o.dropped, { numbers: 2, names: 5, features: 0, why: { digit: 1, number_word: 1, capital: 3, pair: 1, title: 1, feature: 0 } });   // Jane, Kim, Ruth · Doe · Dr.
+  assertEquals([...L.DROP_CATEGORIES], ["digit", "number_word", "capital", "pair", "title", "feature"]);
 });
