@@ -33,7 +33,7 @@ const ALL = B.ALL_PARTS;
 /** The built files of a book: settings over the defaults, data over the fixture. */
 function filesOf(settings = {}, dataOver = {}, extras = {}) {
   const st = { ...F.defaults(), parts: ALL, ...settings };
-  return E.build(F.modelOf(B.data(dataOver), st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, alsoBy: B.ALSO_BY, ...extras }).files;
+  return E.build(F.modelOf(B.data(dataOver), st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, ...extras }).files;
 }
 const zipOf = (files) => Z.make(files.map((f) => ({ name: f.name, bytes: enc.encode(f.text) })), AT);
 const EXPECT = { title: "Micro Study Habits", subtitle: "Small Steps for Busy Adult Learners", author: "Ada Haroun", isbn: null };
@@ -73,7 +73,7 @@ Deno.test("good: every golden EPUB passes the 3 checks (fixed names, in order)",
   for (const g of B.golden) {
     const st = { ...F.defaults(), ...g.settings };
     const d = B.data(g.data || {});
-    const bytes = E.make(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, alsoBy: B.ALSO_BY });
+    const bytes = E.make(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW });
     const list = run(bytes, { title: d.book.title, subtitle: d.book.subtitle, author: d.book.pen_name, isbn: st.isbn || null });
     assertEquals(list.map((c) => [c.key, c.name]), [["structure", "File structure"], ["contents", "Contents"], ["details", "Book details"]]);
     assert(C.ok(list), `${g.name}: ${JSON.stringify(list.filter((c) => !c.pass))}`);
@@ -127,7 +127,7 @@ Deno.test("structure: broken XHTML, a bare &, an id twice", () => {
 });
 
 Deno.test("structure: fewer than 300 XHTML files (Kindle Publishing Guidelines 9)", () => {
-  const off = { title: true, copyright: true, contents: true, intro: false, conclusion: false, about: false, also_by: false };
+  const off = { title: true, copyright: true, contents: true, intro: false, conclusion: false };
   const book = (n) => ({ chapters: Array.from({ length: n }, (_, i) => ({ id: `c${i}`, kind: "chapter", position: i + 1, title: `T${i}`, sections: [B.sec(`s${i}`, "", "final", "Text.")] })) });
   // title, copyright, contents and nav + n chapters.
   assert(C.ok(run(zipOf(filesOf({ parts: off }, book(295))))));

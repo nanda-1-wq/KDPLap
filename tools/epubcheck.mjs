@@ -94,7 +94,7 @@ async function golden(outDir) {
   for (const g of B.golden) {
     const st = { ...F.defaults(), ...g.settings };
     const d = B.data(g.data || {});
-    const bytes = E.make(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, alsoBy: B.ALSO_BY });
+    const bytes = E.make(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW });
     const file = join(outDir, `${g.name}.epub`);
     writeFileSync(file, bytes);
     const own = C.checks(C.read(bytes), { expect: { title: d.book.title, subtitle: d.book.subtitle, author: d.book.pen_name, isbn: st.isbn || null }, wellFormed });

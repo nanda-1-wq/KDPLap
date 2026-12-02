@@ -175,8 +175,10 @@ try {
   const OPTIONS = {
     'all on': { settings: { drop_cap: true, contents_sections: true, chapter_label: 'number', isbn: '9780306406157',
       header_title: 'A Very Long Header Title That Will Never Fit On One Small Line Of The Page',
-      parts: { title: true, copyright: true, contents: true, intro: true, conclusion: true, about: true, also_by: true } },
-    alsoBy: [{ title: 'Another Placeholder Book', subtitle: 'With a Subtitle' }, { title: 'A Third Book', subtitle: null }] },
+      parts: { title: true, copyright: true, contents: true, intro: true, conclusion: true } },
+    // E18.4: About and Also by only as book_parts (the placeholder bio as the About text; Also by: titles only, Q-10).
+    book_parts: [{ kind: 'about_author', content: 'Sample Author writes placeholder books for tests.\n\nThis text is generated.' },
+      { kind: 'also_by', entries: [{ title: 'Another Placeholder Book' }, { title: 'A Third Book' }] }] },
     'quiet': { settings: { recto_start: false, running_header: false, chapter_label: 'none' } }
   };
   const runs = [];
@@ -187,7 +189,7 @@ try {
       const H = kdpFormatHarness;
       const e = H.engine();
       await e.load(run.style);
-      const b = await H.build(e, { book: { chapters: 8, sections: 3 }, style: run.style, trim: run.trim, settings: run.settings || {}, alsoBy: run.alsoBy || [] });
+      const b = await H.build(e, { book: { chapters: 8, sections: 3 }, style: run.style, trim: run.trim, settings: run.settings || {}, book_parts: run.book_parts || null });
       const l = await H.layout(b);
       return {
         pages: b.pages, words: b.words, sha: b.sha, ms: Math.round(b.ms.roundTrip), diagnostics: b.diagnostics,

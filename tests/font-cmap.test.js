@@ -131,7 +131,8 @@ const DATA = {
 
 Deno.test("collect: every printed character, where it is, spaces and marks left out", () => {
   const m = R.model(DATA, { include: "final", format: "docx", parts: {} });
-  const got = C.collect(m, { about: true, copyright: "Copyright © 2026", alsoBy: [{ title: "Ünder", subtitle: null }], headerTitle: "Hdr" });
+  const got = C.collect(m, { copyright: "Copyright © 2026", headerTitle: "Hdr",
+    parts: [{ text: "Zoë writes.", label: "About the author" }, { text: "Ünder", label: "Also by" }] });
   assertEquals(got.get("😀").where, ["1.1 One"]);
   assertEquals(got.get("€").kind, "body");
   assertEquals(got.get("½").kind, "head");

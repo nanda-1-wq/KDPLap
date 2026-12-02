@@ -144,11 +144,11 @@ Deno.test("difference: a heading in a section with no title. Print jumps from le
     B.sec("u1", "", "final", "## Tip\n\nText.", 1), B.sec("u2", "Steps", "final", "## Inside\n\nMore.", 2)] }] };
   const m = F.modelOf(B.data(book), st);
   // Print: #chapter(...) is level 1 (book.typ heading(level: 1)); then the body headings.
-  const typ = T.mainTyp(m, st, { year: 2026, alsoBy: [] });
+  const typ = T.mainTyp(m, st, { year: 2026 });
   const body = typ.slice(typ.indexOf("#chapter("));
   const printLevels = [1, ...[...body.matchAll(/^(=+) (.*)$/gm)].map((x) => x[1].length)];
   assertEquals(printLevels, [1, 3, 2, 3]);   // Tip at 3 right after the chapter at 1
-  const epub = E.build(m, st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, alsoBy: [] });
+  const epub = E.build(m, st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW });
   const c01 = epub.files.find((f) => f.name === "OEBPS/c01.xhtml").text;
   const epubLevels = [...c01.matchAll(/<h([1-6])[\s>]/g)].map((x) => Number(x[1]));
   assertEquals(epubLevels, [1, 2, 2, 3]);    // Tip at 2: nested properly

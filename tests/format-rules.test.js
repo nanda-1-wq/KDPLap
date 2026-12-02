@@ -16,7 +16,9 @@ import "../js/format-rules.js";
 const F = globalThis.kdpFormatRules;
 const R = globalThis.kdpExportRules;
 const SQL = Deno.readTextFileSync(new URL("../supabase/migrations/0027_format_print.sql", import.meta.url));
-const list = (re) => re.exec(SQL)[1].split(",").map((x) => x.trim().replace(/^'|'$/g, ""));
+const list = (re, sql = SQL) => re.exec(sql)[1].split(",").map((x) => x.trim().replace(/^'|'$/g, ""));
+// E18.4: the parts default and key list are 0038's (5 keys) since About and Also by left the settings.
+const SQL38 = Deno.readTextFileSync(new URL("../supabase/migrations/0038_drop_old_format_about_also_by.sql", import.meta.url));
 
 Deno.test("0027 parity: styles, chapter labels, papers", () => {
   assertEquals(list(/book_formats_style_check check \(style in \(([^)]*)\)\)/), F.STYLES);
@@ -28,7 +30,7 @@ Deno.test("0027 parity: every default", () => {
   const d = F.defaults();
   const col = (name) => new RegExp(`^\\s*${name}\\s+\\S+.*?default (.+?),?\\s*$`, "m").exec(SQL)[1];
   assertEquals(col("style"), `'${d.style}'`);
-  assertEquals(JSON.parse(col("parts").replace(/^'|'$/g, "")), d.parts);
+  assertEquals(JSON.parse(/alter column parts set default '([^']*)'/.exec(SQL38)[1]), d.parts);
   assertEquals(col("contents_sections"), String(d.contents_sections));
   assertEquals(col("chapter_label"), `'${d.chapter_label}'`);
   assertEquals(col("drop_cap"), String(d.drop_cap));
@@ -38,7 +40,7 @@ Deno.test("0027 parity: every default", () => {
   assert(!("also_by" in d), "E18.2: the old also_by column is not a setting");
   assertEquals(d.header_title, null);
   assertEquals(d.isbn, null);
-  assertEquals(Object.keys(d.parts).sort(), list(/is distinct from array\[([^\]]*)\]/));
+  assertEquals(Object.keys(d.parts).sort(), list(/is distinct from array\[([^\]]*)\]/, SQL38));
   assertEquals([...F.PART_KEYS].sort(), Object.keys(d.parts).sort());
 });
 
@@ -97,16 +99,16 @@ const ROW7 = { style: "modern", parts: { title: true, copyright: true, contents:
 const ROW5 = { ...ROW7, parts: { title: true, copyright: true, contents: false, intro: true, conclusion: false } };
 delete ROW5.also_by;
 
-Deno.test("E18.2 DB_PART_KEYS: the 5 keys 08 owns, all in PART_KEYS", () => {
+Deno.test("E18.2 DB_PART_KEYS: the 5 keys 08 owns; E18.4: PART_KEYS is the same 5", () => {
   assertEquals(F.DB_PART_KEYS, ["title", "copyright", "contents", "intro", "conclusion"]);
   for (const k of F.DB_PART_KEYS) assert(F.PART_KEYS.includes(k), k);
-  assertEquals(F.PART_KEYS.filter((k) => !F.DB_PART_KEYS.includes(k)), ["about", "also_by"]);
+  assertEquals(F.PART_KEYS, F.DB_PART_KEYS, "E18.4: about and also_by are not settings keys");
 });
 
-Deno.test("E18.2 fromRow: about and also_by always false, the 5 keys and every other setting as read", () => {
+Deno.test("E18.2 fromRow: never about or also_by (E18.4: not settings keys), the 5 keys and every other setting as read", () => {
   for (const row of [ROW7, ROW5]) {
     const s = F.fromRow(row);
-    assertEquals(s.parts, { title: true, copyright: true, contents: false, intro: true, conclusion: false, about: false, also_by: false });
+    assertEquals(s.parts, { title: true, copyright: true, contents: false, intro: true, conclusion: false });
     assert(!("also_by" in s));
     assertEquals({ ...s, parts: null }, { ...F.normalize(row), parts: null });
   }

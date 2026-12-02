@@ -194,8 +194,8 @@
       return [{ text: R().strip(p.content || ''), label: name }, ...(p.entries || []).map((e) => ({ text: e.title, label: name }))];
     });
     const collected = kdpFontCmap.collect(model, {
-      about: false, copyright: R().copyright(b.pen_name, ex.year),
-      alsoBy: [], headerTitle: head || null, parts
+      copyright: R().copyright(b.pen_name, ex.year),
+      headerTitle: head || null, parts
     });
     missing = kdpFontCmap.missing(collected, { body: [face], head: [] });
     missingFor = key;

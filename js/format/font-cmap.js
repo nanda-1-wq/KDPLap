@@ -10,11 +10,12 @@
 
    kdpFontCmap.parse(bytes)          → { format, has(codePoint) }   throws on a font with no usable cmap
    kdpFontCmap.collect(model, extras) → Map(char → { kind: 'body' | 'head', where: [label] })
-     extras: { about, copyright, alsoBy, headerTitle, parts: [{ text, label }] (E17 book parts) }
+     extras: { copyright, headerTitle, parts: [{ text, label }] (E17 book parts, About and Also by among them) }
      Every character the PDF will print: section text (marks removed), section
-     and chapter titles, the book's title, subtitle, pen name, bio, copyright
-     line, Also by titles, and the characters Typst adds itself (curly quotes,
-     ellipsis, hyphen, dot leader). Spaces and control characters are skipped.
+     and chapter titles, the book's title, subtitle, pen name, copyright line,
+     the book parts in the file (About and Also by titles among them), and the
+     characters Typst adds itself (curly quotes, ellipsis, hyphen, dot leader).
+     Spaces and control characters are skipped.
    kdpFontCmap.missing(collected, { body: [face], head: [face] })
      → [{ char, code: "U+1F600", faces: [name], where: [label] }]
      face = { name, cmap }. Body text is checked against every body face
@@ -109,9 +110,7 @@
     add(b.title, 'head', 'Book title');
     add(b.subtitle, 'body', 'Subtitle');
     add(b.pen_name, 'head', 'Pen name');
-    if (extras.about) add(b.bio, 'body', 'About the author');
     if (extras.copyright) add(extras.copyright, 'body', 'Copyright page');
-    for (const x of extras.alsoBy || []) { add(x.title, 'body', 'Also by'); add(x.subtitle, 'body', 'Also by'); }
     if (extras.headerTitle) add(extras.headerTitle, 'head', 'Header title');
     // E17 Part 7: the book parts in the file ({ text, label }, e.g. the Dedication text, an Also by title).
     for (const x of extras.parts || []) add(x && x.text, 'body', x && x.label);

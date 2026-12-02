@@ -7,7 +7,7 @@
    Results are numbers, names and page numbers only (placeholder books).
 
    kdpFormatHarness.engine(opts)          → one engine for the page (kdpFormatEngine.create)
-   kdpFormatHarness.book({ book, style, trim, settings, alsoBy, bookId })
+   kdpFormatHarness.book({ book, style, trim, settings, book_parts, bookId })   (E18.4: About and Also by only as book_parts)
                                           → { data, model, settings, extras, titles }
    kdpFormatHarness.build(engine, spec)   → { pdf, pages, path, fellBack, ms, sha, info, checks, diagnostics }
    kdpFormatHarness.layout(spec, result)  → the 17 checks (layout-checks.js)
@@ -27,16 +27,18 @@
   let eng = null;
   H.engine = (opts) => (eng = eng || root.kdpFormatEngine.create(opts || {}));
 
-  H.book = ({ book = {}, style = 'classic', trim = '6x9', settings = {}, alsoBy = [], bookId = null } = {}) => {
+  H.book = ({ book = {}, style = 'classic', trim = '6x9', settings = {}, book_parts = null, bookId = null } = {}) => {
     const data = root.kdpPlaceholderBook.make(book);
     data.book.trim = trim;
     if (bookId) data.book.id = bookId;
+    if (book_parts) data.book_parts = book_parts;
     const st = root.kdpFormatRules.normalize({ ...root.kdpFormatRules.defaults(), ...settings, style });
     const model = root.kdpFormatRules.modelOf(data, st);
-    const extras = { year: 2026, trim, alsoBy };
+    const extras = { year: 2026, trim };
+    const has = (kind) => (model.bookParts || []).some((p) => p.kind === kind);
     const titles = [...model.chapters.map((c) => root.kdpFormatTypst.chapterTitle(c)),
-      ...(st.parts.about && data.book.bio ? ['About the author'] : []),
-      ...(st.parts.also_by && alsoBy.length ? [`Also by ${data.book.pen_name}`] : [])];
+      ...(has('about_author') ? ['About the author'] : []),
+      ...(has('also_by') ? [`Also by ${data.book.pen_name}`] : [])];
     return { data, model, settings: st, extras, titles, trim, bookId: data.book.id };
   };
 

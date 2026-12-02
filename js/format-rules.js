@@ -14,8 +14,8 @@
    kdpFormatRules.defaults()      → a book_formats row with the 0027 defaults
    kdpFormatRules.normalize(row)  → a full, valid settings object (missing or wrong values → defaults)
    kdpFormatRules.fromRow(row)    → E18.2: normalize with only the 5 parts keys 08 owns (DB_PART_KEYS), so
-                                    the old 0027 parts.about / parts.also_by are always false in the app
-                                    (About and Also by are book_parts since 0035)
+                                    the old 0027 parts.about / parts.also_by never reach the app (E18.4:
+                                    about/also_by are not settings keys; About and Also by are book_parts since 0035)
    kdpFormatRules.partsForSave(rowParts, parts) → E18.2: the parts object 08 saves: the keys the row has, with
                                     the 5 that 08 owns overwritten (7 keys before 0038, 5 after it)
    kdpFormatRules.trimSize(trim)  → { w, h } in inches (group A, else 6 x 9)
@@ -59,9 +59,9 @@
   // E13.2b (owner Q6): the large trims after the group A ones.
   const TRIMS = ['6x9', '5.5x8.5', '5.25x8', '5x8', '8x10', '8.5x11'];
   const LARGE = ['8x10', '8.5x11'];
-  // The builders' in-memory parts (md2typst, epub, font-cmap): about and also_by stay for their pre-0035
-  // path (print fingerprint 1575accf, E18.2 owner decision). The app reads and saves only DB_PART_KEYS.
-  const PART_KEYS = ['title', 'copyright', 'contents', 'intro', 'conclusion', 'about', 'also_by'];
+  // E18.4: the settings parts are the 5 keys 08 owns (About and Also by are book_parts since 0035).
+  // PART_KEYS = DB_PART_KEYS; both names stay (exported, tests use them).
+  const PART_KEYS = ['title', 'copyright', 'contents', 'intro', 'conclusion'];
   const DB_PART_KEYS = ['title', 'copyright', 'contents', 'intro', 'conclusion'];
   const HEADER_TITLE_MAX = 80;
   // KDP paperback spine, inches per page (no bleed).
@@ -104,7 +104,7 @@
   function defaults() {
     return {
       style: 'classic',
-      parts: { title: true, copyright: true, contents: true, intro: true, conclusion: true, about: false, also_by: false },
+      parts: { title: true, copyright: true, contents: true, intro: true, conclusion: true },
       contents_sections: false,
       chapter_label: 'chapter',
       drop_cap: false,
@@ -157,7 +157,7 @@
     };
   }
 
-  /** E18.2: a book_formats row (format_json settings) → settings, with about and also_by always false. */
+  /** E18.2: a book_formats row (format_json settings) → settings. E18.4: the settings carry only the 5 DB parts keys; old row keys are ignored. */
   function fromRow(row) {
     const r = row || {};
     const parts = {};
@@ -222,7 +222,7 @@
     const st = normalize(settings);
     return root.kdpExportRules.model(data, {
       include: 'final', format: 'docx',
-      parts: { title: st.parts.title, copyright: st.parts.copyright, contents: st.parts.contents, intro: st.parts.intro, conclusion: st.parts.conclusion, about: st.parts.about }
+      parts: { title: st.parts.title, copyright: st.parts.copyright, contents: st.parts.contents, intro: st.parts.intro, conclusion: st.parts.conclusion, about: false }
     });
   }
 

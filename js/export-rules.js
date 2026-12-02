@@ -32,8 +32,8 @@
    kdpExportRules.BOOK_PARTS              → the 8 kinds in book order
    kdpExportRules.bookParts(list)         → [{ kind, front, title, content, entries }]
    kdpExportRules.REVIEW                  → the fixed review request text (design 81)
-   model.bookParts is null when data.book_parts is missing (before 0035): every
-   builder then keeps its old About (pen name bio) and Also by path, until 0036.
+   model.bookParts is null when data.book_parts is missing (before 0035): the
+   builders then print no About and no Also by (E18.4).
 ═══════════════════════════════════════════════════ */
 
 (function (root) {

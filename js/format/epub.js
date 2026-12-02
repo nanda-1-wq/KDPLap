@@ -8,7 +8,7 @@
 
    The Kindle ebook, from the same model and inputs as the Print PDF:
    kdpFormatRules.modelOf(export_json, settings) (Final sections only), the
-   extras (year, Also by) and the book (title, subtitle, pen name, bio). The
+   extras (year, book id, server time) and the book (title, subtitle, pen name). The
    same part order as book.typ: title page → copyright → contents →
    Introduction, chapters, Conclusion → About the author → Also by.
 
@@ -29,11 +29,11 @@
    kdpEpub.build(model, settings, extras) → { files: [{ name, text }], spine, nav, meta }
      model     kdpFormatRules.modelOf(export_json, settings)
      settings  the book_formats row (kdpFormatRules.normalize)
-     extras    { year, alsoBy: [{ title, subtitle }], bookId, now (ISO, the server time) }
+     extras    { year, bookId, now (ISO, the server time) }
      E17: model.bookParts adds dedication, epigraph (centered, before the contents),
      foreword, preface (after it), acknowledgments, about, review request and Also by,
      with epub:type per part. nav, NCX and contents list foreword, preface,
-     acknowledgments and about only (Q-5). extras.alsoBy is then not read.
+     acknowledgments and about only (Q-5). Without model.bookParts: no About, no Also by.
      spine     [{ id, href, title }] in reading order (the Kindle preview renders these)
      nav       [{ label, href, children: [{ label, href }] }] (nav, NCX and contents.xhtml)
      meta      { title, subtitle, author, identifier, modified }
@@ -299,14 +299,6 @@
   const R = () => root.kdpExportRules;
   const X = () => root.kdpExportBuild;
 
-  /** Paragraphs of a plain text (the bio): blank lines split them, a newline is a line break (md2typst plainParas). */
-  const plainParas = (t) => normalize(t).split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
-    .map((p) => {
-      const toks = [];
-      p.split('\n').forEach((l, i) => { if (i) toks.push({ br: true }); toks.push(...plainTokens(l.trim())); });
-      return html(smarten(toks));
-    });
-
   const XHTML_HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">';
   const page = (title, body) => `${XHTML_HEAD}
 <head>
@@ -415,13 +407,11 @@ ${body}</body>
     const title = s0(b.title).trim() || 'Untitled book';
     const subtitle = s0(b.subtitle).trim();
     const pen = s0(b.pen_name).trim();
-    const parts = st.parts;
-    // E17: with model.bookParts (0035), About and Also by come from the parts (Also by: titles only, Q-10);
-    // without it, the old path (until 0036).
+    // E17: About and Also by come only from model.bookParts (0035; Also by: titles only, Q-10);
+    // without it, neither is in the file (E18.4).
     const bp = model.bookParts;
     const part = (kind) => (bp ? bp.find((x) => x.kind === kind) : null);
-    const bio = bp ? [] : parts.about ? plainParas(b.bio) : [];
-    const alsoBy = bp ? (part('also_by') ? part('also_by').entries : []) : parts.also_by ? (extras.alsoBy || []).filter((x) => s0(x.title).trim()) : [];
+    const alsoBy = part('also_by') ? part('also_by').entries : [];
     const identifier = uuid(extras.bookId);
     const modified = modifiedOf(extras.now);
     const year = extras.year || new Date(modified).getUTCFullYear();
@@ -499,14 +489,6 @@ ${subtitle ? `<p class="subtitle">${htmlText(subtitle)}</p>\n` : ''}${pen ? `<p 
 ${pen ? `<p class="bio">${htmlText(pen)}</p>\n` : ''}</section>
 ` });
       // Not in the contents (Q-5). p.bio: no indent, 0.75em above (separate paragraphs, design 81; style.css unchanged).
-    }
-    if (bio.length) {
-      docs.push({ id: 'about', href: 'about.xhtml', title: 'About the author', body: `<section>
-<h1>About the author</h1>
-${bio.map((p) => `<p class="bio">${p}</p>`).join('\n')}
-</section>
-` });
-      nav.push({ label: 'About the author', href: 'about.xhtml', children: [] });
     }
     if (alsoBy.length) {
       const head = pen ? `Also by ${pen}` : 'Also by';

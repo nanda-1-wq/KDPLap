@@ -49,9 +49,7 @@
     };
   }
 
-  const ALSO_BY = [{ title: 'Deep Work for Students', subtitle: 'Focus in a Noisy World' }, { title: 'The "Five Card" Method', subtitle: null }];
-
-  const ALL_PARTS = { title: true, copyright: true, contents: true, intro: true, conclusion: true, about: true, also_by: true };
+  const ALL_PARTS = { title: true, copyright: true, contents: true, intro: true, conclusion: true };
 
   const UNICODE = {
     book: { title: 'Caf\u00E9 Notes \uD83D\uDCDA: Lernen, \u5B66\u4E60, \u062A\u0639\u0644\u0651\u0645', subtitle: 'Na\u00EFve \u201Csmart\u201D ideas \u2013 50% off\u2026 \u2713', pen_name: 'Zo\u00EB \u00C5ngstr\u00F6m-\u00D8berg', bio: 'Zo\u00EB \uD83D\uDC69\u200D\uD83C\uDFEB teaches in Krak\u00F3w.\nShe likes \u00BD cups of tea.\n\n\u3053\u3093\u306B\u3061\u306F.' },
@@ -149,7 +147,7 @@
   golden.push(
     { name: 'sections-on', settings: { contents_sections: true, parts: ALL_PARTS } },
     { name: 'sections-off', settings: { contents_sections: false, parts: ALL_PARTS } },
-    { name: 'parts-off', settings: { parts: { title: true, copyright: true, contents: false, intro: false, conclusion: false, about: false, also_by: false } } },
+    { name: 'parts-off', settings: { parts: { title: true, copyright: true, contents: false, intro: false, conclusion: false } } },
     { name: 'no-pen-no-subtitle', settings: { parts: ALL_PARTS }, data: { book: { pen_name: '', subtitle: '' } } },
     { name: 'print-options', settings: { drop_cap: true, recto_start: false, running_header: true, header_title: 'Header', isbn: '9781234567897', paper: 'cream', parts: ALL_PARTS }, data: { book: { trim: '8.5x11' } } },
     { name: 'unicode-emoji', settings: { style: 'warm', contents_sections: true, parts: ALL_PARTS }, data: UNICODE },
@@ -161,5 +159,5 @@
     { name: 'long-200', settings: { contents_sections: true, parts: ALL_PARTS }, data: longBook() }
   );
 
-  root.kdpEpubBooks = { NOW, BOOK_ID, ALSO_BY, ALL_PARTS, data, sec, golden, UNICODE, LINKS, LISTS, HOSTILE, HEADINGS, FORMAT, FORMAT_CHARS, FORMAT_SAMPLES, longBook };
+  root.kdpEpubBooks = { NOW, BOOK_ID, ALL_PARTS, data, sec, golden, UNICODE, LINKS, LISTS, HOSTILE, HEADINGS, FORMAT, FORMAT_CHARS, FORMAT_SAMPLES, longBook };
 })(globalThis);

@@ -41,7 +41,7 @@ const test = async page => {
     });
     const old = d.fj.includes('also_by_valid') && d.fj.includes('candidates');
     ok(shape === 'live' ? old : !d.fj.includes('also_by_valid') && !d.fj.includes('candidates'), `${shape}: format_json ${shape === 'live' ? 'has' : 'has no'} also_by_valid and candidates (${d.fj.join(',')})`);
-    ok(d.parts.about === false && d.parts.also_by === false && !d.col, `${shape}: 08 reads about and also_by as false, no also_by setting (${J(d.parts)})`);
+    ok(!('about' in d.parts) && !('also_by' in d.parts) && !d.col, `${shape}: 08 settings have no about or also_by key (E18.4), no also_by setting (${J(d.parts)})`);
     ok(d.bookParts, `${shape}: the model reads book_parts`);
     ok(fmtWrites().length === 0, `${shape}: opening 08 saves nothing`);
 

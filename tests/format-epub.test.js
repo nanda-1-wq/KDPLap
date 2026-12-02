@@ -32,11 +32,14 @@ const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 function build(settings = {}, dataOver = {}, extras = {}) {
   const st = { ...F.defaults(), ...settings };
   const d = B.data(dataOver);
-  return E.build(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, alsoBy: B.ALSO_BY, ...extras });
+  return E.build(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, ...extras });
 }
 const file = (b, name) => (b.files.find((f) => f.name === name) || {}).text;
 const allText = (b) => b.files.map((f) => f.text).join("\n");
 const ALL = { parts: B.ALL_PARTS };
+/** E18.4: About and Also by come only from book_parts (withParts below). Also by keeps titles only (Q-10). */
+const AB = [{ kind: "about_author", content: "Ada writes about learning.\nShe lives by the sea.\n\nShe has two cats." },
+  { kind: "also_by", entries: [{ title: "Deep Work for Students", subtitle: "Focus in a Noisy World" }, { title: 'The "Five Card" Method' }] }];
 
 /* -- Hash and identifier ------------------- */
 
@@ -60,7 +63,7 @@ Deno.test("uuid: stable, version 8, never the raw book id", () => {
 /* -- Files, OPF, spine --------------------- */
 
 Deno.test("files: the fixed order, mimetype first, one XHTML per part", () => {
-  const b = build(ALL);
+  const b = withParts(AB);
   assertEquals(b.files.map((f) => f.name), [
     "mimetype", "META-INF/container.xml", "OEBPS/content.opf", "OEBPS/nav.xhtml", "OEBPS/toc.ncx", "OEBPS/style.css",
     "OEBPS/title.xhtml", "OEBPS/copyright.xhtml", "OEBPS/contents.xhtml",
@@ -77,7 +80,7 @@ Deno.test("every XML file is well formed (strict checker)", () => {
   for (const g of B.golden.filter((x) => x.name !== "long-200")) {
     const st = { ...F.defaults(), ...g.settings };
     const d = B.data(g.data || {});
-    const b = E.build(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, alsoBy: B.ALSO_BY });
+    const b = E.build(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW });
     for (const f of b.files) {
       if (!/\.(xhtml|opf|ncx|xml)$/.test(f.name)) continue;
       assertEquals(wellFormed(f.name, f.text), true, `${g.name} ${f.name}`);
@@ -111,19 +114,20 @@ Deno.test("modified: the server time without a fraction; a bad date throws", () 
 
 /* -- Parts --------------------------------- */
 
-Deno.test("parts: intro, conclusion, about and Also by follow their switches; contents is always on", () => {
-  const off = build({ parts: { title: true, copyright: true, contents: false, intro: false, conclusion: false, about: false, also_by: false } });
+Deno.test("parts: intro and conclusion follow their switches, About and Also by follow book_parts; contents is always on", () => {
+  const off = build({ parts: { title: true, copyright: true, contents: false, intro: false, conclusion: false } });
   assertEquals(off.spine.map((x) => x.href), ["title.xhtml", "copyright.xhtml", "contents.xhtml", "c01.xhtml", "c02.xhtml", "c03.xhtml"]);
   assertEquals(off.nav.map((e) => e.label), ["Chapter 1: One habit at a time", "Chapter 2: Time and place", "Chapter 3"]);
-  const on = build(ALL);
+  const on = withParts(AB);
   assertEquals(on.nav.map((e) => e.label), ["Introduction", "Chapter 1: One habit at a time", "Chapter 2: Time and place", "Chapter 3", "What comes next", "About the author"]);
   // Also by is never in the contents (print: toc none); About the author is.
   assertFalse(on.nav.some((e) => e.label.startsWith("Also by")));
-  // About on with no bio: no About page.
-  const noBio = build(ALL, { book: { bio: "  \n " } });
-  assertFalse(noBio.spine.some((x) => x.id === "about"));
-  // Also by on with no books: no page.
-  const noAlso = build(ALL, {}, { alsoBy: [] });
+  // No About part (the pen name bio is never read): no About page.
+  const noAbout = withParts([AB[1]]);
+  assertFalse(noAbout.spine.some((x) => x.id === "about"));
+  assertFalse(allText(build(ALL)).includes("Ada writes about learning"));
+  // An Also by part with no book title: no page.
+  const noAlso = withParts([AB[0], { kind: "also_by", entries: [{ title: "  " }] }]);
   assertFalse(noAlso.spine.some((x) => x.id === "also-by"));
 });
 
@@ -133,12 +137,12 @@ Deno.test("parts: drafts and empty sections are left out (Final only, as the Pri
   assertFalse(t.includes("Not ready yet"));
 });
 
-Deno.test("about and Also by: the bio's paragraphs and line breaks; the books in order, italic titles", () => {
-  const b = build(ALL);
-  assertStringIncludes(file(b, "OEBPS/about.xhtml"), '<h1>About the author</h1>\n<p class="bio">Ada writes about learning.<br/>She lives by the sea.</p>\n<p class="bio">She has two cats.</p>');
+Deno.test("about and Also by from book_parts: the About paragraphs; the books in order, italic titles, no subtitle", () => {
+  const b = withParts(AB);
+  assertStringIncludes(file(b, "OEBPS/about.xhtml"), '<h1>About the author</h1>\n<p class="first">Ada writes about learning.<br/>She lives by the sea.</p>\n<p>She has two cats.</p>');
   const a = file(b, "OEBPS/also-by.xhtml");
   assertStringIncludes(a, "<h1>Also by Ada Haroun</h1>");
-  assertStringIncludes(a, '<p class="also-by"><em>Deep Work for Students</em><br/><span class="also-sub">Focus in a Noisy World</span></p>\n<p class="also-by"><em>The \u201CFive Card\u201D Method</em></p>');
+  assertStringIncludes(a, '<p class="also-by"><em>Deep Work for Students</em></p>\n<p class="also-by"><em>The \u201CFive Card\u201D Method</em></p>');
 });
 
 /* -- Labels and headings ------------------- */
@@ -183,7 +187,7 @@ Deno.test("headings nested properly: with no section title yet, a heading in the
   // Each heading is at most one level below the one before it, in every golden book.
   for (const g of B.golden) {
     const st = { ...F.defaults(), ...g.settings };
-    const gb = E.build(F.modelOf(B.data(g.data || {}), st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, alsoBy: B.ALSO_BY });
+    const gb = E.build(F.modelOf(B.data(g.data || {}), st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW });
     for (const f of gb.files.filter((x) => x.name.endsWith(".xhtml") && x.name !== "OEBPS/nav.xhtml")) {
       let last = 0;
       for (const m of f.text.matchAll(/<h([1-6])[\s>]/g)) {
@@ -208,7 +212,7 @@ Deno.test("first paragraphs: no indent after a heading, a list, a quote or at th
 
 Deno.test("contents: nav, NCX and the contents page have the same entries; sections on adds level 2", () => {
   for (const sections of [false, true]) {
-    const b = build({ ...ALL, contents_sections: sections });
+    const b = withParts(AB, { ...ALL, contents_sections: sections });
     const nav = file(b, "OEBPS/nav.xhtml");
     const ncx = file(b, "OEBPS/toc.ncx");
     const page = file(b, "OEBPS/contents.xhtml");
@@ -257,7 +261,7 @@ Deno.test("escaping: & < > \" ' in titles, the pen name and the text; only our t
 });
 
 Deno.test("escaping: control characters, C1, U+FFFF and lone surrogates are removed; emoji and combining marks stay", () => {
-  const b = build(ALL, B.UNICODE);
+  const b = withParts([{ kind: "about_author", content: B.UNICODE.book.bio }], ALL, B.UNICODE);
   const c = file(b, "OEBPS/c01.xhtml");
   assertStringIncludes(c, "Control characters  are removed, so is a lone  surrogate and .");
   assertStringIncludes(c, "<h1 class=\"after-label\">Emoji \uD83D\uDC4D\uD83C\uDFFD and flags \uD83C\uDDEF\uD83C\uDDF5</h1>");
@@ -278,7 +282,7 @@ Deno.test("control input: the fixture really holds C0, C1, a lone surrogate and 
 });
 
 Deno.test("format characters: never removed or changed (owner decides, Guidelines 6.7); only what XML or HTML forbids goes", () => {
-  const b = build(ALL, B.FORMAT);
+  const b = withParts([{ kind: "about_author", content: B.FORMAT.book.bio }], ALL, B.FORMAT);   // E18.4: the bio's characters as the About part
   const all = allText(b);
   for (const [name, ch] of Object.entries(B.FORMAT_CHARS)) {
     const n = [...B.FORMAT.book.title + B.FORMAT.book.bio + JSON.stringify(B.FORMAT.chapters)].filter((x) => x === ch).length;
@@ -298,7 +302,7 @@ Deno.test("E20006: exactly one main dc:title; the subtitle is a second dc:title 
   for (const g of B.golden) {
     const st = { ...F.defaults(), ...g.settings };
     const d = B.data(g.data || {});
-    const gb = E.build(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, alsoBy: B.ALSO_BY });
+    const gb = E.build(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW });
     const meta = C.parseXml(file(gb, "OEBPS/content.opf")).children.find((n) => n.name === "metadata");
     const kids = meta.children.filter((n) => typeof n !== "string");
     const titles = kids.filter((n) => n.name === "dc:title");
@@ -316,7 +320,7 @@ Deno.test("E24010: no contents link (nav, NCX, contents page) lands on an id on 
   const walk = function* (n) { yield n; for (const k of els(n)) yield* walk(k); };
   for (const g of B.golden) {
     const st = { ...F.defaults(), ...g.settings };
-    const gb = E.build(F.modelOf(B.data(g.data || {}), st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, alsoBy: B.ALSO_BY });
+    const gb = E.build(F.modelOf(B.data(g.data || {}), st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW });
     assertNotMatch(file(gb, "OEBPS/style.css"), /display|visibility/, g.name);
     const nav = C.parseXml(file(gb, "OEBPS/nav.xhtml"));
     const toc = [...walk(nav)].find((n) => n.name === "nav" && n.attrs["epub:type"] === "toc");
@@ -460,7 +464,7 @@ Deno.test("print-only settings never change the EPUB: drop cap, recto start, run
 /* -- No pen name, empty book --------------- */
 
 Deno.test("no pen name: no creator, no author line, 'Also by', the copyright without a name", () => {
-  const b = build(ALL, { book: { pen_name: "", subtitle: "  " } });
+  const b = withParts([AB[1]], ALL, { book: { pen_name: "", subtitle: "  " } });
   const opf = file(b, "OEBPS/content.opf");
   assertFalse(opf.includes("dc:creator"));
   assertFalse(opf.includes('id="subtitle"'));
@@ -492,7 +496,7 @@ Deno.test("untitled book: 'Untitled book' as print", () => {
 
 Deno.test("fixed bytes: the same inputs give the same zip; mimetype first and stored; entry times are UTC", () => {
   const st = { ...F.defaults(), ...ALL };
-  const run = () => E.make(F.modelOf(B.data(), st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, alsoBy: B.ALSO_BY });
+  const run = () => E.make(F.modelOf(B.data(), st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW });
   const a = run(), b = run();
   assertEquals(a, b);
   const dv = new DataView(a.buffer, a.byteOffset, a.byteLength);
@@ -505,7 +509,7 @@ Deno.test("fixed bytes: the same inputs give the same zip; mimetype first and st
   assertEquals(dv.getUint16(10, true), (10 << 11));
   assertEquals(dv.getUint16(12, true), ((2026 - 1980) << 9) | (11 << 5) | 23);
   // Another time gives other bytes.
-  const c = E.make(F.modelOf(B.data(), st), st, { year: 2026, bookId: B.BOOK_ID, now: "2026-11-24T10:00:00Z", alsoBy: B.ALSO_BY });
+  const c = E.make(F.modelOf(B.data(), st), st, { year: 2026, bookId: B.BOOK_ID, now: "2026-11-24T10:00:00Z" });
   assert(hex(E.sha256(c)) !== hex(E.sha256(a)));
 });
 
@@ -548,9 +552,9 @@ Deno.test("xhtml: one stylesheet, the XML declaration, xml:lang en, a title in e
 
 Deno.test("a 200-chapter book: 205 parts, 801 contents entries with sections, built fast", () => {
   const st = { ...F.defaults(), ...ALL, contents_sections: true };
-  const d = B.data(B.longBook());
+  const d = { ...B.data(B.longBook()), book_parts: AB };   // E18.4: About and Also by as book_parts
   const t0 = performance.now();
-  const b = E.build(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, alsoBy: B.ALSO_BY });
+  const b = E.build(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW });
   const bytes = E.zip(b);
   const ms = performance.now() - t0;
   assertEquals(b.spine.length, 3 + 200 + 2);
@@ -576,7 +580,7 @@ const C = globalThis.kdpEpubCheck;
 function withParts(parts = PC.all(), settings = ALL, over = {}) {
   const st = { ...F.defaults(), ...settings };
   const d = { ...B.data(over), ...(parts === null ? {} : { book_parts: parts }) };
-  return E.build(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW, alsoBy: B.ALSO_BY });
+  return E.build(F.modelOf(d, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW });
 }
 
 Deno.test("E17: every part on → docs in book order, epub:type per part, all well formed", () => {
@@ -621,13 +625,12 @@ Deno.test("E17: About from the part, Also by titles only, the review request wor
   assertEquals(file(withParts([{ kind: "review_request" }]), "OEBPS/style.css"), file(build(ALL), "OEBPS/style.css"), "no review CSS");
 });
 
-Deno.test("E17: no book_parts → the old EPUB, byte for byte; book_parts [] → no About, no Also by", () => {
-  const old = build(ALL);
-  assertEquals(withParts(null).files, old.files);
+Deno.test("E18.4: no book_parts = book_parts [], byte for byte: no About, no Also by", () => {
   const none = withParts([]);
+  assertEquals(withParts(null).files, none.files);
   assert(!none.files.some((f) => /about|also-by|dedication|review/.test(f.name)));
   assertNotMatch(file(none, "OEBPS/style.css"), /centered/);
-  assertEquals(file(none, "OEBPS/style.css"), file(old, "OEBPS/style.css"));
+  assertEquals(file(none, "OEBPS/style.css"), file(build(ALL), "OEBPS/style.css"));
 });
 
 Deno.test("E17 hostile text (C4): every part kind and every typed Also by title is escaped XHTML", () => {

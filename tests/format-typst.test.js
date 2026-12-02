@@ -210,19 +210,17 @@ Deno.test("mainTyp: parts, contents sections, header, recto start", () => {
   assert(!st.includes("Introduction") && !st.includes("Conclusion"));
 });
 
-Deno.test("mainTyp: ISBN, About the author (only with a bio), Also by (only when on)", () => {
-  const src = build({ isbn: "9780306406157", parts: { ...F.defaults().parts, about: true, also_by: true } },
-    { alsoBy: [{ title: "Walk #2", subtitle: null }, { title: "Sleep", subtitle: "Rest $well" }, { title: "  ", subtitle: "no title: left out" }] });
+Deno.test("mainTyp: ISBN, About the author and Also by from book_parts (Also by: titles only)", () => {
+  const about = { kind: "about_author", content: "Nora teaches chair yoga.\nShe lives by the sea.\n\nShe has two cats." };
+  const src = build({ isbn: "9780306406157" }, {}, data({ book_parts: [about,
+    { kind: "also_by", entries: [{ title: "Walk #2" }, { title: "Sleep", subtitle: "Rest $well" }, { title: "  " }] }] }));
   assertStringIncludes(src, '  isbn: "9780306406157",');
-  assertStringIncludes(src, "  about: [\nNora teaches chair yoga.#linebreak();She lives by the sea.\n\nShe has two cats.\n], about-recto: true,");
-  assertStringIncludes(src, "  also-by: ((title: [Walk \\#2], subtitle: none), (title: [Sleep], subtitle: [Rest \\$well])),");
+  assertStringIncludes(src, `  about: [\n${T.blocks(X.mdBody(about.content))}\n], about-recto: true,`);
+  assertStringIncludes(src, "  also-by: ((title: [Walk \\#2], subtitle: none), (title: [Sleep], subtitle: none)),");
   assertStringIncludes(src, '  also-by-title: [Also by Nora Hale], also-by-plain: "Also by Nora Hale",');
-  const one = build({ parts: { ...F.defaults().parts, also_by: true } }, { alsoBy: [{ title: "Walk", subtitle: null }] });
+  const one = build({}, {}, data({ book_parts: [{ kind: "also_by", entries: [{ title: "Walk" }] }] }));
   assertStringIncludes(one, "  also-by: ((title: [Walk], subtitle: none),),");
-  const off = build({ parts: { ...F.defaults().parts, about: true, also_by: false } }, { alsoBy: [{ title: "Walk" }] });
-  assertStringIncludes(off, "  also-by: (),");
-  const noBio = build({ parts: { ...F.defaults().parts, about: true } }, {}, data({ book: { ...data().book, bio: " \n " } }));
-  assertStringIncludes(noBio, "  about: none,");
+  assertStringIncludes(one, "  about: none,");   // no About part
   // An invalid ISBN never reaches the template.
   assertStringIncludes(build({ isbn: "9780306406158" }), "  isbn: none,");
 });
@@ -241,9 +239,9 @@ Deno.test("mainTyp: hostile titles stay text", () => {
 });
 
 Deno.test("mainTyp: a book with no pen name", () => {
-  const d = data();
+  const d = data({ book_parts: [{ kind: "also_by", entries: [{ title: "Walk" }] }] });
   d.book.pen_name = null;
-  const src = build({ parts: { ...F.defaults().parts, also_by: true } }, { alsoBy: [{ title: "Walk" }] }, d);
+  const src = build({}, {}, d);
   assertStringIncludes(src, "  author: none, plain-author: none,");
   assertStringIncludes(src, '  also-by-title: [Also by], also-by-plain: "Also by",');
   assertStringIncludes(src, "[Copyright © 2026\\. All rights reserved.");
@@ -263,22 +261,23 @@ const X = globalThis.kdpExportBuild;
 const withParts = (parts = PC.all()) => data({ book_parts: parts });
 const lineOf = (typ, name) => typ.split("\n").findIndex((l) => l.startsWith(`  ${name}: `));
 
-Deno.test("E17: no book_parts → the old About and Also by path, no part params", () => {
-  const typ = build({ parts: { ...F.defaults().parts, about: true, also_by: true } }, { alsoBy: [{ title: "Other", subtitle: "Sub" }] });
+Deno.test("E18.4: no book_parts → no About, no Also by, no part params (old row keys about/also_by on: ignored)", () => {
+  const typ = build({ parts: { ...F.defaults().parts, about: true, also_by: true } });
   for (const k of ["dedication", "epigraph", "foreword", "preface", "acknowledgments", "review"]) assertEquals(lineOf(typ, k), -1, k);
-  assertStringIncludes(typ, "Nora teaches chair yoga.#linebreak();She lives by the sea.");
-  assertStringIncludes(typ, "(title: [Other], subtitle: [Sub]),");
+  assertStringIncludes(typ, "  about: none, about-recto: true,");
+  assertStringIncludes(typ, "  also-by: (),");
+  assert(!typ.includes("Nora teaches"), "the pen name bio never prints");
 });
 
 Deno.test("E17: book_parts [] → no part, About and Also by off even when the old switches are on", () => {
-  const typ = build({ parts: { ...F.defaults().parts, about: true, also_by: true } }, { alsoBy: [{ title: "Other" }] }, withParts([]));
+  const typ = build({ parts: { ...F.defaults().parts, about: true, also_by: true } }, {}, withParts([]));
   for (const k of ["dedication", "epigraph", "foreword", "preface", "acknowledgments", "review"]) assertEquals(lineOf(typ, k), -1, k);
   assertStringIncludes(typ, "  about: none, about-recto: true,");
   assertStringIncludes(typ, "  also-by: (),");
 });
 
 Deno.test("E17: every part on → params in book order, About from the part, Also by titles only", () => {
-  const typ = build({}, { alsoBy: [{ title: "Ignored", subtitle: "Old path" }] }, withParts());
+  const typ = build({}, {}, withParts());
   const at = ["dedication", "epigraph", "foreword", "preface", "acknowledgments", "review"].map((k) => lineOf(typ, k));
   assert(at.every((i, n) => i > 0 && (n === 0 || i > at[n - 1])), `order ${at}`);
   assert(lineOf(typ, "dedication") > lineOf(typ, "also-by-title"), "after the old params: their lines keep their bytes");
@@ -286,7 +285,6 @@ Deno.test("E17: every part on → params in book order, About from the part, Als
   assertStringIncludes(typ, "(title: [Chair Yoga for Seniors], subtitle: none)");
   assertStringIncludes(typ, "(title: [1\\. Looks like a list], subtitle: none)");
   assert(!typ.includes("Subtitle "), "Q-10: no subtitles");
-  assert(!typ.includes("Ignored"), "extras.alsoBy is not read with book_parts");
   assertStringIncludes(typ, "  review: (title: [A short request], plain: \"A short request\", body: [\nThank you for reading #emph[Chair Yoga: \"Gentle\" \\#1];.\n\nIf this book helped you, please think about leaving an honest review on Amazon.");
   assertStringIncludes(typ, "right for them.\n\nNora Hale\n]),");
   assert(!typ.includes("[Verify"), "marks removed from part text");

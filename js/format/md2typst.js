@@ -28,7 +28,7 @@
    kdpFormatTypst.mainTyp(model, settings, extras) → the main.typ source
      model     kdpExportRules.model(export_json, { include: 'final', parts })
      settings  the book_formats row (kdpFormatRules.normalize)
-     extras    { year, trim, alsoBy: [{ title, subtitle }] } (alsoBy: only without model.bookParts)
+     extras    { year, trim }
    E17: model.bookParts (kdpExportRules.bookParts) adds the params dedication,
    epigraph, foreword, preface, acknowledgments and review, each only when that
    part is in the file. About and Also by then come from the parts (Also by:
@@ -178,10 +178,6 @@
     return { label: `Chapter ${n}`, toc: `Chapter ${n}: ${title}` };
   }
 
-  /** Paragraphs of a plain text (bio): blank lines split them, a newline is a line break. */
-  const plainParas = (t) => normalize(t).split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
-    .map((p) => p.split('\n').map((l) => escapeText(l.trim())).join('#linebreak();'));
-
   function chapterBody(c, settings) {
     const out = [];
     let first = true;
@@ -218,12 +214,12 @@
     const m = lay.margin;
     const parts = st.parts;
     const recto = st.recto_start ? 'true' : 'false';
-    // E17: with model.bookParts (0035), About and Also by come from the parts; without it, the old path (until 0036).
+    // E17: About and Also by come only from model.bookParts (0035); without it, neither prints (E18.4).
     const bp = model.bookParts;
-    const part = (kind) => (bp ? bp.find((x) => x.kind === kind) : null);
+    const part = (kind) => (bp || []).find((x) => x.kind === kind) || null;
     const partBody = (kind) => (part(kind) ? blocks(X().mdBody(part(kind).content)) : '');
-    const bio = bp ? (partBody('about_author') ? [partBody('about_author')] : []) : (parts.about ? plainParas(b.bio) : []);
-    const alsoBy = bp ? (part('also_by') ? part('also_by').entries : []) : parts.also_by ? (extras.alsoBy || []).filter((x) => s0(x.title).trim()) : [];
+    const bio = partBody('about_author') ? [partBody('about_author')] : [];
+    const alsoBy = part('also_by') ? part('also_by').entries : [];
     const out = [
       '#import "/book.typ": book, chapter, drop, after-drop',
       '#show: book.with(',
