@@ -286,6 +286,7 @@ export const ERROR_STATUS = {
   ai_stopped: 502,
   ai_declined: 502,
   ai_new_facts: 502,       // part_improve: About the author added a fact (E17 Part 6), or a blank changed (E18 C4); part_draft: a name or number (E18)
+  ai_bad_shape: 502,       // part_draft: the reply has the wrong form (N3)
 } as const;
 export type ErrorCode = keyof typeof ERROR_STATUS;
 

@@ -475,7 +475,7 @@ const partImprove: StageDef<"part_improve", PartContext> = {
  *   5. the positioning is locked (the prompt sends it as locked).
  * Then the handler's monthly and per-minute limits, from server constants only.
  * No run lock: runs exist only for section_write (plan C3). A reply with the
- * wrong shape (ai_unavailable) or a dropped reply (ai_new_facts) is failed and
+ * wrong shape (ai_bad_shape, N3) or a dropped reply (ai_new_facts) is failed and
  * not counted toward the month; every call still counts toward the per-minute
  * limit (countCallsSince counts every ai_usage row).
  */
@@ -509,7 +509,12 @@ const partDraft: StageDef<"part_draft", PartDraftContext> = {
         + `${out.dropped.features} book features (digit ${w.digit}, number word ${w.number_word}, mid-sentence capital ${w.capital}, `
         + `capital pair ${w.pair}, title ${w.title}, feature ${w.feature})`);
     }
-    const { dropped: _d, ...rest } = out;
+    // A refused shape (N3) is logged with a fixed reason word and a count only (never the text).
+    if (out.refused) {
+      const { reason, count } = out.refused;
+      console.warn(`generate: part_draft refused a reply shape (${job.kind}): ${reason}${count === null ? "" : " " + count}`);
+    }
+    const { dropped: _d, refused: _r, ...rest } = out;
     return rest;
   },
   save: async (store, job, out, run) => {

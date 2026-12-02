@@ -367,33 +367,54 @@ export const draftFeatures = (kind: PartDraftKind, output: string, job: Pick<Par
   draftHits(kind, output, job).filter((h) => h.cat === "feature").map((h) => h.word);
 
 /**
- * The reply as an Outcome. A reply with the wrong shape is ai_unavailable,
- * failed and not counted: a dedication without exactly 3 non-blank ideas or
- * with an idea over 25 words; an empty text; a Preface with no blank; more
- * blanks than DRAFT_BLANKS_MAX (Preface 3, Dedication 0, Acknowledgments 8). Then the
- * drop rules (draftNewFacts, draftFeatures): ai_new_facts, failed, not counted;
+ * The reply as an Outcome. A reply with the wrong shape is ai_bad_shape (N3),
+ * failed and not counted. The checks run in this order, the first that fails
+ * wins, and `refused` gives its reason for the log (a fixed word and a count,
+ * never the text):
+ *   S1 a dedication without an ideas list ("no ideas list"),
+ *   S2 not exactly 3 ideas ("ideas" N),
+ *   S3 N ideas blank ("empty ideas" N), S4 N ideas over 25 words ("long ideas" N),
+ *   S5 a Preface or Acknowledgments without a text ("no text"),
+ *   S6 a blank text ("empty text"), S7 a text over DRAFT_MAX_CHARS ("chars" N),
+ *   S8 a Preface with no blank ("blanks" 0),
+ *   S9 more blanks than DRAFT_BLANKS_MAX (Preface 3, Dedication 0, Acknowledgments 8) ("blanks" N).
+ * A reply readReply refuses (HTTP, stop_reason, not JSON) stays ai_unavailable.
+ * Then the drop rules (draftNewFacts, draftFeatures): ai_new_facts, failed, not counted;
  * `dropped` gives the counts for the log, in all and per category (never the
  * text). `names` = capital + pair + title; `features` = feature (E18.3).
  */
 export type DraftDropped = { numbers: number; names: number; features: number; why: Record<DropCategory, number> };
-export function interpretPartDraft(job: Pick<PartDraftJob, "ctx" | "kind">, httpOk: boolean, body: unknown): Outcome & { dropped?: DraftDropped } {
+export type ShapeReason = "no ideas list" | "ideas" | "empty ideas" | "long ideas" | "no text" | "empty text" | "chars" | "blanks";
+export type DraftRefused = { reason: ShapeReason; count: number | null };
+export function interpretPartDraft(
+  job: Pick<PartDraftJob, "ctx" | "kind">, httpOk: boolean, body: unknown,
+): Outcome & { dropped?: DraftDropped; refused?: DraftRefused } {
   const r = readReply(httpOk, body);
   if (r.fail) return r.fail;
-  const shape: Outcome = { ...r.base, status: "failed", counted: false, code: "ai_unavailable" };
+  const fail = (reason: ShapeReason, count: number | null = null): Outcome & { refused: DraftRefused } =>
+    ({ ...r.base, status: "failed", counted: false, code: "ai_bad_shape", refused: { reason, count } });
   let draft: PartDraftResult;
   if (job.kind === "dedication") {
     const raw = r.out!.ideas;
-    if (!Array.isArray(raw) || raw.length !== DRAFT_IDEAS) return shape;
+    if (!Array.isArray(raw)) return fail("no ideas list");                       // S1
+    if (raw.length !== DRAFT_IDEAS) return fail("ideas", raw.length);            // S2
     const ideas = raw.map((v) => oneLine(v, Infinity));
-    if (ideas.some((t) => !t || wordCount(t) > DRAFT_IDEA_WORDS)) return shape;
+    const empty = ideas.filter((t) => !t).length;
+    if (empty) return fail("empty ideas", empty);                                // S3
+    const long = ideas.filter((t) => wordCount(t) > DRAFT_IDEA_WORDS).length;
+    if (long) return fail("long ideas", long);                                   // S4
     draft = { text: ideas.join("\n"), ideas };
   } else {
-    const text = cleanSubset(typeof r.out!.text === "string" ? r.out!.text : "", null);
-    if (isBlankText(text) || text.length > DRAFT_MAX_CHARS) return shape;
-    if (job.kind === "preface" && !findBlanks(text).length) return shape;
+    const raw = r.out!.text;
+    if (typeof raw !== "string") return fail("no text");                         // S5
+    const text = cleanSubset(raw, null);
+    if (isBlankText(text)) return fail("empty text");                            // S6
+    if (text.length > DRAFT_MAX_CHARS) return fail("chars", text.length);        // S7
+    if (job.kind === "preface" && !findBlanks(text).length) return fail("blanks", 0);   // S8
     draft = { text, ideas: null };
   }
-  if (findBlanks(draft.text).length > DRAFT_BLANKS_MAX[job.kind]) return shape;
+  const blanks = findBlanks(draft.text).length;
+  if (blanks > DRAFT_BLANKS_MAX[job.kind]) return fail("blanks", blanks);        // S9
   const hits = draftHits(job.kind, draft.text, job);
   if (hits.length) {
     const why = Object.fromEntries(DROP_CATEGORIES.map((c) => [c, hits.filter((h) => h.cat === c).length])) as Record<DropCategory, number>;

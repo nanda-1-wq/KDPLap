@@ -3,7 +3,7 @@
 // limits refuse before any AI call: no usage row, no provider call. The body
 // is { stage, bookId, partId } only. Success saves one part_suggestions row
 // (action ai_draft, selection '') with the service role and logs one counted
-// row. A reply with the wrong shape (ai_unavailable) or a dropped reply
+// row. A reply with the wrong shape (ai_bad_shape, N3) or a dropped reply
 // (ai_new_facts) is failed and not counted toward the month, but every call
 // counts toward the per-minute limit (C3).
 // deno test --allow-read=supabase/functions/generate supabase/functions/generate/  (from the repo root)
@@ -105,14 +105,22 @@ Deno.test("part_draft input: extra or missing keys are refused before any read",
 
 /* ── Replies that are not kept ── */
 
-Deno.test("part_draft shape errors: 502 ai_unavailable, failed, not counted, nothing saved", quiet(async () => {
+Deno.test("part_draft shape errors: 502 ai_bad_shape, failed, not counted, nothing saved, one reason line each (N3)", quiet(async () => {
   const cases: [string, unknown][] = [["dedication", { ideas: IDEAS.slice(0, 2) }], ["dedication", { ideas: [...IDEAS.slice(0, 2), "word ".repeat(26)] }], ["preface", { text: "No blank here at all." }], ["acknowledgments", { text: " " }]];
-  for (const [kind, out] of cases) {
-    const t = setup({ partDraft: partDraftCtx({}, { kind }), provider: draftReply(out) });
-    const r = await t.handle(post(pdid));
-    assertEquals([r.status, await json(r)], [502, { error: "ai_unavailable" }], kind);
-    assertEquals([t.logged, t.partSuggestionSaves.length], [[row(false)], 0], kind);
-  }
+  const lines = await warnings(async () => {
+    for (const [kind, out] of cases) {
+      const t = setup({ partDraft: partDraftCtx({}, { kind }), provider: draftReply(out) });
+      const r = await t.handle(post(pdid));
+      assertEquals([r.status, await json(r)], [502, { error: "ai_bad_shape" }], kind);
+      assertEquals([t.logged, t.partSuggestionSaves.length], [[row(false)], 0], kind);
+    }
+  });
+  assertEquals(lines, [
+    "generate: part_draft refused a reply shape (dedication): ideas 2",
+    "generate: part_draft refused a reply shape (dedication): long ideas 1",
+    "generate: part_draft refused a reply shape (preface): blanks 0",
+    "generate: part_draft refused a reply shape (acknowledgments): empty text",
+  ]);
 }));
 
 Deno.test("part_draft drop: a name, a number or a book feature is 502 ai_new_facts, not counted, logged with counts only", quiet(async () => {
@@ -143,8 +151,8 @@ Deno.test("part_draft hostile Brief: the model obeys, the reply is dropped and n
 Deno.test("C3: shape-error replies are never counted toward the month; after CALLS_PER_MINUTE of them the next try is 429 with no AI call", quiet(async () => {
   const t = setup({ countLogged: true, partDraft: partDraftCtx({}, { kind: "dedication" }), provider: draftReply({ ideas: ["Only one."] }) });
   for (let i = 0; i < L.CALLS_PER_MINUTE; i++) {
-    const r = await t.handle(post(pdid));
-    assertEquals([r.status, (await json(r)).error], [502, "ai_unavailable"], `try ${i + 1}`);
+    const r = await quietWarn(() => t.handle(post(pdid)));
+    assertEquals([r.status, (await json(r)).error], [502, "ai_bad_shape"], `try ${i + 1}`);
   }
   assertEquals(t.logged.length, L.CALLS_PER_MINUTE);
   assert(t.logged.every((u) => u.counted === false && u.status === "failed" && u.stage === "part_draft"));

@@ -12456,7 +12456,7 @@ Thank you to [group], who tried each move from a chair and told me what worked. 
 snapshot[`handler part_draft two ideas 1`] = `
 {
   body: {
-    error: "ai_unavailable",
+    error: "ai_bad_shape",
   },
   driftSaves: [],
   headers: {
@@ -12468,7 +12468,7 @@ snapshot[`handler part_draft two ideas 1`] = `
     vary: "Origin",
   },
   logs: [
-    "generate: provider result ai_unavailable stop_reason=end_turn",
+    "generate: provider result ai_bad_shape stop_reason=end_turn",
   ],
   provider: [
     {
@@ -12504,7 +12504,7 @@ snapshot[`handler part_draft two ideas 1`] = `
 snapshot[`handler part_draft preface with no blank 1`] = `
 {
   body: {
-    error: "ai_unavailable",
+    error: "ai_bad_shape",
   },
   driftSaves: [],
   headers: {
@@ -12516,7 +12516,7 @@ snapshot[`handler part_draft preface with no blank 1`] = `
     vary: "Origin",
   },
   logs: [
-    "generate: provider result ai_unavailable stop_reason=end_turn",
+    "generate: provider result ai_bad_shape stop_reason=end_turn",
   ],
   provider: [
     {

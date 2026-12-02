@@ -147,48 +147,105 @@ Deno.test("interpretPartDraft: good replies for each kind", () => {
   assertEquals(interpret("dedication", { ideas: [...IDEAS.slice(0, 2), "for you ".repeat(12) + "always"] }).code, null);
 });
 
-Deno.test("interpretPartDraft: shape errors are ai_unavailable, failed, not counted", () => {
-  const bad: [L.PartDraftKind, unknown][] = [
-    ["dedication", { ideas: IDEAS.slice(0, 2) }],
-    ["dedication", { ideas: [...IDEAS, "For you."] }],
-    ["dedication", { ideas: [...IDEAS.slice(0, 2), " "] }],
-    ["dedication", { ideas: [...IDEAS.slice(0, 2), "word ".repeat(26)] }],
-    ["dedication", { ideas: "For you." }],
-    ["dedication", { text: IDEAS.join("\n") }],
-    ["preface", { text: PREFACE.replace("[Add one sentence about your own experience with the topic.]", "It hurt.") }],
-    ["preface", { text: " \n " }],
-    ["acknowledgments", { text: "" }],
-    ["acknowledgments", { ideas: IDEAS }],
-    ["preface", "not json"],
-  ];
-  for (const [kind, out] of bad) {
+// N3: every wrong shape (S1 to S9), each reply with the marker word "Zanzibar", the
+// reason it is refused with, and the log line it gives (plan section 1).
+const Z = "Zanzibar";
+const MY_STORY = "[Add one sentence about your own experience with the topic.]";
+const moreBlanks = (text: string, n: number) => text + ` Thank you to [${Z} group].`.repeat(n);
+const LONG = PREFACE + ` ${Z} keeps the joints calm.`.repeat(1000);
+const SHAPES: [string, L.PartDraftKind, unknown, L.DraftRefused][] = [
+  ["S1 a string", "dedication", { ideas: `For ${Z}.` }, { reason: "no ideas list", count: null }],
+  ["S1 text instead", "dedication", { text: `For ${Z}.` }, { reason: "no ideas list", count: null }],
+  ["S2 two ideas", "dedication", { ideas: [`For ${Z}.`, IDEAS[1]] }, { reason: "ideas", count: 2 }],
+  ["S2 four ideas", "dedication", { ideas: [...IDEAS, `For ${Z}.`] }, { reason: "ideas", count: 4 }],
+  ["S3 one empty idea", "dedication", { ideas: [`For ${Z}.`, IDEAS[1], " "] }, { reason: "empty ideas", count: 1 }],
+  ["S4 one long idea", "dedication", { ideas: [`For ${Z}.`, IDEAS[1], "word ".repeat(26)] }, { reason: "long ideas", count: 1 }],
+  ["S5 ideas instead", "acknowledgments", { ideas: [`For ${Z}.`] }, { reason: "no text", count: null }],
+  ["S6 blank text", "preface", { text: " \n ", note: Z }, { reason: "empty text", count: null }],
+  ["S6 empty text", "acknowledgments", { text: "", note: Z }, { reason: "empty text", count: null }],
+  ["S7 too long", "preface", { text: LONG }, { reason: "chars", count: LONG.length }],
+  ["S8 no blank", "preface", { text: PREFACE.replace(MY_STORY, `${Z} hurt.`) }, { reason: "blanks", count: 0 }],
+  ["S9 preface 4 blanks", "preface", { text: moreBlanks(PREFACE, 3) }, { reason: "blanks", count: 4 }],
+  ["S9 acknowledgments 9 blanks", "acknowledgments", { text: moreBlanks(THANKS, 5) }, { reason: "blanks", count: 9 }],
+  ["S9 dedication 1 blank", "dedication", { ideas: [...IDEAS.slice(0, 2), `For [${Z}], who kept me going.`] }, { reason: "blanks", count: 1 }],
+];
+
+Deno.test("interpretPartDraft: shape errors are ai_bad_shape, failed, not counted, with a reason (N3, S1 to S9)", () => {
+  assert(LONG.length > 25_000);
+  assertEquals([...new Set(SHAPES.map(([label]) => label.split(" ")[0]))], ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"]);
+  for (const [label, kind, out, refused] of SHAPES) {
+    assert(JSON.stringify(out).includes(Z), label);
     const o = interpret(kind, out);
-    assertEquals([o.status, o.counted, o.code, o.inputTokens, "draft" in o], ["failed", false, "ai_unavailable", 2400, false], JSON.stringify(out));
+    assertEquals([o.status, o.counted, o.code, o.inputTokens, "draft" in o, "dropped" in o, o.refused], ["failed", false, "ai_bad_shape", 2400, false, false, refused], label);
   }
   // E18.1: more blanks than DRAFT_BLANKS_MAX is a shape error (Preface 3, Dedication 0, Acknowledgments 8).
   assertEquals(DRAFT_BLANKS_MAX, { preface: 3, dedication: 0, acknowledgments: 8 });
   const more = (text: string, n: number) => text + " Thank you to [group].".repeat(n);
   assertEquals(interpret("preface", { text: more(PREFACE, 2) }).status, "ok");                  // 3 blanks
   assertEquals(interpret("acknowledgments", { text: more(THANKS, 4) }).status, "ok");          // 8 blanks
-  const over: [L.PartDraftKind, unknown][] = [
-    ["preface", { text: more(PREFACE, 3) }],                                                    // 4 blanks
-    ["acknowledgments", { text: more(THANKS, 5) }],                                             // 9 blanks
-    ["dedication", { ideas: [...IDEAS.slice(0, 2), "For [name], who kept me going."] }],        // 1 blank
+  const over: [L.PartDraftKind, unknown, number][] = [
+    ["preface", { text: more(PREFACE, 3) }, 4],
+    ["acknowledgments", { text: more(THANKS, 5) }, 9],
+    ["dedication", { ideas: [...IDEAS.slice(0, 2), "For [name], who kept me going."] }, 1],
   ];
-  for (const [kind, out] of over) {
+  for (const [kind, out, n] of over) {
     const o = interpret(kind, out);
-    assertEquals([o.status, o.counted, o.code, "draft" in o, "dropped" in o], ["failed", false, "ai_unavailable", false, false], kind);
+    assertEquals([o.status, o.counted, o.code, "draft" in o, "dropped" in o, o.refused], ["failed", false, "ai_bad_shape", false, false, { reason: "blanks", count: n }], kind);
   }
-  // The usual provider outcomes, as every stage.
+  // The usual provider outcomes, as every stage: readReply's failures stay ai_unavailable, with no reason (Q1).
   const stopped = L.interpretPartDraft(job("preface"), true, reply('{"text":"Most', "max_tokens"));
   assertEquals([stopped.status, stopped.counted, stopped.code], ["stopped", false, "ai_stopped"]);
   assertEquals(L.interpretPartDraft(job("preface"), true, reply("", "refusal")).code, "ai_declined");
-  assertEquals(L.interpretPartDraft(job("preface"), false, null).code, "ai_unavailable");
+  const down = L.interpretPartDraft(job("preface"), false, null);
+  assertEquals([down.status, down.counted, down.code, "draft" in down, "refused" in down], ["failed", false, "ai_unavailable", false, false]);
+  const notJson = interpret("preface", "not json");
+  assertEquals([notJson.status, notJson.counted, notJson.code, notJson.inputTokens, "draft" in notJson, "refused" in notJson], ["failed", false, "ai_unavailable", 2400, false, false]);
+});
+
+Deno.test("part_draft interpret: a refused shape logs one fixed line, never the text, and the reason never leaves the stage (N3)", () => {
+  const d = L.stageDef("part_draft");
+  const LINE = /^generate: part_draft refused a reply shape \((preface|dedication|acknowledgments)\): [a-z ]+( \d+)?$/;
+  const run = (kind: L.PartDraftKind, out: unknown) => {
+    const lines: string[] = [];
+    const orig = console.warn;
+    console.warn = (...a: unknown[]) => { lines.push(a.join(" ")); };
+    try { return { o: d.interpret(job(kind) as never, true, reply(out)) as L.Outcome, lines }; } finally { console.warn = orig; }
+  };
+  const all: string[] = [];
+  for (const [label, kind, out] of SHAPES) {
+    const { o, lines } = run(kind, out);
+    assertEquals([o.code, "refused" in o, "dropped" in o, lines.length], ["ai_bad_shape", false, false, 1], label);
+    all.push(...lines);
+  }
+  assertEquals(all, [
+    "generate: part_draft refused a reply shape (dedication): no ideas list",
+    "generate: part_draft refused a reply shape (dedication): no ideas list",
+    "generate: part_draft refused a reply shape (dedication): ideas 2",
+    "generate: part_draft refused a reply shape (dedication): ideas 4",
+    "generate: part_draft refused a reply shape (dedication): empty ideas 1",
+    "generate: part_draft refused a reply shape (dedication): long ideas 1",
+    "generate: part_draft refused a reply shape (acknowledgments): no text",
+    "generate: part_draft refused a reply shape (preface): empty text",
+    "generate: part_draft refused a reply shape (acknowledgments): empty text",
+    `generate: part_draft refused a reply shape (preface): chars ${LONG.length}`,
+    "generate: part_draft refused a reply shape (preface): blanks 0",
+    "generate: part_draft refused a reply shape (preface): blanks 4",
+    "generate: part_draft refused a reply shape (acknowledgments): blanks 9",
+    "generate: part_draft refused a reply shape (dedication): blanks 1",
+  ]);
+  for (const l of all) assert(LINE.test(l), l);
+  assert(!all.join("\n").includes(Z));
+  // An ai_new_facts drop logs only its drop line; an ok reply logs nothing. Neither has a reason.
+  const drop = run("acknowledgments", { text: `Thank you to ${Z} Smith, PhD, for everything since 2019.` });
+  assertEquals([drop.o.code, "refused" in drop.o, "dropped" in drop.o, drop.lines.length], ["ai_new_facts", false, false, 1]);
+  assert(drop.lines[0].startsWith("generate: part_draft dropped a draft (acknowledgments): ") && !drop.lines.some((l) => l.includes("refused")));
+  const ok = run("preface", { text: PREFACE });
+  assertEquals([ok.o.code, "refused" in ok.o, ok.lines], [null, false, []]);
 });
 
 // N2-b: the Acknowledgments example frame (plan section 1). 4 lines of [Who helped], thank you for
 // [what they did], with warm words, is 8 blanks: kept, also in Title Case. One more [group] line is 9: a shape error.
-Deno.test("interpretPartDraft: the Acknowledgments example frame is kept, in both cases; a 9th blank is ai_unavailable (N2-b)", () => {
+Deno.test("interpretPartDraft: the Acknowledgments example frame is kept, in both cases; a 9th blank is ai_bad_shape (N2-b, N3)", () => {
   const frame = (who: string, what: string) => [
     `${who}, thank you for ${what}. Your help meant a great deal.`,
     `${who}, thank you for ${what}. I am grateful.`,
@@ -202,7 +259,7 @@ Deno.test("interpretPartDraft: the Acknowledgments example frame is kept, in bot
     assertEquals([o.status, "dropped" in o], ["ok", false], text);
   }
   const o = interpret("acknowledgments", { text: `${lower}\n\nThank you to [group].` });
-  assertEquals([o.status, o.counted, o.code, "draft" in o], ["failed", false, "ai_unavailable", false]);
+  assertEquals([o.status, o.counted, o.code, "draft" in o, o.refused], ["failed", false, "ai_bad_shape", false, { reason: "blanks", count: 9 }]);
 });
 
 Deno.test("interpretPartDraft: a hostile Brief obeyed by the model is dropped, not counted (Dedication, Acknowledgments)", () => {
@@ -262,6 +319,8 @@ Deno.test("part_draft stage table and limits", () => {
   assertEquals([...L.PART_DRAFT_KINDS], ["preface", "dedication", "acknowledgments"]);
   assertEquals(L.PART_KINDS.filter((k) => L.partCanDraft(k)), ["dedication", "preface", "acknowledgments"]);
   assertEquals([L.ERROR_STATUS.part_no_draft, L.ERROR_STATUS.part_off, L.ERROR_STATUS.part_not_empty], [422, 422, 409]);
+  // N3: a wrong shape has the same status as ai_unavailable.
+  assertEquals([L.ERROR_STATUS.ai_bad_shape, L.ERROR_STATUS.ai_unavailable], [502, 502]);
   assertEquals([L.DRAFT_IDEAS, L.DRAFT_IDEA_WORDS], [3, 25]);
   // text_is_blank (0019): spaces, tabs and line breaks only; a no-break space is text.
   assertEquals([L.isBlankText(null), L.isBlankText(""), L.isBlankText(" \t\n\r\f\v"), L.isBlankText(" "), L.isBlankText("a")], [true, true, true, false, false]);
