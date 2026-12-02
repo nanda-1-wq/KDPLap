@@ -152,10 +152,22 @@ Status: ✅ done (E1 to E12, both review gates)
 - [x] Live check on the test account: 3 AI calls, all kept correctly; security review 0 high, 0 medium, 3 low
 - Plan / reports: plan `docs/reviews/2026-12-02-e18-3-plan.md`; reports the security review `docs/reviews/2026-12-02-e18-3-security.md` and the live check `2026-12-02-e18-3-live.md`; shots `docs/reviews/e18-3-stop2/` and `docs/reviews/e18-3-live/`
 
+## E18.4 · Builders' old About / Also by path removed · ✅ done (Dec 2; merged to main 27a5859, live on nicheink.com)
+- [x] The Print PDF, EPUB and font check builders read About and Also by only from the book parts; the old pre-0035 path is gone
+- [x] New print fingerprint 6c329ff7 (measured on the old code first), parts fingerprint unchanged; no migration, no deploy
+- [x] Live check on the test account: main and branch gave byte-equal files; security review 0 high, 0 medium, 3 low
+- Plan / reports: plan `docs/reviews/2026-12-02-e18-4-plan.md`; reports the live check `docs/reviews/2026-12-02-e18-4-live.md` and the security review `2026-12-02-e18-4-security.md`; shots `docs/reviews/e18-4-live/`
+
+## N2 · Part drafts stop inventing facts about the author · ✅ done (Dec 2; merged to main e25b3d1, live on nicheink.com)
+- [x] Measured first: 8 of 8 Acknowledgments drafts made up helpers (early readers, family, people who shared their stories)
+- [x] New prompt rules: drafts never state what the author did or who helped them; Acknowledgments keep who and what as blanks; generate platform version 36 live; no migration
+- [x] Re-measured on the test account: made-up helpers 30 -> 0; Preface and Dedication still clean; security review 0 high, 0 medium, 3 low
+- Plan / reports: measure `docs/reviews/2026-12-02-n2-measure.md`; plan `2026-12-02-n2-b-plan.md`; re-measure `2026-12-02-n2-b-measure.md`; security review `2026-12-02-n2-b-security.md`
+
 ## Next
-Everything planned is live up to 0038 and generate platform version 35 (Dec 2). Next is the owner's pick: the builders'
-dead pre-0035 path cleanup (new print baseline), drafts that make claims about the author (watch item), Notes and
-references, AI cover images, or the PACKAGE review gate. The owner publishes the real book when he chooses.
+Everything planned is live up to 0038 and generate platform version 36 (Dec 2). Next is the owner's pick: N3 (clearer
+card words when the server refuses a reply's shape), Notes and references, AI cover images, or the PACKAGE review gate.
+The owner publishes the real book when he chooses.
 
 ## v2 · KDP-ready files
 Scope: owner decisions, v2 step A (Oct 31).
