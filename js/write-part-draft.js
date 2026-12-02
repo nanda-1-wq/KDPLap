@@ -275,7 +275,7 @@
         // The Preface may use what the author gave; the Dedication and Acknowledgments may use no name and no number at all (Part 6).
         ai_new_facts: kind === 'preface'
           ? 'The draft added facts that are not in your Brief, so we didn’t show it.'
-          : 'The draft added a name or a number, so we didn’t show it.',
+          : 'The draft added a name, a number or something not in your Brief, so we didn’t show it.',
         part_not_empty: 'This part has text now, so no draft was written.',
         part_off: 'This part is off.',
         part_no_draft: 'A first draft is not available for this part.',

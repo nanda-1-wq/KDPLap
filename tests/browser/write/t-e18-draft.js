@@ -225,12 +225,12 @@ const test = async page => {
   await open('acknowledgments');
   s = await slot();
   ok(s.btn === 'Start with a frame' && s.cost === 'Uses AI · about 1 cent' && s.under === 'A short frame with blanks like [name] for you to fill. The AI never adds real names.', `acknowledgments: the button and its under-text (${s.btn})`);
-  // Part 6: a dropped Dedication or Acknowledgments draft says "a name or a number" (the Preface keeps "your Brief").
+  // Part 6, E18.3: a dropped Dedication or Acknowledgments draft says "a name, a number or something not in your Brief" (the Preface keeps its own words).
   await ask();
   await reply(502, { error: 'ai_new_facts' });
   await waitCard('error');
   ew = await errWords();
-  ok(ew[0] === 'The draft added a name or a number, so we didn’t show it.' && ew[1] === 'Your text is safe. This attempt was not counted in your usage.', `acknowledgments ai_new_facts: the words (${ew.join(' / ')})`);
+  ok(ew[0] === 'The draft added a name, a number or something not in your Brief, so we didn’t show it.' && ew[1] === 'Your text is safe. This attempt was not counted in your usage.', `acknowledgments ai_new_facts: the words (${ew.join(' / ')})`);
   ok(!!(await page.$('[data-draft-retry]')) && !(await g(() => document.querySelector('[data-draft-card="error"]').classList.contains('is-error'))), 'acknowledgments ai_new_facts: Try again, amber');
   await page.click('[data-draft-close]');
   await until(() => !!document.querySelector('[data-draft-start]'));
@@ -290,7 +290,7 @@ const test = async page => {
   await reply(502, { error: 'ai_new_facts' });
   await waitCard('error');
   ew = await errWords();
-  ok(ew[0] === 'The draft added a name or a number, so we didn’t show it.' && ew[1] === 'Your text is safe. This attempt was not counted in your usage.', `dedication ai_new_facts: the words (${ew.join(' / ')})`);
+  ok(ew[0] === 'The draft added a name, a number or something not in your Brief, so we didn’t show it.' && ew[1] === 'Your text is safe. This attempt was not counted in your usage.', `dedication ai_new_facts: the words (${ew.join(' / ')})`);
   await page.click('[data-draft-close]');
   await until(() => !!document.querySelector('[data-draft-start]'));
   await ask();
