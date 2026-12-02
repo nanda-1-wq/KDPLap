@@ -9,13 +9,15 @@
 // 2. The Typst fingerprint: one sha256 over mainTyp() for 96 builds (4 styles x 3 labels
 //    x 2 flag sets x 4 trims) plus blocks() of every converter case
 //    (tests/fixtures/typst-cases.js). The baseline value is FINGERPRINT below. No E17
-//    part is on in these builds, so it must never change.
+//    part is on in these builds. It was re-based in E18.4 (Dec 2, 2026), after the
+//    pre-0035 About / Also by inputs were removed from these builds, measured on the old
+//    builders; since then it must never change.
 // 3. E17: the parts fingerprint, the same 96 builds with every book part on
 //    (tests/fixtures/part-cases.js, hostile text included), plus each part alone.
 //    Its value is FINGERPRINT_PARTS below (saved at STOP 2, Nov 27, 2026).
 // Exit code 1 when a fingerprint differs. Reads files only.
 
-const FINGERPRINT = "1575accfb96bb1f5626d8eafb93c21e47e5f32b79a3c8a833b117650610c5685";
+const FINGERPRINT = "6c329ff722167bd4fa4d89f9061a12c89b3e71360b6f160b950269e4a6044cdd";
 const FINGERPRINT_PARTS = "5979bce35dd32a70bb104f201e62a8ab497cb22fb00038b52b2da1f07bd78d17";
 const REPO = new URL("..", import.meta.url);
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -46,9 +48,9 @@ const data = { book: { id: "b", title: "Chair Yoga: \"Gentle\" #1", subtitle: "M
     { id: "c2", kind: "chapter", position: 3, title: "", sections: [sec("s21", "", "final", "- Left\n- Right\n\nAfter the list. [link](https://example.com)")] },
     { id: "cc", kind: "conclusion", position: 5, title: "", sections: [sec("sc", "Keep going", "final", "The end.")] }] };
 let all = "";
-for (const style of F.STYLES) for (const chapter_label of F.CHAPTER_LABELS) for (const flags of [{}, { drop_cap: true, recto_start: false, running_header: false, contents_sections: true, parts: { ...F.defaults().parts, about: true, also_by: true }, isbn: "9781234567897", header_title: "Head" }]) {
+for (const style of F.STYLES) for (const chapter_label of F.CHAPTER_LABELS) for (const flags of [{}, { drop_cap: true, recto_start: false, running_header: false, contents_sections: true, isbn: "9781234567897", header_title: "Head" }]) {
   const st = { ...F.defaults(), style, chapter_label, ...flags };
-  for (const trim of F.TRIMS) all += T.mainTyp(F.modelOf(data, st), st, { year: 2026, trim, alsoBy: [{ title: "Other", subtitle: "Sub" }] });
+  for (const trim of F.TRIMS) all += T.mainTyp(F.modelOf(data, st), st, { year: 2026, trim });
 }
 for (const c of globalThis.kdpTypstCases) all += T.blocks(c.md) + "\n";
 const fp = await sha(new TextEncoder().encode(all));
@@ -62,7 +64,7 @@ for (const book_parts of partSets) {
   const d = { ...data, book_parts };
   for (const style of F.STYLES) for (const chapter_label of F.CHAPTER_LABELS) for (const flags of [{}, { drop_cap: true, recto_start: false, running_header: false, contents_sections: true, isbn: "9781234567897", header_title: "Head" }]) {
     const st = { ...F.defaults(), style, chapter_label, ...flags };
-    for (const trim of F.TRIMS) allParts += T.mainTyp(F.modelOf(d, st), st, { year: 2026, trim, alsoBy: [{ title: "Not read", subtitle: "Sub" }] });
+    for (const trim of F.TRIMS) allParts += T.mainTyp(F.modelOf(d, st), st, { year: 2026, trim });
   }
 }
 const fpParts = await sha(new TextEncoder().encode(allParts));
