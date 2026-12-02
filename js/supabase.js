@@ -1022,7 +1022,8 @@ window.kdp = {
      * E18: a first draft for an empty Preface, Dedication or Acknowledgments (stage part_draft, not streamed).
      * Only the ids go up. data: { stage, suggestionId, kind, text, words }, or for a dedication
      * { stage, suggestionId, kind, ideas: [3] }. error.code: part_no_draft, part_off, part_not_empty,
-     * positioning_not_locked, monthly_limit, rate_limited, ai_new_facts, ai_unavailable, ..., or 'network'.
+     * positioning_not_locked, monthly_limit, rate_limited, ai_new_facts, ai_bad_shape (N3: the reply
+     * had the wrong form), ai_unavailable, ..., or 'network'.
      */
     async draft(bookId, partId) {
       const sent = await postGenerate({ stage: 'part_draft', bookId, partId });

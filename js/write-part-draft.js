@@ -266,6 +266,7 @@
     function errorOf(code, kind) {
       const line = {
         ai_unavailable: 'The AI service did not respond.',
+        ai_bad_shape: 'The draft came back in the wrong form, so we didn’t show it.',   // N3: the reply had the wrong form
         ai_stopped: 'The AI service stopped.',
         ai_declined: 'The AI service declined this text.',
         network: 'We couldn’t reach NicheInk. Check your connection.',
@@ -288,11 +289,11 @@
         ? 'Your text is safe. If the AI had already finished, this call may still count.'
         : 'Your text is safe. This attempt was not counted in your usage.';
       const retry = !['positioning_not_locked', 'unauthorized', 'monthly_limit', 'part_not_empty', 'part_off', 'part_no_draft', 'not_found'].includes(code);
-      const warn = ['monthly_limit', 'rate_limited', 'positioning_not_locked', 'ai_new_facts', 'part_not_empty', 'part_off', 'part_no_draft'].includes(code);
+      const warn = ['monthly_limit', 'rate_limited', 'positioning_not_locked', 'ai_new_facts', 'ai_bad_shape', 'part_not_empty', 'part_off', 'part_no_draft'].includes(code);
       return { code, line, sub, retry, kind: warn ? 'warning' : 'error' };
     }
 
-    /** The reply has the shape of its kind (3 ideas, or a text). Anything else is "did not respond". */
+    /** The reply has the shape of its kind (3 ideas, or a text). Anything else is ai_bad_shape (N3), as on the server. */
     function goodReply(kind, d) {
       if (!d || typeof d.suggestionId !== 'string' || !d.suggestionId) return false;
       if (kind === 'dedication') return Array.isArray(d.ideas) && d.ideas.length === 3 && d.ideas.every((x) => typeof x === 'string' && x.trim());
@@ -317,7 +318,7 @@
       usage.state = 'idle';   // this call may have used some of the month: read it again next time
       const here = () => { const x = host.cur(); return !!x && x.id === id; };
       if (res.error || !goodReply(kind, res.data)) {
-        const code = res.error ? res.error.code : 'ai_unavailable';
+        const code = res.error ? res.error.code : 'ai_bad_shape';
         st = { partId: id, kind, state: 'error', error: errorOf(code, kind) };
         if (code === 'monthly_limit') usage = { state: 'ready', full: true, resets: kdpUsage.resetsText() };
         if (here()) { host.render(); paint('[data-draft-focus]'); host.announce(st.error.line); }

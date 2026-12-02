@@ -6,7 +6,8 @@
 // blanks, amber note, Reject / Accept); the Dedication ideas (Use this, None of these, the cost line); the
 // errors with Close / Try again (ai_new_facts, its own words for Dedication and Acknowledgments, no connection, the limits); Accept (apply_part_draft, source
 // ai_draft, an empty Final part back to Draft); the C2 refusals (exact words, card closed, no new version,
-// button back); 06 at 1287 x 728 with no page scroll.
+// button back); N3 (ai_bad_shape from the server or a reply in the wrong form, amber; ai_unavailable and an
+// unknown code stay red "did not respond"); 06 at 1287 x 728 with no page scroll.
 // Run: tests/browser/run.sh write t-e18-draft.js
 const test = async page => {
   const log = globalThis.__log = [];
@@ -309,6 +310,48 @@ const test = async page => {
   await page.click('[data-draft-reject]');
   await until(() => !!document.querySelector('[data-draft-start]'));
   ok((await slot()).btn === 'Suggest 3 ideas' && versionsOf('dedication').length === 0, 'None of these: nothing saved, the button is back');
+
+  /* ══ N3: a reply in the wrong form (ai_bad_shape), and the codes around it ══ */
+  const BAD = 'The draft came back in the wrong form, so we didn’t show it.';
+  const NOT_COUNTED = 'Your text is safe. This attempt was not counted in your usage.';
+  const errCard = async () => {
+    await waitCard('error');
+    const [bold, sub] = await errWords();
+    return { bold, sub, red: await g(() => document.querySelector('[data-draft-card="error"]').classList.contains('is-error')),
+      btns: await g(() => [...document.querySelectorAll('[data-draft-card="error"] button')].map((b) => b.textContent.trim()).join(',')),
+      focus: await g(() => !!document.activeElement && document.activeElement.hasAttribute('data-draft-retry')), live: await live() };
+  };
+  const closeErr = async () => { await page.click('[data-draft-close]'); await until(() => !!document.querySelector('[data-draft-start]')); };
+  // (a) the server says ai_bad_shape: amber, Try again, the focus on it, announced.
+  await ask();
+  await reply(502, { error: 'ai_bad_shape' });
+  let ec = await errCard();
+  ok(ec.bold === BAD && ec.sub === NOT_COUNTED && !ec.red && ec.btns === 'Close,Try again' && ec.focus && ec.live.includes(BAD),
+    `N3 (a) 502 ai_bad_shape: the words, amber, Close and Try again, the focus on Try again, announced (${JSON.stringify(ec)})`);
+  await closeErr();
+  // (b) a 200 with 2 ideas fails goodReply: the same card.
+  await ask();
+  const stale = (await live()).includes(BAD);   // the writing line replaced (a)'s words, so (b) is its own announcement
+  await reply(200, { stage: 'part_draft', suggestionId: '5d000000-0000-4000-8000-0000000000b2', kind: 'dedication', ideas: IDEAS.slice(0, 2) });
+  ec = await errCard();
+  ok(ec.bold === BAD && ec.sub === NOT_COUNTED && !ec.red && ec.btns === 'Close,Try again' && ec.focus && !stale && ec.live.includes(BAD) && versionsOf('dedication').length === 0,
+    `N3 (b) 200 with 2 ideas: the same card, nothing saved (${JSON.stringify(ec)})`);
+  await closeErr();
+  // (c) ai_unavailable keeps its words, red.
+  await ask();
+  await reply(502, { error: 'ai_unavailable' });
+  ec = await errCard();
+  ok(ec.bold === 'The AI service did not respond.' && ec.sub === NOT_COUNTED && ec.red && ec.btns === 'Close,Try again',
+    `N3 (c) 502 ai_unavailable: still "did not respond", red (${JSON.stringify(ec)})`);
+  await closeErr();
+  // (d) a code this tab does not know (an old tab, a newer server): the default line, red.
+  await ask();
+  await reply(502, { error: 'ai_future' });
+  ec = await errCard();
+  ok(ec.bold === 'The AI service did not respond.' && ec.sub === NOT_COUNTED && ec.red && ec.btns === 'Close,Try again',
+    `N3 (d) 502 ai_future (unknown): the default line, red (${JSON.stringify(ec)})`);
+  await closeErr();
+
   await ask();
   const sgD = await draftReply('dedication', IDEAS);
   await waitCard('ideas');
