@@ -111,6 +111,7 @@ deno test --allow-read tests/format-typst.test.js
 deno test --allow-read tests/font-cmap.test.js
 deno test --allow-read tests/pdf-check.test.js
 deno test --allow-read tests/format-rules.test.js
+deno test --allow-read tests/md-grammar.test.js
 ```
 
 - Rename to NicheInk (design 40): `brand-name.test.js` scans every served
@@ -245,6 +246,9 @@ deno test --allow-read tests/format-rules.test.js
   download, on small PDFs written by hand. `format-rules.test.js`: the 08
   rules (`js/format-rules.js`); styles, labels, papers, every default, the
   header and Also by limits and the ISBN rule are read from 0027 and must match.
+  `md-grammar.test.js` (PACKAGE G2 K16): the Markdown grammar the Print PDF and the
+  EPUB share (`js/shared/md-grammar.js`, `kdpMdGrammar`) is frozen, and no file in
+  `js/` calls `.test(` or `.exec(` on one of its `/g` patterns (they keep `lastIndex`).
 
 ## 09 Cover model (E16 Part 1, Deno)
 

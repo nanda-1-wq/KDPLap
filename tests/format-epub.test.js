@@ -14,6 +14,7 @@ import "../js/text-checks.js";
 import "../js/export-rules.js";
 import "../js/export-build.js";
 import "../js/format-rules.js";
+import "../js/shared/md-grammar.js";
 import "../js/format/md2typst.js";
 import "../js/shared/zip.js";
 import "../js/format/epub.js";

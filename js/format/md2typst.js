@@ -1,7 +1,8 @@
 /* ═══════════════════════════════════════════════════
    NicheInk · 08 Format: the book → Typst source (E13.1)
    /js/format/md2typst.js   (used by js/format/engine.js and 08 Format;
-                             needs js/markdown-lite.js, js/export-rules.js,
+                             needs js/shared/md-grammar.js (loaded before it),
+                             js/markdown-lite.js, js/export-rules.js,
                              js/export-build.js (mdBody) and js/format-rules.js;
                              tested by tests/format-typst.test.js)
 
@@ -38,24 +39,12 @@
 (function (root) {
   // Characters Typst reads as markup somewhere in text mode.
   const SPECIAL = /[\\#$*_`<>@\[\]~=\-+\/]/g;
-  const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F]/g;
-
-  const HEADING = /^(#{1,6})[ \t]+(.*)$/;
-  const BULLET = /^[ \t]*[-+*][ \t]+(.*)$/;
-  const NUMBERED = /^[ \t]*([0-9]{1,9})[.)][ \t]+(.*)$/;
-  const QUOTE = /^[ \t]*>[ \t]?(.*)$/;
-  const LINK = /\[([^\]\n]+)\]\(([^()\s]+)\)/g;
-  const SAFE_URL = /^(https?:\/\/[^\s"\\]+|mailto:[^\s"\\]+)$/i;
-  // As the editor (js/markdown-lite.js toHtml): bold first, then italic over
-  // the result. Bold may also hold one *italic* span ("**a *b* c**").
-  const BOLD = /\*\*(?=\S)((?:[^*]|\*(?=\S)[^*]*?\S\*)*?\S)\*\*/g;
-  const ITALIC = /\*(?=\S)([^*]*?\S)\*/g;
-  // Placeholders. CONTROL removes them from the writer's text first.
-  const STAR = '\u0000';
-  const B_OPEN = '\u0001', B_CLOSE = '\u0002', I_OPEN = '\u0003', I_CLOSE = '\u0004';
+  // The grammar the Print PDF and the EPUB share (js/shared/md-grammar.js, G2 K16):
+  // the line patterns, links, bold and italic, the placeholders (CONTROL removes them
+  // from the writer's text first), normalize, unescapeStart and s0.
+  const { CONTROL, HEADING, BULLET, NUMBERED, QUOTE, LINK, SAFE_URL, BOLD, ITALIC,
+    STAR, B_OPEN, B_CLOSE, I_OPEN, I_CLOSE, normalize, unescapeStart, s0 } = root.kdpMdGrammar;
   const MARK = { [B_OPEN]: '#strong[', [I_OPEN]: '#emph[', [B_CLOSE]: '];', [I_CLOSE]: '];' };
-
-  const s0 = (v) => (typeof v === 'string' ? v : '');
 
   /** Plain text → Typst markup that prints it as typed. */
   function escapeText(s) {
@@ -73,9 +62,6 @@
   function str(s) {
     return `"${String(s).replace(CONTROL, '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n').replace(/\t/g, ' ')}"`;
   }
-
-  /** "\- ", "\## ", "1\. " at a line start → the plain marker (as export-build.js). */
-  const unescapeStart = (t) => String(t).replace(/^\\(#{1,6}|[-+])/, '$1').replace(/^([0-9]{1,9})\\([.)])/, '$1$2');
 
   /** Text with STAR placeholders → escaped markup with bold and italic. */
   function emphasis(t) {
@@ -96,8 +82,6 @@
     }
     return out + emphasis(s.slice(last));
   }
-
-  const normalize = (md) => String(md || '').replace(/\r\n?/g, '\n');
 
   /** Markdown → a list of Typst blocks. Blocks are separated by a blank line. */
   function blockList(md) {

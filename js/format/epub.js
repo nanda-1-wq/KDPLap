@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════
    NicheInk · 08 Format: the book → EPUB 3 (E13.3 Part 1, plan §2)
-   /js/format/epub.js   (pure, no DOM; needs js/markdown-lite.js,
+   /js/format/epub.js   (pure, no DOM; needs js/shared/md-grammar.js, js/markdown-lite.js,
                          js/export-rules.js, js/export-build.js (mdBody),
                          js/format-rules.js, js/format/md2typst.js
                          (chapterTitle, chapterLabel) and js/shared/zip.js;
@@ -51,34 +51,22 @@
   'use strict';
   const ENGINE_ID = 'epub3 \u00B7 e1';
 
-  // As md2typst: control characters are removed first (they are also our placeholders).
-  const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F]/g;
+  // The md2typst grammar, shared (js/shared/md-grammar.js, G2 K16). As md2typst:
+  // control characters (CONTROL) are removed first (they are also our placeholders).
+  const { CONTROL, HEADING, BULLET, NUMBERED, QUOTE, LINK, SAFE_URL, BOLD, ITALIC,
+    STAR, B_OPEN, B_CLOSE, I_OPEN, I_CLOSE, normalize, unescapeStart, s0 } = root.kdpMdGrammar;
   // Not allowed in XML (or not wanted in a Kindle file): C1 controls, U+FFFE, U+FFFF, lone surrogates.
   const XML_BAD = /[\u0080-\u009F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
-  // The md2typst grammar (js/format/md2typst.js), unchanged.
-  const HEADING = /^(#{1,6})[ \t]+(.*)$/;
-  const BULLET = /^[ \t]*[-+*][ \t]+(.*)$/;
-  const NUMBERED = /^[ \t]*([0-9]{1,9})[.)][ \t]+(.*)$/;
-  const QUOTE = /^[ \t]*>[ \t]?(.*)$/;
-  const LINK = /\[([^\]\n]+)\]\(([^()\s]+)\)/g;
-  const SAFE_URL = /^(https?:\/\/[^\s"\\]+|mailto:[^\s"\\]+)$/i;
   // The EPUB only: a link needs a real host (https) or a real address (mailto) in the text as typed.
   // The URL parser is no help here: it reads "https:///nohost" as the host "nohost".
   const LABEL = '[\\p{L}\\p{N}](?:[\\p{L}\\p{N}-]*[\\p{L}\\p{N}])?';
   const REAL_WEB = new RegExp(`^https?://(?:[^\\s/?#@]+@)?(?:\\[[0-9A-Fa-f:.]+\\]|${LABEL}(?:\\.${LABEL})*)(?::[0-9]{1,5})?(?:[/?#]|$)`, 'iu');
   const REAL_MAIL = new RegExp(`^mailto:[^\\s@/?#]+@${LABEL}(?:\\.${LABEL})+(?:\\?|$)`, 'iu');
-  const BOLD = /\*\*(?=\S)((?:[^*]|\*(?=\S)[^*]*?\S\*)*?\S)\*\*/g;
-  const ITALIC = /\*(?=\S)([^*]*?\S)\*/g;
-  const STAR = '\u0000';
-  const B_OPEN = '\u0001', B_CLOSE = '\u0002', I_OPEN = '\u0003', I_CLOSE = '\u0004';
 
-  const s0 = (v) => (typeof v === 'string' ? v : '');
   const clean = (s) => String(s).replace(CONTROL, '').replace(XML_BAD, '').replace(/\t/g, ' ');
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const attr = (s) => esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  const normalize = (md) => String(md || '').replace(/\r\n?/g, '\n');
-  const unescapeStart = (t) => String(t).replace(/^\\(#{1,6}|[-+])/, '$1').replace(/^([0-9]{1,9})\\([.)])/, '$1$2');
 
   /* ── Tokens and curly quotes ─────────────── */
   // A run of text is a list of tokens: { text }, { open: 'strong'|'em'|'a', href }, { close: true }, { br: true }.

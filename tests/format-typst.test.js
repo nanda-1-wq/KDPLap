@@ -15,6 +15,7 @@ import "../js/text-checks.js";
 import "../js/export-rules.js";
 import "../js/export-build.js";
 import "../js/format-rules.js";
+import "../js/shared/md-grammar.js";
 import "../js/format/md2typst.js";
 import "./fixtures/typst-cases.js";
 import "./fixtures/part-cases.js";
