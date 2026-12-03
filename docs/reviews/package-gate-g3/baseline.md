@@ -83,3 +83,4 @@ Notes:
 ## 5. Notes for later Parts
 
 - Part 3: export-build.js runs on app/dashboard.html too; if the DOCX reads kdpMdGrammar, dashboard.html must load js/shared/md-grammar.js (C5 grep).
+- Part 2b: 0039 sha256 8dbb2695c193249d53d42118fff3838a71927bb3147c0a13636fe0cd7e4de20f; not applied (Part 14). Later client Part: supabase.js:1978 comment '(0030 cover_key)' -> 0039.

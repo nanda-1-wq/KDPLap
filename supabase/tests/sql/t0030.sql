@@ -419,8 +419,10 @@ create function pg_temp.moved(a text, b text) returns text language sql as $$
     from k x, k y where x.step = a and y.step = b $$;
 grant execute on all functions in schema pg_temp to public;
 select pg_temp.keys('0');
-select pg_temp.chk('key: md5 of the design''s layers, bg and fmt', (select key from k where step = '0') = (select md5(jsonb_build_object('layers', layers, 'bg', bg, 'fmt', fmt)::text)
-  from public.cover_designs where book_id = :BOOK1));
+-- 0039 (K8): the key also holds the book's words; t0039.sql has what moves it.
+select pg_temp.chk('key: md5 of the design''s layers, bg and fmt and the book''s words', (select key from k where step = '0') = (select md5(jsonb_build_object('layers', d.layers, 'bg', d.bg, 'fmt', d.fmt,
+    'words', jsonb_build_object('title', b.title, 'subtitle', b.subtitle, 'pen', p.name))::text)
+  from public.cover_designs d join public.books b on b.id = d.book_id left join public.pen_names p on p.id = b.pen_name_id where d.book_id = :BOOK1));
 select pg_temp.keys('0b');
 select pg_temp.chk('key: the same twice', pg_temp.moved('0', '0b') = '', pg_temp.moved('0', '0b'));
 select pg_temp.is('a layer change', pg_temp.set_layers(:BOOK1, '[{"id": 1, "type": "text", "text": "Chair Yoga!"}]'), 'OK 1');
