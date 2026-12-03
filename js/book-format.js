@@ -50,6 +50,7 @@
    nothing Final. Any trim works (an ebook has no trim). A change rebuilds
    after 300 ms; the reader stays on the same part. The Kindle Ready box:
    not Final, needs review, no pen name, links to other ebook stores (Q8).
+   Its lines come from js/format/kindle-warnings.js (PACKAGE G2 K15).
    The ISBN row is "Print only" (Q2). The 08 done mark stays Print PDF (Q4).
    E17 Part 7 (design 83; plan docs/reviews/2026-11-25-e17-plan.md):
    - BOOK PARTS: one row per part in the fixed order, its switch is
@@ -457,62 +458,8 @@
     if (btn) btn.focus();
   }
 
-  /** A link to another ebook store (Q8): the host from the short list, or null. */
-  function storeHost(href) {
-    let u;
-    try { u = new URL(href); } catch (e) { return null; }
-    const h = u.hostname.toLowerCase().replace(/\.$/, '');
-    if (h === 'play.google.com') return u.pathname.startsWith('/store/books') ? 'play.google.com' : null;
-    return STORE_HOSTS.find((s) => h === s || h.endsWith(`.${s}`)) || null;
-  }
-
-  /** Sections whose EPUB text links to another ebook store: [{ id, where, host }], in book order (one per section). */
-  const storeCache = new WeakMap();
-  function storeLinks() {
-    if (storeCache.has(model)) return storeCache.get(model);
-    const out = [];
-    for (const c of model.chapters) {
-      const where = c.kind === 'intro' ? 'The Introduction' : c.kind === 'conclusion' ? 'The Conclusion' : `Chapter ${c.fileNumber || c.number}`;
-      for (const s of c.sections) {
-        // The links the EPUB really carries (kdpEpub's own reading of the text).
-        const htmls = kdpEpub.blockList(kdpExportBuild.mdBody(s.content)).map((b) => b.html).join('');
-        for (const m of htmls.matchAll(/href="([^"]+)"/g)) {
-          const host = storeHost(m[1].replace(/&amp;/g, '&'));
-          if (host) { out.push({ id: s.id, where, host }); break; }
-        }
-      }
-    }
-    storeCache.set(model, out);
-    return out;
-  }
-
-  /** The Kindle Ready box lines (41e E), only the true ones, in this order: not Final, needs review, no pen name, store links. */
-  function kindleWarnings() {
-    const w = [];
-    const nf = [...model.notFinal, ...model.noText.filter((s) => s.status !== 'final')];
-    if (nf.length) {
-      w.push({ text: `${nf.length === 1 ? '1 section is' : `${nf.length} sections are`} not Final. The EPUB leaves ${nf.length === 1 ? 'it' : 'them'} out.`,
-        link: { href: sectionHref(nf[0].id), text: nf.length === 1 ? 'Show it' : 'Show them' } });
-    }
-    const secs = model.needsReview.filter((x) => !x.chapter).length;
-    const chs = model.needsReview.length - secs;
-    if (secs + chs) {
-      const what = [secs ? (secs === 1 ? '1 section' : `${secs} sections`) : '', chs ? (chs === 1 ? '1 chapter' : `${chs} chapters`) : ''].filter(Boolean).join(' and ');
-      w.push({ text: `${what} ${secs + chs === 1 ? 'needs' : 'need'} review in 07 Quality Control.`, link: { go: 7, text: 'See results' } });
-    }
-    if (!String((model.book && model.book.pen_name) || '').trim()) {
-      w.push({ text: 'No pen name. The EPUB will have no author, and KDP needs it to match your title setup.', link: { go: 1, text: 'Add a pen name' } });
-    }
-    const sl = storeLinks();
-    if (sl.length) {
-      const f = sl[0];
-      const text = sl.length === 1
-        ? `${f.where} links to another ebook store (${f.host}). KDP may remove links like this.`
-        : `${sl.length} sections link to other ebook stores (${[...new Set(sl.map((x) => x.host))].join(', ')}), first in ${f.where}. KDP may remove links like this.`;
-      w.push({ text, link: { href: sectionHref(f.id), text: 'Go to the section' } });
-    }
-    return w;
-  }
+  /** The Kindle Ready box lines: js/format/kindle-warnings.js (PACKAGE G2 K15). */
+  const { kindleWarnings } = kdpKindleWarnings.create({ STORE_HOSTS, get model() { return model; }, sectionHref });
 
   /* ── Saving ──────────────────────────────── */
 
