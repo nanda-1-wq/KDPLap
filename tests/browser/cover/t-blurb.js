@@ -180,6 +180,56 @@ const test = async page => {
   await page.waitForFunction(() => window.kdpBookSteps[9]._debug().cover.layout === 'center', null, { timeout: 10000 });
   ok((await CV.layer(page, 'blurb')).text === st.blurbs[0].body, 'a layout puts the newest saved blurb on the back');
 
+  /* Left while a reply is on its way (G2 Part 5b): the editor is no longer this visit's, so the late reply is let go
+     with no page error, and the cover never changes. Write with AI and the version save: 08 stays open (no editor).
+     The font of a new blurb: back on 09 at once (a new editor: withFace writes to E after its load). */
+  const perr = [], onErr = (e) => perr.push(e.message);
+  page.on('pageerror', onErr);
+  const goStep = async (n, title) => {
+    await page.evaluate((k) => document.querySelector(`a[data-step="${k}"]`).click(), n);
+    await page.waitForFunction((t) => document.querySelector('[data-step-title]').textContent === t, title, { timeout: 10000 });
+  };
+  st.design = designOf(withPlaceholder()); st.blurbs = [];
+  await CV.open(page);
+  await openDlg();
+  const g0 = st.gen.length;
+  globalThis.__modes.genSlow = 1200;
+  await page.click('[data-bl-write]');
+  await goStep(8, 'Format');
+  await page.waitForTimeout(1800);
+  globalThis.__modes.genSlow = 0;
+  ok(st.gen.length === g0 + 1 && perr.length === 0, `left 09 while writing: the late reply is let go${perr.length ? ': ' + perr.join(' | ') : ''}`);
+  // The editor loads this font as it opens (the Text panel's presets); Put waits on that same load.
+  st.design = designOf(null); st.blurbs = [];
+  let held = 0;
+  await page.route('**/IBMPlexSans_400Regular.ttf', async (r) => { held++; await page.waitForTimeout(4000); await r.fallback(); });
+  await CV.open(page);
+  await openDlg();
+  await page.click('[data-bl-write]');
+  await page.waitForSelector('[data-bl-text]');
+  await page.click('[data-bl-put]');
+  const waiting = await E(() => window.kdpBookSteps[9]._debug().blurb.saving === true);
+  await goStep(8, 'Format');
+  await goStep(9, 'Cover');
+  await CV.ready(page);
+  await page.waitForTimeout(4500);
+  await page.unroute('**/IBMPlexSans_400Regular.ttf');
+  ok(waiting && held > 0 && st.blurbs.length === 0 && (await CV.state(page)).layers.length === 0 && !(await CV.has(page, '[data-blurbdlg] [role="dialog"]')) && perr.length === 0,
+    `left and back while the font loads: nothing saved, the new visit's cover unchanged (Put waiting ${waiting}, font held ${held})${perr.length ? ': ' + perr.join(' | ') : ''}`);
+  st.design = designOf(withPlaceholder()); st.blurbs = [];
+  await CV.open(page);
+  await openDlg();
+  await page.click('[data-bl-write]');
+  await page.waitForSelector('[data-bl-text]');
+  await page.route('**/rest/v1/cover_blurbs', async (r) => { await page.waitForTimeout(1200); await r.fallback(); });
+  await page.click('[data-bl-put]');
+  await goStep(8, 'Format');
+  await page.waitForTimeout(1800);
+  await page.unroute('**/rest/v1/cover_blurbs');
+  ok(st.blurbs.length === 1 && st.design.layers.find((l) => l.src === 'blurb').text === PH && perr.length === 0,
+    `left 09 while the version saves: the version is kept, the cover unchanged${perr.length ? ': ' + perr.join(' | ') : ''}`);
+  page.off('pageerror', onErr);
+
   /* No bio: the tick is off with the reason and a link; the request never asks for the author line. */
   st.book.bio = null;
   st.design = designOf(withPlaceholder());

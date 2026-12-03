@@ -36,7 +36,7 @@
    Part 8 (designs 67, 68) adds the Layouts panel (layouts-panel.js: My
    layouts, the 6 series colors, 12 ready layouts + Blank; a layout applies
    at once, with the 6 s Undo note), the Book data panel (bookdata.js) and
-   the back blurb dialog (blurb.js; generate cover_blurb v28). A layout, a
+   the back blurb dialog (blurb.js, blurb-dialog.js; generate cover_blurb v28). A layout, a
    palette and a blurb put on the cover are each one Undo step
    (history.step). The pressed layout is saved in cover_designs.layout. A
    layout's sample photo is a Must fix (C16, STOP 6 N2 rec, opt.samples).
@@ -658,7 +658,7 @@
   function openExport(opener) {
     if (E.editing != null) stopEdit(false);
     if (E.pv.open) closePreview();
-    if (E.blurb && E.blurb.open) closeBlurb();
+    if (E.blurb && E.blurb.open) E.closeBlurb();
     if (E.stock && E.stock.open) { E.stock.open = false; E.stock.prev = null; renderStock(); }
     E.menu = null; E.layerMenu = null; E.cropping = null;
     if (E.checksOpen) { E.checksOpen = false; }
@@ -738,7 +738,7 @@
     if (!E || E.status !== 'ready' || !ctx.isActive(STEP)) { if (!off && orphan) orphan.retry(); return; }
     E.offline = off;
     renderSave();
-    if (E.blurb && E.blurb.open) renderBlurb();
+    if (E.blurb && E.blurb.open) E.refreshBlurb();
     if (E.ex && E.ex.open) renderExport();
     if (E.panel === 'images') renderPanel();
     if (E.stock && E.stock.open) renderStock();
@@ -1203,99 +1203,6 @@
     renderPanel();
   }
 
-  /* ── The back blurb dialog (design 68) ── */
-  function renderBlurb() {
-    const host = E.root.querySelector('[data-blurb-host]'); if (!host) return;
-    const ta = host.querySelector('[data-bl-text]'), caret = ta && document.activeElement === ta ? [ta.selectionStart, ta.selectionEnd] : null;
-    const scroll = ta ? ta.scrollTop : 0;
-    keepFocus(host, () => { host.innerHTML = C.blurb.hostHtml(E); });
-    const nt = host.querySelector('[data-bl-text]');
-    if (nt) { nt.scrollTop = scroll; if (caret) try { nt.setSelectionRange(caret[0], caret[1]); } catch (e) { /* not a text field */ } }
-  }
-  /** opener: the button that opened it (focus goes back there); opt.author: tick the author line (Text panel, Author line). */
-  function openBlurb(opener, opt) {
-    const prev = E.blurb, real = C.bookData.realBlurb(E.cover.layers);
-    const draft = real ? real.text : E.data && E.data.blurb && E.data.blurb.body ? E.data.blurb.body : '';
-    const bio = !!bioText();
-    E.blurb = {
-      open: true, len: prev ? prev.len : 'medium', tone: prev ? prev.tone : 'warm',
-      author: bio && (opt && opt.author != null ? !!opt.author : prev ? prev.author : true),
-      draft, shown: !!draft, aiText: null, unsourced: [], busy: false, err: '', saving: false, saveErr: '', seq: 0,
-      opener: opener && opener.getAttribute ? opener.getAttribute('data-k') : null
-    };
-    E.menu = null; renderBars();
-    renderBlurb();
-    const f = E.root.querySelector('[data-blurb-host] .cv-bl-seg.is-on');
-    if (f) f.focus({ preventScroll: true });
-  }
-  function closeBlurb() {
-    const B = E.blurb; if (!B || !B.open) return;
-    B.open = false; B.seq++;   // a reply that comes after this is let go (the server still counts a finished call)
-    renderBlurb();
-    const o = B.opener && E.root.querySelector(`[data-k="${CSS.escape(B.opener)}"]`);
-    if (o) o.focus({ preventScroll: true });
-  }
-  async function writeBlurb() {
-    const B = E.blurb; if (!B || !B.open || B.busy) return;
-    // Part 9: offline, no AI call (design 73b: AI needs a connection); nothing is counted.
-    if (E.offline) { B.err = C.offline.BLOCKED.ai; renderBlurb(); return; }
-    const me = E, seq = ++B.seq;
-    B.busy = true; B.err = ''; B.saveErr = '';
-    renderBlurb();
-    let res;
-    try { res = await root.kdp.generate({ stage: 'cover_blurb', bookId: book.id, length: B.len, tone: B.tone, authorLine: !!(B.author && bioText()) }); } catch (e) { res = { error: { code: 'network' } }; }
-    if (me !== E || E.blurb !== B || !B.open || seq !== B.seq) return;
-    B.busy = false;
-    if (res.error || !res.data || typeof res.data.blurb !== 'string' || !res.data.blurb.trim()) {
-      B.err = C.blurb.errorText(res.error || {});
-      renderBlurb();
-      const w = E.root.querySelector('[data-blurb-host] [data-bl-write]'); if (w) w.focus({ preventScroll: true });
-      return;
-    }
-    B.draft = res.data.blurb; B.aiText = res.data.blurb; B.shown = true;
-    B.unsourced = Array.isArray(res.data.unsourced) ? res.data.unsourced.filter((x) => typeof x === 'string') : [];
-    renderBlurb();
-    const t = E.root.querySelector('[data-blurb-host] [data-bl-text]'); if (t) t.focus({ preventScroll: true });
-  }
-  /**
-   * Put on the back cover: the version is saved first (0029 cover_blurbs; 'ai' when the AI's draft goes on
-   * unchanged, else 'manual'); only then the one blurb layer gets the words (or a new one is placed, from the
-   * layouts' 6 × 9 place, remapped). A failed save keeps the dialog open and the cover as it was.
-   */
-  async function putBlurb() {
-    const B = E.blurb; if (!B || !B.open || B.busy || B.saving) return;
-    const body = B.draft.trim();
-    if (!body || C.blurb.fit(body).key === 'long') return;
-    const me = E;
-    B.saving = true; B.saveErr = ''; renderBlurb();
-    const ex = E.cover.layers.find((l) => l.src === 'blurb');
-    const w = ex ? ex.weight : await withFace('IBM Plex Sans', 400);
-    if (me !== E || E.blurb !== B) return;
-    if (w == null) { B.saving = false; B.saveErr = 'We couldn’t load the blurb’s font. Check your connection, then try again.'; renderBlurb(); return; }
-    const source = B.aiText != null && body === B.aiText.trim() ? 'ai' : 'manual';
-    let res;
-    try { res = await root.kdp.addCoverBlurb(book.id, body, source); } catch (e) { res = { error: e }; }
-    if (me !== E || E.blurb !== B) return;
-    B.saving = false;
-    if (res.error || !res.data) { B.saveErr = 'We couldn’t save the blurb. Check your connection, then try again. Your cover did not change.'; renderBlurb(); return; }
-    E.data.blurb = res.data;
-    B.open = false; B.seq++;
-    renderBlurb();
-    if (E.editing != null) stopEdit(false);
-    E.hist.step();
-    let id;
-    if (ex) { id = ex.id; E.sel = id; E.multi = []; E.cropping = null; patchLayer(id, { text: body.slice(0, C.model.CAPS.text) }); }
-    else {
-      const L0 = C.model.textLayer(C.model.nextId(E.cover.layers), { src: 'blurb', text: body, x: 60, y: 120, w: 310, font: 'IBM Plex Sans', size: 11, weight: w, align: 'left', color: '#1C1C1A' });
-      const L = C.remap.remap([L0], C.geo.geo(C.layouts.AUTHORED), C.geo.geo(E.cover.fmt)).layers[0];
-      id = L.id;
-      addLayer(L);
-    }
-    E.hist.step();
-    E.view_.sync(); renderBars(); renderPanel();
-    const hit = E.root.querySelector(`[data-hit="${CSS.escape(String(id))}"]`); if (hit) hit.focus({ preventScroll: true });
-  }
-
   /* ── Menus and the picker ── */
   function closeMenus() {
     let changed = false;
@@ -1395,7 +1302,7 @@
       // Part 10: the Export dialog is modal; Escape closes it (while busy: Stop).
       if (E.ex && E.ex.open) { if (k === 'Escape') { e.preventDefault(); C.exportDialog.escape(E); } return; }
       // Part 8: while the blurb dialog is open the cover's keys rest; Escape closes it.
-      if (E.blurb && E.blurb.open) { if (k === 'Escape') { e.preventDefault(); closeBlurb(); } return; }
+      if (E.blurb && E.blurb.open) { if (k === 'Escape') { e.preventDefault(); E.closeBlurb(); } return; }
       // Part 9: Preview final is a modal dialog; Escape closes it.
       if (E.pv.open) { if (k === 'Escape') { e.preventDefault(); closePreview(); } return; }
       if (k === 'Escape') {
@@ -1479,8 +1386,11 @@
       // Part 6
       addLayer, startCrop, endCrop, movePic, gate: () => ctx.setGate(),
       // Part 8
-      applyLayout, applyMy, removeMy, swapPalette, addAllBook, addSpine, openBlurb, closeBlurb, writeBlurb, putBlurb, bioText,
-      refreshBlurb: renderBlurb,
+      applyLayout, applyMy, removeMy, swapPalette, addAllBook, addSpine, bioText,
+      // G2 Part 5b: the blurb dialog lives in blurb-dialog.js (it reaches keepFocus and withFace here)
+      openBlurb: (opener, opt) => C.blurbDialog.open(E, opener, opt), closeBlurb: () => C.blurbDialog.close(E),
+      writeBlurb: () => C.blurbDialog.write(E), putBlurb: () => C.blurbDialog.put(E),
+      refreshBlurb: () => C.blurbDialog.render(E), keepFocus, withFace,
       // Part 9
       checkItems, closeChecks, showLayer, closePreview, closeSizeNote,
       refreshPreview: renderPreview,
