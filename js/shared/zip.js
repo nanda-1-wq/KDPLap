@@ -1,19 +1,21 @@
 /* ═══════════════════════════════════════════════════
-   NicheInk · 09 Cover: the zip writer and CRC-32 (E16 Part 2, plan §5)
-   /js/cover/zip.js   (pure, no DOM; tested by tests/cover-zip.test.js)
+   NicheInk · the zip writer and CRC-32 (E16 Part 2, plan §5; shared since G2 K17)
+   /js/shared/zip.js   (pure, no DOM; tested by tests/cover-zip.test.js)
 
-   "Download all (.zip)": our own store-only zip (no compression, no
-   library). The files are a PDF, a PNG or JPG and a JPG, all compressed
-   already, so storing loses almost nothing. Names are UTF-8 (flag bit 11).
+   Used by 09 Cover "Download all (.zip)" and by the 08 EPUB (js/format/epub.js
+   writes it, js/format/epub-check.js checks the CRC). Our own store-only zip
+   (no compression, no library). A cover's files are a PDF, a PNG or JPG and a
+   JPG, all compressed already, so storing loses almost nothing. Names are
+   UTF-8 (flag bit 11).
    Classic zip only (no zip64): each file and the whole zip stay under 4 GB,
    far above a cover's files.
 
-   kdpCover.zip.crc32(bytes, crc)  → the CRC-32 (IEEE) of the bytes (crc: carry on from an earlier part)
-   kdpCover.zip.make(files, date)  → Uint8Array, files: [{ name, bytes }], date: a Date for every entry
+   kdpZip.crc32(bytes, crc)  → the CRC-32 (IEEE) of the bytes (crc: carry on from an earlier part)
+   kdpZip.make(files, date)  → Uint8Array, files: [{ name, bytes }], date: a Date for every entry
+   kdpCover.zip is the same object, for the 09 Cover code.
 ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
-  const C = (root.kdpCover = root.kdpCover || {});
 
   const TABLE = (() => {
     const t = new Uint32Array(256);
@@ -75,5 +77,6 @@
     return out;
   }
 
-  C.zip = { crc32, make };
+  root.kdpZip = { crc32, make };
+  (root.kdpCover = root.kdpCover || {}).zip = root.kdpZip;
 })(globalThis);

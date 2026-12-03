@@ -85,7 +85,7 @@ function printMessages(messages) {
 /** Builds the golden set with the app's own code (the same files the browser loads). */
 async function golden(outDir) {
   for (const f of ["js/markdown-lite.js", "js/word-budget.js", "js/sentences.js", "js/text-checks.js", "js/export-rules.js",
-    "js/export-build.js", "js/format-rules.js", "js/format/md2typst.js", "js/cover/zip.js", "js/format/epub.js",
+    "js/export-build.js", "js/format-rules.js", "js/format/md2typst.js", "js/shared/zip.js", "js/format/epub.js",
     "js/format/epub-check.js", "tests/fixtures/epub-books.js"]) await import(pathToFileURL(join(REPO, f)).href);
   const { wellFormed } = await import(pathToFileURL(join(REPO, "tests/lib/xml-strict.js")).href);
   const { kdpEpub: E, kdpEpubCheck: C, kdpFormatRules: F, kdpEpubBooks: B } = globalThis;

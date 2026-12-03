@@ -15,7 +15,7 @@ import "../js/export-rules.js";
 import "../js/export-build.js";
 import "../js/format-rules.js";
 import "../js/format/md2typst.js";
-import "../js/cover/zip.js";
+import "../js/shared/zip.js";
 import "../js/format/epub.js";
 import "../js/format/epub-check.js";
 import "./fixtures/epub-books.js";

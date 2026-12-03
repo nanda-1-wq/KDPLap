@@ -5,7 +5,8 @@
 // 1. The print-path files against docs/reviews/e17-print-before.sha (the baseline saved
 //    on Nov 27, 2026, before any E17 code; the same 16 files as the E13.3 baseline of
 //    Nov 23, plus this tool). Same as: shasum -a 256 -c <that file>. E17 changes some of
-//    them on purpose, so a changed file is listed, not an error.
+//    them on purpose, so a changed file is listed, not an error. A moved file keeps its
+//    baseline line and is read at its new path (MOVED below).
 // 2. The Typst fingerprint: one sha256 over mainTyp() for 96 builds (4 styles x 3 labels
 //    x 2 flag sets x 4 trims) plus blocks() of every converter case
 //    (tests/fixtures/typst-cases.js). The baseline value is FINGERPRINT below. No E17
@@ -23,14 +24,16 @@ const REPO = new URL("..", import.meta.url);
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const sha = async (bytes) => hex(await crypto.subtle.digest("SHA-256", bytes));
 
-// 1. The files.
+// 1. The files. PACKAGE G2 K17 (Dec 3, 2026): the zip writer moved to js/shared/.
+const MOVED = { "js/cover/zip.js": "js/shared/zip.js" };
 let ok = 0, bad = 0;
 const lines = (await Deno.readTextFile(new URL("docs/reviews/e17-print-before.sha", REPO))).trim().split("\n");
 for (const line of lines) {
   const [want, path] = line.split(/\s+/);
-  const got = await sha(await Deno.readFile(new URL(path, REPO)));
+  const now = MOVED[path] || path;
+  const got = await sha(await Deno.readFile(new URL(now, REPO)));
   if (got === want) ok++; else bad++;
-  console.log(`${path}: ${got === want ? "OK" : `changed since the E17 baseline (now ${got})`}`);
+  console.log(`${path}${now === path ? "" : ` (now ${now})`}: ${got === want ? "OK" : `changed since the E17 baseline (now ${got})`}`);
 }
 console.log(`files: ${ok}/${lines.length} unchanged`);
 

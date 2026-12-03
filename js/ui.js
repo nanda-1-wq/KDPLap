@@ -8,6 +8,10 @@
    nextMonthUtc: the date the monthly AI allowance resets ("Nov 1").
    aiMessage(code): [kind, text, retry] for the AI error codes every page
      shares. Pages handle their own codes first, then fall back to this.
+   download(data, name, type): save a file (06 Export, 08 Export files,
+     09 Export; PACKAGE G2 K30). A Blob is saved as it is; bytes become a
+     Blob of `type`. A hidden link with rel=noopener; the object URL is
+     revoked after 60 s.
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -47,5 +51,19 @@
     }
   }
 
-  window.kdpUi = { esc, ICON, nextMonthUtc, aiMessage };
+  /** Save data (a Blob, or bytes with their type) as the file `name`. */
+  function download(data, name, type) {
+    const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.rel = 'noopener';
+    a.hidden = true;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  window.kdpUi = { esc, ICON, nextMonthUtc, aiMessage, download };
 })();

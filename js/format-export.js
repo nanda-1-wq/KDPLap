@@ -34,7 +34,7 @@
 ═══════════════════════════════════════════════════ */
 
 (function () {
-  const { esc, ICON } = kdpUi;
+  const { esc, ICON, download } = kdpUi;
   const F = () => window.kdpFormatRules;
   const R = () => window.kdpExportRules;
   const svg = (body, size = 16, stroke = 2) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -381,17 +381,6 @@
     render();
     const focus = d.querySelector('[data-epub-record]') || d.querySelector('[data-epub]');
     if (focus) focus.focus();
-  }
-
-  function download(bytes, name, type) {
-    const url = URL.createObjectURL(new Blob([bytes], { type }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 
   function onClick(e) {

@@ -1,5 +1,5 @@
 // deno test --allow-read tests/cover-zip.test.js   (from the repo root)
-// 09 Cover, E16 Part 2: the store-only zip writer and CRC-32 (js/cover/zip.js, plan §5 "Download all").
+// 09 Cover, E16 Part 2: the store-only zip writer and CRC-32 (js/shared/zip.js since G2 K17, read here as kdpCover.zip; plan §5 "Download all").
 // Read back with a small reader here (central directory, CRC checked) and compared byte by byte.
 import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { K } from "./lib/cover-engine-load.js";

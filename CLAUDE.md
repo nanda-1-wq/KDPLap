@@ -104,6 +104,7 @@ Steps 10 and 11 show "Coming in v3".
 | `app/` | Signed-in app pages |
 | `app/generators/` | Parked low-content generators |
 | `js/supabase.js` | Single Supabase client. All data access goes through it (`window.kdp`). |
+| `js/shared/` | Code used by more than one step: `zip.js`, the zip writer and CRC-32 (`kdpZip`, also `kdpCover.zip`), for the 08 EPUB and the 09 Cover zip |
 | `js/cover/`, `css/cover.css` | 09 Cover editor (E16): model, canvas view, panels, checks, export with the Typst engine |
 | `js/format/epub.js`, `js/format/epub-check.js`, `js/format/kindle-preview.js` | 08 EPUB (E13.3): the builder, its 3 checks before download, the Kindle preview |
 | `tools/epubcheck.mjs`, `tools/print-fingerprint.mjs` | EPUBCheck 5.4.0 runner (tests only, pinned sha256) and the print bytes proof |

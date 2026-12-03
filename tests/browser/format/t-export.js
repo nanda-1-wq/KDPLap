@@ -18,6 +18,38 @@ const test = async page => {
     const info = await kdpPdfCheck.read(bytes, { inflate: kdpPdfCheck.inflate });
     return { n: window.__blobs.length, head: String.fromCharCode(...bytes.slice(0, 5)), pages: info.pageCount.tree, size: bytes.length };
   });
+  // G2 Part 3a (K30): the download spy (the same in the 06, 08 and 09 export tests). For each download link
+  // clicked: the file name, the Blob's type and size, the link (hidden or shown, its rel) and the delay of the
+  // revoke timer set in the same run of code. Once per page: init scripts stack in a reused browser.
+  await page.context().addInitScript(() => {
+    if (window.__dls) return;
+    window.__dls = [];
+    const blobs = new Map(), make = URL.createObjectURL.bind(URL), later = window.setTimeout, click = HTMLAnchorElement.prototype.click;
+    let open = null;
+    URL.createObjectURL = (b) => { const u = make(b); if (b instanceof Blob) blobs.set(u, b); return u; };
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.hasAttribute('download') && this.href.startsWith('blob:')) {
+        const b = blobs.get(this.href);
+        open = { name: this.download, type: b ? b.type : null, size: b ? b.size : null, hidden: getComputedStyle(this).display === 'none',
+          how: this.hidden ? 'hidden' : this.style.display === 'none' ? 'display none' : 'shown', rel: this.rel, revoke: null };
+        window.__dls.push(open);
+        queueMicrotask(() => { open = null; });
+      }
+      return click.call(this);
+    };
+    window.setTimeout = function (fn, ms, ...a) {
+      if (open && typeof fn === 'function' && /revokeObjectURL/.test(String(fn))) open.revoke = ms;
+      return later.call(window, fn, ms, ...a);
+    };
+  });
+  /** The spy's record of the last download, and the bytes the browser got for it. */
+  const dlSeen = async (d) => {
+    const s = await page.evaluate(() => window.__dls[window.__dls.length - 1]);
+    let n = 0;
+    for await (const c of await d.createReadStream()) n += c.length;
+    return { s, n, info: `INFO K30 spy ${JSON.stringify({ ...s, got: n })}` };
+  };
+  const dlIs = ({ s, n }, d, type, revoke, hidden) => !!s && s.name === d.suggestedFilename() && s.type === type && s.size === n && s.revoke === revoke && s.hidden === hidden;
   await page.setViewportSize({ width: 1440, height: 1100 });
   await FM.open(page);
   await pages();
@@ -44,6 +76,8 @@ const test = async page => {
   globalThis.__modes.recordSlow = 0;
   const file = await dl;
   ok(file.suggestedFilename() === 'micro-study-habits-for-busy-adult-learners-print-6x9.pdf', `file name: ${file.suggestedFilename()}`);
+  const spP = await dlSeen(file); log.push(spP.info);
+  ok(dlIs(spP, file, 'application/pdf', 60000, true), 'K30 spy PDF: the name, application/pdf, the size, revoke 60 s, the link hidden');
   await page.waitForSelector(`${panel} .fmt-pill-ok`, { timeout: 10000 });
   const rec = records().pop().body;
   const b1 = await lastBlob();
@@ -197,6 +231,8 @@ const test = async page => {
   globalThis.__modes.recordSlow = 0;
   const fileE = await dlE;
   ok(fileE.suggestedFilename() === 'micro-study-habits-for-busy-adult-learners-ebook.epub', `E13.3 file name: ${fileE.suggestedFilename()}`);
+  const spE = await dlSeen(fileE); log.push(spE.info);
+  ok(dlIs(spE, fileE, 'application/epub+zip', 60000, true), 'K30 spy EPUB: the name, application/epub+zip, the size, revoke 60 s, the link hidden');
   await page.waitForSelector(`${panel} .fmt-exp-row:nth-of-type(2) .fmt-pill-ok, ${panel} .fmt-pill-ok`, { timeout: 10000 });
   const e1 = await readEpub();
   ok(e1.type === 'application/epub+zip' && e1.first === 'mimetype' && e1.method === 0, `E13.3 the Blob: ${e1.type}, mimetype first and stored (${e1.size} bytes)`);

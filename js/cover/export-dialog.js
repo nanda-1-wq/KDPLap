@@ -2,7 +2,8 @@
    NicheInk · 09 Cover: the Export dialog (E16 Part 10, plan §5, designs 71,
    71b, 73d)
    /js/cover/export-dialog.js   (browser; needs js/cover/export.js and its
-                                 modules, zip.js, js/format/engine.js and
+                                 modules, js/shared/zip.js, js/ui.js
+                                 (download), js/format/engine.js and
                                  js/supabase.js; the editor calls it)
 
    The dialog (design S12):
@@ -228,21 +229,14 @@
   }
 
   /* ── Downloads ── */
-  function save(name, bytes, type) {
-    const url = URL.createObjectURL(new Blob([bytes], { type }));
-    const a = document.createElement('a');
-    a.href = url; a.download = name; a.rel = 'noopener'; a.style.display = 'none';
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }
-  function download(f) { if (f) save(f.name, f.bytes, f.type); }
+  function download(f) { if (f) kdpUi.download(f.bytes, f.name, f.type); }
   async function downloadZip(E) {
     const X = E.ex; if (!X.files.length || X.zip) return;
     X.zip = true; E.renderExport();
     await new Promise((r) => setTimeout(r, 30));   // the button's words paint first
     try {
       const zip = C.zip.make(X.files.map((f) => ({ name: f.name, bytes: f.bytes })), new Date());
-      save(X.base + '_cover_files.zip', zip, 'application/zip');
+      kdpUi.download(zip, X.base + '_cover_files.zip', 'application/zip');
     } finally {
       X.zip = false;
       if (X.open) { E.renderExport(); const b = E.root.querySelector('[data-ex-zip]'); if (b) b.focus({ preventScroll: true }); }

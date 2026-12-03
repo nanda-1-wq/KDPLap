@@ -9,6 +9,38 @@
 const test = async (page) => {
   const out = globalThis.__log = [];
   const ok = (name, cond, got) => E11.check(out, name, !!cond, got);
+  // G2 Part 3a (K30): the download spy (the same in the 06, 08 and 09 export tests). For each download link
+  // clicked: the file name, the Blob's type and size, the link (hidden or shown, its rel) and the delay of the
+  // revoke timer set in the same run of code. Once per page: init scripts stack in a reused browser.
+  await page.context().addInitScript(() => {
+    if (window.__dls) return;
+    window.__dls = [];
+    const blobs = new Map(), make = URL.createObjectURL.bind(URL), later = window.setTimeout, click = HTMLAnchorElement.prototype.click;
+    let open = null;
+    URL.createObjectURL = (b) => { const u = make(b); if (b instanceof Blob) blobs.set(u, b); return u; };
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.hasAttribute('download') && this.href.startsWith('blob:')) {
+        const b = blobs.get(this.href);
+        open = { name: this.download, type: b ? b.type : null, size: b ? b.size : null, hidden: getComputedStyle(this).display === 'none',
+          how: this.hidden ? 'hidden' : this.style.display === 'none' ? 'display none' : 'shown', rel: this.rel, revoke: null };
+        window.__dls.push(open);
+        queueMicrotask(() => { open = null; });
+      }
+      return click.call(this);
+    };
+    window.setTimeout = function (fn, ms, ...a) {
+      if (open && typeof fn === 'function' && /revokeObjectURL/.test(String(fn))) open.revoke = ms;
+      return later.call(window, fn, ms, ...a);
+    };
+  });
+  /** The spy's record of the last download, and the bytes the browser got for it. */
+  const dlSeen = async (d) => {
+    const s = await page.evaluate(() => window.__dls[window.__dls.length - 1]);
+    let n = 0;
+    for await (const c of await d.createReadStream()) n += c.length;
+    return { s, n, info: `INFO K30 spy ${JSON.stringify({ ...s, got: n })}` };
+  };
+  const dlIs = ({ s, n }, d, type, revoke, hidden) => !!s && s.name === d.suggestedFilename() && s.type === type && s.size === n && s.revoke === revoke && s.hidden === hidden;
   const S = () => globalThis.__store;
   const T = async (sel) => (await page.locator(sel).first().innerText()).replace(/\s+/g, ' ').trim();
   const D = () => T('.exp-dialog');
@@ -25,10 +57,11 @@ const test = async (page) => {
     await page.locator('#bookMenu [data-action="export"]').click();
   }
   const ready = () => page.locator('.exp-dialog [data-exp-go], .exp-dialog .exp-empty, .exp-dialog [data-exp-retry]').first().waitFor({ timeout: 10000 });
+  let lastDl = null;   // K30: the last download of exportNow(), for the spy
   async function exportNow() {
     const dl = page.waitForEvent('download', { timeout: 15000 });
     await go().click();
-    const d = await dl;
+    const d = lastDl = await dl;
     await page.locator('.exp-dialog [data-exp-done]').waitFor({ timeout: 10000 });
     return d.suggestedFilename();
   }
@@ -93,6 +126,8 @@ const test = async (page) => {
   await ready();
   const name = await exportNow();
   ok('9 download: chair-yoga-for-seniors-over-60.docx', name === 'chair-yoga-for-seniors-over-60.docx', name);
+  const sp9 = await dlSeen(lastDl); out.push(sp9.info);
+  ok('K30 spy .docx: the name, the Word type, the size, revoke 60 s, the link hidden', dlIs(sp9, lastDl, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 60000, true), sp9.info);
   const xml = await lastBlob('docx');
   ok('9 the file: the book, numbers from 1 in the body, no marks', xml.includes('Chair Yoga for Seniors Over 60') && /<w:pgNumType w:start="1"\/>/.test(xml) && !xml.includes('Verify') && /w:w="8640" w:h="12960"/.test(xml));
   const row = S().exports[S().exports.length - 1];
@@ -283,7 +318,10 @@ const test = async (page) => {
   await shot('export-8a-error-1440');
   const dl8 = page.waitForEvent('download', { timeout: 10000 });
   await page.locator('[data-exp-md]').click();
-  ok('8a Export .md instead works', (await (await dl8).suggestedFilename()).endsWith('.md'));
+  const d8 = await dl8;
+  ok('8a Export .md instead works', d8.suggestedFilename().endsWith('.md'));
+  const sp8 = await dlSeen(d8); out.push(sp8.info);
+  ok('K30 spy .md: the name, the Markdown type, the size, revoke 60 s, the link hidden', dlIs(sp8, d8, 'text/markdown;charset=utf-8', 60000, true), sp8.info);
   await page.locator('[data-exp-done]').waitFor({ timeout: 8000 });
   await page.locator('[data-exp-done]').click();
 

@@ -34,6 +34,38 @@ const test = async page => {
     await noFail();
   };
   const run = async () => { await page.click('[data-ex-go]'); };
+  // G2 Part 3a (K30): the download spy (the same in the 06, 08 and 09 export tests). For each download link
+  // clicked: the file name, the Blob's type and size, the link (hidden or shown, its rel) and the delay of the
+  // revoke timer set in the same run of code. Once per page: init scripts stack in a reused browser.
+  await page.context().addInitScript(() => {
+    if (window.__dls) return;
+    window.__dls = [];
+    const blobs = new Map(), make = URL.createObjectURL.bind(URL), later = window.setTimeout, click = HTMLAnchorElement.prototype.click;
+    let open = null;
+    URL.createObjectURL = (b) => { const u = make(b); if (b instanceof Blob) blobs.set(u, b); return u; };
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.hasAttribute('download') && this.href.startsWith('blob:')) {
+        const b = blobs.get(this.href);
+        open = { name: this.download, type: b ? b.type : null, size: b ? b.size : null, hidden: getComputedStyle(this).display === 'none',
+          how: this.hidden ? 'hidden' : this.style.display === 'none' ? 'display none' : 'shown', rel: this.rel, revoke: null };
+        window.__dls.push(open);
+        queueMicrotask(() => { open = null; });
+      }
+      return click.call(this);
+    };
+    window.setTimeout = function (fn, ms, ...a) {
+      if (open && typeof fn === 'function' && /revokeObjectURL/.test(String(fn))) open.revoke = ms;
+      return later.call(window, fn, ms, ...a);
+    };
+  });
+  /** The spy's record of the last download, and the bytes the browser got for it. */
+  const dlSeen = async (d) => {
+    const s = await page.evaluate(() => window.__dls[window.__dls.length - 1]);
+    let n = 0;
+    for await (const c of await d.createReadStream()) n += c.length;
+    return { s, n, info: `INFO K30 spy ${JSON.stringify({ ...s, got: n })}` };
+  };
+  const dlIs = ({ s, n }, d, type, revoke, hidden) => !!s && s.name === d.suggestedFilename() && s.type === type && s.size === n && s.revoke === revoke && s.hidden === hidden;
 
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -156,10 +188,15 @@ const test = async page => {
     const [d] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click(`[data-ex-dl="${i}"]`)]);
     ok(d.suggestedFilename() === f.name, `Download ${f.kind}: ${d.suggestedFilename()}`);
     await d.saveAs(`${DL}/${d.suggestedFilename()}`);
+    const sp = await dlSeen(d); log.push(sp.info);
+    const type = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg' }[f.name.split('.').pop()];
+    ok(dlIs(sp, d, type, 60000, true), `K30 spy ${f.kind}: the name, ${type}, the size, revoke 60 s, the link hidden`);
   }
   const [z] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('[data-ex-zip]')]);
   ok(z.suggestedFilename() === `${TITLE_SLUG}_cover_files.zip`, `Download all: ${z.suggestedFilename()}`);
   await z.saveAs(`${DL}/${z.suggestedFilename()}`);
+  const spZ = await dlSeen(z); log.push(spZ.info);
+  ok(dlIs(spZ, z, 'application/zip', 60000, true), 'K30 spy zip: the name, application/zip, the size, revoke 60 s, the link hidden');
   log.push(`INFO downloads saved to ${DL}`);
   await page.click('[data-k="ex-done"]'); await gone();
   ok(await page.evaluate(() => document.activeElement && document.activeElement.matches('[data-export]')), 'Done closes; focus on Export cover');

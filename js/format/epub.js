@@ -3,7 +3,7 @@
    /js/format/epub.js   (pure, no DOM; needs js/markdown-lite.js,
                          js/export-rules.js, js/export-build.js (mdBody),
                          js/format-rules.js, js/format/md2typst.js
-                         (chapterTitle, chapterLabel) and js/cover/zip.js;
+                         (chapterTitle, chapterLabel) and js/shared/zip.js;
                          tested by tests/format-epub.test.js)
 
    The Kindle ebook, from the same model and inputs as the Print PDF:
@@ -603,12 +603,12 @@ ${docs.map((d) => `<itemref idref="${d.id}"/>`).join('\n')}
     };
   }
 
-  /** The zip: mimetype first and stored (kdpCover.zip stores every file). Entry times are the UTC time of `modified`. */
+  /** The zip: mimetype first and stored (kdpZip stores every file). Entry times are the UTC time of `modified`. */
   function zip(built) {
     const d = new Date(built.meta.modified);
     const at = new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds());
     const enc = new TextEncoder();
-    return root.kdpCover.zip.make(built.files.map((f) => ({ name: f.name, bytes: enc.encode(f.text) })), at);
+    return root.kdpZip.make(built.files.map((f) => ({ name: f.name, bytes: enc.encode(f.text) })), at);
   }
 
   const make = (model, settings, extras) => zip(build(model, settings, extras));

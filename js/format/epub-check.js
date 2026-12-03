@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════
    NicheInk · 08 Format: check an EPUB's bytes before a download (E13.3 Part 1, plan §5)
    /js/format/epub-check.js   (pure, no DOM unless the DOMParser checker is
-                               used; needs js/cover/zip.js for the CRC;
+                               used; needs js/shared/zip.js for the CRC;
                                tested by tests/epub-check.test.js)
 
    It reads back the zip we just made (a small store-only reader, CRC
@@ -63,7 +63,7 @@
       const lNameLen = dv.getUint16(local + 26, true), lExtraLen = dv.getUint16(local + 28, true);
       const start = local + 30 + lNameLen + lExtraLen;
       const data = bytes.subarray(start, start + size);
-      const crcOk = method === 0 && root.kdpCover.zip.crc32(data) === crc;
+      const crcOk = method === 0 && root.kdpZip.crc32(data) === crc;
       entries.push({ name, method, local, localExtra: lExtraLen, crcOk, data });
       if (files.has(name)) throw new Error(`the name ${name} is used twice`);
       let text = null;

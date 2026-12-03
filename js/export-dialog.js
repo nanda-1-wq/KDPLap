@@ -29,7 +29,7 @@
   const RECHECK_MS = 5000;
   const GUIDELINES = 'https://kdp.amazon.com/en_US/help/topic/G200672390';
 
-  const { esc, ICON } = kdpUi;
+  const { esc, ICON, download } = kdpUi;
   const R = () => window.kdpExportRules;
   const B = () => window.kdpExportBuild;
   const fmt = (n) => Number(n || 0).toLocaleString('en-US');
@@ -443,18 +443,6 @@
   }
 
   /* ── The export ───────────────────────── */
-
-  function download(blob, name) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.hidden = true;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }
 
   async function record() {
     const r = st.result;
