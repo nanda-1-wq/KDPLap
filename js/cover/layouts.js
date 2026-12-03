@@ -25,6 +25,7 @@
    kdpCover.layouts.spineText(book)  → "TITLE    PEN NAME" source words (caps on the layer)
    kdpCover.layouts.spineLayer(id, fmt, book) → the Add spine text layer (cap height, 7 to 14 pt, owner Q-9), or null
    kdpCover.layouts.applyMy(entry, book, fmt, startId, blurbText, opt) → { layers, bg, nextId }
+   kdpCover.layouts.bookWordsFix(layers, id, book, nextId) → { layers, nextId }  (C1b "Use the book's words")
    ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -150,5 +151,32 @@
     return { layers: L, bg: entry.bg, nextId: id };
   }
 
-  C.layouts = { LIST, KEYS, BLURB_PLACEHOLDER, AUTHORED, base, build, spineText, spineLayer, applyMy };
+  /**
+   * C1b "Use the book's words" (G3 Part 2a, K8): the layer `id` (title, subtitle, pen name or spine) gets this
+   * book's words by the applyMy rules; every other layer is kept. A title keeps its form: with a rest line
+   * (Stack, Bold) the 3 big words (stacked when it has line breaks) and the rest line fit to its box; a rest line
+   * with no words left goes. A stacked title with no rest line gets one when the book has more than 3 words (as
+   * the Stack layout makes it), else a title gets the whole title. Hidden or excluded rest lines are not read.
+   */
+  function bookWordsFix(layers, id, book, nextId) {
+    const B = book || {}, L = layers.map((l) => Object.assign({}, l));
+    const c = L.find((l) => l.id === id);
+    if (!c) return { layers, nextId };
+    let next = nextId;
+    if (c.src === 'subtitle') c.text = String(B.subtitle || '');
+    else if (c.src === 'pen') c.text = String(B.pen || '');
+    else if (c.src === 'spine') c.text = spineText(B);
+    else if (c.src === 'title') {
+      const r = L.find((l) => l.src === 'titlerest' && !l.hidden && !l.noExport), rest = rest3(B.title), stacked = /\n/.test(c.text);
+      if (r || stacked) {
+        c.text = head3(B.title).join(stacked ? '\n' : ' ');
+        if (r && rest) fitRest(Object.assign(r, { text: rest }));
+        else if (r) L.splice(L.indexOf(r), 1);
+        else if (rest) addRest(L, B, next++);
+      } else c.text = String(B.title || '');
+    }
+    return { layers: L, nextId: next };
+  }
+
+  C.layouts = { LIST, KEYS, BLURB_PLACEHOLDER, AUTHORED, base, build, spineText, spineLayer, applyMy, bookWordsFix };
 })(globalThis);

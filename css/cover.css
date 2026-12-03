@@ -660,6 +660,11 @@
 .cv-bd-label { font-family: var(--font-label); font-size: var(--text-xs); letter-spacing: 0.06em; color: var(--graphite); white-space: nowrap; }
 .cv-bd-on { display: inline-flex; align-items: center; gap: var(--space-1); height: 28px; padding: 0 var(--space-2); white-space: nowrap; border: 0; background: transparent; font-size: var(--text-xs); }
 .cv-root .cv-bd-on { color: var(--success); }
+/* G3 Part 2a (K8): a "From your book" row whose cover words differ from the book (C1b): warning icon, danger color. */
+.cv-root .cv-on.is-differ, .cv-root .cv-bd-on.is-differ { color: var(--danger); }
+.cv-on.is-differ { display: inline-flex; align-items: center; gap: var(--space-1); }
+.cv-root .cv-bd-on.is-differ { white-space: normal; height: auto; min-height: 28px; text-align: right; }   /* the 200 px card: it wraps, never past the card */
+.cv-bd-on.is-differ svg, .cv-on.is-differ svg { flex-shrink: 0; }
 .cv-bd-head .cv-sbtn { min-height: 30px; padding: 0 10px; font-size: var(--text-xs); }
 .cv-bd-val { font-size: var(--text-sm); line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
 .cv-bd-val.is-none { color: var(--muted); }

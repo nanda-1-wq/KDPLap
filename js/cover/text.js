@@ -55,6 +55,8 @@
   function bookRow(E, key, label) {
     const on = E.cover.layers.some((l) => l.src === key);
     const words = E.bookWords(key);
+    // G3 Part 2a (K8): the layer's words are not the book's (C1b): the warning, not the tick.
+    if (on && E.wordsDiffer && E.wordsDiffer(key)) return `<div class="cv-bookrow"><span>${label}</span><span class="cv-on is-differ">${C.checksDrawer.warnIcon}Differs from your book</span></div>`;
     if (on) return `<div class="cv-bookrow"><span>${label}</span><span class="cv-on">✓ On the cover</span></div>`;
     const why = key === 'subtitle' ? 'This book has no subtitle in 04 Title.' : key === 'pen' ? 'This book has no pen name yet.' : 'This book has no title in 04 Title.';
     return `<div class="cv-bookrow"><span>${label}</span><button type="button" class="cv-sbtn" data-k="add-${key}" data-add-book="${key}"${words ? '' : ` aria-disabled="true" title="${why}"`}>Add</button></div>`;

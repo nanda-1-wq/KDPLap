@@ -156,3 +156,104 @@ Deno.test("the back blurb tip offers Write blurb; missing items offer Add it", (
     "The subtitle is not on the cover. KDP checks that the cover matches your book details.",
     "The pen name is not on the cover. KDP checks that the cover matches your book details."]);
 });
+
+// G3 Part 2a (K8): C1b, the cover's book words differ from the book (opt.book; case and white space folded, owner
+// Q3). One item per title, subtitle, pen or spine layer; the title is read with its rest line. The fix
+// (layouts.bookWordsFix) puts the book's words back by the applyMy rules.
+const NEWT = "Micro Study Habits for Busy Adults";
+const c1b = (layers, book, fmt) => K.checks.run({ fmt: fmt || G6, bg: "#FFFFFF", layers }, { book }).filter((x) => x.code === "C1b");
+const MSG = (w, v) => "The " + w + " on the cover " + (v || "differs") + " from your book. KDP checks that the cover matches your book details.";
+const fixed = (layers, id, book) => K.layouts.bookWordsFix(layers, id, book, K.model.nextId(layers)).layers;
+
+Deno.test("C1b: title layer differs from the book → error", () => {
+  const b = K.layouts.build("band", DESIGN_BOOK, G6, 1), title = b.layers.find((l) => l.src === "title");
+  assertEquals(c1b(b.layers, DESIGN_BOOK), [], "the words of the book: no C1b");
+  assertEquals(K.checks.run({ fmt: G6, bg: b.bg, layers: b.layers }).filter((x) => x.code === "C1b"), [], "no opt.book: no C1b");
+  const book = Object.assign({}, DESIGN_BOOK, { title: NEWT });
+  assertEquals(c1b(b.layers, book), [{ code: "C1b", sev: "error", msg: MSG("title"), id: title.id,
+    detail: "On the cover: “" + DESIGN_BOOK.title + "”. In your book: “" + NEWT + "”.",
+    fix: { label: "Use the book's words", action: "words" } }]);
+  assertEquals(K.checks.summary(K.checks.run({ fmt: G6, bg: b.bg, layers: b.layers }, { book })).chip, "1 to fix", "a Must fix: it blocks export");
+  // Long words are cut to 80 characters in the detail.
+  const long = "A".repeat(50) + " " + "B".repeat(60);
+  const d = c1b(b.layers, Object.assign({}, DESIGN_BOOK, { subtitle: long }))[0].detail;
+  assertEquals(d, "On the cover: “" + DESIGN_BOOK.subtitle + "”. In your book: “" + long.slice(0, 79) + "…”.");
+  // The fix: the book's words, nothing else changed; then no C1b.
+  const L = fixed(b.layers, title.id, book);
+  assertEquals(L.find((l) => l.id === title.id), Object.assign({}, title, { text: NEWT }));
+  assertEquals(L.filter((l) => l.id !== title.id), b.layers.filter((l) => l.id !== title.id));
+  assertEquals(c1b(L, book), []);
+});
+
+Deno.test("C1b: title + titlerest joined", () => {
+  const s = K.layouts.build("stack", DESIGN_BOOK, G6, 1);
+  const t = s.layers.find((l) => l.src === "title"), r = s.layers.find((l) => l.src === "titlerest");
+  assertEquals([t.text, r.text], ["MICRO\nSTUDY\nHABITS", "for Busy Adult Learners"], "Stack: 3 big words + the rest line");
+  assertEquals(c1b(s.layers, DESIGN_BOOK), [], "joined, they are the title");
+  const typo = s.layers.map((l) => (l.id === r.id ? Object.assign({}, l, { text: "for Busy Adult Learner" }) : l));
+  assertEquals(c1b(typo, DESIGN_BOOK).map((x) => [x.id, x.detail]), [[t.id, "On the cover: “MICRO STUDY HABITS for Busy Adult Learner”. In your book: “" + DESIGN_BOOK.title + "”."]], "a typo in the rest line: one item, on the title");
+  // The fix keeps the form: 3 stacked words, the rest line refit; fewer words: the rest line goes; none before: one is added.
+  const book = Object.assign({}, DESIGN_BOOK, { title: "Tiny Habits That Stick Every Day" });
+  let L = fixed(s.layers, t.id, book);
+  assertEquals([L.find((l) => l.id === t.id).text, L.find((l) => l.id === r.id).text, L.length], ["TINY\nHABITS\nTHAT", "Stick Every Day", s.layers.length]);
+  assertEquals(c1b(L, book), []);
+  const short = Object.assign({}, DESIGN_BOOK, { title: "Tiny Habits" });
+  L = fixed(s.layers, t.id, short);
+  assertEquals([L.find((l) => l.id === t.id).text, L.some((l) => l.src === "titlerest"), L.length], ["TINY\nHABITS", false, s.layers.length - 1]);
+  assertEquals(c1b(L, short), []);
+  const s3 = K.layouts.build("stack", short, G6, 1);
+  assert(!s3.layers.some((l) => l.src === "titlerest"), "a short title: no rest line");
+  L = fixed(s3.layers, s3.layers.find((l) => l.src === "title").id, DESIGN_BOOK);
+  assertEquals([L.find((l) => l.src === "title").text, L.find((l) => l.src === "titlerest").text, L.length], ["MICRO\nSTUDY\nHABITS", "for Busy Adult Learners", s3.layers.length + 1]);
+  assertEquals(c1b(L, DESIGN_BOOK), []);
+  // Bold: one line of 3 big words + the rest line.
+  const bo = K.layouts.build("bold", DESIGN_BOOK, G6, 1);
+  assertEquals(c1b(bo.layers, DESIGN_BOOK), []);
+  L = fixed(bo.layers, bo.layers.find((l) => l.src === "title").id, book);
+  assertEquals([L.find((l) => l.src === "title").text, L.find((l) => l.src === "titlerest").text], ["TINY HABITS THAT", "Stick Every Day"]);
+});
+
+Deno.test("C1b: spine = title + pen", () => {
+  const fmt = { trim: "6x9", pages: 200, paper: "white" };
+  const b = K.layouts.build("band", DESIGN_BOOK, fmt, 1);
+  const sp = K.layouts.spineLayer(K.model.nextId(b.layers), fmt, DESIGN_BOOK), layers = b.layers.concat([sp]);
+  assertEquals(c1b(layers, DESIGN_BOOK, fmt), [], "the spine words: the title and the pen name");
+  const book = Object.assign({}, DESIGN_BOOK, { pen: "A. Haroun" });
+  const it = c1b(layers, book, fmt);
+  assertEquals(it.map((x) => [x.id, x.msg]), [[b.layers.find((l) => l.src === "pen").id, MSG("pen name")], [sp.id, MSG("spine words", "differ")]]);
+  assertEquals(it[1].detail, "On the cover: “" + DESIGN_BOOK.title + " " + DESIGN_BOOK.pen + "”. In your book: “" + DESIGN_BOOK.title + " A. Haroun”.");
+  const L = fixed(layers, sp.id, book);
+  assertEquals(L.find((l) => l.id === sp.id), Object.assign({}, sp, { text: DESIGN_BOOK.title + "    A. Haroun" }));
+  assertEquals(c1b(L, book, fmt).map((x) => x.id), [b.layers.find((l) => l.src === "pen").id], "the spine fixed; the pen name item stays");
+});
+
+Deno.test("C1b: case and spaces/line breaks folded", () => {
+  const b = K.layouts.build("band", DESIGN_BOOK, G6, 1);
+  const set = (src, text) => b.layers.map((l) => (l.src === src ? Object.assign({}, l, { text }) : l));
+  assertEquals(c1b(set("title", "  micro STUDY\nhabits  for busy\n\nadult   LEARNERS "), DESIGN_BOOK), [], "case, spaces and line breaks: the same words");
+  assertEquals(c1b(set("pen", "ADNAN HAROUN"), DESIGN_BOOK), []);
+  assertEquals(c1b(K.layouts.build("stack", DESIGN_BOOK, G6, 1).layers, DESIGN_BOOK), [], "the stacked title passes");
+  assertEquals(c1b(set("title", "Micro-Study Habits for Busy Adult Learners"), DESIGN_BOOK).length, 1, "a dash is not folded (owner Q3)");
+  assertEquals(c1b(set("subtitle", DESIGN_BOOK.subtitle + "."), DESIGN_BOOK).length, 1, "a full stop is not folded");
+});
+
+Deno.test("C1b: empty book word → no item", () => {
+  const fmt = { trim: "6x9", pages: 200, paper: "white" };
+  const b = K.layouts.build("band", DESIGN_BOOK, fmt, 1);
+  const layers = b.layers.concat([K.layouts.spineLayer(K.model.nextId(b.layers), fmt, DESIGN_BOOK)]);
+  assertEquals(c1b(layers, { title: "Other", subtitle: "Other", pen: "Other" }, fmt).length, 4, "other words: title, subtitle, pen, spine");
+  assertEquals(c1b(layers, { title: "", subtitle: "", pen: "" }, fmt), [], "no words in the book: no item (C1 says it when the layer is missing)");
+  assertEquals(c1b(layers, { title: DESIGN_BOOK.title, subtitle: "  ", pen: "" }, fmt).map((x) => x.msg), [MSG("spine words", "differ")], "only the spine (it has the old pen name)");
+});
+
+Deno.test("C1b: hidden / noExport layer skipped", () => {
+  const b = K.layouts.build("band", DESIGN_BOOK, G6, 1);
+  const book = { title: "Other", subtitle: "Other", pen: "Other" };
+  const set = (src, p) => b.layers.map((l) => (l.src === src ? Object.assign({}, l, p) : l));
+  assertEquals(c1b(b.layers, book).length, 3);
+  assertEquals(c1b(set("title", { hidden: true }), book).map((x) => x.msg), [MSG("subtitle"), MSG("pen name")], "a hidden title: no C1b (C1 instead)");
+  assert(K.checks.run({ fmt: G6, bg: b.bg, layers: set("title", { hidden: true }) }, { book }).some((x) => x.code === "C1"));
+  assertEquals(c1b(set("pen", { noExport: true }), book).map((x) => x.msg), [MSG("title"), MSG("subtitle")], "an excluded pen name: no C1b");
+  const s = K.layouts.build("stack", DESIGN_BOOK, G6, 1);
+  assertEquals(c1b(s.layers.map((l) => (l.src === "titlerest" ? Object.assign({}, l, { hidden: true }) : l)), DESIGN_BOOK).length, 1, "a hidden rest line is not read: the title is short of words");
+});

@@ -142,6 +142,62 @@ const test = async page => {
     ok(!(await page.evaluate(() => window.kdpBookSteps[9]._debug().checkItems().some((c) => c.code === 'C17'))), 'the sample deleted: no C17');
   }
 
+  /* G3 Part 2a (K8): rename the book in the mock → C1b shows, Export blocked, "Use the book's words" restores, one
+     undo step. */
+  {
+    const t0 = st.book.title, NEWT = 'Micro Study Habits for Busy Adults';
+    st.design = designOf(JSON.parse(JSON.stringify(band.layers)));
+    st.book.title = NEWT;
+    await CV.open(page);
+    const tl = await CV.layer(page, 'title');
+    // The "From your book" rows (Text panel and Book data panel) show it too.
+    const row = (sel) => page.$eval(sel, (r) => { const d = r.querySelector('.is-differ'); return { t: [...r.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).join(' '), svg: !!(d && d.querySelector('svg')), color: d ? getComputedStyle(d).color : '', fits: !d || d.getBoundingClientRect().right <= r.getBoundingClientRect().right + 0.5 }; });
+    await page.click('[data-tool="text"]');
+    let r = await row('.cv-bookrow');
+    ok(r.t === 'Title Differs from your book' && r.svg && r.color === 'rgb(180, 35, 24)' && r.fits, `Text panel, Title row: Differs from your book, warning icon, danger color (${JSON.stringify(r)})`);
+    await page.click('[data-tool="book"]');
+    r = await row('.cv-bd-head:has([data-bd-find="title"])');
+    ok(r.t === 'Title Differs from your book' && r.svg && r.color === 'rgb(180, 35, 24)' && r.fits, `Book data panel, Title row: Differs from your book, inside its card (${JSON.stringify(r)})`);
+    ok((await CV.all(page, '.is-differ')).length === 1, 'only the title row differs');
+    ok((await CV.txt(page, '[data-k="chk"]')) === '1 to fix' && (await CV.txt(page, '[data-next-note]')) === 'Fix 1 problem before export.', `renamed book: 1 to fix, the header says so (${await CV.txt(page, '[data-k="chk"]')})`);
+    await page.click('[data-export]');
+    await page.waitForSelector('[data-ex-blocked]', { timeout: 5000 });
+    ok((await CV.txt(page, '[data-ex-blocked] strong')) === '1 problem must be fixed first' && await page.$eval('[data-ex-go]', (b) => b.getAttribute('aria-disabled') === 'true'), `Export blocked: ${await CV.txt(page, '[data-ex-blocked] strong')}`);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('[data-ex-blocked]'), null, { timeout: 5000 });
+    await page.click('[data-k="chk"]');
+    it = await items();
+    const c = it.find((x) => x.code === 'C1b');
+    ok(it.length === 1 && c && c.tag === 'Must fix' && c.icon, `one item, C1b Must fix (${it.map((x) => x.code + ' ' + x.tag)})`);
+    ok(c && c.msg === 'The title on the cover differs from your book. KDP checks that the cover matches your book details.', `C1b words: ${c && c.msg}`);
+    ok(c && c.why === 'On the cover: “' + t0 + '”. In your book: “' + NEWT + '”.', `C1b detail: ${c && c.why}`);
+    ok((await CV.all(page, '.cv-ck-item[data-ck-code="C1b"] button')).join(' | ') === "Show me | Use the book's words", 'C1b: Show me and Use the book\'s words');
+    const btnH = await page.$$eval('.cv-ck-item[data-ck-code="C1b"] button', (a) => a.map((b) => Math.round(parseFloat(getComputedStyle(b, '::after').height))));
+    ok(btnH.every((h) => h >= 44), `both have a 44 px click area (${btnH})`);
+    await page.waitForTimeout(600);   // past the history's 500 ms window: the fix is its own step
+    const past0 = await page.evaluate(() => window.kdpBookSteps[9]._debug().hist.size().past);
+    await page.click('.cv-ck-item[data-ck-code="C1b"] [data-ck-fix]');
+    await page.waitForTimeout(100);
+    let s = await CV.state(page);
+    ok(s.layers.find((l) => l.id === tl.id).text === NEWT, `the title layer has the book's words (${s.layers.find((l) => l.id === tl.id).text})`);
+    ok((await CV.txt(page, '[data-k="chk"]')) === 'Ready' && await CV.has(page, '[data-checks]') && !(await CV.has(page, '.cv-ck-item[data-ck-code="C1b"]')) && await CV.has(page, '.cv-ck-ok'), 'the item goes away, the drawer stays: Ready');
+    ok(await page.$eval('[data-toast-host]', (h) => !h.textContent.trim()), 'no note (Undo restores)');
+    ok(await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('[data-checks]')), 'the focus stays in the drawer');
+    ok((await page.evaluate(() => window.kdpBookSteps[9]._debug().hist.size().past)) === past0 + 1, 'one undo step');
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.waitForTimeout(150);
+    s = await CV.state(page);
+    ok(s.layers.find((l) => l.id === tl.id).text === t0 && (await CV.txt(page, '[data-k="chk"]')) === '1 to fix', 'one Undo: the old words, C1b again');
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await page.waitForTimeout(150);
+    ok((await CV.state(page)).layers.find((l) => l.id === tl.id).text === NEWT && (await CV.txt(page, '[data-k="chk"]')) === 'Ready', 'Redo: the book\'s words again');
+    r = await row('.cv-bd-head:has([data-bd-find="title"])');
+    ok(r.t === 'Title On the cover' && !r.svg && !(await CV.has(page, '.is-differ')), `after Use the book's words: Book data row On the cover (${r.t})`);
+    await page.click('[data-tool="text"]');
+    ok((await row('.cv-bookrow')).t === 'Title ✓ On the cover', 'after Use the book\'s words: Text panel row ✓ On the cover');
+    st.book.title = t0;
+  }
+
   /* A missing picture (C15) and Show me on an image; the drawer redraws when it arrives (async). */
   /* Step D: every drawer button: 44 px click area, the ring. */
   st.design = designOf(f70());

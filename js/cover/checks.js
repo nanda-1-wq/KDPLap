@@ -8,6 +8,9 @@
 
    The 14 rules, numbered in the design's source order:
      C1  title, subtitle or pen name not on the cover            error (one item each)
+     C1b the cover's title, subtitle, pen name or spine words
+         differ from the book (G3 Part 2a, K8; only with
+         opt.book). "Use the book's words"                         error (one item per layer)
      C2  text under 7 pt                                          error
      C3  spine text too close to a fold (0.0625 in)               error
      C4  spine text past the top or bottom of the spine           error
@@ -33,11 +36,14 @@
    when the layer is all capitals, else ascender to descender, not the whole
    line box. opt.spineInk = false gives the design's line-box rule.
 
-   kdpCover.checks.run(cover, opt) → [{ code, sev, msg, id?, fix? }]
+   kdpCover.checks.run(cover, opt) → [{ code, sev, msg, detail?, id?, fix? }]
        cover = { fmt, bg, layers };  opt.textH(l) → px (default textlayout.height)
        opt.missing: a Set (or array) of asset ids no longer in Uploads (C15; without it, no C15)
        opt.samples: true to flag a layout's samples: the sample photo (an image layer with no asset; C16) and the
                     sample blurb (C17); without it, neither
+       opt.book: { title, subtitle, pen }, the book's words (C1b; without it, no C1b). Case and white space are
+                 folded (owner Q3); the title is read with its rest line (Stack, Bold); the spine is the title and
+                 the pen name. An empty book word gives no item.
    kdpCover.checks.summary(items)  → { errors, warns, tips, chip, line }  (design chipLabel and checksSummary)
    ═══════════════════════════════════════════════════ */
 (function (root) {
@@ -46,6 +52,11 @@
   const M = 17.5;    // 0.25 in more inside the KDP line = our 0.375 in layout margin from the trim
   const BOOK_NAMES = { title: 'title', subtitle: 'subtitle', pen: 'pen name' };
   const SAMPLE_BLURB = 'Your back blurb goes here';   // the start of kdpCover.layouts.BLURB_PLACEHOLDER (C17)
+  // C1b: the words of each book layer, folded (case and white space only, owner Q3), and cut for the detail line.
+  const WORD_NAMES = { title: 'title', subtitle: 'subtitle', pen: 'pen name', spine: 'spine words' };
+  const WORD_SRC = ['title', 'subtitle', 'pen', 'spine'];
+  const fold = (s) => String(s == null ? '' : s).toUpperCase().replace(/\s+/g, ' ').trim();
+  const cut = (s) => { const a = Array.from(String(s == null ? '' : s).replace(/\s+/g, ' ').trim()); return a.length > 80 ? a.slice(0, 79).join('') + '…' : a.join(''); };
 
   /** The ink band of a text layer as a box on the board (its rotated bounding box). */
   function inkBox(l, textH) {
@@ -73,6 +84,18 @@
     ['title', 'subtitle', 'pen'].forEach((k) => {
       if (!act.some((l) => l.src === k)) out.push({ code: 'C1', sev: 'error', msg: 'The ' + BOOK_NAMES[k] + ' is not on the cover. KDP checks that the cover matches your book details.', fix: { label: 'Add it', action: 'add', key: k } });
     });
+    // C1b (G3 Part 2a, K8): a book layer whose words are no longer the book's (renamed in 04, a new pen name, a typo).
+    if (o.book) {
+      const B = o.book, rest = act.find((l) => l.src === 'titlerest');
+      const want = { title: B.title, subtitle: B.subtitle, pen: B.pen, spine: String(B.title || '') + ' ' + String(B.pen || '') };
+      act.forEach((l) => {
+        if (!WORD_SRC.includes(l.src) || !fold(want[l.src])) return;
+        const has = String(l.text || '') + (l.src === 'title' && rest ? ' ' + String(rest.text || '') : '');
+        if (fold(has) === fold(want[l.src])) return;
+        out.push({ code: 'C1b', sev: 'error', msg: 'The ' + WORD_NAMES[l.src] + ' on the cover ' + (l.src === 'spine' ? 'differ' : 'differs') + ' from your book. KDP checks that the cover matches your book details.',
+          detail: 'On the cover: “' + cut(has) + '”. In your book: “' + cut(want[l.src]) + '”.', id: l.id, fix: { label: "Use the book's words", action: 'words' } });
+      });
+    }
     act.forEach((l) => {
       const b = Mo.bbox(l, textH);
       const x1 = b.x + b.w, y1 = b.y + b.h;

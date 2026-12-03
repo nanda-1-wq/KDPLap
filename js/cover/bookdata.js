@@ -5,7 +5,8 @@
 
    The words KDP checks come from the book (04 Title and Pen Names), not free
    typing: Add all to the cover; per row Add, or "✓ On the cover" (selects the
-   layer); the Back blurb card (Write blurb / Edit blurb opens the blurb
+   layer; "Differs from your book" with the warning icon when its words are
+   not the book's, C1b, G3 Part 2a); the Back blurb card (Write blurb / Edit blurb opens the blurb
    dialog, js/cover/blurb.js); the spine text box (Add spine text when the
    book is thick enough: 80 pages on cream, 86 on white, plan D14); trim,
    pages and paper, spine.
@@ -28,8 +29,8 @@
     const g = C.geo.geo(E.cover.fmt), L = C.names.labels(g);
     const missing = ROWS.filter(([k]) => !has(E, k) && E.bookWords(k));
     const rows = ROWS.map(([k, label, none]) => {
-      const words = E.bookWords(k), on = has(E, k);
-      const act = on ? `<button type="button" class="cv-bd-on" data-k="bd-find-${k}" data-bd-find="${k}" title="Select it on the cover">${OK}On the cover</button>`
+      const words = E.bookWords(k), on = has(E, k), differ = on && E.wordsDiffer && E.wordsDiffer(k);
+      const act = on ? `<button type="button" class="cv-bd-on${differ ? ' is-differ' : ''}" data-k="bd-find-${k}" data-bd-find="${k}" title="Select it on the cover">${differ ? C.checksDrawer.warnIcon + 'Differs from your book' : OK + 'On the cover'}</button>`
         : `<button type="button" class="cv-sbtn cv-bd-add" data-k="bd-add-${k}" data-add-book="${k}"${words ? '' : ` aria-disabled="true" title="${esc(none)}"`}>Add</button>`;
       return `<div class="cv-bd-card"><div class="cv-bd-head"><span class="cv-bd-label">${label}</span>${act}</div>
         <div class="cv-bd-val${words ? '' : ' is-none'}">${esc(words || none)}</div></div>`;

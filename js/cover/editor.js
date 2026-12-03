@@ -92,8 +92,9 @@
   const TOOLS = [['layouts', 'Layouts', 0], ['book', 'Book data', 0], ['text', 'Text', 0], ['images', 'Images', 0], ['shapes', 'Shapes', 0], ['layers', 'Layers', 0]];
   const PANEL_LABEL = { layouts: 'Layouts', book: 'Book data', text: 'Text', images: 'Images', shapes: 'Shapes', layers: 'Layers' };
   const TOAST_MS = 6000;
-  // The checks the editor runs: C15 (a removed picture) and C16 (a layout's sample photo, STOP 6 N2 rec).
-  const checkOpt = () => ({ missing: C.images.missing(E), samples: true });
+  // The checks the editor runs: C15 (a removed picture), C16 (a layout's sample photo, STOP 6 N2 rec) and C1b (the
+  // cover's words against the book's, G3 Part 2a, K8).
+  const checkOpt = () => ({ missing: C.images.missing(E), samples: true, book: layoutBook() });
   // A menu → the bar button that opened it (Escape gives focus back there).
   const MENU_BTN = { fonts: 'font', color: 'color', opacity: 'op', arrange: 'arr', bg: 'bg', effects: 'fx', shape: 'shape', sfill: 'sfill', stroke: 'stroke', more: 'more',
     ifill: 'ifill', iadjust: 'iadjust', iborder: 'iborder', imask: 'imask' };
@@ -595,6 +596,8 @@
 
   /* ── Part 9: the Checks drawer (design 70) ── */
   const checkItems = () => C.checks.run(E.cover, checkOpt());
+  /** G3 Part 2a (K8): a C1b item on the book layer `key`: its "From your book" rows (Text, Book data) say "Differs from your book". */
+  const wordsDiffer = (key) => checkItems().some((c) => c.code === 'C1b' && E.cover.layers.some((l) => l.id === c.id && l.src === key));
   function renderChecks() {
     const host = E.root.querySelector('[data-ck-host]'); if (!host) return;
     const body = host.querySelector('[data-ck-body]'), top = body ? body.scrollTop : 0;
@@ -860,6 +863,15 @@
     const L = C.model.newBookText(key, bookWords(key), C.geo.geo(E.cover.fmt), C.model.nextId(E.cover.layers));
     L.weight = w;
     addLayer(L);
+  }
+  /** C1b "Use the book's words" (G3 Part 2a, K8): the book's words on one layer (a title with its rest line), one Undo step. */
+  async function useBookWords(id) {
+    const fix = () => C.layouts.bookWordsFix(E.cover.layers, id, layoutBook(), C.model.nextId(E.cover.layers)).layers;
+    const add = fix().find((l) => !E.cover.layers.some((x) => x.id === l.id));   // a new rest line: its font first
+    const me = E;
+    if (add && (await withFace(add.font, add.weight)) == null) return;
+    if (me !== E || !E.cover.layers.some((l) => l.id === id)) return;
+    commitLayers(fix());
   }
 
   async function pickFont(family, weight) {
@@ -1378,7 +1390,7 @@
   /* ── The editor API used by view.js and text.js ── */
   function api() {
     return {
-      textH, selLayer, select, startEdit, stopEdit, setText, patchLayer, addText, addBook, bookWords, pickFont,
+      textH, selLayer, select, startEdit, stopEdit, setText, patchLayer, addText, addBook, bookWords, useBookWords, pickFont,
       arrange, duplicate, removeSel, toggleMenu, toggleTpl, closeMenus,
       // Part 5
       commitLayers, setLayer, selIds, selectIds, toggleSel, nudgeSel, removeIds, dupId, arrangeId, addShape, addIcon, openIcons, showPanel,
@@ -1392,7 +1404,7 @@
       writeBlurb: () => C.blurbDialog.write(E), putBlurb: () => C.blurbDialog.put(E),
       refreshBlurb: () => C.blurbDialog.render(E), keepFocus, withFace,
       // Part 9
-      checkItems, closeChecks, showLayer, closePreview, closeSizeNote,
+      checkItems, wordsDiffer, closeChecks, showLayer, closePreview, closeSizeNote,
       refreshPreview: renderPreview,
       // Part 10
       renderExport, openExport, checkOpt, exported, myChanged,

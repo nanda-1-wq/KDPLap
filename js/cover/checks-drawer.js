@@ -13,7 +13,10 @@
    is there but hidden or excluded, "Show it" puts it back: the design's
    Add it does nothing then, owner STOP 9 N1), C17 Show me and "Write
    blurb" (owner STOP 9: the layout's sample blurb), C14 "Write
-   blurb" (the blurb dialog). Nothing listed (tips aside): the green
+   blurb" (the blurb dialog), C1b Show me and "Use the book's words" (G3
+   Part 2a, K8: one Undo step, no note; the drawer stays, its item goes
+   and the focus stays in the drawer), with its detail line (the words
+   on the cover and in the book). Nothing listed (tips aside): the green
    "Ready to export." box.
 
    The drawer is not modal: the cover stays usable beside it. Escape closes
@@ -21,6 +24,7 @@
 
    kdpCover.checksDrawer.html(E, items)   → the drawer's HTML (items = checks.run)
    kdpCover.checksDrawer.bind(host, E)    → clicks (close, Show me, fixes)
+   kdpCover.checksDrawer.warnIcon         → the Must fix and Check icon (also the "Differs from your book" rows, G3 Part 2a)
    ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -50,8 +54,9 @@
       const fix = c.fix ? `<button type="button" class="cv-ck-btn" data-k="ck-fix-${i}" data-ck-fix="${i}">${esc(c.fix.label)}</button>` : '';
       act = show && fix ? `<span class="cv-ck-btns">${show}${fix}</span>` : show || fix;
     }
+    const detail = c.detail ? `<p class="cv-ck-why" data-ck-detail>${esc(c.detail)}</p>` : '';
     return `<li class="cv-ck-item" data-ck-code="${c.code}"><span class="cv-ck-tag ${cls}">${icon}${tag}</span>
-      <span class="cv-ck-msg">${esc(c.msg)}</span>${act}</li>`;
+      <span class="cv-ck-msg">${esc(c.msg)}</span>${detail}${act}</li>`;
   }
 
   function html(E, items) {
@@ -99,9 +104,17 @@
           } else E.addBook(c.fix.key);
         }
         else if (c.fix.action === 'blurb') { E.closeChecks(false); E.openBlurb(E.root.querySelector('[data-k="chk"]')); }
+        else if (c.fix.action === 'words') {
+          // C1b: the item goes away and the drawer stays: the focus moves to its first button (or ×).
+          E.useBookWords(c.id).then(() => {
+            if (!E.checksOpen) return;
+            const b = host.querySelector('[data-ck-body] button') || host.querySelector('[data-ck-close]');
+            if (b) b.focus({ preventScroll: true });
+          });
+        }
       }
     });
   }
 
-  C.checksDrawer = { html, bind };
+  C.checksDrawer = { html, bind, warnIcon: I.warn };
 })(globalThis);
