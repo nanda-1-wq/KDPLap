@@ -150,5 +150,5 @@
     return { layers: L, bg: entry.bg, nextId: id };
   }
 
-  C.layouts = { LIST, KEYS, BLURB_PLACEHOLDER, AUTHORED, base, build, spineText, spineLayer, applyMy, head3, rest3 };
+  C.layouts = { LIST, KEYS, BLURB_PLACEHOLDER, AUTHORED, base, build, spineText, spineLayer, applyMy };
 })(globalThis);

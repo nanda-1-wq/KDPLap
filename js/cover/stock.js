@@ -41,7 +41,6 @@
    kdpCover.stock.open(E, src) / close(E) / escape(E)
    kdpCover.stock.show(E, src)       a source's last answer for the words, or a new search
    kdpCover.stock.creditHtml(row)   the linked credit of a stock picture (or '')
-   kdpCover.stock.creditText(row)   the same in plain words
    kdpCover.stock.remoteUrl(row, px) an Unsplash link sized to px on the long side (null otherwise)
    kdpCover.stock.errText(code, src, pick)
    ═══════════════════════════════════════════════════ */
@@ -128,11 +127,6 @@
     if (!c) return '';
     if (c.src === 'unsplash') return `Photo by ${link(c.authorUrl && utm(c.authorUrl), c.author)} on ${link(utm('https://unsplash.com/'), 'Unsplash')}`;
     return `${link(c.pageUrl, 'Pixabay')}${c.author ? `, by ${link(c.authorUrl, c.author)}` : ''}`;
-  }
-  function creditText(row) {
-    const c = creditOf(row);
-    if (!c) return '';
-    return c.src === 'unsplash' ? `Photo by ${c.author} on Unsplash` : `Pixabay${c.author ? `, by ${c.author}` : ''}`;
   }
   /** The tile line: the design's "green leaf · vector" and "Photo by (photographer) · Unsplash". */
   const caption = (r) => (r.source === 'unsplash' ? `Photo by ${r.author} · Unsplash` : `${r.name} · ${r.type}`);
@@ -549,5 +543,5 @@
     });
   }
 
-  C.stock = { panelHtml, bindPanel, hostHtml, bindHost, open, close, escape, show, drawn, creditHtml, creditText, remoteUrl, errText, waitText, caption, state, clean, UTM };
+  C.stock = { panelHtml, bindPanel, hostHtml, bindHost, open, close, escape, show, drawn, creditHtml, remoteUrl, errText, waitText, caption, state, clean, UTM };
 })(globalThis);

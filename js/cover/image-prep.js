@@ -4,11 +4,9 @@
 
    Copied from the e15-archive tag (bc0b99b, js/cover-image.js), KDP-proven
    in E15 (owner Q-1). sniff(), jpegColor() and luma() are unchanged.
-   prepare() is unchanged too; its E15 limits (kdpCoverMath.UPLOAD,
-   uploadError, storedPx) are written in here because js/cover-math.js is
-   not in E16.
+   E15's prepare(), its limits and its words are gone (PACKAGE G2, K28).
 
-   prepare() is E15's and stays unused. E16's uploads (Part 6, plan §3
+   E16's uploads (Part 6, plan §3
    "Images", STOP 3 F5) follow E16: the file is stored as sent when it
    passes the checks (a PNG keeps its transparency), JPG or PNG by its bytes,
    10 MB at most (the bucket and cover_assets.bytes), 12,000 px at most on a
@@ -23,8 +21,6 @@
                                           (E15 plan §19): 3 channels, no Adobe marker, no profile or an sRGB one.
                                           why: 'gray' | 'cmyk' | 'channels' | 'adobe' | 'profile' | 'unreadable'
    kdpCover.imagePrep.luma(r, g, b)     → relative luminance (0..1) of an sRGB pixel
-   kdpCover.imagePrep.ERROR_TEXT        → the message of each refusal (E15 words)
-   kdpCover.imagePrep.E15               → the E15 limits prepare() uses
    kdpCover.imagePrep.E16               → the E16 upload limits (Part 6; tests/limits-parity.test.js holds them to 0030)
    kdpCover.imagePrep.E16_TEXT          → the words of each E16 refusal (design 62's words where it has them)
    kdpCover.imagePrep.uploadError16({ type, bytes, w, h }) → null | 'type' | 'bytes' | 'side' | 'unreadable'
@@ -33,7 +29,6 @@
    kdpCover.imagePrep.fitSide(w, h, max) → { w, h } scaled down so the long side is at most max
 
    Browser:
-   kdpCover.imagePrep.prepare(file)     → { ok, error } or { ok, blob, width, height, bytes, flattened, scaled, source }
    kdpCover.imagePrep.decode(blob)      → ImageBitmap
    kdpCover.imagePrep.readPicture(file) → { ok, error } or { ok, bytes, mime, w, h, transparent, screen }
                                           (E16: the bytes as sent; w × h as drawn, EXIF turn applied;
@@ -46,35 +41,6 @@
 (function (root) {
   'use strict';
   const C = (root.kdpCover = root.kdpCover || {});
-
-  const ERROR_TEXT = {
-    type: 'Use a JPG or PNG picture.',
-    bytes: 'This file is larger than 25 MB. Use a smaller file.',
-    pixels: 'This picture has more than 40 megapixels. Use a smaller one.',
-    unreadable: 'We could not read this picture. Try another JPG or PNG.',
-    too_big: 'The picture is still larger than 10 MB after we made it smaller. Use a simpler picture.',
-    kindle_small: 'Too small for the Kindle cover. KDP needs at least 1600 × 2560 px.',
-    upload: 'The picture was not saved. Check your connection, then try again.'
-  };
-
-  // E15's limits (js/cover-math.js UPLOAD, uploadError, storedPx at bc0b99b), as they were.
-  const E15 = {
-    UPLOAD: { types: ['image/jpeg', 'image/png'], maxBytes: 25 * 1024 * 1024, maxPixels: 40e6, maxSide: 4096, quality: 0.92, storeBytes: 10485760 },
-    storedPx(px) {
-      if (!px || !(px.w > 0) || !(px.h > 0)) return null;
-      const long = Math.max(px.w, px.h);
-      if (long <= E15.UPLOAD.maxSide) return { w: Math.round(px.w), h: Math.round(px.h), scaled: false };
-      const k = E15.UPLOAD.maxSide / long;
-      return { w: Math.max(1, Math.round(px.w * k)), h: Math.max(1, Math.round(px.h * k)), scaled: true };
-    },
-    uploadError({ type, bytes, w, h }) {
-      if (!E15.UPLOAD.types.includes(type)) return 'type';
-      if (!(bytes > 0) || bytes > E15.UPLOAD.maxBytes) return 'bytes';
-      if (!(w > 0) || !(h > 0)) return 'unreadable';
-      if (w * h > E15.UPLOAD.maxPixels) return 'pixels';
-      return null;
-    }
-  };
 
   // E16 (Part 6): uploads are stored as sent. 0030: cover_assets.bytes ≤ 10 MB, width and height 1 to 12,000.
   const E16 = { types: ['image/jpeg', 'image/png'], maxBytes: 10485760, maxSide: 12000, pdfBytes: 25 * 1024 * 1024, pdfDpi: 300,
@@ -264,57 +230,7 @@
     return c;
   }
 
-  const toBlob = (canvas, quality) => (canvas.convertToBlob
-    ? canvas.convertToBlob({ type: 'image/jpeg', quality })
-    : new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no blob'))), 'image/jpeg', quality)));
-
-  /** An opaque 2D context: white first, so transparency is flattened on white. */
-  function ctx2d(canvas) {
-    const g = canvas.getContext('2d', { alpha: false });
-    g.imageSmoothingEnabled = true;
-    g.imageSmoothingQuality = 'high';
-    g.fillStyle = '#FFFFFF';
-    g.fillRect(0, 0, canvas.width, canvas.height);
-    return g;
-  }
-
   const decode = (blob) => root.createImageBitmap(blob);
-
-  /**
-   * A picked file → the copy we store. Refused before decoding: not a JPG or
-   * PNG (by its bytes), over 25 MB, over 40 megapixels. Then drawn on a canvas
-   * at the stored size (long side at most 4096 px) and made a JPEG (0.92; a
-   * lower quality only when the file would pass the bucket's 10 MB).
-   */
-  async function prepare(file) {
-    const m = E15;
-    if (!file || !(file.size > 0)) return { ok: false, error: 'unreadable' };
-    if (file.size > m.UPLOAD.maxBytes) return { ok: false, error: 'bytes' };
-    let head;
-    try { head = new Uint8Array(await file.arrayBuffer()); } catch (e) { return { ok: false, error: 'unreadable' }; }
-    const info = sniff(head);
-    const bad = m.uploadError({ type: info.type, bytes: file.size, w: info.w, h: info.h });
-    if (bad) return { ok: false, error: bad };
-    let bmp;
-    try { bmp = await decode(new Blob([head], { type: info.type })); } catch (e) { return { ok: false, error: 'unreadable' }; }
-    try {
-      const size = m.storedPx({ w: bmp.width, h: bmp.height });
-      const canvas = makeCanvas(size.w, size.h);
-      ctx2d(canvas).drawImage(bmp, 0, 0, size.w, size.h);
-      let blob = null;
-      for (const q of [m.UPLOAD.quality, 0.85, 0.75]) {
-        blob = await toBlob(canvas, q);
-        if (blob.size <= m.UPLOAD.storeBytes) break;
-      }
-      canvas.width = 0;
-      if (!blob || blob.size > m.UPLOAD.storeBytes) return { ok: false, error: 'too_big' };
-      return { ok: true, blob, width: size.w, height: size.h, bytes: blob.size, flattened: info.alpha, scaled: size.scaled, source: { w: bmp.width, h: bmp.height, type: info.type } };
-    } catch (e) {
-      return { ok: false, error: 'unreadable' };
-    } finally {
-      if (bmp.close) bmp.close();
-    }
-  }
 
   /* ── E16 (Part 6) ── */
 
@@ -409,6 +325,6 @@
     }
   }
 
-  C.imagePrep = { ERROR_TEXT, E15, E16, E16_TEXT, uploadError16, fitSide, pdfScale, sniff, jpegColor, luma, prepare, decode, makeCanvas,
+  C.imagePrep = { E16, E16_TEXT, uploadError16, fitSide, pdfScale, sniff, jpegColor, luma, decode, makeCanvas,
     readPicture, screenCopy, thumb, pdfPage };
 })(globalThis);

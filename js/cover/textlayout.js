@@ -17,7 +17,7 @@
    wrap break-word (a word longer than the box breaks between characters),
    capitals by toUpperCase.
 
-   kdpCover.textlayout.setMeasure(fn) / measure / stubMeasure
+   kdpCover.textlayout.setMeasure(fn) / measure
    kdpCover.textlayout.lines(l)      → [{ text, width }]
    kdpCover.textlayout.height(l)     → px (a curved line: line + sag, as the design's curve box)
    kdpCover.textlayout.curve(l)      → { list: [{ ch, x, top, w, rot }], height }   (design curveChars)
@@ -143,5 +143,5 @@
     return Math.max(MIN_PT, Math.min(SPINE_MAX_PT, fit));
   }
 
-  C.textlayout = { PT, LINE, MIN_PT, SPINE_MAX_PT, METRICS, FALLBACK, stubMeasure, setMeasure, setMetricsSource, measure, lines, height, curve, metricsOf, inkBand, spineSize, lineH, runW };
+  C.textlayout = { PT, LINE, MIN_PT, METRICS, FALLBACK, setMeasure, setMetricsSource, measure, lines, height, curve, metricsOf, inkBand, spineSize, lineH, runW };
 })(globalThis);

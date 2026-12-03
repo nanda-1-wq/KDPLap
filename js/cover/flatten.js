@@ -183,5 +183,5 @@
     return { items: out, patches, layers, px: C.geo.px300(g), g };
   }
 
-  C.flatten = { DPI, classify, fxRaster, fxReach, extent, rotBox, grid, printable, plan };
+  C.flatten = { DPI, classify, fxRaster, fxReach, extent, grid, printable, plan };
 })(globalThis);

@@ -3,8 +3,9 @@
 // The E15 tests of the pure part, unchanged (tests/cover-image.test.js at e15-archive): the kind and
 // the pixel size of a file come from its bytes (never its name); the color rule of the JPEGs we make
 // (jpegColor, E15 plan §19) on hand-made profiles; luminance. The E15 dark-layer test is gone (E16 has
-// no dark layer: darken is per picture, drawn by js/cover/render.js). prepare() runs in the browser.
-import { assert, assertAlmostEquals, assertEquals } from "jsr:@std/assert@1";
+// no dark layer: darken is per picture, drawn by js/cover/render.js). E15's prepare(), its limits and its
+// words are gone (PACKAGE G2, K28): the upload rule below is E16's (uploadError16).
+import { assertAlmostEquals, assertEquals } from "jsr:@std/assert@1";
 import "./lib/cover-engine-load.js";
 
 const I = globalThis.kdpCover.imagePrep;
@@ -56,10 +57,9 @@ Deno.test("sniff: the name does not count; other files and cut files have no kin
   assertEquals(I.sniff(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0])), { type: "image/jpeg", w: 0, h: 0, alpha: false });
   assertEquals(I.sniff(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...Array(20).fill(0)])), { type: "image/png", w: 0, h: 0, alpha: false });
   // With the upload rule: each is refused with its own reason.
-  const why = (bytes, size) => { const s = I.sniff(bytes); return I.E15.uploadError({ type: s.type, bytes: size, w: s.w, h: s.h }); };
+  const why = (bytes, size) => { const s = I.sniff(bytes); return I.uploadError16({ type: s.type, bytes: size, w: s.w, h: s.h }); };
   assertEquals(why(new TextEncoder().encode("<svg/>"), 100), "type");
   assertEquals(why(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0]), 100), "unreadable");
-  assertEquals(why(jpeg(8000, 5001), 100), "pixels");
   assertEquals(why(jpeg(1838, 2775), 26 * 1024 * 1024), "bytes");
   assertEquals(why(jpeg(1838, 2775), 100), null);
 });
@@ -146,17 +146,4 @@ Deno.test("luma: the same relative luminance as the 09 palettes (contrast check)
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     assertAlmostEquals(I.luma(r, g, b), P.lum(hex), 1e-9);
   }
-});
-
-Deno.test("every refusal has a message, in plain words with no dash", () => {
-  for (const k of ["type", "bytes", "pixels", "unreadable", "too_big", "kindle_small", "upload"]) {
-    assert(typeof I.ERROR_TEXT[k] === "string" && I.ERROR_TEXT[k].length > 10 && !/[—–]/.test(I.ERROR_TEXT[k]), k);
-  }
-});
-
-Deno.test("prepare keeps E15's limits until Part 6 (25 MB, 40 MP, 4,096 px stored, JPEG 0.92, 10 MB)", () => {
-  assertEquals(I.E15.UPLOAD, { types: ["image/jpeg", "image/png"], maxBytes: 25 * 1024 * 1024, maxPixels: 40e6, maxSide: 4096, quality: 0.92, storeBytes: 10485760 });
-  assertEquals(I.E15.storedPx({ w: 6000, h: 4000 }), { w: 4096, h: 2731, scaled: true });
-  assertEquals(I.E15.uploadError({ type: "image/gif", bytes: 10, w: 1, h: 1 }), "type");
-  assertEquals(I.E15.uploadError({ type: "image/png", bytes: 10, w: 8000, h: 6000 }), "pixels");
 });

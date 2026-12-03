@@ -38,7 +38,6 @@
 
 (function (root) {
   const FLAG = '[Verify: no source]';
-  const PARTS = ['title', 'copyright', 'contents', 'intro', 'conclusion', 'about'];
   // A Generate run counts as "being written" while its heartbeat is fresh (the 0020 rule, js/book-write.js RUN_FRESH).
   const RUN_FRESH = { heartbeatMs: 20000, startedMs: 160000 };
   const AI_EDITS = ['edit_format', 'improve', 'expand', 'shorten', 'humanize', 'custom'];
@@ -263,6 +262,6 @@
     return `${slug || 'book'}.${format === 'md' ? 'md' : 'docx'}`;
   }
 
-  root.kdpExportRules = { FLAG, PARTS, RUN_FRESH, AI_EDITS, isBlank, available, defaults, model, versionIds, strip, copyright, fileName, markCount, inFile,
+  root.kdpExportRules = { RUN_FRESH, AI_EDITS, isBlank, available, defaults, model, versionIds, strip, copyright, fileName, markCount,
     BOOK_PARTS, PART_TITLES, REVIEW, bookParts, aboutInFile };
 })(globalThis);

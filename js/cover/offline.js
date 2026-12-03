@@ -81,5 +81,5 @@
     return `${ICON}<span><strong>You are offline.</strong> Keep working: your changes stay on this device and save when you are back online. Export, AI and Pixabay or Unsplash need a connection.</span>`;
   }
 
-  C.offline = { PREFIX, BLOCKED, ICON, isOffline, key, read, write, clear, settle, newerInTime, barHtml };
+  C.offline = { BLOCKED, ICON, isOffline, key, read, write, clear, settle, newerInTime, barHtml };
 })(globalThis);

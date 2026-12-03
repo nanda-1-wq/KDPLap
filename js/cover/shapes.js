@@ -24,7 +24,6 @@
    js/cover/icon-set.js), so a saved cover, a snapshot or a My layout redraws
    without the icon set. Each path is filled on its own with the non-zero rule,
    as the SVG draws it (not even-odd, not joined into one path).
-   kdpCover.shapes.ICON_CAPS            → { paths, chars, total }
    kdpCover.shapes.iconPathsOk(paths)    → true when the strings are safe path data within the caps
    kdpCover.shapes.iconPaths(l)          → the paths in the layer's own px (w × h), arcs turned into cubics,
                                            so a stretched icon stays exact (an arc cannot stretch)
@@ -270,5 +269,5 @@
       points: 5, depth: 45, head: 40, thick: 18, flipH: false, flipV: false, name: row[0] };
   }
 
-  C.shapes = { LIST, KINDS, path, defaults, swapKind, parse, arcToCubics, toCurves, typstCurve, ICON_CAPS, iconPathsOk, iconPaths, iconDefaults, iconLabel };
+  C.shapes = { LIST, KINDS, path, defaults, swapKind, parse, arcToCubics, toCurves, typstCurve, iconPathsOk, iconPaths, iconDefaults, iconLabel };
 })(globalThis);

@@ -67,5 +67,5 @@
     };
   }
 
-  C.palettes = { PALETTES, NEUTRAL, RECENT_MAX, hexToRgb, rgbToHex, hsvToHex, hexToHsv, lum, contrast, cmyk, recent, swap };
+  C.palettes = { PALETTES, hexToRgb, rgbToHex, hsvToHex, hexToHsv, lum, contrast, cmyk, recent, swap };
 })(globalThis);

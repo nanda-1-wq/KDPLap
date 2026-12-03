@@ -35,8 +35,6 @@
    kdpCover.render.canvas(w, h)               → an OffscreenCanvas (or a page canvas)
    kdpCover.render.region(cover, box, view)   → a canvas of the grid box (300 DPI px) with everything up to view.upTo
    kdpCover.render.tiles(cover, scale, size, cb) → paints the cover tile by tile: cb(canvas, x, y) in device px
-   kdpCover.render.filterPixels(data, l, sigmaPx) → the picture filters on RGBA data (exported for tests)
-   kdpCover.render.MAX_CANVAS                 → the area this code uses for one canvas (tiles above it)
 ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -521,5 +519,5 @@
     return { W, H };
   }
 
-  C.render = { MAX_CANVAS, MESH, canvas, paint, region, tiles, filterPixels, blurRGBA, maskRadii, plainRuns };
+  C.render = { canvas, paint, region, tiles, plainRuns };
 })(globalThis);

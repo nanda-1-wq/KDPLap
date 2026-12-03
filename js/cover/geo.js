@@ -121,5 +121,5 @@
     return { a, b, c, d, e, f, g, hh, w, h, map };
   }
 
-  C.geo = { I, PT, BLEED, TRIMS, PAPERS, PAGES_MAX, SPINE_MIN, normalizeFmt, geo, wrapIn, px300, region, quadOf, homography };
+  C.geo = { I, PT, TRIMS, PAPERS, PAGES_MAX, SPINE_MIN, normalizeFmt, geo, wrapIn, px300, region, quadOf, homography };
 })(globalThis);
