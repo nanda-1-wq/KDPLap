@@ -18,7 +18,7 @@
       canvas), 300 DPI, rounded up (D16).
    4. Kindle JPG: 1600 × 2560 from the front (kindle.plan: cut, or kFit with
       the background above and below), read back with jpegColor.
-   (5. Save to My layouts and the records are Part 10.)
+   (5. Save to My layouts and the export records: js/cover/export-dialog.js.)
 
    kdpCover.export.prepare(cover)                 → Promise: fonts loaded, textlayout on the real metrics
    kdpCover.export.print(cover, { engine, images, quality, onStep }) →

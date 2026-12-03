@@ -8,9 +8,9 @@
    blurb itself still does not describe the author.
    The server saves nothing: the browser saves the blurb as a version (0029
    cover_blurbs, source 'ai' or 'manual') when the writer puts it on the cover.
-   Facts come only from the locked Positioning (owner, C8); the title, subtitle
-   and pen name are the book's own names. Our code decides what is kept, so
-   every reply fits 0029 and prints on the cover as it reads.
+   Facts come only from the locked Positioning (owner, C3 (step A, Oct 31));
+   the title, subtitle and pen name are the book's own names. Our code decides
+   what is kept, so every reply fits 0029 and prints on the cover as it reads.
    This file holds the pure parts: the context, the prompt and reading the
    reply. The stage entry is in lib/stages.ts. lib.ts re-exports the public
    names. */
@@ -20,7 +20,7 @@ import { positioningBlock, type PositioningRow, positioningValues } from "./cont
 import { COVER, type CoverLength, type CoverTone } from "./limits.ts";
 import { MARKER, unsourcedList } from "./numbers.ts";
 
-/** What the stage reads through RLS before the call. Nothing from the Brief or Research (C8). */
+/** What the stage reads through RLS before the call. Nothing from the Brief or Research (C3 (step A, Oct 31)). */
 export type CoverBlurbContext = {
   bookId: string;
   book: { title: string | null; subtitle: string | null };

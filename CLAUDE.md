@@ -43,6 +43,9 @@ Keep them working. Do not change them unless asked.
 ## 5. AI rules
 - One section or one step per AI call. Never a full book in one call.
 - Every generation reads the **approved Brief and locked Positioning**. New angles not found in Brief or Research are flagged for the user ("drift check").
+  Accepted exception, C3 (step A, Oct 31): the 09 back blurb (`cover_blurb`) reads the locked Positioning, the
+  title and subtitle, and the pen name with its bio. It reads no Brief or Research and returns no drift flags.
+  Numbers without a source still get the Verify flag.
 - The AI may quote facts only from the user's Research sources. Any number or claim without a source gets a "Verify: no source" flag.
 - Bios use only facts the user entered. No invented credentials.
 - A failed or stopped generation keeps the partial text as a version. A failed generation, or one stopped by the server, is not counted in usage. One stopped by the user (Stop, a closed tab or a lost connection) counts the tokens used.

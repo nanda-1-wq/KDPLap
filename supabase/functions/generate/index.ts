@@ -541,9 +541,9 @@ function openStore(authHeader: string): Store {
 
     // cover_blurb (E15 Part 5; v2 in E16 Part 8), through RLS as the caller:
     // the title, the subtitle, the pen name and its bio (the author line), and
-    // the positioning. Nothing from the Brief or Research (owner, C8: facts only
-    // from the locked Positioning). null = not the caller's book. The stage
-    // saves nothing.
+    // the positioning. Nothing from the Brief or Research (owner, C3 (step A,
+    // Oct 31): facts only from the locked Positioning). null = not the caller's
+    // book. The stage saves nothing.
     async getCoverBlurbContext(bookId) {
       const data = await readBook(bookId, `id, title, subtitle, pen_names ( name, bio_text ),
         positioning ( one_sentence, reader_promise, approach, lacks, selling_points, focus_tags,

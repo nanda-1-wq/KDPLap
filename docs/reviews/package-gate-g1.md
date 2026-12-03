@@ -1,10 +1,9 @@
 # PACKAGE gate G1: code review of 08 Format, 09 Cover, the 3 exports and `stock`
 
-Status: Final, verified Dec 3. Written on `main` at `7bad59d` (draft Dec 2), committed on `claude/package-gate`.
-Read only. No code, migration, test or design file changed. Not committed.
-Plan: `~/.claude/plans/…6909fefa-10a5-4564-972f-0daae0e616f2.md` (to be copied to
-`docs/reviews/2026-12-02-package-gate-g1-plan.md` at the first commit). Working notes:
-`docs/reviews/package-gate-g1-notes.md`.
+Status: Final, verified Dec 3. Written on `main` at `7bad59d` (draft Dec 2), committed on `claude/package-gate` at `1f5d3a2`.
+Read only. No code, migration, test or design file changed.
+Plan: `docs/reviews/2026-12-02-package-gate-g1-plan.md` (copy of `~/.claude/plans/…6909fefa-10a5-4564-972f-0daae0e616f2.md`).
+Working notes: `docs/reviews/package-gate-g1-notes.md` (local only, not tracked).
 
 ## 1. Summary
 
@@ -85,7 +84,7 @@ Effort: S (under 2 hours), M (half a day), L (more). "unsure" = the verifier sho
 | K2 | low | A1 | S1/S7 | `0030_cover_layers.sql:334-339`, `:315-320` | The browser can insert its own `cover_assets` row with source `pixabay` or `unsplash` pointing at its own upload. | The row skips the rights tick (`cover_assets_rights_check` covers upload and pdf only) and the SQL credit check does not check URL hosts. Own rows only; the display guards links (`stock.js:114-124`). Unsure. | Accept (self only), or check credit URLs and require `rights_at` unless the row came through `stock`. | S | |
 | K3 | low | A1 | S3 | `supabase/functions/stock/index.ts:35`; `generate/index.ts:51` | `jsr:@supabase/supabase-js@2` floats on the major version; no `deno.json` or lock file. | A deploy may bundle a 2.x the tests never ran. | Pin an exact version (or add a lock file) in both functions. | S | |
 | K4 | low | A1 | D1 | `js/cover/stock.js:132-136`, `:552` | `kdpCover.stock.creditText` has no reader. | Dead code. | G2: remove (or use it in an export README). | S | |
-| K5 | low | A1 | E2 | `js/cover/stock.js:278-288` | A pick that succeeds on the server but whose answer is lost shows an error. | A second pick adds a second asset row and a second 10 MB file. Unsure. | Accept, or reload Uploads after a `network` error before showing it. | S | |
+| K5 | low | A1 | E2 | `js/cover/stock.js:278-288` | A pick that succeeds on the server but whose answer is lost shows an error. | A second pick adds a second asset row and a second 10 MB file. Unsure. | Reload Uploads after a lost pick answer (owner, Dec 3). | S | |
 | K6 | low | A1 | S6 | `0032_stock_reserve_my_layouts.sql:106-107` | Pixabay has per-user minute limits only; its own 100 calls a minute is per key, shared by all users. | Fine with one user; in v3 one user can use up the shared minute. v3 note. | v3: a shared Pixabay minute budget like Unsplash's. | M | |
 | K7 | low | A2 | rule §5 | `generate/lib/cover_blurb.ts:23`; `lib/stages.ts:653-675` | `cover_blurb` reads no Brief or Research and returns no drift flags, while CLAUDE.md §5 says every generation reads the Brief. | Owner kept the design (STOP 1): locked Positioning only. The rule is not written down; and the blurb has neither the N2 author-fact rule nor the E18.3 book-feature rule. | G2: write the exception into CLAUDE.md §5. G3, measure first: a short live blurb sample (N2 method) decides if a fix is needed. | S | |
 | K9 | low | A2 | S1/S7 | `0030_cover_layers.sql:561-563` | The export rights check treats any `pixabay` / `unsplash` row as cleared. | With K2, a picture can print without the rights tick. Own account only. Unsure. | Fold into K2. | S | |

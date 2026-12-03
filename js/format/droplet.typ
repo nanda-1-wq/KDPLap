@@ -1,6 +1,6 @@
 // droplet 0.3.1 (Typst Universe, https://github.com/EpicEricEE/typst-droplet)
 // Vendored for NicheInk 08 Format (E13.1): the drop cap, print only.
-// The package's five files are joined into this one, in this order:
+// These four package files are joined into this one, in this order:
 // src/util.typ, src/split.typ, src/extract.typ, src/droplet.typ. Their
 // "#import" lines are removed (everything is in one file now). No other
 // change. Package tarball sha256 759ae571aa3d2976bbec728f01eabb4d694327e960a928722e9dd56f204ae2a0.
