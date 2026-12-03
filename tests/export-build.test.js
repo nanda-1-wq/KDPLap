@@ -9,6 +9,8 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 import { unzip } from "./lib/unzip.js";
 import { wellFormed } from "./lib/xml-strict.js";
 import "./fixtures/part-cases.js";
+import "./fixtures/export-g3-cases.js";
+import "./fixtures/epub-books.js";
 import "../js/markdown-lite.js";
 import "../js/word-budget.js";
 import "../js/sentences.js";
@@ -290,4 +292,47 @@ Deno.test("E17 DOCX: parts in order, front parts unnumbered, About from the part
   const review = doc.slice(at(doc, ">A short request<"), at(doc, "Also by P"));
   assertEquals(count(review, /<w:p>|<w:p /g), 4, "heading + 3 paragraphs");
   assertEquals(count(review, /<w:spacing w:before="240"\/>/g), 2, review);
+});
+
+// PACKAGE G3 K18: XML 1.0 refuses C0 controls (not tab, LF, CR), U+FFFE, U+FFFF and lone surrogates; Word
+// calls such a file corrupt. The scan is the epub.js set (CONTROL + XML_BAD); a U+FFFD means a lone
+// surrogate reached the zip (the UTF-8 writer turns it into U+FFFD; no fixture holds a real U+FFFD).
+const G3 = globalThis.kdpExportG3Cases, EB = globalThis.kdpEpubBooks;
+const K18_BAD = /[\u0000-\u0008\u000B-\u001F\u007F\u0080-\u009F\uFFFD\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
+const visible = (xml) => (xml.match(/<w:t(?:\s[^>]*)?>[^<]*<\/w:t>/g) || []).map((t) => t.replace(/<[^>]+>/g, "")).join("");
+const g3Model = (name, format) => R.model(G3.get(name), { include: "final", format, parts: G3.PARTS });
+
+Deno.test("K18: toDocx writes no XML-illegal character", async () => {
+  const books = [["control-chars", g3Model("control-chars", "docx")],
+    ["unicode-emoji", R.model(EB.data(EB.golden.find((g) => g.name === "unicode-emoji").data), { include: "all", format: "docx", parts: EB.ALL_PARTS })]];
+  for (const [name, m] of books) {
+    const files = await unzip(await docx.Packer.toArrayBuffer(X.toDocx(m, docx, { year: 2026 })));
+    for (const [entry, text] of files) {
+      const bad = text.match(K18_BAD);
+      assert(!bad, `${name} ${entry}: U+${bad?.[0].codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
+      if (/\.(xml|rels)$/.test(entry)) assertEquals(wellFormed(entry, text.replace(/^<\?xml[^?]*\?>\s*/, "")), true, `${name} ${entry}`);
+    }
+    if (name !== "control-chars") continue;
+    // The text around the removed characters is kept: file properties, titles, text, runs, lists, parts.
+    const core = files.get("docProps/core.xml"), doc = visible(files.get("word/document.xml"));
+    assertEquals(core.match(/<dc:title>([^<]*)<\/dc:title>/)[1], "Ctrl Title  and");
+    assertEquals(core.match(/<dc:creator>([^<]*)<\/dc:creator>/)[1], "Pen Name");
+    for (const t of ["Ctrl Title  and", "Subtitle  and", "Pen Name", "Chapter 1: Chapter one", "Section title", "Chapter 2: Plain chapter",
+      "Text with bad characters.", "A tab\tstays. A lone  and  surrogate goes.", "Bold", "italic", " and a star * after U+0000  here.",
+      "item one", "item two", "Line one", "Line two", "For you.", "Foreword text  and .", "Thanks all.", "Other book", "Lone  and ",
+      "Also by Pen Name", R.copyright("Pen Name", 2026)]) assert(doc.includes(t), JSON.stringify(t));
+  }
+});
+
+Deno.test("K18: Markdown keeps saved text", async () => {
+  const d = G3.get("control-chars");
+  const before = JSON.stringify(d);
+  const md = X.toMarkdown(g3Model("control-chars", "md"), { year: 2026 });
+  for (const t of [d.book.title, d.book.subtitle, ...d.chapters.flatMap((c) => c.sections.flatMap((s) => s.version.content.split("\n"))),
+    ...d.book_parts.filter((p) => p.content).map((p) => p.content)]) assert(md.includes(t.trim()), JSON.stringify(t));
+  // Building the Word file does not touch the saved text either.
+  const m = g3Model("control-chars", "docx"), was = JSON.stringify(m);
+  await docx.Packer.toArrayBuffer(X.toDocx(m, docx, { year: 2026 }));
+  assertEquals(JSON.stringify(m), was);
+  assertEquals(JSON.stringify(d), before);
 });

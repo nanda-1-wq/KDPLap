@@ -27,6 +27,12 @@
   const R = () => root.kdpExportRules;
   const MD = () => root.kdpMarkdown;
   const str = (v) => (typeof v === 'string' ? v.trim() : '');
+  // PACKAGE G3 K18: XML 1.0 refuses these, and Word calls a file that holds one corrupt. The same set as
+  // js/format/epub.js (CONTROL + XML_BAD; this file also runs where md-grammar.js is not loaded). Tab and
+  // line feed stay (legal in XML). Only the Word file is cleaned: the saved text and the Markdown keep them.
+  const XML_CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F]/g;
+  const XML_BAD = /[\u0080-\u009F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+  const xmlSafe = (s) => String(s).replace(XML_CONTROL, '').replace(XML_BAD, '');
   const TWIPS = 1440;
   const MARGIN = Math.round(0.75 * TWIPS);
   // E13.2b: the same trims as kdpFormatRules.LARGE (tests/export-build.test.js keeps them equal).
@@ -116,7 +122,7 @@
    */
   function inlineRuns(text) {
     const STAR = '\u0000';
-    const s = unescapeStart(text).replace(/\\\*/g, STAR);
+    const s = unescapeStart(xmlSafe(text)).replace(/\\\*/g, STAR);
     const out = [];
     const put = (t, bold, italics) => { if (t) out.push({ text: t.replace(/\u0000/g, '*'), bold, italics }); };
     const italic = (t, bold) => {
@@ -140,11 +146,15 @@
 
   function toDocx(m, docx, { year }) {
     const { Document, Paragraph, TextRun, HeadingLevel, AlignmentType, Footer, PageNumber, InternalHyperlink, Bookmark, LevelFormat, SectionType } = docx;
-    const b = m.book || {};
+    // K18: every string the Word file holds goes through xmlSafe: the book fields here (before the trim and
+    // the "Untitled book" fallback), all other text in Run().
+    const b = { ...(m.book || {}) };
+    for (const k of ['title', 'subtitle', 'pen_name']) if (typeof b[k] === 'string') b[k] = xmlSafe(b[k]);
+    const Run = (o) => new TextRun(typeof o === 'string' ? xmlSafe(o) : typeof o.text === 'string' ? { ...o, text: xmlSafe(o.text) } : o);
     const pg = pageFor(b.trim);
     const page = { size: pg.size, margin: { ...pg.margin, header: 576, footer: 576, gutter: 0 } };
 
-    const runs = (text) => inlineRuns(text).map((r) => new TextRun({ text: r.text, bold: r.bold || undefined, italics: r.italics || undefined }));
+    const runs = (text) => inlineRuns(text).map((r) => Run({ text: r.text, bold: r.bold || undefined, italics: r.italics || undefined }));
     let listNo = 0;
 
     /** One section's text → paragraphs. */
@@ -158,7 +168,7 @@
         } else if (blk.type === 'p') {
           const children = [];
           blk.lines.forEach((line, i) => {
-            if (i > 0) children.push(new TextRun({ break: 1 }));   // a line break inside the paragraph
+            if (i > 0) children.push(Run({ break: 1 }));   // a line break inside the paragraph
             children.push(...runs(line));
           });
           out.push(new Paragraph({ style: first ? 'BodyFirst' : 'Body', children }));
@@ -178,33 +188,33 @@
     const newPage = () => front.length > 0;
     if (m.parts.title) {
       front.push(new Paragraph({ style: 'TitlePageSpace', children: [] }));
-      front.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(str(b.title) || 'Untitled book')] }));
-      if (str(b.subtitle)) front.push(new Paragraph({ style: 'Subtitle', children: [new TextRun(str(b.subtitle))] }));
-      if (str(b.pen_name)) front.push(new Paragraph({ style: 'Byline', children: [new TextRun(str(b.pen_name))] }));
+      front.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [Run(str(b.title) || 'Untitled book')] }));
+      if (str(b.subtitle)) front.push(new Paragraph({ style: 'Subtitle', children: [Run(str(b.subtitle))] }));
+      if (str(b.pen_name)) front.push(new Paragraph({ style: 'Byline', children: [Run(str(b.pen_name))] }));
     }
     if (m.parts.copyright) {
-      front.push(new Paragraph({ style: 'Copyright', pageBreakBefore: newPage(), children: [new TextRun(R().copyright(b.pen_name, year))] }));
+      front.push(new Paragraph({ style: 'Copyright', pageBreakBefore: newPage(), children: [Run(R().copyright(b.pen_name, year))] }));
     }
     const bp = m.bookParts;
     const anchorPart = (p) => `part-${p.kind.replace('_', '-')}`;
     const contentsItem = (anchor, text) => new Paragraph({ style: 'ContentsItem', children: [
-      new InternalHyperlink({ anchor, children: [new TextRun({ text, style: 'Hyperlink' })] })] });
+      new InternalHyperlink({ anchor, children: [Run({ text, style: 'Hyperlink' })] })] });
     // E17: a part with a heading (Heading 1 with a bookmark), or a centered page (dedication, epigraph).
     const partParas = (p, breakBefore) => {
       if (p.title) {
         return [new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: breakBefore, keepNext: true,
-          children: [new Bookmark({ id: anchorPart(p), children: [new TextRun(p.title)] })] }), ...body(p.content)];
+          children: [new Bookmark({ id: anchorPart(p), children: [Run(p.title)] })] }), ...body(p.content)];
       }
       // Every block becomes one centered paragraph (a list item or a heading too), a third down the page.
       const groups = MD().parse(R().strip(p.content))
         .flatMap((blk) => (blk.type === 'p' ? [blk.lines] : blk.type === 'h2' ? [[blk.lines[0]]] : blk.items.map((it) => [it])));
       return groups.map((lines, i) => new Paragraph({ style: 'BodyFirst', alignment: AlignmentType.CENTER, pageBreakBefore: i === 0 && breakBefore,
         spacing: { before: i === 0 ? 2880 : 240 },
-        children: lines.flatMap((line, j) => [...(j ? [new TextRun({ break: 1 })] : []), ...runs(line)]) }));
+        children: lines.flatMap((line, j) => [...(j ? [Run({ break: 1 })] : []), ...runs(line)]) }));
     };
     for (const k of ['dedication', 'epigraph']) if (partOf(m, k)) front.push(...partParas(partOf(m, k), newPage()));
     if (m.parts.contents) {
-      front.push(new Paragraph({ style: 'ContentsHeading', pageBreakBefore: newPage(), children: [new TextRun('Contents')] }));
+      front.push(new Paragraph({ style: 'ContentsHeading', pageBreakBefore: newPage(), children: [Run('Contents')] }));
       for (const p of contentsParts(m, true)) front.push(contentsItem(anchorPart(p), p.title));
       m.chapters.forEach((c, i) => front.push(contentsItem(anchorOf(c, i), chapterHeading(c))));
       for (const p of contentsParts(m, false)) front.push(contentsItem(anchorPart(p), p.title));
@@ -216,7 +226,7 @@
     const main = [];
     m.chapters.forEach((c, i) => {
       main.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: i > 0, keepNext: true,
-        children: [new Bookmark({ id: anchorOf(c, i), children: [new TextRun(chapterHeading(c))] })] }));
+        children: [new Bookmark({ id: anchorOf(c, i), children: [Run(chapterHeading(c))] })] }));
       for (const s of c.sections) {
         if (s.title) main.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, children: runs(s.title) }));
         main.push(...body(s.content));
@@ -226,20 +236,20 @@
       for (const k of ['acknowledgments', 'about_author']) if (partOf(m, k)) main.push(...partParas(partOf(m, k), main.length > 0));
       if (partOf(m, 'review_request')) {
         const W = R().REVIEW;
-        main.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: main.length > 0, keepNext: true, children: [new TextRun(W.title)] }),
-          new Paragraph({ style: 'BodyFirst', children: [new TextRun(`${W.thanks} `), new TextRun({ text: str(b.title) || 'Untitled book', italics: true }), new TextRun('.')] }),
-          new Paragraph({ style: 'BodyFirst', spacing: { before: 240 }, children: [new TextRun(W.body)] }),
-          ...(str(b.pen_name) ? [new Paragraph({ style: 'BodyFirst', spacing: { before: 240 }, children: [new TextRun(str(b.pen_name))] })] : []));
+        main.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: main.length > 0, keepNext: true, children: [Run(W.title)] }),
+          new Paragraph({ style: 'BodyFirst', children: [Run(`${W.thanks} `), Run({ text: str(b.title) || 'Untitled book', italics: true }), Run('.')] }),
+          new Paragraph({ style: 'BodyFirst', spacing: { before: 240 }, children: [Run(W.body)] }),
+          ...(str(b.pen_name) ? [new Paragraph({ style: 'BodyFirst', spacing: { before: 240 }, children: [Run(str(b.pen_name))] })] : []));
       }
       const also = partOf(m, 'also_by');
       if (also) {
         main.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: main.length > 0, keepNext: true,
-          children: [new TextRun(str(b.pen_name) ? `Also by ${str(b.pen_name)}` : 'Also by')] }),
-          ...also.entries.map((e) => new Paragraph({ style: 'BodyFirst', alignment: AlignmentType.CENTER, spacing: { before: 240 }, children: [new TextRun({ text: e.title, italics: true })] })));
+          children: [Run(str(b.pen_name) ? `Also by ${str(b.pen_name)}` : 'Also by')] }),
+          ...also.entries.map((e) => new Paragraph({ style: 'BodyFirst', alignment: AlignmentType.CENTER, spacing: { before: 240 }, children: [Run({ text: e.title, italics: true })] })));
       }
     }
 
-    const numberFooter = new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, style: 'PageNo', children: [new TextRun({ children: [PageNumber.CURRENT] })] })] });
+    const numberFooter = new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, style: 'PageNo', children: [Run({ children: [PageNumber.CURRENT] })] })] });
     const sections = [];
     if (front.length) sections.push({ properties: { page }, footers: { default: new Footer({ children: [new Paragraph({ children: [] })] }) }, children: front });
     sections.push({
