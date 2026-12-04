@@ -425,3 +425,47 @@ Deno.test("K19: `&` and `\"` in the URL give valid rels XML", async () => {
   // SAFE_URL refuses a " in the URL: that link stays text.
   assert(paras(doc).some((p) => p.text.endsWith('[dq](https://example.com/"x")')), "the \" link stays text");
 });
+
+// PACKAGE G3 K21: the Markdown prints typed titles (book title, subtitle, pen name, also in the copyright
+// line, chapter and part titles, contents items) as typed. Section titles stay Markdown (both files read them
+// as Markdown). shows() is a small CommonMark-style reader for one line: a backslash before ASCII punctuation
+// shows that character; an unescaped inline mark (* _ ` [ ] < &) or a block start (# - + * > 1.) is markup.
+const PUNCT = /^[!-\/:-@\[-`{-~]$/;
+function shows(line) {
+  if (/^(#{1,6}(\s|$)|[-+*>](\s|$)|\d{1,9}[.)](\s|$))/.test(line)) return null;
+  let out = "";
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === "\\" && PUNCT.test(line[i + 1] || "")) { out += line[++i]; continue; }
+    if ("*_`[]<&".includes(c)) return null;
+    out += c;
+  }
+  return out;
+}
+
+Deno.test("K21: Markdown titles show as typed", () => {
+  // The plan's case, on the test book.
+  const fast = X.toMarkdown(R.model({ ...DATA, book: { ...DATA.book, title: "*Fast* Meals #2" } }, { include: "all", format: "md" }), { year: 2026 });
+  assertEquals(fast.split("\n")[0], String.raw`# \*Fast\* Meals \#2`);
+  assertEquals(shows(fast.split("\n")[0].slice(2)), "*Fast* Meals #2");
+
+  // The md-titles fixture: every typed title, line by line.
+  const d = G3.get("md-titles"), b = d.book;
+  const lines = X.toMarkdown(g3Model("md-titles", "md"), { year: 2026 }).split("\n");
+  const after = (prefix) => lines.filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length));
+  const heads = after("# ").map(shows);
+  assertEquals(heads[0], b.title.trim(), "book title");
+  const sub = lines[2]; // "# title", "", "*subtitle*"
+  assert(sub.startsWith("*") && sub.endsWith("*"), "the subtitle stays in italics");
+  assertEquals(shows(sub.slice(1, -1)), b.subtitle.trim(), "subtitle");
+  assertEquals(after("by ").map(shows), [b.pen_name.trim()], "pen name");
+  const copy = lines.find((l) => l.startsWith("Copyright © 2026 "));
+  assertEquals(shows(copy), R.copyright(b.pen_name, 2026), "pen name in the copyright line");
+  const ch = d.chapters;
+  const want = [`Intro #1 *start*`, `Chapter 1: ${ch[1].title}`, `Chapter 2: ${ch[2].title}`, `End_note *done*`];
+  for (const t of want) assert(heads.includes(t), `chapter heading ${t}`);
+  assertEquals(after("- ").map(shows).slice(0, 4), want, "contents items");
+  // Section titles stay Markdown, as the DOCX reads them.
+  assert(lines.includes(`## ${ch[1].sections[0].title}`), "section title as Markdown");
+  // The Word file is not touched here: the hashes (g3/md-titles.docx) stay equal.
+});

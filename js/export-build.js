@@ -87,22 +87,24 @@
     const b = m.book || {};
     const out = [];
     const bp = m.bookParts;
-    const textPart = (p) => { const t = mdBody(p.content); return p.title ? [`# ${p.title}`, ...(t ? [t] : [])] : (t ? [t] : []); };
+    // PACKAGE G3 K21: typed titles (book, subtitle, pen name, also in the copyright line, chapters, parts,
+    // contents items) go through mdText, so they show as typed. Section titles stay Markdown (as the DOCX).
+    const textPart = (p) => { const t = mdBody(p.content); return p.title ? [`# ${mdText(p.title)}`, ...(t ? [t] : [])] : (t ? [t] : []); };
     if (m.parts.title) {
-      out.push(`# ${str(b.title) || 'Untitled book'}`);
-      if (str(b.subtitle)) out.push(`*${str(b.subtitle)}*`);
-      if (str(b.pen_name)) out.push(`by ${str(b.pen_name)}`);
+      out.push(`# ${mdText(b.title) || 'Untitled book'}`);
+      if (str(b.subtitle)) out.push(`*${mdText(b.subtitle)}*`);
+      if (str(b.pen_name)) out.push(`by ${mdText(b.pen_name)}`);
     }
-    if (m.parts.copyright) out.push(R().copyright(b.pen_name, year));
+    if (m.parts.copyright) out.push(R().copyright(mdText(b.pen_name), year));
     for (const k of ['dedication', 'epigraph']) if (partOf(m, k)) out.push(...textPart(partOf(m, k)));
     if (m.parts.contents) {
       out.push('# Contents');
       const items = [...contentsParts(m, true).map((p) => p.title), ...m.chapters.map(chapterHeading), ...contentsParts(m, false).map((p) => p.title)];
-      out.push(items.map((t) => `- ${t}`).join('\n'));
+      out.push(items.map((t) => `- ${mdText(t)}`).join('\n'));
     }
     for (const k of ['foreword', 'preface']) if (partOf(m, k)) out.push(...textPart(partOf(m, k)));
     for (const c of m.chapters) {
-      out.push(`# ${chapterHeading(c)}`);
+      out.push(`# ${mdText(chapterHeading(c))}`);
       for (const s of c.sections) {
         if (s.title) out.push(`## ${s.title}`);
         const body = mdBody(s.content);
