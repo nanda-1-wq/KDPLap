@@ -22,6 +22,8 @@
 //   picDown (n picture links fail)
 //   E16.2: pickBusy (n picks answer 503 { error: 'stock_busy', retry_after_s: __modes.pickAfter }, as stock v2 does;
 //   pickAfter undefined = no retry_after_s, as stock v1; any value is sent as it is, so tests can send a bad one)
+//   G3 K5: pickLost (n picks are saved, row and file, then the answer is lost: a network error);
+//   store.assetGets counts the cover_assets lists (the Uploads loads)
 // Part 8: cover_my_layouts (store.my: rows with layers; cover_json lists them without layers, newest export first;
 // select one by id; delete one by id), cover_blurbs (insert: 0029's CHECKs, body 1 to 1,500 characters and trimmed,
 // source ai or manual; store.blurbs; the newest is cover_json's blurb) and the Edge Function "generate" (stage
@@ -59,7 +61,7 @@ async function setupCover(page) {
     design: null,                  // the cover_designs row, null before the first open
     history: [],                   // cover_design_history rows
     blurb: null,
-    assets: [], files: {}, uploads: [], stock: { calls: [], net: [] }, stockFiles: {},
+    assets: [], assetGets: 0, files: {}, uploads: [], stock: { calls: [], net: [] }, stockFiles: {},
     my: [], blurbs: [], gen: [], ai: null,
     exports: [], otherDesigns: [], fileTimes: {}, removed: [], keyReads: 0,
     writes: [], calls: [], cdn: [], saves: 0, reads: 0, dialogs: []
@@ -258,6 +260,7 @@ async function setupCover(page) {
     }
     // Part 6: pictures (0030 cover_assets and the bucket "covers").
     if (path === '/rest/v1/cover_assets' && method === 'GET') {
+      store.assetGets++;
       if (take('listFail')) return json(r, 500, { message: 'mock: assets down' });
       return json(r, 200, store.assets.slice().sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map(copy));
     }
@@ -335,6 +338,7 @@ async function setupCover(page) {
         if (take('pickBusy')) return json(r, 503, mode('pickAfter') === undefined ? { error: 'stock_busy' } : { error: 'stock_busy', retry_after_s: mode('pickAfter') });
         const out = stockPick(p);
         if (out.code) return json(r, STOCK_STATUS[out.code], { error: out.code });
+        if (take('pickLost')) return r.abort();   // G3 K5: saved, but the answer never comes back
         return json(r, 200, { asset: copy(out.row) });
       }
       return json(r, 400, { error: 'bad_request' });

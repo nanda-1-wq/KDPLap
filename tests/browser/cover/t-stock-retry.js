@@ -5,6 +5,8 @@
 // runs once more by itself. A second failure shows design 63's message. Picking a picture, closing the picker or
 // leaving 09 cancels the wait. stock v1 (no retry_after_s) and a bad value: today's message at once. Unsplash: no wait.
 // Mocked: __modes.pickBusy (n picks answer 503 stock_busy) with __modes.pickAfter (the retry_after_s sent as it is).
+// G3 K5 (owner Q5): a pick the server saved whose answer is lost (__modes.pickLost, a network error) reloads Uploads,
+// so the new picture is listed; the error text stays as it is; no second pick. A server error does not reload.
 const test = async page => {
   const { log, ok } = CV.log();
   const st = globalThis.__store;
@@ -147,6 +149,29 @@ const test = async page => {
   await page.waitForTimeout(2500);
   ok(picks().length === c9 + 1, 'Unsplash: no automatic retry');
   await page.click('[data-srctab="pixabay"]'); await settle();
+
+  /* ── 9b. G3 K5: a lost pick answer (saved on the server, the answer fails as a network error) ── */
+  const c11 = picks().length, g11 = st.assetGets, n11 = (await CV.state(page)).layers.length;
+  mode({ pickLost: 1 });
+  await page.click('[data-panel] [data-stock-add="1003"]'); await settle();
+  const lost = st.assets[st.assets.length - 1].id;
+  const listed = () => E((id) => { const u = window.kdpBookSteps[9]._debug().uploads; return Array.isArray(u) && u.some((r) => r.id === id); }, lost);
+  await page.waitForFunction((id) => { const u = window.kdpBookSteps[9]._debug().uploads; return Array.isArray(u) && u.some((r) => r.id === id); }, lost, { timeout: 5000 }).catch(() => {});
+  ok((await CV.txt(page, '[data-panel] .cv-uperr')) === DOWN, 'lost pick answer: the error text stays as it is (owner Q5)');
+  await page.waitForTimeout(500);
+  const g11b = st.assetGets - g11, inList = await listed();
+  await page.click('[data-srctab="up"]');
+  const tile = await CV.has(page, `[data-panel] [data-up-x="${lost}"]`);
+  ok(g11b === 1 && inList && tile && picks().length === c11 + 1 && (await CV.state(page)).layers.length === n11,
+    `lost pick answer → Uploads reloaded, the new picture listed, no second pick (lists ${g11b}, listed ${inList}, tile ${tile}, picks ${picks().length - c11}, no new layer)`);
+  await page.click('[data-srctab="pixabay"]'); await settle();
+  // A real server error (not network): its message, no Uploads reload.
+  const c12 = picks().length, g12 = st.assetGets;
+  mode({ pickFail: 1, pickCode: 'server_error' });
+  await page.click('[data-panel] [data-stock-add="1004"]'); await settle();
+  await page.waitForTimeout(500);
+  ok((await CV.txt(page, '[data-panel] .cv-uperr')) === 'We couldn’t add this picture. Try again in a minute.' && st.assetGets === g12 && picks().length === c12 + 1,
+    `a server error (not network): its message, no Uploads reload (lists ${st.assetGets - g12}), one call`);
 
   /* ── 10. Leaving 09 cancels the wait ── */
   const c10 = picks().length;

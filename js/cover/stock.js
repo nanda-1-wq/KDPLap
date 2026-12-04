@@ -30,6 +30,8 @@
    the same pick runs once more by itself. A second failure shows that code's message (design 63's for stock_busy).
    Picking any picture, closing the picker or leaving 09 cancels the wait. stock v1 sends no retry_after_s: today's
    message at once.
+   G3 K5 (owner Q5): a pick whose answer is lost (a network error) may still have been saved by the server, so
+   Uploads reload: the picture is listed there and no second pick is needed. The error text stays as it is.
 
    Credits: "Photo by [name] on Unsplash", both names linked with
    ?utm_source=nicheink&utm_medium=referral; Pixabay results always say they
@@ -278,7 +280,9 @@
       if (!auto && code === 'stock_busy' && item.source === 'pixabay' && Number.isInteger(after) && after >= 1 && after <= WAIT_MAX) {
         startWait(E, item, after); refresh(E); return;
       }
-      S.err = errText(code, item.source, true); refresh(E); return;
+      S.err = errText(code, item.source, true); refresh(E);
+      if (code === 'network') C.images.loadUploads(E, true);   // G3 K5: the server may have saved it
+      return;
     }
     const wasOpen = S.open;
     S.open = false; S.prev = null;
