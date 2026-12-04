@@ -166,3 +166,15 @@ Deno.test("a layout on a real book: the book's own words on title, subtitle and 
     assert(L.some((l) => l.src === "subtitle"), key);
   }
 });
+
+Deno.test("K23: applyMy clamps size 9999, color 'red;x', unknown src", () => {
+  // a My layout row is read back from the database: it takes the model's load rules (normalize) before use
+  const b = K.layouts.build("band", DESIGN_BOOK, G6, 1);
+  const bad = b.layers.map((l) => (l.src === "title" ? Object.assign({}, l, { size: 9999, color: "red;x" }) : l.src === "subtitle" ? Object.assign({}, l, { src: "evil", text: "Kept as typed" }) : l));
+  const r = K.layouts.applyMy({ bg: "red;x", fmt: G6, layers: bad }, DESIGN_BOOK, G6, 1);
+  const t = r.layers.find((l) => l.src === "title"), odd = r.layers.find((l) => l.text === "Kept as typed");
+  assertEquals([t.size, t.color, t.text], [160, "#1C1C1A", DESIGN_BOOK.title]);
+  assertEquals(r.bg, "#FFFFFF");
+  assertEquals(odd && odd.src, null);
+  assertEquals(r.layers.length, b.layers.length);
+});

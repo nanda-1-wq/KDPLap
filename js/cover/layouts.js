@@ -132,13 +132,15 @@
    * A My layout on this book: remapped from its own size, with this book's
    * title, subtitle and pen name (a title with line breaks keeps the stacked
    * form), this book's blurb, and this book's spine words (plan D2). Spine
-   * text is left out when this book is too thin for it.
+   * text is left out when this book is too thin for it. The saved row first takes the model's load rules
+   * (K23: sizes and colors in range, unknown sources dropped), as a cover does when it opens.
    */
   function applyMy(entry, book, fmt, startId, blurbText, opt) {
     const g = C.geo.geo(fmt), B = book || {};
+    const my = C.model.normalize({ layers: entry.layers, bg: entry.bg, fmt: entry.fmt || AUTHORED });
     let id = startId;
-    const split = entry.layers.some((l) => l.src === 'titlerest');   // a Stack or Bold title: 3 big words + the rest line
-    const L = C.remap.remap(entry.layers, C.geo.geo(entry.fmt || AUTHORED), g, opt).layers.filter((l) => (l.src !== 'spine' || g.spineTextOk) && (l.src !== 'titlerest' || rest3(B.title))).map((l) => {
+    const split = my.layers.some((l) => l.src === 'titlerest');   // a Stack or Bold title: 3 big words + the rest line
+    const L = C.remap.remap(my.layers, C.geo.geo(my.fmt), g, opt).layers.filter((l) => (l.src !== 'spine' || g.spineTextOk) && (l.src !== 'titlerest' || rest3(B.title))).map((l) => {
       const c = Object.assign({}, l, { id: id++ });
       if (c.src === 'title') c.text = /\n/.test(l.text) ? head3(B.title).join('\n') : split ? head3(B.title).join(' ') : String(B.title || '');
       else if (c.src === 'titlerest') fitRest(Object.assign(c, { text: rest3(B.title) }));
@@ -148,7 +150,7 @@
       else if (c.src === 'spine') c.text = spineText(B);
       return c;
     });
-    return { layers: L, bg: entry.bg, nextId: id };
+    return { layers: L, bg: my.bg, nextId: id };
   }
 
   /**
