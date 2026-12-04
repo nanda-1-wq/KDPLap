@@ -17,7 +17,7 @@
 
 const REPO = new URL("../../../", import.meta.url);
 for (const f of ["js/markdown-lite.js", "js/word-budget.js", "js/sentences.js", "js/text-checks.js", "js/export-rules.js",
-  "js/export-build.js", "js/format-rules.js", "js/shared/md-grammar.js", "js/format/md2typst.js", "js/shared/zip.js", "js/format/epub.js",
+  "js/shared/md-grammar.js", "js/export-build.js", "js/format-rules.js", "js/format/md2typst.js", "js/shared/zip.js", "js/format/epub.js",
   "tests/fixtures/epub-books.js", "tests/fixtures/part-cases.js",
   "tests/fixtures/export-g3-cases.js"]) await import(new URL(f, REPO).href);
 (0, eval)(`${await Deno.readTextFile(new URL("tests/browser/.cache/docx-9.5.1.js", REPO))}\nglobalThis.docx = docx;`);
@@ -32,12 +32,17 @@ const out = async (name, bytes) => lines.push(`${await hex(bytes)}  ${name}`);
 // DOCX: every entry, in zip order; core.xml dates masked. Only XML entries and folder entries
 // (a name ending in "/", empty) are expected, so hashing the decoded text is safe.
 const MASK = /(<dcterms:(?:created|modified)[^>]*>)[^<]*(<)/g;
+// G3 K19: docx 9.5.1 names each external link relationship "rId" + a random 21-character id (nanoid).
+// Each is masked to rIdLINK1, rIdLINK2, ... in the order it first shows (entries in zip order). A file
+// with no external link holds no such id, so its hash is the same as before.
+const LINK_ID = /rId[a-z0-9_-]{21}(?![a-z0-9_-])/g;
 async function docxHash(name, m) {
   const files = await unzip(await docx.Packer.toArrayBuffer(X.toDocx(m, docx, { year: 2026 })));
-  const parts = [];
+  const parts = [], ids = new Map();
+  const link = (id) => { if (!ids.has(id)) ids.set(id, `rIdLINK${ids.size + 1}`); return ids.get(id); };
   for (const [entry, text] of files) {
     if (!/(\.(xml|rels)|\/)$/.test(entry)) throw new Error(`hashes: ${name} has a non-XML entry ${entry}`);
-    const body = entry === "docProps/core.xml" ? text.replace(MASK, "$1MASKED$2") : text;
+    const body = (entry === "docProps/core.xml" ? text.replace(MASK, "$1MASKED$2") : text).replace(LINK_ID, link);
     parts.push(`${entry}\n${await hex(enc.encode(body))}`);
   }
   await out(`${name}.docx (${files.size} entries)`, enc.encode(parts.join("\n")));

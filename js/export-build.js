@@ -1,7 +1,9 @@
 /* ═══════════════════════════════════════════════════
    KDP Lab — Export: build the file (design 24b)
-   /js/export-build.js   (used by js/export-dialog.js; needs js/markdown-lite.js
-                          and js/export-rules.js; tested by tests/export-build.test.js)
+   /js/export-build.js   (used by js/export-dialog.js; needs js/markdown-lite.js,
+                          js/export-rules.js and js/shared/md-grammar.js (loaded
+                          before it); tested by tests/export-build.test.js and
+                          tests/docx-parity.test.js)
 
    kdpExportBuild.toMarkdown(model, { year })  → the .md text
    kdpExportBuild.toDocx(model, docx, { year }) → a docx Document (docx 9.5.1, global "docx")
@@ -21,14 +23,22 @@
      lines, a 0.25 in first-line indent (none right after a heading).
    The text is the section's Markdown subset (js/markdown-lite.js) with the
    "[Verify: no source]" marks removed (kdpExportRules.strip).
+   PACKAGE G3 K19: "> " quotes and [text](url) links as the 08 Print PDF and
+   EPUB read them (js/shared/md-grammar.js). A quote is read again as blocks
+   (a list or a quote inside it works), in the Block Quote style (indented 0.25 in
+   on both sides, as book.typ), only in a file that holds a quote. A link is a Word
+   hyperlink when SAFE_URL and REAL_WEB or REAL_MAIL take it (the EPUB rule);
+   any other stays text as typed.
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
   const R = () => root.kdpExportRules;
   const MD = () => root.kdpMarkdown;
+  // K19: the 08 grammar (js/shared/md-grammar.js, loaded before this file). Never .test( or .exec( on LINK (/g).
+  const { QUOTE, LINK, SAFE_URL, REAL_WEB, REAL_MAIL } = root.kdpMdGrammar;
   const str = (v) => (typeof v === 'string' ? v.trim() : '');
   // PACKAGE G3 K18: XML 1.0 refuses these, and Word calls a file that holds one corrupt. The same set as
-  // js/format/epub.js (CONTROL + XML_BAD; this file also runs where md-grammar.js is not loaded). Tab and
+  // js/format/epub.js (CONTROL + XML_BAD; written here in K18, before this file read md-grammar.js). Tab and
   // line feed stay (legal in XML). Only the Word file is cleaned: the saved text and the Markdown keep them.
   const XML_CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F]/g;
   const XML_BAD = /[\u0080-\u009F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
@@ -120,9 +130,16 @@
    * Inline Markdown → runs: { text, bold, italics }. **bold**, *italic* (also
    * inside bold), and \* for a literal star. Same patterns as markdown-lite.
    */
+  const STAR = '\u0000';
+  /** A line as the inline rules read it: cleaned (K18), a start mark unescaped, \* as STAR. */
+  const prep = (text) => unescapeStart(xmlSafe(text)).replace(/\\\*/g, STAR);
+
   function inlineRuns(text) {
-    const STAR = '\u0000';
-    const s = unescapeStart(xmlSafe(text)).replace(/\\\*/g, STAR);
+    return emphasisRuns(prep(text));
+  }
+
+  /** Prepared text (prep) → runs: bold first, then italic inside and outside it. */
+  function emphasisRuns(s) {
     const out = [];
     const put = (t, bold, italics) => { if (t) out.push({ text: t.replace(/\u0000/g, '*'), bold, italics }); };
     const italic = (t, bold) => {
@@ -144,8 +161,48 @@
     return out;
   }
 
+  /**
+   * K19: one line of a section's text → runs and links, as md2typst inline: the links first
+   * ({ link, runs } when SAFE_URL and REAL_WEB or REAL_MAIL take the URL; any other stays text
+   * as typed), then bold and italic in the text around them and in each link's text.
+   */
+  function lineParts(text) {
+    const s = prep(text);
+    const out = [];
+    let last = 0;
+    for (const m of s.matchAll(LINK)) {
+      const url = m[2].replace(/\u0000/g, '*');
+      if (!SAFE_URL.test(url) || !(REAL_WEB.test(url) || REAL_MAIL.test(url))) continue;
+      out.push(...emphasisRuns(s.slice(last, m.index)), { link: url, runs: emphasisRuns(m[1]) });
+      last = m.index + m[0].length;
+    }
+    return [...out, ...emphasisRuns(s.slice(last))];
+  }
+
+  /**
+   * K19: a section's text → markdown-lite blocks, each with its quote depth. "> " lines (QUOTE, the
+   * md2typst blockList rule: a blank line ends a quote) are read again as blocks one level deeper,
+   * so a quote holds paragraphs, lists, headings and quotes. Text with no quote: MD().parse as before.
+   */
+  function blocksOf(md, depth = 0) {
+    const out = [];
+    let plain = [];
+    let quote = null;
+    const flushPlain = () => { if (plain.length) out.push(...MD().parse(plain.join('\n')).map((b) => ({ ...b, depth }))); plain = []; };
+    const flushQuote = () => { if (quote) out.push(...blocksOf(quote.join('\n'), depth + 1)); quote = null; };
+    for (const line of MD().normalize(md).split('\n')) {
+      const q = line.trim() ? QUOTE.exec(line) : null;
+      if (q) { flushPlain(); (quote = quote || []).push(q[1]); continue; }
+      flushQuote();
+      plain.push(line);
+    }
+    flushPlain();
+    flushQuote();
+    return out;
+  }
+
   function toDocx(m, docx, { year }) {
-    const { Document, Paragraph, TextRun, HeadingLevel, AlignmentType, Footer, PageNumber, InternalHyperlink, Bookmark, LevelFormat, SectionType } = docx;
+    const { Document, Paragraph, TextRun, HeadingLevel, AlignmentType, Footer, PageNumber, InternalHyperlink, ExternalHyperlink, Bookmark, LevelFormat, SectionType } = docx;
     // K18: every string the Word file holds goes through xmlSafe: the book fields here (before the trim and
     // the "Untitled book" fallback), all other text in Run().
     const b = { ...(m.book || {}) };
@@ -155,28 +212,40 @@
     const page = { size: pg.size, margin: { ...pg.margin, header: 576, footer: 576, gutter: 0 } };
 
     const runs = (text) => inlineRuns(text).map((r) => Run({ text: r.text, bold: r.bold || undefined, italics: r.italics || undefined }));
+    // K19: the text of a section or a part, with its links (titles stay plain: runs).
+    const lineRuns = (text) => lineParts(text).map((p) => (p.link
+      ? new ExternalHyperlink({ link: p.link, children: p.runs.map((r) => Run({ text: r.text, bold: r.bold || undefined, italics: r.italics || undefined, style: 'Hyperlink' })) })
+      : Run({ text: p.text, bold: p.bold || undefined, italics: p.italics || undefined })));
     let listNo = 0;
+    // K19: a quote is indented 0.25 in on both sides per level (book.typ pads a quote 0.25 in). Level 1 is the
+    // Block Quote style; deeper levels and the blocks of other kinds in a quote add the indent themselves.
+    const QUOTE_IN = 360;
+    let usesQuote = false;
+    const inQuote = (d, left = 0) => (d ? { indent: { left: left + QUOTE_IN * d, right: QUOTE_IN * d, ...(left ? { hanging: 360 } : {}) } } : {});
 
     /** One section's text → paragraphs. */
     function body(md) {
       const out = [];
       let first = true;   // the first paragraph after a heading has no indent
-      for (const blk of MD().parse(R().strip(md))) {
+      for (const blk of blocksOf(R().strip(md))) {
+        const d = blk.depth;
+        if (d) usesQuote = true;
         if (blk.type === 'h2') {
-          out.push(new Paragraph({ heading: HeadingLevel.HEADING_3, keepNext: true, children: runs(blk.lines[0]) }));
+          out.push(new Paragraph({ heading: HeadingLevel.HEADING_3, keepNext: true, ...inQuote(d), children: lineRuns(blk.lines[0]) }));
           first = true;
         } else if (blk.type === 'p') {
           const children = [];
           blk.lines.forEach((line, i) => {
             if (i > 0) children.push(Run({ break: 1 }));   // a line break inside the paragraph
-            children.push(...runs(line));
+            children.push(...lineRuns(line));
           });
-          out.push(new Paragraph({ style: first ? 'BodyFirst' : 'Body', children }));
-          first = false;
+          out.push(d ? new Paragraph({ style: 'BlockQuote', ...(d > 1 ? inQuote(d) : {}), children })
+            : new Paragraph({ style: first ? 'BodyFirst' : 'Body', children }));
+          first = d > 0;   // as 08: the paragraph after a quote has no indent
         } else {
           const ref = blk.type === 'ol' ? 'numbers' : 'bullets';
           const instance = ++listNo;
-          for (const item of blk.items) out.push(new Paragraph({ style: 'ListItem', numbering: { reference: ref, level: 0, instance }, children: runs(item) }));
+          for (const item of blk.items) out.push(new Paragraph({ style: 'ListItem', numbering: { reference: ref, level: 0, instance }, ...inQuote(d, 720), children: lineRuns(item) }));
           first = true;
         }
       }
@@ -206,11 +275,12 @@
           children: [new Bookmark({ id: anchorPart(p), children: [Run(p.title)] })] }), ...body(p.content)];
       }
       // Every block becomes one centered paragraph (a list item or a heading too), a third down the page.
-      const groups = MD().parse(R().strip(p.content))
+      // K19: a quote's blocks too (centered, no quote indent), and links in the text.
+      const groups = blocksOf(R().strip(p.content))
         .flatMap((blk) => (blk.type === 'p' ? [blk.lines] : blk.type === 'h2' ? [[blk.lines[0]]] : blk.items.map((it) => [it])));
       return groups.map((lines, i) => new Paragraph({ style: 'BodyFirst', alignment: AlignmentType.CENTER, pageBreakBefore: i === 0 && breakBefore,
         spacing: { before: i === 0 ? 2880 : 240 },
-        children: lines.flatMap((line, j) => [...(j ? [Run({ break: 1 })] : []), ...runs(line)]) }));
+        children: lines.flatMap((line, j) => [...(j ? [Run({ break: 1 })] : []), ...lineRuns(line)]) }));
     };
     for (const k of ['dedication', 'epigraph']) if (partOf(m, k)) front.push(...partParas(partOf(m, k), newPage()));
     if (m.parts.contents) {
@@ -292,7 +362,10 @@
           { id: 'Copyright', name: 'Copyright', basedOn: 'Normal', run: { size: 18 }, paragraph: { spacing: { line: 276 } } },
           { id: 'ContentsHeading', name: 'Contents Heading', basedOn: 'Normal', run: { size: 32, bold: true }, paragraph: { spacing: { after: 360 } } },
           { id: 'ContentsItem', name: 'Contents Item', basedOn: 'Normal', paragraph: { spacing: { after: 120 } } },
-          { id: 'PageNo', name: 'Page Number', basedOn: 'Normal', run: { size: 18 } }
+          { id: 'PageNo', name: 'Page Number', basedOn: 'Normal', run: { size: 18 } },
+          // K19: only in a file that holds a quote, so every other Word file stays the same.
+          ...(usesQuote ? [{ id: 'BlockQuote', name: 'Block Quote', basedOn: 'Normal',
+            paragraph: { indent: { left: QUOTE_IN, right: QUOTE_IN }, spacing: { line: 276, before: 60, after: 60 } } }] : [])
         ]
       },
       numbering: {

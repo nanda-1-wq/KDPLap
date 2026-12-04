@@ -39,7 +39,7 @@ console.log(`files: ${ok}/${lines.length} unchanged`);
 
 // 2. The fingerprint.
 for (const f of ["js/markdown-lite.js", "js/word-budget.js", "js/sentences.js", "js/text-checks.js", "js/export-rules.js",
-  "js/export-build.js", "js/format-rules.js", "js/shared/md-grammar.js", "js/format/md2typst.js", "tests/fixtures/typst-cases.js", "tests/fixtures/part-cases.js"]) await import(new URL(f, REPO).href);
+  "js/shared/md-grammar.js", "js/export-build.js", "js/format-rules.js", "js/format/md2typst.js", "tests/fixtures/typst-cases.js", "tests/fixtures/part-cases.js"]) await import(new URL(f, REPO).href);
 const T = globalThis.kdpFormatTypst, F = globalThis.kdpFormatRules;
 const v = (id, content) => ({ id, version_no: 1, content, partial: false, word_count: 1 });
 const sec = (id, title, status, content) => ({ id, position: 1, title, status, version: content == null ? null : v(`v-${id}`, content) });

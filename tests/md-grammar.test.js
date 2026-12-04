@@ -12,7 +12,8 @@ import "../js/shared/md-grammar.js";
 
 const G = globalThis.kdpMdGrammar;
 const JS = new URL("../js/", import.meta.url);
-const NAMES = ["CONTROL", "HEADING", "BULLET", "NUMBERED", "QUOTE", "LINK", "SAFE_URL", "BOLD", "ITALIC",
+// G3 K19: LABEL, REAL_WEB, REAL_MAIL moved in from js/format/epub.js (the DOCX reads them too).
+const NAMES = ["CONTROL", "HEADING", "BULLET", "NUMBERED", "QUOTE", "LINK", "SAFE_URL", "LABEL", "REAL_WEB", "REAL_MAIL", "BOLD", "ITALIC",
   "STAR", "B_OPEN", "B_CLOSE", "I_OPEN", "I_CLOSE", "normalize", "unescapeStart", "s0"];
 const GLOBAL = Object.keys(G).filter((k) => G[k] instanceof RegExp && G[k].global);
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -72,8 +73,8 @@ Deno.test("the /g patterns are CONTROL, LINK, BOLD and ITALIC, and they are not 
 Deno.test("no file in js/ calls .test( or .exec( on a shared /g pattern", async () => {
   const files = await jsFiles();
   const readers = files.filter(([, t]) => /\bkdpMdGrammar\b/.test(t)).map(([p]) => p).sort();
-  // The scan is not empty: both builders and the grammar file itself are read.
-  for (const p of ["js/format/epub.js", "js/format/md2typst.js", "js/shared/md-grammar.js"]) assert(readers.includes(p), `${p} reads kdpMdGrammar`);
+  // The scan is not empty: the three builders (G3 K19: the DOCX too) and the grammar file itself are read.
+  for (const p of ["js/export-build.js", "js/format/epub.js", "js/format/md2typst.js", "js/shared/md-grammar.js"]) assert(readers.includes(p), `${p} reads kdpMdGrammar`);
   const bad = [];
   for (const [path, text] of files) for (const b of misuse(text)) bad.push(`${path}:${b.line}: ${b.text}`);
   assertEquals(bad, [], `a /g pattern of kdpMdGrammar used with .test( or .exec(:\n${bad.join("\n")}`);

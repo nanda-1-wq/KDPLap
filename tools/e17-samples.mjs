@@ -10,7 +10,7 @@
 
 const REPO = new URL("..", import.meta.url);
 for (const f of ["js/markdown-lite.js", "js/word-budget.js", "js/sentences.js", "js/text-checks.js", "js/export-rules.js",
-  "js/export-build.js", "js/format-rules.js", "js/shared/md-grammar.js", "js/format/md2typst.js", "js/shared/zip.js", "js/format/epub.js",
+  "js/shared/md-grammar.js", "js/export-build.js", "js/format-rules.js", "js/format/md2typst.js", "js/shared/zip.js", "js/format/epub.js",
   "tests/fixtures/epub-books.js", "tests/fixtures/part-cases.js"]) await import(new URL(f, REPO).href);
 (0, eval)(`${await Deno.readTextFile(new URL("tests/browser/.cache/docx-9.5.1.js", REPO))}\nglobalThis.docx = docx;`);
 

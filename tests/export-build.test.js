@@ -16,6 +16,7 @@ import "../js/word-budget.js";
 import "../js/sentences.js";
 import "../js/text-checks.js";
 import "../js/export-rules.js";
+import "../js/shared/md-grammar.js";
 import "../js/export-build.js";
 
 const R = globalThis.kdpExportRules, X = globalThis.kdpExportBuild;
@@ -335,4 +336,92 @@ Deno.test("K18: Markdown keeps saved text", async () => {
   await docx.Packer.toArrayBuffer(X.toDocx(m, docx, { year: 2026 }));
   assertEquals(JSON.stringify(m), was);
   assertEquals(JSON.stringify(d), before);
+});
+
+// PACKAGE G3 K19: the DOCX reads "> " quotes and [text](url) links as the 08 Print PDF and EPUB do
+// (js/shared/md-grammar.js QUOTE, LINK, SAFE_URL; a link also needs REAL_WEB or REAL_MAIL, the EPUB rule).
+const ent = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+/** document.xml → its paragraphs: { style, left, right, num, text } (text with the XML entities read). */
+const paras = (xml) => [...xml.matchAll(/<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>/g)].map(([, p]) => ({
+  style: (p.match(/<w:pStyle w:val="([^"]+)"\/>/) || [])[1] || null,
+  left: Number((p.match(/<w:ind [^>]*w:left="(\d+)"/) || [])[1] || 0),
+  right: Number((p.match(/<w:ind [^>]*w:right="(\d+)"/) || [])[1] || 0),
+  num: /<w:numPr>/.test(p),
+  text: ent(visible(p))
+}));
+/** The attributes of one XML tag, entities read. */
+const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([\w:]+)="([^"]*)"/g)].map(([, k, v]) => [k, ent(v)]));
+/** Every w:hyperlink with an r:id: { label, target, mode, type, styled } (from word/_rels/document.xml.rels). */
+function hyperlinks(files) {
+  const rels = [...files.get("word/_rels/document.xml.rels").matchAll(/<Relationship\s[^>]*>/g)].map(([t]) => attrs(t));
+  return [...files.get("word/document.xml").matchAll(/<w:hyperlink\s([^>]*)>([\s\S]*?)<\/w:hyperlink>/g)]
+    .map(([, a, inner]) => ({ a: attrs(a), inner })).filter(({ a }) => a["r:id"])
+    .map(({ a, inner }) => {
+      const rel = rels.filter((r) => r.Id === a["r:id"]);
+      assertEquals(rel.length, 1, `one relationship for ${a["r:id"]}`);
+      return { label: ent(visible(inner)), target: rel[0].Target, mode: rel[0].TargetMode, type: rel[0].Type,
+        styled: (inner.match(/<w:r>/g) || []).length === (inner.match(/<w:rStyle w:val="Hyperlink"\/>/g) || []).length };
+    });
+}
+const packed = async (m) => unzip(await docx.Packer.toArrayBuffer(X.toDocx(m, docx, { year: 2026 })));
+const oneSection = (md) => R.model(EB.data({ chapters: [{ id: "u1", kind: "chapter", position: 1, title: "", sections: [EB.sec("u11", "", "final", md)] }] }),
+  { include: "final", format: "docx", parts: { title: false, copyright: false, contents: false } });
+
+Deno.test("K19: `> ` lines → Quote paragraphs, inner list and nested quote as 08", async () => {
+  const files = await packed(g3Model("quotes-links", "docx"));
+  const ps = paras(files.get("word/document.xml"));
+  const at = ps.findIndex((p) => p.text === "A plain quote.");
+  assert(at > 0, "the first quote is a paragraph of its own, without the > mark");
+  // As 08 (md2typst blockList): a quote's lines are read again as blocks, so a list and a nested quote work
+  // inside it; a blank line ends a quote; the paragraph after a quote has no first-line indent.
+  assertEquals(ps.slice(at, at + 7).map((p) => [p.style, p.left, p.right, p.num, p.text]), [
+    ["BlockQuote", 0, 0, false, "A plain quote."],
+    ["BlockQuote", 0, 0, false, "A quote"],
+    ["ListItem", 1080, 360, true, "with a list"],
+    ["ListItem", 1080, 360, true, "inside"],
+    ["BlockQuote", 720, 720, false, "and a nested quote"],
+    ["BlockQuote", 0, 0, false, "Bold in a quote and a link."],
+    ["BodyFirst", 0, 0, false, "Text after the quote."]]);
+  assert(ps.some((p) => p.style === "BlockQuote" && p.text === "A quote in the preface with a link."), "a quote in a part");
+  assert(!ps.some((p) => /^\s*>/.test(p.text)), "no > mark is shown");
+  // The style: indented 0.25 in on both sides, as the book.typ quote; only in a file that holds a quote.
+  assert(/w:styleId="BlockQuote"[\s\S]*?<w:ind w:left="360" w:right="360"\/>/.test(files.get("word/styles.xml")), "BlockQuote style");
+  const { files: plain } = await build();
+  assert(!plain.get("word/styles.xml").includes("BlockQuote"), "no quote → no new style (every other Word file stays the same)");
+});
+
+Deno.test("K19: SAFE_URL link → `w:hyperlink` with an External rel to the escaped URL; unsafe link stays text", async () => {
+  const files = await packed(g3Model("quotes-links", "docx"));
+  const links = hyperlinks(files);
+  assertEquals(links.map((l) => [l.label, l.target]).sort(), [
+    ["Bold link", "https://example.com/b"], ["italic link", "https://example.com/i"], ["link", "https://example.com/p"],
+    ["link", "https://example.com/q"], ["mail", "mailto:hello@example.com"], ["query", "https://example.com/s?a=1&b=2#top"],
+    ["web", "https://example.com/a"]]);
+  for (const l of links) {
+    assertEquals(l.mode, "External", l.target);
+    assertEquals(l.type, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink", l.target);
+    assert(l.styled, `every run of ${l.label} has the Hyperlink style`);
+  }
+  const text = paras(files.get("word/document.xml")).map((p) => p.text).join("\n");
+  for (const t of ["[js](javascript:alert(1))", "[file](file:///etc/passwd)", "[data](data:text/html,x)", '[quote](https://example.com/"x")',
+    // As 08: stars around a link print as typed; the link text inside them is the link.
+    "**Bold link** and *italic link*.", "Safe: web and mail.", "Bold in a quote and a link."]) assert(text.includes(t), t);
+  // The EPUB rule (owner, STOP 0): a link needs a real host or address. The 5 that SAFE_URL alone takes stay text.
+  const golden = await packed(R.model(EB.data(EB.LINKS), { include: "all", format: "docx", parts: EB.ALL_PARTS }));
+  const gl = hyperlinks(golden), gt = paras(golden.get("word/document.xml")).map((p) => p.text).join("\n");
+  assertEquals(gl.map((l) => l.label), ["example", "write to us", "search", "caf\u00E9", "port", "user", "shop", "mail", "Bold link", "italic link"]);
+  for (const t of ["[no host](https:///nohost)", "[bad host](https://exa<mple.com)", "[dot](https://.com)", "[no address](mailto:nobody)",
+    "[no domain](mailto:a@b)", "[empty](https://)", "[file](file:///etc/passwd)", "[js](javascript:alert(1))"]) assert(gt.includes(t), t);
+});
+
+Deno.test("K19: `&` and `\"` in the URL give valid rels XML", async () => {
+  const files = await packed(oneSection('[amp](https://example.com/s?a=1&b=2) [lt](https://example.com/a<b>\'c\') [dq](https://example.com/"x")'));
+  const rels = files.get("word/_rels/document.xml.rels"), doc = files.get("word/document.xml");
+  for (const [entry, text] of [["word/_rels/document.xml.rels", rels], ["word/document.xml", doc]]) {
+    assertEquals(wellFormed(entry, text.replace(/^<\?xml[^?]*\?>\s*/, "")), true, entry);
+  }
+  assert(rels.includes('Target="https://example.com/s?a=1&amp;b=2"'), "& is written as &amp;");
+  assertEquals(hyperlinks(files).map((l) => [l.label, l.target]), [["amp", "https://example.com/s?a=1&b=2"], ["lt", "https://example.com/a<b>'c'"]]);
+  // SAFE_URL refuses a " in the URL: that link stays text.
+  assert(paras(doc).some((p) => p.text.endsWith('[dq](https://example.com/"x")')), "the \" link stays text");
 });
