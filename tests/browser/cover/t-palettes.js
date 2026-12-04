@@ -65,6 +65,19 @@ const test = async page => {
   ok((await CV.state(page)).layers[0].fill === '#3E3557', 'Enter on Plum applies it');
   const hit = await page.$$eval('[data-pal]', (a) => a.every((b) => { const r = b.getBoundingClientRect(); const af = getComputedStyle(b, '::after'); return Math.max(r.width, parseFloat(af.width)) >= 44 && Math.max(r.height, parseFloat(af.height)) >= 44; }));
   ok(hit, 'each palette has a 44 px click area');
+  /* K26 (G3): the color swatches' click areas meet in the 6 px gap and never overlap, so a point 1 px inside any
+     edge of a middle swatch (neighbours on both sides) picks that swatch, not the next one. */
+  await page.click('[data-k="bg"]');
+  const k26 = await page.$$eval('.cv-pop-bg .cv-sws .cv-sw', (a) => {
+    const top = (el) => el && Math.round(el.getBoundingClientRect().top);
+    const b = a.find((s, i) => i > 0 && i < a.length - 1 && top(a[i - 1]) === top(s) && top(a[i + 1]) === top(s));
+    const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const pts = { left: [r.left + 1, cy], right: [r.right - 1, cy], top: [cx, r.top + 1], bottom: [cx, r.bottom - 1] };
+    const miss = Object.entries(pts).filter(([, [x, y]]) => { const e = document.elementFromPoint(x, y); return !e || e.closest('.cv-sw') !== b; })
+      .map(([k, [x, y]]) => `${k} -> ${document.elementFromPoint(x, y)?.closest('.cv-sw')?.dataset.hex || 'none'}`);
+    return { hex: b.dataset.hex, rows: new Set(a.map(top)).size, hit: getComputedStyle(b, '::after').width, miss };
+  });
+  ok(k26.miss.length === 0, `K26: a point 1 px inside a swatch's edge picks that swatch (${k26.hex}, ${k26.rows} rows, area ${k26.hit}${k26.miss.length ? '; misses: ' + k26.miss.join(', ') : ''})`);
   ok(CV.mockErrors().length === 0, 'no mock errors');
   return log.join('\n');
 };

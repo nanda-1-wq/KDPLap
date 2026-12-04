@@ -21,7 +21,9 @@ const test = async page => {
       const aw = a.content !== 'none' && a.position === 'absolute' ? parseFloat(a.width) : 0, ah = a.content !== 'none' && a.position === 'absolute' ? parseFloat(a.height) : 0;
       // a select has no ::after: its own box counts
       const w = Math.max(r.width, aw), h = Math.max(r.height, ah);
-      if (w < 43.5 || h < 43.5) bad.push(`${el.dataset.k || el.dataset.hex || el.dataset.font || el.textContent.trim().slice(0, 16) || el.tagName} ${Math.round(w)}×${Math.round(h)}`);
+      // CLAUDE.md section 7 (G3 K26): a color swatch's click area is its 34 px pitch, so neighbours never overlap.
+      const min = el.matches('.cv-sw') ? 33.5 : 43.5;
+      if (w < min || h < min) bad.push(`${el.dataset.k || el.dataset.hex || el.dataset.font || el.textContent.trim().slice(0, 16) || el.tagName} ${Math.round(w)}×${Math.round(h)}`);
     }
     return bad;
   }, scope);
@@ -127,11 +129,12 @@ const test = async page => {
       if (!el.offsetParent || el.matches('[data-hit]') || el.closest('[data-tpl]')) continue;
       const r = el.getBoundingClientRect(), a = getComputedStyle(el, '::after');
       const aw = a.content !== 'none' && a.position === 'absolute' ? parseFloat(a.width) : 0, ah = a.content !== 'none' && a.position === 'absolute' ? parseFloat(a.height) : 0;
-      out.push({ k: el.dataset.k || el.textContent.trim().slice(0, 16) || el.tagName, w: Math.max(r.width, aw), h: Math.max(r.height, ah), row: !!el.closest('.cv-lrow:not(.cv-lrow-bg)') });
+      out.push({ k: el.dataset.k || el.textContent.trim().slice(0, 16) || el.tagName, w: Math.max(r.width, aw), h: Math.max(r.height, ah), row: !!el.closest('.cv-lrow:not(.cv-lrow-bg)'), sw: el.matches('.cv-sw') });
     }
     return out;
   }, scope);
-  const small44 = (list) => list.filter((c) => c.w < 43.5 || c.h < 43.5).map((c) => `${c.k} ${Math.round(c.w)}×${Math.round(c.h)}`);
+  // CLAUDE.md section 7 (G3 K26): a color swatch (sw) passes at its 34 px pitch; every other control keeps 44 px.
+  const small44 = (list) => list.filter((c) => { const min = c.sw ? 33.5 : 43.5; return c.w < min || c.h < min; }).map((c) => `${c.k} ${Math.round(c.w)}×${Math.round(c.h)}`);
   const focusRing = async (sel) => {
     await page.focus(sel);
     await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');

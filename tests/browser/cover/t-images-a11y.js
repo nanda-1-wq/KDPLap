@@ -14,11 +14,12 @@ const test = async page => {
       if (!el.offsetParent || el.matches('[data-hit]') || el.closest('[data-tpl]') || el.closest('.cv-lrow:not(.cv-lrow-bg)')) continue;
       const r = el.getBoundingClientRect(), a = getComputedStyle(el, '::after');
       const aw = a.content !== 'none' && a.position === 'absolute' ? parseFloat(a.width) : 0, ah = a.content !== 'none' && a.position === 'absolute' ? parseFloat(a.height) : 0;
-      out.push({ k: el.dataset.k || el.textContent.trim().slice(0, 16) || el.tagName, w: Math.max(r.width, aw), h: Math.max(r.height, ah) });
+      out.push({ k: el.dataset.k || el.textContent.trim().slice(0, 16) || el.tagName, w: Math.max(r.width, aw), h: Math.max(r.height, ah), sw: el.matches('.cv-sw') });
     }
     return out;
   }, scope);
-  const small44 = (list) => list.filter((c) => c.w < 43.5 || c.h < 43.5).map((c) => `${c.k} ${Math.round(c.w)}×${Math.round(c.h)}`);
+  // CLAUDE.md section 7 (G3 K26): a color swatch (sw) passes at its 34 px pitch; every other control keeps 44 px.
+  const small44 = (list) => list.filter((c) => { const min = c.sw ? 33.5 : 43.5; return c.w < min || c.h < min; }).map((c) => `${c.k} ${Math.round(c.w)}×${Math.round(c.h)}`);
   const ring = () => page.evaluate(() => { const e = document.activeElement; const t = e.closest('.cv-upbtn') || e; const s = getComputedStyle(t); return s.outlineStyle === 'solid' && s.outlineWidth === '2px' && s.outlineOffset === '2px' && s.outlineColor === 'rgb(28, 28, 26)'; });
   const focusRing = async (sel) => { await page.focus(sel); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); return ring(); };
   const tiny = () => page.evaluate(() => {

@@ -40,6 +40,7 @@
   --cv-bar-h: 52px;
   --cv-foot-h: 34px;
   --cv-btn: 36px;               /* the look of a bar button; the click area is 44 px (::after) */
+  --cv-sw-hit: 34px;            /* a color swatch's click area: 28 px + the 6 px gap, its pitch (G3 K26) */
   --cv-scrim: rgba(28, 28, 26, 0.35);              /* the gray behind the wide stock picker (design 63) */
   --cv-shadow-dialog: 0 12px 40px rgba(28, 28, 26, 0.3);   /* the wide stock picker (design 63) */
   --cv-pill: rgba(28, 28, 26, 0.75);               /* the PREVIEW pill on a stock result (design 63) */
@@ -189,6 +190,9 @@
 .cv-sws { display: flex; flex-wrap: wrap; gap: 6px; }
 .cv-sw { width: 28px; height: 28px; padding: 0; box-sizing: border-box; border-radius: var(--radius-sm); background: var(--sw); border: 1px solid var(--stone); }
 .cv-sw.is-on { border: 2px solid var(--cv-sel); }
+/* G3 K26: a swatch's click area is its pitch (34 px), not 44 px, so neighbours meet in the gap and never overlap
+   (CLAUDE.md section 7, accepted exception; above WCAG 2.2's 24 px). */
+.cv-root .cv-sw::after { width: var(--cv-sw-hit); height: var(--cv-sw-hit); }
 .cv-recent { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--graphite); }
 .cv-input { height: 40px; box-sizing: border-box; padding: 0 var(--space-3); border: 1px solid var(--stone); border-radius: var(--radius-md); font: inherit; font-size: var(--text-md); color: var(--ink); }
 .cv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
