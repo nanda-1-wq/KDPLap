@@ -1,6 +1,6 @@
 // generate handler tests: Shared request flow: CORS, method, auth, input, body cap, limits, secrets, database and log errors..
 // deno test --allow-read=supabase/functions/generate supabase/functions/generate/  (from the repo root)
-import { assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertMatch } from "jsr:@std/assert@1";
 import { makeHandler } from "./handler.ts";
 import { anthropic, briefCtx, FAKE_KEY, good, ID, json, ORIGIN, pen, posCtx, post, quiet, reviewCtx, setup, topic, USER } from "./test_fakes.ts";
 
@@ -131,3 +131,11 @@ Deno.test("a failed usage log still returns the bio", quiet(async () => {
   const r = await h(post(good));
   assertEquals([r.status, (await json(r)).bio], [200, "Hi there."]);
 }));
+
+/* ── K3 (PACKAGE G3 Part 9): the deployed import is the version the tests ran ── */
+Deno.test("imports pin an exact supabase-js version", () => {
+  const src = Deno.readTextFileSync(new URL("./index.ts", import.meta.url));
+  const specs = [...src.matchAll(/["']([^"'\n]*supabase-js[^"'\n]*)["']/g)].map((m) => m[1]);
+  assert(specs.length > 0, "index.ts imports supabase-js");
+  for (const s of specs) assertMatch(s, /^jsr:@supabase\/supabase-js@\d+\.\d+\.\d+$/, `not an exact version: ${s}`);
+});

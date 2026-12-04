@@ -32,7 +32,7 @@
    insert rule). No service-role key is used.
 ═══════════════════════════════════════════════════ */
 
-import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.117.2";
 import { makeHandler, type Store } from "./handler.ts";
 
 function need(name: string): string {

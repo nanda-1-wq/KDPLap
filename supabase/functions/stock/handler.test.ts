@@ -739,3 +739,16 @@ Deno.test("(E16.3) a lookup 429 with Retry-After 0: retried after the backoff, t
   assertEquals((await w.handle(post(pxPick()))).status, 200);
   assertEquals([lookups(w), downloads(w).length, w.slept], [2, 1, [2000]]);
 });
+
+/* ── K3 (PACKAGE G3 Part 9): the deployed import is the version the tests ran ── */
+Deno.test("imports pin an exact supabase-js version", () => {
+  const src = Deno.readTextFileSync(new URL("./index.ts", import.meta.url));
+  const specs = [...src.matchAll(/["']([^"'\n]*supabase-js[^"'\n]*)["']/g)].map((m) => m[1]);
+  assert(specs.length > 0, "index.ts imports supabase-js");
+  for (const s of specs) assertMatch(s, /^jsr:@supabase\/supabase-js@\d+\.\d+\.\d+$/, `not an exact version: ${s}`);
+});
+Deno.test("generate and stock pin the same supabase-js version", () => {
+  const pin = (f: string) => Deno.readTextFileSync(new URL(f, import.meta.url)).match(/["'](jsr:@supabase\/supabase-js@[^"']+)["']/)?.[1];
+  assertEquals(pin("../generate/index.ts"), pin("./index.ts"));
+  assert(pin("./index.ts"), "stock imports supabase-js");
+});
