@@ -216,6 +216,22 @@ const test = async page => {
   await page.unroute('**/IBMPlexSans_400Regular.ttf');
   ok(waiting && held > 0 && st.blurbs.length === 0 && (await CV.state(page)).layers.length === 0 && !(await CV.has(page, '[data-blurbdlg] [role="dialog"]')) && perr.length === 0,
     `left and back while the font loads: nothing saved, the new visit's cover unchanged (Put waiting ${waiting}, font held ${held})${perr.length ? ': ' + perr.join(' | ') : ''}`);
+  // G3 Part 11 (K32): left during the same font load and not back. No editor is open, so withFace must not write to it.
+  st.design = designOf(null); st.blurbs = [];
+  let held2 = 0; const p0 = perr.length;
+  await page.route('**/IBMPlexSans_400Regular.ttf', async (r) => { held2++; await page.waitForTimeout(4000); await r.fallback(); });
+  await CV.open(page);
+  await openDlg();
+  await page.click('[data-bl-write]');
+  await page.waitForSelector('[data-bl-text]');
+  await page.click('[data-bl-put]');
+  const waiting2 = await E(() => window.kdpBookSteps[9]._debug().blurb.saving === true);
+  await goStep(8, 'Format');
+  await page.waitForTimeout(4500);
+  await page.unroute('**/IBMPlexSans_400Regular.ttf');
+  const err2 = perr.slice(p0);
+  ok(waiting2 && held2 > 0 && st.blurbs.length === 0 && err2.length === 0,
+    `K32: left 09 during a font load and stayed away: no page error, nothing saved (Put waiting ${waiting2}, font held ${held2})${err2.length ? ': ' + err2.join(' | ') : ''}`);
   st.design = designOf(withPlaceholder()); st.blurbs = [];
   await CV.open(page);
   await openDlg();

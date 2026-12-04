@@ -835,9 +835,10 @@
     const w = C.fonts.snap(family, weight) || weight;
     const f = C.fonts.face(family, w);
     if (f && C.fonts.loaded(f)) return w;
+    const me = E;   // G3 Part 11 (K32): after the load, write only to this visit's editor (left 09: E is null or a new one)
     E.fontBusy = family; E.fontErr = null; renderBars();
-    try { await C.fonts.load(family, w); E.fontBusy = null; return w; }
-    catch (e) { E.fontBusy = null; E.fontErr = `Could not load ${family}. Check your connection and try again.`; renderBars(); return null; }
+    try { await C.fonts.load(family, w); if (!me.live()) return null; E.fontBusy = null; return w; }
+    catch (e) { if (!me.live()) return null; E.fontBusy = null; E.fontErr = `Could not load ${family}. Check your connection and try again.`; renderBars(); return null; }
   }
 
   async function addText(kind) {
