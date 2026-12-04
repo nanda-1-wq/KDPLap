@@ -169,8 +169,15 @@
         await loader.compiler(st, (n) => { loaded += n; onProgress({ loaded: Math.max(0, loaded), total }); });
         return { ms: performance.now() - t0, cdns: loader.cdns.slice() };
       }
-      const r = await call({ type: 'load', style: st });
-      return { ms: r.ms, cdns: r.cdns };
+      try {
+        const r = await call({ type: 'load', style: st });
+        return { ms: r.ms, cdns: r.cdns };
+      } catch (e) {
+        // K11: a worker that died (before or after 'ready') is ended, as in
+        // buildSource, so Try again starts a new one instead of waiting on it.
+        if (e.kind !== 'typst' && e.kind !== 'download') restartWorker();
+        throw e;
+      }
     }
 
     async function mainLoader() {
