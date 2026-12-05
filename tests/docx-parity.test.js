@@ -72,3 +72,21 @@ Deno.test("difference: bold that holds an *italic* span. The EPUB bolds it; the 
   assert(!epubText(md).includes("**") && flat(epubText(md)).includes(flat(BOLD_ITALIC[1])));
   assert(/<strong>bold <em>and italic<\/em> text<\/strong>/.test(E.blockList(X.mdBody(md)).map((b) => b.html).join("")));
 });
+
+/* -- E19 References: the Word entry shows what the EPUB shows ------ */
+
+const PC = await import("./fixtures/part-cases.js").then(() => globalThis.kdpPartCases);
+const RC = await import("./fixtures/typst-cases.js").then(() => globalThis.kdpTypstRefCases);
+
+Deno.test("E19 parity: each References paragraph in Word = the EPUB p.ref text (design 90 list, cases, hostile)", async () => {
+  const entries = [...PC.references, ...RC.cases.map((c) => c.entry), RC.HOSTILE_REF];
+  const d = { ...EB.data(), book_parts: [PC.refsPart(entries)] };
+  const m = R.model(d, { include: "final", format: "docx", parts: { title: false, copyright: false, contents: false } });
+  const files = await unzip(await docx.Packer.toArrayBuffer(X.toDocx(m, docx, { year: 2026 })));
+  const doc = files.get("word/document.xml");
+  const word = [...doc.matchAll(/<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>/g)].map(([, p]) => p)
+    .filter((p) => /<w:ind w:left="360" w:hanging="360"\/>/.test(p))
+    .map((p) => ent((p.match(/<w:t(?:\s[^>]*)?>[^<]*<\/w:t>/g) || []).map((t) => t.replace(/<[^>]+>/g, "")).join("")));
+  assertEquals(word.length, entries.length);
+  word.forEach((w, i) => assertEquals(flat(w), flat(ent(E.refHtml(entries[i]).replace(/<[^>]+>/g, ""))), JSON.stringify(entries[i].slice(0, 60))));
+});

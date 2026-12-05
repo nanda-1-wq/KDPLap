@@ -16,10 +16,14 @@
 // 3. E17: the parts fingerprint, the same 96 builds with every book part on
 //    (tests/fixtures/part-cases.js, hostile text included), plus each part alone.
 //    Its value is FINGERPRINT_PARTS below (saved at STOP 2, Nov 27, 2026).
+// 4. E19: the References fingerprint, the same 96 builds with every book part on plus References
+//    with the design 90 sample list (tests/fixtures/part-cases.js withRefs()). Its value is
+//    FINGERPRINT_REFS below (saved at E19 STOP 2, Dec 5, 2026). Values 2 and 3 never see References.
 // Exit code 1 when a fingerprint differs. Reads files only.
 
 const FINGERPRINT = "6c329ff722167bd4fa4d89f9061a12c89b3e71360b6f160b950269e4a6044cdd";
 const FINGERPRINT_PARTS = "5979bce35dd32a70bb104f201e62a8ab497cb22fb00038b52b2da1f07bd78d17";
+const FINGERPRINT_REFS = "818d16ad5316f60c5390dc1035db4033699a8b775d8a0f3222b947e5ce2e6008";
 const REPO = new URL("..", import.meta.url);
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const sha = async (bytes) => hex(await crypto.subtle.digest("SHA-256", bytes));
@@ -72,5 +76,16 @@ for (const book_parts of partSets) {
 }
 const fpParts = await sha(new TextEncoder().encode(allParts));
 console.log(`parts fingerprint: ${fpParts} (${allParts.length} chars, ${partSets.length} part sets x 96 builds) ${fpParts === FINGERPRINT_PARTS ? "= saved value" : `DIFFERS from saved value ${FINGERPRINT_PARTS || "(none yet)"}`}`);
+// 4. The References fingerprint.
+let allRefs = "";
+{
+  const d = { ...data, book_parts: PC.withRefs() };
+  for (const style of F.STYLES) for (const chapter_label of F.CHAPTER_LABELS) for (const flags of [{}, { drop_cap: true, recto_start: false, running_header: false, contents_sections: true, isbn: "9781234567897", header_title: "Head" }]) {
+    const st = { ...F.defaults(), style, chapter_label, ...flags };
+    for (const trim of F.TRIMS) allRefs += T.mainTyp(F.modelOf(d, st), st, { year: 2026, trim });
+  }
+}
+const fpRefs = await sha(new TextEncoder().encode(allRefs));
+console.log(`references fingerprint: ${fpRefs} (${allRefs.length} chars, 96 builds) ${fpRefs === FINGERPRINT_REFS ? "= saved value" : `DIFFERS from saved value ${FINGERPRINT_REFS || "(none yet)"}`}`);
 console.log(`changed files: ${bad}`);
-Deno.exit(fp === FINGERPRINT && fpParts === FINGERPRINT_PARTS ? 0 : 1);
+Deno.exit(fp === FINGERPRINT && fpParts === FINGERPRINT_PARTS && fpRefs === FINGERPRINT_REFS ? 0 : 1);

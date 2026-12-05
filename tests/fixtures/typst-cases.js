@@ -114,4 +114,30 @@
     }
     return out;
   };
+
+  // E19 References: one entry → kdpFormatTypst.refEntry (escapeText, with line breaks read as a space,
+  // because an entry is one paragraph). Not in kdpTypstCases: the print fingerprint keeps its inputs.
+  // text: what the PDF must print (as kdpTypstCases). Every invisible character is written as an escape.
+  const HOSTILE_REF = (() => {
+    let s = '#set text(red) ] [x] // line /* block */ \\ back $x$ $$ @ref <l> = h - item 1. one + two ~ _u_ *b* `c` ' +
+      '"dq" \'sq\' 5" 1990\'s ... tab\there new\nline cr\r\nend ctrl\u0001\u0007\u001B\u007F nel\u0085 seps\u2028\u2029 ' +
+      'rtl\u200Fmark https://example.org/a_b*c~d?x=1&y=2 ';
+    while (s.length < 500) s += 'Padding #$@ [x] text. ';
+    return s.slice(0, 500);
+  })();
+  root.kdpTypstRefCases = {
+    HOSTILE_REF,
+    cases: [
+      { name: 'plain', entry: 'Clear, J. (2018). Atomic Habits. New York: Avery.', typst: 'Clear, J. (2018). Atomic Habits. New York: Avery.', text: 'Clear, J. (2018). Atomic Habits. New York: Avery.' },
+      { name: 'url', entry: 'The Learning Scientists. Six strategies. https://www.learningscientists.org/downloadable-materials',
+        typst: R`The Learning Scientists. Six strategies. https:\/\/www.learningscientists.org\/downloadable\-materials`,
+        text: 'The Learning Scientists. Six strategies. https://www.learningscientists.org/downloadable-materials' },
+      { name: 'pages', entry: 'Psychological Bulletin, 132(3), 354-380.', typst: R`Psychological Bulletin, 132(3), 354\-380\.`, text: 'Psychological Bulletin, 132(3), 354-380.' },
+      { name: 'markup', entry: '#set text(red) ] // x /* y */ \\ $x$ @ref <l>', typst: R`\#set text(red) \] \/\/ x \/\* y \*\/ \\ \$x\$ \@ref \<l\>`, text: '#set text(red) ] // x /* y */ \\ $x$ @ref <l>' },
+      { name: 'line starts', entry: '= h - item 1. one + two', typst: R`\= h \- item 1\. one \+ two`, text: '= h - item 1. one + two' },
+      { name: 'quotes', entry: 'A "quoted" title, 5" tall, the 1990\'s.', typst: R`A "quoted" title, 5\" tall, the 1990\'s.`, text: 'A "quoted" title, 5" tall, the 1990\'s.' },
+      { name: 'breaks and controls', entry: 'a\tb\nc\u0001d\u0085e\u2028f\u2029g\r\nh', typst: 'a b cd e f g  h', text: 'a b cd e f g h' },
+      { name: 'rtl mark kept', entry: 'abc\u200Fdef', typst: 'abc\u200Fdef', text: 'abc\u200Fdef' }
+    ]
+  };
 })(globalThis);

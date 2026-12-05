@@ -425,6 +425,7 @@ FORMAT_OUT=<a scratch folder> node tests/browser/format/t-engine-real.mjs   # Ch
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-fallback.mjs      # Chrome: the main-thread fallback, forced with the test-only flag
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-safari.mjs        # real Safari: a 212-page book falls back by itself
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-cdn.mjs           # Chrome: jsdelivr down (then unpkg first), a wrong file, both CDNs down
+FORMAT_OUT=<a scratch folder> node tests/browser/format/t-refs.mjs          # Chrome (E19): group A golden bytes, References in 4 styles at 6 x 9 (order, contents, 18 pt hanging indent), the hostile citation
 node tools/check-format-cdn.mjs               # every pinned file on jsdelivr, unpkg and in the npm tarball
 deno run --allow-read --allow-write --allow-net tools/qc-glyphs.mjs --check   # the 07 glyph table equals the real font files, every code point
 node tools/make-style-samples.mjs             # once: app/format/style-*.png
@@ -600,6 +601,7 @@ changed" marks and the newest of three dates; `export t-export` and `format t-sh
 Format". `window.__blobs` is pushed once per stacked init script in a reused browser, so tests compare its count as
 "more" or "the same", never as +1. `format t-shots-e133` (STOP 3) and `format` and `books` `t-shots-e134` (STOP 4)
 make `docs/reviews/e13-3-stop3/` and `docs/reviews/e13-3-stop4/` (not checks; never in a sweep).
+`format t-shots-e19-2` (E19 STOP 2) makes the Kindle preview shots of a References book in `docs/reviews/e19-stop2/` (not a check; never in a sweep).
 The E11 suites and `pen` share `tests/browser/shared/e11.js`
 (a suite's `mock.js` that starts with `// shared: e11` gets it first); it serves the Books page,
 Settings, the book page and the Export dialog, routes docx 9.5.1 to the cache and keeps every

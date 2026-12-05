@@ -7,7 +7,8 @@
    The lines, only the true ones, in this order: not Final, needs review,
    no pen name, links to other ebook stores (Q8: a warning only). The store
    links are the ones the EPUB really carries (kdpEpub's own reading of the
-   text), read once per model.
+   text), read once per model. E19: the References list too (kdpEpub.refHtml),
+   after the sections; its line links to 02 Research, where the sources are.
 
    S, from js/book-format.js, bound once by create (08 has one screen):
      S.STORE_HOSTS        the short list of other ebook stores
@@ -30,7 +31,7 @@
     return S.STORE_HOSTS.find((s) => h === s || h.endsWith(`.${s}`)) || null;
   }
 
-  /** Sections whose EPUB text links to another ebook store: [{ id, where, host }], in book order (one per section). */
+  /** Sections (then References, id null) whose EPUB text links to another ebook store: [{ id, where, host }], in book order (one per place). */
   const storeCache = new WeakMap();
   function storeLinks() {
     if (storeCache.has(S.model)) return storeCache.get(S.model);
@@ -44,6 +45,15 @@
           const host = storeHost(m[1].replace(/&amp;/g, '&'));
           if (host) { out.push({ id: s.id, where, host }); break; }
         }
+      }
+    }
+    // E19: the References list (back matter, so after every section), read as the EPUB carries it.
+    const refs = (S.model.bookParts || []).find((p) => p.kind === 'references');
+    if (refs) {
+      const htmls = refs.entries.map((e) => kdpEpub.refHtml(e)).join('');
+      for (const m of htmls.matchAll(/href="([^"]+)"/g)) {
+        const host = storeHost(m[1].replace(/&amp;/g, '&'));
+        if (host) { out.push({ id: null, where: 'References', host }); break; }
       }
     }
     storeCache.set(S.model, out);
@@ -72,8 +82,9 @@
       const f = sl[0];
       const text = sl.length === 1
         ? `${f.where} links to another ebook store (${f.host}). KDP may remove links like this.`
-        : `${sl.length} sections link to other ebook stores (${[...new Set(sl.map((x) => x.host))].join(', ')}), first in ${f.where}. KDP may remove links like this.`;
-      w.push({ text, link: { href: S.sectionHref(f.id), text: 'Go to the section' } });
+        : `${sl.length} ${sl.every((x) => x.id) ? 'sections' : 'places'} link to other ebook stores (${[...new Set(sl.map((x) => x.host))].join(', ')}), first in ${f.where}. KDP may remove links like this.`;
+      // E19: References has no 06 page; its sources are edited in 02 Research.
+      w.push({ text, link: f.id ? { href: S.sectionHref(f.id), text: 'Go to the section' } : { go: 2, text: 'Open in 02' } });
     }
     return w;
   }

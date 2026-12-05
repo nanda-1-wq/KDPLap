@@ -82,9 +82,12 @@ async function setupFormat(page) {
   const partsFiles = () => store.parts.filter((p) => p.enabled && (
     (p.status === 'final' && p.version && p.version.content.trim())
     || p.kind === 'review_request'
-    || (p.kind === 'also_by' && store.alsoBy.some((e) => e.valid))))
+    || (p.kind === 'also_by' && store.alsoBy.some((e) => e.valid))
+    // E19 (0040): References is in the files when on and reference_list is not empty (store.refs, the cleaned list).
+    || (p.kind === 'references' && (store.refs || []).length)))
     .map((p) => ({ kind: p.kind, version_id: p.version ? p.version.id : null, content: p.version ? p.version.content : null,
-      ...(p.kind === 'also_by' ? { entries: store.alsoBy.filter((e) => e.valid).map((e) => ({ title: e.title, subtitle: e.subtitle || null })) } : {}) }));
+      ...(p.kind === 'also_by' ? { entries: store.alsoBy.filter((e) => e.valid).map((e) => ({ title: e.title, subtitle: e.subtitle || null })) } : {}),
+      ...(p.kind === 'references' ? { entries: [...store.refs] } : {}) }));
   store.partsFiles = partsFiles;
   store.DEFAULTS = DEFAULTS;           // E18.2: the row shape of the mode (7 keys, or 5 with s0038)
   /** 0035 book_parts_json. */

@@ -29,7 +29,7 @@
    E17 book parts. data.book_parts is book_parts_files() (0035): the parts in
    the file, with their Final text. The server already applies the "in the
    file" rule (part_file_list); bookParts() applies it again and fixes the order.
-   kdpExportRules.BOOK_PARTS              → the 8 kinds in book order
+   kdpExportRules.BOOK_PARTS              → the 9 kinds in book order (E19: references)
    kdpExportRules.bookParts(list)         → [{ kind, front, title, content, entries }]
    kdpExportRules.REVIEW                  → the fixed review request text (design 81)
    model.bookParts is null when data.book_parts is missing (before 0035): the
@@ -220,10 +220,10 @@
 
   /* ── E17 book parts ───────────────────────── */
 
-  const BOOK_PARTS = ['dedication', 'epigraph', 'foreword', 'preface', 'acknowledgments', 'about_author', 'review_request', 'also_by'];
+  const BOOK_PARTS = ['dedication', 'epigraph', 'foreword', 'preface', 'acknowledgments', 'references', 'about_author', 'review_request', 'also_by'];
   const FRONT_PARTS = ['dedication', 'epigraph', 'foreword', 'preface'];
-  // The printed heading. Dedication and epigraph have none. Q-5: only these four are in the contents.
-  const PART_TITLES = { foreword: 'Foreword', preface: 'Preface', acknowledgments: 'Acknowledgments', about_author: 'About the author' };
+  // The printed heading. Dedication and epigraph have none. Q-5: only these are in the contents (E19: References too).
+  const PART_TITLES = { foreword: 'Foreword', preface: 'Preface', acknowledgments: 'Acknowledgments', references: 'References', about_author: 'About the author' };
   // Design 81 (owner approved): only the title and the pen name fill in. Amazon's review rules: no rewards, no "good review only".
   const REVIEW = {
     title: 'A short request',
@@ -246,6 +246,11 @@
       if (kind === 'also_by') {
         item.entries = (Array.isArray(p.entries) ? p.entries : [])
           .map((e) => ({ title: str(e && e.title).trim() })).filter((e) => e.title).slice(0, ALSO_BY_MAX);
+        if (!item.entries.length) continue;
+      } else if (kind === 'references') {
+        // E19 (F1): reference_list (0040) already cleaned, deduped and sorted the citations: taken as sent,
+        // only what is not a string (or is empty) is dropped. No entries: no page (never an empty heading).
+        item.entries = (Array.isArray(p.entries) ? p.entries : []).filter((e) => typeof e === 'string' && e !== '');
         if (!item.entries.length) continue;
       } else if (kind !== 'review_request') {
         if (isBlank(p.content)) continue;

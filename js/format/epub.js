@@ -34,13 +34,16 @@
      foreword, preface (after it), acknowledgments, about, review request and Also by,
      with epub:type per part. nav, NCX and contents list foreword, preface,
      acknowledgments and about only (Q-5). Without model.bookParts: no About, no Also by.
+     E19: References (references.xhtml, epub:type bibliography, after acknowledgments) when it
+     is in the file; it is in nav, NCX and contents too. Its p.ref CSS line only then.
      spine     [{ id, href, title }] in reading order (the Kindle preview renders these)
      nav       [{ label, href, children: [{ label, href }] }] (nav, NCX and contents.xhtml)
      meta      { title, subtitle, author, identifier, modified }
    kdpEpub.zip(built)                   → Uint8Array (store-only zip, entries dated `modified`, UTC)
    kdpEpub.make(model, settings, extras) → Uint8Array
    kdpEpub.fileName(title)              → "chair-yoga-for-seniors-ebook.epub"
-   kdpEpub.css(style)                   → style.css for a text style
+   kdpEpub.css(style, { centered, refs }) → style.css for a text style
+   kdpEpub.refHtml(entry)               → XHTML of one References entry (http(s) URLs linked)
    kdpEpub.blockList(md)                → [{ type, level?, html, items? }] (the parity test)
    kdpEpub.inline(line)                 → XHTML of one line (emphasis, links, curly quotes)
    kdpEpub.uuid(bookId)                 → "urn:uuid:…" (stable; the raw id is never in the file)
@@ -117,6 +120,31 @@
     return emphasis(s.slice(last), out);
   }
 
+  /** E19: an http(s) run in a References entry: up to a space, < > " or a backslash. */
+  const URL_RUN = /https?:\/\/[^\s<>"\\]+/gi;
+
+  /**
+   * E19: one References entry → tokens. The words as sent (0040 cleaned them, F1); a line break that
+   * still came is a space, as print (md2typst refEntry). Each http(s) run that passes SAFE_URL and
+   * hrefOf (a real host) is a link; the punctuation that ends the sentence after it stays text.
+   */
+  function refTokens(entry) {
+    const s = clean(String(entry).replace(/[\r\n\u0085\u2028\u2029]/g, ' '));
+    const out = [];
+    let last = 0;
+    for (const m of s.matchAll(URL_RUN)) {
+      let url = m[0].replace(/[.,;:!?]+$/, '');
+      if (url.endsWith(')') && !url.includes('(')) url = url.slice(0, -1).replace(/[.,;:!?]+$/, '');
+      const href = SAFE_URL.test(url) ? hrefOf(url) : null;
+      if (!href) continue;
+      if (m.index > last) out.push({ text: s.slice(last, m.index) });
+      out.push({ open: 'a', href }, { text: url }, { close: true });
+      last = m.index + url.length;
+    }
+    if (last < s.length) out.push({ text: s.slice(last) });
+    return out;
+  }
+
   /** Plain text (a title, the copyright line) → one text token, as md2typst escapeText. */
   const plainTokens = (s) => [{ text: clean(s) }];
 
@@ -180,6 +208,8 @@
 
   /** One line → XHTML. */
   const inline = (line) => html(smarten(lineTokens(line)));
+  /** E19: one References entry → XHTML (curly quotes as print, URLs linked). */
+  const refHtml = (entry) => html(smarten(refTokens(entry)));
 
   /* ── Blocks ──────────────────────────────── */
 
@@ -297,7 +327,7 @@ ${body}</body>
 `;
 
   /** style.css for a text style. Body text keeps every Kindle default (no font, size, line height or color). */
-  function css(style, { centered = false } = {}) {
+  function css(style, { centered = false, refs = false } = {}) {
     const head = style === 'modern' ? 'sans-serif' : 'serif';
     return [
       `/* NicheInk EPUB, ${ENGINE_ID}, style ${style} */`,
@@ -324,6 +354,9 @@ ${body}</body>
       'span.also-sub { font-size: 0.85em; }',
       // E17: dedication and epigraph pages, only when one of them is in the file (old books keep the same style.css).
       ...(centered ? ['section.centered { text-align: center; margin-top: 30%; }', 'section.centered p { text-indent: 0; margin-top: 0.75em; }'] : []),
+      // E19: References entries, only when References is in the file (old books keep the same style.css).
+      // Flush left with a space between entries: the Kindle rules here allow no negative value, so no hanging indent.
+      ...(refs ? ['p.ref { font-size: 0.92em; text-align: left; text-indent: 0; margin-top: 0.6em; }'] : []),
       ''
     ].join('\n');
   }
@@ -397,6 +430,7 @@ ${body}</body>
     const bp = model.bookParts;
     const part = (kind) => (bp ? bp.find((x) => x.kind === kind) : null);
     const alsoBy = part('also_by') ? part('also_by').entries : [];
+    const refs = part('references') ? part('references').entries : [];
     const identifier = uuid(extras.bookId);
     const modified = modifiedOf(extras.now);
     const year = extras.year || new Date(modified).getUTCFullYear();
@@ -464,6 +498,15 @@ ${subtitle ? `<p class="subtitle">${htmlText(subtitle)}</p>\n` : ''}${pen ? `<p 
     });
 
     partDoc('acknowledgments', 'acknowledgments.xhtml', 'acknowledgments', { title: 'Acknowledgments', toc: true });
+    // E19: References (design 90): one p.ref per entry, in the server's order; in nav, NCX and the contents.
+    if (refs.length) {
+      docs.push({ id: 'references', href: 'references.xhtml', title: 'References', body: `<section epub:type="bibliography">
+<h1>References</h1>
+${refs.map((e) => `<p class="ref">${refHtml(e)}</p>`).join('\n')}
+</section>
+` });
+      nav.push({ label: 'References', href: 'references.xhtml', children: [] });
+    }
     partDoc('about_author', 'about.xhtml', null, { title: 'About the author', toc: true });
     if (part('review_request')) {
       const W = R().REVIEW;
@@ -577,7 +620,7 @@ ${docs.map((d) => `<itemref idref="${d.id}"/>`).join('\n')}
       { name: 'OEBPS/content.opf', text: opf },
       { name: 'OEBPS/nav.xhtml', text: navDoc },
       { name: 'OEBPS/toc.ncx', text: ncx },
-      { name: 'OEBPS/style.css', text: css(st.style, { centered: !!(part('dedication') || part('epigraph')) }) },
+      { name: 'OEBPS/style.css', text: css(st.style, { centered: !!(part('dedication') || part('epigraph')), refs: refs.length > 0 }) },
       ...docs.map((d) => ({ name: `OEBPS/${d.href}`, text: page(d.title, d.body) }))
     ];
     return {
@@ -604,5 +647,5 @@ ${docs.map((d) => `<itemref idref="${d.id}"/>`).join('\n')}
     return `${slug || 'book'}-ebook.epub`;
   }
 
-  root.kdpEpub = { ENGINE_ID, build, zip, make, fileName, css, blockList, inline, uuid, sha256, smarten, lineTokens };
+  root.kdpEpub = { ENGINE_ID, build, zip, make, fileName, css, blockList, inline, refHtml, uuid, sha256, smarten, lineTokens };
 })(globalThis);

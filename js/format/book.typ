@@ -195,6 +195,8 @@
   also-by: (), also-by-title: [Also by], also-by-plain: "Also by",
   // E17 book parts: markup, or none when the part is not in the file. review: (title, plain, body).
   dedication: none, epigraph: none, foreword: none, preface: none, acknowledgments: none, review: none,
+  // E19: the References entries (markup each), in the server's order; () when the part is not in the file.
+  references: (),
   body,
 ) = {
   let st = STYLES.at(style)
@@ -294,6 +296,17 @@
   // ── Back matter ──
   if acknowledgments != none {
     chapter(title: [Acknowledgments], plain: "Acknowledgments", toc: [Acknowledgments], recto: about-recto, acknowledgments)
+  }
+  if references.len() > 0 {
+    // E19 (design 90): one paragraph per source, hanging indent, ragged right, one step smaller
+    // (the quote size), a small space between entries. Heading and Contents line as Acknowledgments.
+    // STOP 2b (Q3): no hyphenation here only, so a name or a title never breaks; a URL still breaks
+    // after / . and its own hyphens, with nothing added.
+    chapter(title: [References], plain: "References", toc: [References], recto: about-recto, {
+      set par(hanging-indent: 0.25in, first-line-indent: 0pt, justify: false, spacing: st.leading + 0.45em)
+      set text(size: 0.92em, hyphenate: false)
+      for r in references { par(r) }
+    })
   }
   if about != none {
     chapter(title: [About the author], plain: "About the author", toc: [About the author], recto: about-recto, {

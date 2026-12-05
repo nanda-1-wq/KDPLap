@@ -34,6 +34,8 @@
    epigraph, foreword, preface, acknowledgments and review, each only when that
    part is in the file. About and Also by then come from the parts (Also by:
    titles only, Q-10). Part text goes through mdBody() and blocks(), as sections.
+   E19: references (…) only when References is in the file: one entry per
+   source, each through refEntry() (escapeText; a URL prints as plain text).
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
@@ -57,6 +59,13 @@
       // After a digit Typst prints a prime (5' → 5′), which is wrong for "the 1990's".
       .replace(/(?<=[0-9])['"]/g, (c) => `\\${c}`);
   }
+
+  /**
+   * E19: one References entry → markup. The server already cleaned it (0040 reference_list, F1);
+   * an entry is one paragraph, so a line break that still came is a space. Then escapeText: the
+   * escaped "/" also keeps a URL from becoming a link or a comment (the probe: it still breaks).
+   */
+  const refEntry = (s) => escapeText(String(s).replace(/[\r\n\u0085\u2028\u2029]/g, ' '));
 
   /** A Typst string literal. */
   function str(s) {
@@ -204,6 +213,7 @@
     const partBody = (kind) => (part(kind) ? blocks(X().mdBody(part(kind).content)) : '');
     const bio = partBody('about_author') ? [partBody('about_author')] : [];
     const alsoBy = part('also_by') ? part('also_by').entries : [];
+    const refs = part('references') ? part('references').entries : [];
     const out = [
       '#import "/book.typ": book, chapter, drop, after-drop',
       '#show: book.with(',
@@ -226,6 +236,8 @@
       ...['dedication', 'epigraph', 'foreword', 'preface', 'acknowledgments'].filter((k) => partBody(k))
         .map((k) => `  ${k}: [\n${partBody(k)}\n],`),
       ...(part('review_request') ? [`  review: (title: ${markup(R().REVIEW.title)}, plain: ${str(R().REVIEW.title)}, body: [\n${reviewBody(title, pen)}\n]),`] : []),
+      // E19: one line, only when References is in the file (the print fingerprints).
+      ...(refs.length ? [`  references: (${refs.map((e) => `[${refEntry(e)}]`).join(', ')}${refs.length === 1 ? ',' : ''}),`] : []),
       ')',
     ];
     for (const c of model.chapters) {
@@ -237,5 +249,5 @@
     return `${out.join('\n')}\n`;
   }
 
-  root.kdpFormatTypst = { escapeText, str, inline, blockList, blocks, chapterTitle, chapterLabel, mainTyp };
+  root.kdpFormatTypst = { escapeText, refEntry, str, inline, blockList, blocks, chapterTitle, chapterLabel, mainTyp };
 })(globalThis);

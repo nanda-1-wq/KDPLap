@@ -4,7 +4,8 @@
 // (plan C4): # $ @ * _ & < > " '
 // Used by tests/format-typst.test.js, tests/format-epub.test.js, tests/export-build.test.js,
 // tools/print-fingerprint.mjs (second fingerprint), tools/e17-samples.mjs and
-// tests/browser/format/t-parts.mjs.
+// tests/browser/format/t-parts.mjs. E19: references, refsPart() and withRefs() (tests/*, tools/print-fingerprint.mjs
+// third fingerprint, tools/e19-samples.mjs, tests/browser/format/t-refs.mjs).
 (function (root) {
   const HOSTILE = `# $ @ * _ & < > " '`;
   const text = (name) => `${name} text. Hostile: ${HOSTILE} and <b>not bold</b> & "quotes" 'single' 5" tall.`;
@@ -21,5 +22,18 @@
       { title: 'Chair Yoga for Seniors', subtitle: null },
       { title: `1. Looks like a list`, subtitle: '' }] }
   ];
-  root.kdpPartCases = { HOSTILE, parts, all: () => JSON.parse(JSON.stringify(parts)) };
+  // E19 References (0040 book_parts_files: entries = reference_list, already cleaned on the server, F1).
+  // The sample list of design 90, in the server's order (lower(citation collate "C"), then citation).
+  // Not in parts or all(): the two print fingerprints keep their inputs. withRefs() = all() + References.
+  const references = [
+    'Cepeda, N. J., Pashler, H., Vul, E., Wixted, J. T., and Rohrer, D. (2006). Distributed practice in verbal recall tasks. Psychological Bulletin, 132(3), 354-380.',
+    'Clear, J. (2018). Atomic Habits. New York: Avery.',
+    "Dunlosky, J., Rawson, K. A., Marsh, E. J., Nathan, M. J., and Willingham, D. T. (2013). Improving students' learning with effective learning techniques. Psychological Science in the Public Interest, 14(1), 4-58.",
+    'Ebbinghaus, H. (1885). Memory: A Contribution to Experimental Psychology.',
+    'Lally, P., van Jaarsveld, C. H. M., Potts, H. W. W., and Wardle, J. (2010). How are habits formed. European Journal of Social Psychology, 40(6), 998-1009.',
+    'The Learning Scientists. Six strategies for effective learning. https://www.learningscientists.org/downloadable-materials'
+  ];
+  const refsPart = (entries = references) => ({ kind: 'references', version_id: null, content: null, entries: [...entries] });
+  root.kdpPartCases = { HOSTILE, parts, all: () => JSON.parse(JSON.stringify(parts)),
+    references, refsPart, withRefs: (entries) => [...JSON.parse(JSON.stringify(parts)), refsPart(entries)] };
 })(globalThis);

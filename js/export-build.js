@@ -78,6 +78,8 @@
 
   /** E17: typed text (titles, the pen name) as Markdown that shows it as typed: ASCII punctuation gets a backslash (CommonMark). */
   const mdText = (s) => str(s).replace(/[\\`*_{}\[\]<>()#+\-.!|~&$@"']/g, (c) => `\\${c}`);
+  // E19: a References entry is one paragraph: a line break that still came (0040 cleans them, F1) is a space.
+  const oneLine = (s) => str(s).replace(/[\r\n\u0085\u2028\u2029]/g, ' ');
   // E17: the parts of the model (null when data.book_parts is missing: then no parts print; E18.2 removed
   // the old pen name bio About, so About is only ever the about_author part).
   const partOf = (m, kind) => (m.bookParts ? m.bookParts.find((p) => p.kind === kind) || null : null);
@@ -112,7 +114,12 @@
       }
     }
     if (bp) {
-      for (const k of ['acknowledgments', 'about_author']) if (partOf(m, k)) out.push(...textPart(partOf(m, k)));
+      if (partOf(m, 'acknowledgments')) out.push(...textPart(partOf(m, 'acknowledgments')));
+      // E19 (F4): "# References", the level of the other back parts (design 90 said ##); one paragraph per
+      // entry through mdText, so a leading #, -, 1. or >, and * or [x](y), stay literal.
+      const refs = partOf(m, 'references');
+      if (refs) out.push(`# ${mdText(refs.title)}`, ...refs.entries.map((e) => mdText(oneLine(e))));
+      if (partOf(m, 'about_author')) out.push(...textPart(partOf(m, 'about_author')));
       if (partOf(m, 'review_request')) {
         const W = R().REVIEW;
         out.push(`# ${W.title}`, `${W.thanks} *${mdText(str(b.title) || 'Untitled book')}*.`, W.body, ...(str(b.pen_name) ? [mdText(str(b.pen_name))] : []));
@@ -284,6 +291,11 @@
         spacing: { before: i === 0 ? 2880 : 240 },
         children: lines.flatMap((line, j) => [...(j ? [Run({ break: 1 })] : []), ...lineRuns(line)]) }));
     };
+    // E19: References: Heading 1 with its bookmark (so the contents link lands), then one paragraph per entry,
+    // a hanging indent of 0.25 in (360 twips), 6 pt above, the words as sent (Run escapes them; no link in Word).
+    const refParas = (p, breakBefore) => [new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: breakBefore, keepNext: true,
+      children: [new Bookmark({ id: anchorPart(p), children: [Run(p.title)] })] }),
+    ...p.entries.map((e) => new Paragraph({ style: 'BodyFirst', indent: { left: 360, hanging: 360 }, spacing: { before: 120 }, children: [Run(oneLine(e))] }))];
     for (const k of ['dedication', 'epigraph']) if (partOf(m, k)) front.push(...partParas(partOf(m, k), newPage()));
     if (m.parts.contents) {
       front.push(new Paragraph({ style: 'ContentsHeading', pageBreakBefore: newPage(), children: [Run('Contents')] }));
@@ -305,7 +317,10 @@
       }
     });
     if (bp) {
-      for (const k of ['acknowledgments', 'about_author']) if (partOf(m, k)) main.push(...partParas(partOf(m, k), main.length > 0));
+      for (const k of ['acknowledgments', 'references', 'about_author']) {
+        const p = partOf(m, k);
+        if (p) main.push(...(k === 'references' ? refParas(p, main.length > 0) : partParas(p, main.length > 0)));
+      }
       if (partOf(m, 'review_request')) {
         const W = R().REVIEW;
         main.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: main.length > 0, keepNext: true, children: [Run(W.title)] }),
@@ -380,5 +395,5 @@
     });
   }
 
-  root.kdpExportBuild = { toMarkdown, toDocx, inlineRuns, chapterHeading, mdBody, pageFor, LARGE };
+  root.kdpExportBuild = { toMarkdown, toDocx, inlineRuns, chapterHeading, mdBody, mdText, pageFor, LARGE };
 })(globalThis);

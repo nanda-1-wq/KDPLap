@@ -657,3 +657,83 @@ Deno.test("E17: the 3 checks before download pass with every part on", () => {
   const list = C.checks(C.read(E.zip(b)), { expect: { title: d.book.title, subtitle: d.book.subtitle, author: d.book.pen_name, isbn: null }, wellFormed });
   assertEquals(C.ok(list), true, JSON.stringify(list));
 });
+
+/* -- E19 References ------------------------ */
+
+const RC = await import("./fixtures/typst-cases.js").then(() => globalThis.kdpTypstRefCases);
+const withRefs = (entries, settings = ALL, over = {}) => withParts(PC.withRefs(entries), settings, over);
+const URL90 = "https://www.learningscientists.org/downloadable-materials";
+
+Deno.test("E19: References off (or no entries) → every file byte-equal to today", () => {
+  assertEquals(withRefs([]).files, withParts().files);
+  assertEquals(withParts([{ kind: "references", entries: [] }]).files, withParts([]).files);
+  for (const style of F.STYLES) assertEquals(E.css(style), E.css(style, { centered: false, refs: false }), style);
+});
+
+Deno.test("E19: references.xhtml after acknowledgments, epub:type bibliography, one p.ref per entry in order", () => {
+  const b = withRefs();
+  const order = b.spine.map((d) => d.href);
+  assertEquals(order.slice(-5), ["acknowledgments.xhtml", "references.xhtml", "about.xhtml", "review.xhtml", "also-by.xhtml"]);
+  const t = file(b, "OEBPS/references.xhtml");
+  assertStringIncludes(t, '<section epub:type="bibliography">\n<h1>References</h1>\n<p class="ref">Cepeda, N. J.');
+  assertEquals((t.match(/<p class="ref">/g) || []).length, PC.references.length);
+  const texts = [...t.matchAll(/<p class="ref">([\s\S]*?)<\/p>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
+  assertEquals(texts.map((x) => x.slice(0, 8)), PC.references.map((x) => x.slice(0, 8)), "the server's order");
+  assertStringIncludes(t, "Improving students\u2019 learning", "curly apostrophe, as print");
+  assertEquals(wellFormed("OEBPS/references.xhtml", t), true);
+  assertStringIncludes(file(b, "OEBPS/content.opf"), '<item id="references" href="references.xhtml" media-type="application/xhtml+xml"/>');
+  assertStringIncludes(file(b, "OEBPS/content.opf"), '<itemref idref="acknowledgments"/>\n<itemref idref="references"/>\n<itemref idref="about"/>');
+});
+
+Deno.test("E19: nav, NCX and the contents page list References between Acknowledgments and About", () => {
+  const b = withRefs();
+  const labels = b.nav.map((e) => e.label);
+  assertEquals(labels.slice(-3), ["Acknowledgments", "References", "About the author"]);
+  for (const name of ["OEBPS/toc.ncx", "OEBPS/nav.xhtml", "OEBPS/contents.xhtml"]) {
+    const doc = file(b, name);
+    const a = doc.indexOf('"acknowledgments.xhtml"'), r = doc.indexOf('"references.xhtml"'), ab = doc.indexOf('"about.xhtml"');
+    assert(a > 0 && r > a && ab > r, `${name}: ${a} ${r} ${ab}`);
+  }
+  assertStringIncludes(file(b, "OEBPS/nav.xhtml"), '<li><a href="references.xhtml">References</a></li>');
+  assertStringIncludes(file(b, "OEBPS/contents.xhtml"), '<p class="toc-1"><a href="references.xhtml">References</a></p>');
+});
+
+Deno.test("E19: an http(s) URL in an entry is a link (SAFE_URL + a real host); end punctuation stays text", () => {
+  const t = file(withRefs([`A. ${URL90}`, "B. See https://example.org/a?x=1&y=2.", "C. javascript:alert(1) and ftp://example.org/x", "D. https:///nohost and http://example.org/p"]), "OEBPS/references.xhtml");
+  assertStringIncludes(t, `<p class="ref">A. <a href="${URL90}">${URL90}</a></p>`);
+  assertStringIncludes(t, '<p class="ref">B. See <a href="https://example.org/a?x=1&amp;y=2">https://example.org/a?x=1&amp;y=2</a>.</p>');
+  assertStringIncludes(t, '<p class="ref">C. javascript:alert(1) and ftp://example.org/x</p>');
+  assertStringIncludes(t, '<p class="ref">D. https:///nohost and <a href="http://example.org/p">http://example.org/p</a></p>');
+  assertEquals(E.refHtml(`A. ${URL90}`), `A. <a href="${URL90}">${URL90}</a>`);
+});
+
+Deno.test("E19: style.css gets the p.ref line only when References is in the file (Kindle rules hold)", () => {
+  for (const style of F.STYLES) {
+    const on = file(withRefs(undefined, { ...ALL, style }), "OEBPS/style.css"), off = file(withParts(PC.all(), { ...ALL, style }), "OEBPS/style.css");
+    assertEquals(on, E.css(style, { centered: true, refs: true }));
+    assertEquals(on.replace(/^p\.ref \{[^}]*\}\n/m, ""), off, `${style}: one new line`);
+    const line = on.match(/^p\.ref \{[^}]*\}$/m)[0];
+    assertEquals(line, "p.ref { font-size: 0.92em; text-align: left; text-indent: 0; margin-top: 0.6em; }");
+    assertNotMatch(off, /p\.ref/);
+  }
+});
+
+Deno.test("E19 hostile: the 500-character citation is escaped XHTML, no control character, one paragraph", () => {
+  const b = withRefs([RC.HOSTILE_REF, "Second."]);
+  const t = file(b, "OEBPS/references.xhtml");
+  assertEquals(wellFormed("OEBPS/references.xhtml", t), true);
+  const p = t.match(/<p class="ref">([\s\S]*?)<\/p>/)[1];
+  assertNotMatch(p, /[\r\n\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/);
+  assertNotMatch(p.replace(/<a href="[^"]*">|<\/a>/g, ""), /<|>/, "no tag but the links");
+  assertStringIncludes(p, "#set text(red) ] [x] // line /* block */ \\ back $x$ $$ @ref &lt;l&gt; = h - item 1. one");
+  assertStringIncludes(p, "rtl\u200Fmark");
+  for (const m of p.matchAll(/<a href="([^"]*)">/g)) assertMatch(m[1].replace(/&amp;/g, "&"), /^https?:\/\/[^\s"\\]+$/, m[1]);
+  for (const f of b.files.filter((x) => /\.(xhtml|ncx|opf)$/.test(x.name))) assertEquals(wellFormed(f.name, f.text), true, f.name);
+});
+
+Deno.test("E19: the 3 checks before download pass with References on", () => {
+  const b = withRefs([...PC.references, RC.HOSTILE_REF]);
+  const d = B.data();
+  const list = C.checks(C.read(E.zip(b)), { expect: { title: d.book.title, subtitle: d.book.subtitle, author: d.book.pen_name, isbn: null }, wellFormed });
+  assertEquals(C.ok(list), true, JSON.stringify(list));
+});

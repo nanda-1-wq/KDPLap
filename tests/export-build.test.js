@@ -469,3 +469,63 @@ Deno.test("K21: Markdown titles show as typed", () => {
   assert(lines.includes(`## ${ch[1].sections[0].title}`), "section title as Markdown");
   // The Word file is not touched here: the hashes (g3/md-titles.docx) stay equal.
 });
+
+/* ── E19 References (F4: "# References", as the other back parts) ── */
+
+const RC = await import("./fixtures/typst-cases.js").then(() => globalThis.kdpTypstRefCases);
+const refsData = (entries, book = {}) => dataP(PC.withRefs(entries), book);
+const mdRefs = (md) => md.slice(at(md, "# References\n"), at(md, "# About the author"));
+
+Deno.test("E19 Markdown: # References between Acknowledgments and About, one paragraph per entry, in the contents", () => {
+  const md = mdOf(refsData());
+  const pos = ["# Acknowledgments", "# References", "# About the author"].map((x) => at(md, `\n${x}\n`));
+  assert(pos[0] < pos[1] && pos[1] < pos[2], `order ${pos}`);
+  assertEquals(mdRefs(md), `# References\n\n${PC.references.map((e) => X.mdText(e)).join("\n\n")}\n\n`);
+  assert(mdRefs(md).includes(String.raw`Clear, J\. \(2018\)\. Atomic Habits\. New York: Avery\.`));
+  assert(md.includes("- Acknowledgments\n- References\n- About the author"), "contents");
+  // Off, or no entries: byte-equal to today.
+  assertEquals(mdOf(refsData([])), mdOf(dataP()));
+});
+
+Deno.test("E19 Markdown hostile: every entry stays one literal line (no heading, list, quote, link or break)", () => {
+  const md = mdOf(refsData([RC.HOSTILE_REF, "# Not a heading", "- not a list", "1. not a list", "> not a quote", "[x](https://example.org) *no*"]));
+  const lines = mdRefs(md).trim().split("\n\n").slice(1);
+  assertEquals(lines.length, 6, "one block per entry");
+  for (const l of lines) {
+    assert(!l.includes("\n"), `one line: ${JSON.stringify(l.slice(0, 40))}`);
+    assert(!/^([#>+*\-]|[0-9]+[.)]|\s)/.test(l), `a literal start: ${l.slice(0, 20)}`);
+    assert(!/(?<!\\)[\[\]*_`<>]/.test(l), `markup escaped: ${l}`);
+  }
+  assert(!/[\r\u0085\u2028\u2029]/.test(mdRefs(md)), "no other line break");
+});
+
+Deno.test("E19 DOCX: References heading with its bookmark, a hanging indent 360/360, in the contents; off = unchanged", async () => {
+  const { doc } = await build(ON, refsData());
+  // The heading, not the contents line of the same word: the first ">References<" after the Acknowledgments text.
+  const ack = at(doc, "Acknowledgments text."), refs = doc.indexOf(">References<", ack), about = at(doc, "About text.");
+  assert(ack < refs && refs < about, `order ${ack} ${refs} ${about}`);
+  assertEquals(count(doc, /w:anchor="part-references"/g), 1, "one contents link");
+  assert(/<w:bookmarkStart w:name="part-references" w:id="[^"]*"\/>/.test(doc), "the bookmark");
+  const c = doc.slice(at(doc, ">Contents<"));
+  assert(c.indexOf('w:anchor="part-acknowledgments"') < c.indexOf('w:anchor="part-references"') && c.indexOf('w:anchor="part-references"') < c.indexOf('w:anchor="part-about-author"'));
+  const block = doc.slice(refs, about);
+  const ps = [...block.matchAll(/<w:p>([\s\S]*?)<\/w:p>|<w:p [^>]*>([\s\S]*?)<\/w:p>/g)].map((m) => m[0]);
+  const entries = ps.filter((p) => /<w:ind w:left="360" w:hanging="360"\/>/.test(p));
+  assertEquals(entries.length, PC.references.length, "one hanging paragraph per entry");
+  assertEquals(entries.map((p) => ent(visible(p))), PC.references, "the words as sent, in order");
+  // Off, or no entries: the same Word file as today.
+  const { files: on } = await build(ON, refsData([])), { files: off } = await build(ON, dataP());
+  assertEquals(on.get("word/document.xml"), off.get("word/document.xml"));
+});
+
+Deno.test("E19 DOCX hostile: XML-safe, one paragraph, no link", async () => {
+  const { doc, files } = await build(ON, refsData([RC.HOSTILE_REF]));
+  const p = [...doc.matchAll(/<w:p>(?:(?!<\/w:p>)[\s\S])*?<w:ind w:left="360" w:hanging="360"\/>[\s\S]*?<\/w:p>/g)].map((m) => m[0]);
+  assertEquals(p.length, 1);
+  const t = ent(visible(p[0]));
+  assert(!K18_BAD.test(t) && !/[\r\n\u2028\u2029]/.test(t), "no illegal character, no line break");
+  assert(t.startsWith("#set text(red) ] [x] // line /* block */ \\ back $x$ $$ @ref <l> = h - item 1. one"), t.slice(0, 90));
+  assert(!p[0].includes("<w:hyperlink"), "Word: the list is text (as the plan)");
+  const xmlBody = (x) => x.replace(/^<\?xml[^?]*\?>\s*/, "");
+  assertEquals(wellFormed("word/document.xml", xmlBody(files.get("word/document.xml"))), true);
+});

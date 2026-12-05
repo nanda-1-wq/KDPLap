@@ -247,3 +247,27 @@ Deno.test("xml-strict: the test stand-in for DOMParser rejects what XML rejects"
   };
   for (const [why, x] of Object.entries(bad)) assert(wellFormed("t.xml", x) !== true, why);
 });
+
+/* -- E19 References ------------------------ */
+
+const PC = await import("./fixtures/part-cases.js").then(() => globalThis.kdpPartCases);
+const refsFiles = (entries) => {
+  const st = { ...F.defaults(), parts: ALL };
+  return E.build(F.modelOf({ ...B.data(), book_parts: PC.withRefs(entries) }, st), st, { year: 2026, bookId: B.BOOK_ID, now: B.NOW }).files;
+};
+
+Deno.test("E19: a References EPUB passes; its web links are external, never dead links (no change to the checks)", () => {
+  const files = refsFiles();
+  const list = run(zipOf(files));
+  assertEquals(C.ok(list), true, JSON.stringify(list));
+  assert(files.find((f) => f.name === "OEBPS/references.xhtml").text.includes('<a href="https://www.learningscientists.org/downloadable-materials">'));
+});
+
+Deno.test("E19: References out of step in nav, or a dead link inside it, fails as any part", () => {
+  const files = refsFiles();
+  const swap = (t) => t.replace(/(<li><a href="acknowledgments\.xhtml">Acknowledgments<\/a><\/li>)\n(<li><a href="references\.xhtml">References<\/a><\/li>)/, "$2\n$1");
+  const moved = edit(files, "OEBPS/nav.xhtml", swap);
+  assert(moved.find((f) => f.name === "OEBPS/nav.xhtml").text !== files.find((f) => f.name === "OEBPS/nav.xhtml").text, "the swap took");
+  assertEquals(run(zipOf(moved)).find((x) => x.key === "contents").pass, false);
+  fails(run(zipOf(edit(files, "OEBPS/references.xhtml", (t) => t.replace("Clear, J.", '<a href="c09.xhtml">Clear</a>, J.')))), "contents", "a link in OEBPS/references.xhtml does not land: c09.xhtml");
+});

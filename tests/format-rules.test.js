@@ -251,7 +251,9 @@ Deno.test("E17 PART_ROWS: design 83 order; book_formats switches are 0027 keys, 
     "intro", "conclusion", "acknowledgments", "notes", "about_author", "review_request", "also_by"]);
   for (const p of F.PART_ROWS) if (!p.later && !p.part) assert(F.PART_KEYS.includes(p.key), p.key);
   // The part rows are the 0035 kinds, in the export order (kdpExportRules.BOOK_PARTS = part_kind_ord).
-  assertEquals(F.PART_ROWS.filter((p) => p.part).map((p) => p.key), R.BOOK_PARTS);
+  // E19 Part 2: the builders know references (BOOK_PARTS); its 08 row (in place of the notes stub) comes in
+  // Part 3, which puts this back to R.BOOK_PARTS in full.
+  assertEquals(F.PART_ROWS.filter((p) => p.part).map((p) => p.key), R.BOOK_PARTS.filter((k) => k !== "references"));
   assertEquals(F.PART_ROWS.filter((p) => p.always).map((p) => p.key), ["title", "copyright"]);
   assertEquals(F.PART_ROWS.find((p) => p.key === "notes").later, "Comes later");
   assertEquals(F.PART_ROWS.find((p) => p.key === "review_request").name, "Review request page");

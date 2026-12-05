@@ -7,7 +7,7 @@
 // drop cap, parts, ISBN, Also by, header title, contents, recto start, marks
 // removed, headings one level down, titles as markup and as strings.
 // tests/browser/format/t-engine-real.mjs compiles the same cases in Chrome.
-import { assert, assertEquals, assertMatch, assertStringIncludes } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertMatch, assertNotMatch, assertStringIncludes } from "jsr:@std/assert@1";
 import "../js/markdown-lite.js";
 import "../js/word-budget.js";
 import "../js/sentences.js";
@@ -316,4 +316,70 @@ Deno.test("E17 hostile text (C4): every part kind and every typed Also by title 
   const hostileTitle = build({}, {}, data({ book: { ...data().book, title: `T ${PC.HOSTILE}`, pen_name: `P ${PC.HOSTILE}` }, book_parts: [{ kind: "review_request" }] }));
   const review = hostileTitle.slice(hostileTitle.indexOf("  review: "));
   assertEquals(firstUnescaped(review.slice(review.indexOf("body: [") + 7, review.lastIndexOf("]),"))), -1);
+});
+
+/* ── E19 References ───────────────────────── */
+
+const RC = globalThis.kdpTypstRefCases;
+const withRefs = (entries) => data({ book_parts: PC.withRefs(entries) });
+/** Typst markup → the text it prints: every "\x" is x. */
+const unescape = (s) => s.replace(/\\(.)/gsu, "$1");
+/** What one entry prints: a line break is a space (one paragraph), C0 controls and DEL go, a tab is a space (escapeText). */
+const printed = (s) => s.replace(/[\r\n\u0085\u2028\u2029]/g, " ").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\t/g, " ");
+
+for (const c of RC.cases) {
+  Deno.test(`E19 refEntry case: ${c.name}`, () => {
+    assertEquals(T.refEntry(c.entry), c.typst);
+    assertEquals(firstUnescaped(T.refEntry(c.entry)), -1);
+  });
+}
+
+Deno.test("E19 refEntry: the hostile 500-character citation stays text, on one paragraph", () => {
+  const H = RC.HOSTILE_REF;
+  assertEquals(H.length, 500);
+  for (const part of ["#set", "]", "//", "/*", "\\", "$x$", "@ref", "<l>", "= h", "- ", "1.", '"', "'", "\t", "\n", "\u0001", "\u007F", "\u0085", "\u2028", "\u200F"]) {
+    assert(H.includes(part), `the fixture holds ${JSON.stringify(part)}`);
+  }
+  const out = T.refEntry(H);
+  assertEquals(firstUnescaped(out), -1, out);
+  assertNotMatch(out, /[\r\n\u0000-\u0008\u000B-\u001F\u007F\u0085\u2028\u2029]/, "no line break, no control character");
+  assertEquals(unescape(out), printed(H), "prints as typed");
+  assert(out.includes("\u200F"), "the right-to-left mark is the writer's text (kept)");
+});
+
+Deno.test("E19 mainTyp: references (…) only when the part is in the file; every old line keeps its bytes", () => {
+  const off = build({}, {}, withParts());
+  assertEquals(lineOf(off, "references"), -1);
+  assertEquals(build({}, {}, withRefs([])), off, "no entries → byte-equal to no part");
+  assertEquals(build({}, {}, data({ book_parts: [{ kind: "references", entries: [] }] })), build({}, {}, withParts([])));
+  const on = build({}, {}, withRefs());
+  const i = lineOf(on, "references");
+  assert(i > lineOf(on, "review"), "after the E17 lines: the old lines keep their bytes");
+  assertEquals(on.split("\n").filter((_, n) => n !== i).join("\n"), off, "the one new line is the only change");
+  assertEquals(on.split("\n")[i], `  references: (${PC.references.map((e) => `[${T.refEntry(e)}]`).join(", ")}),`);
+  assertStringIncludes(on, String.raw`[The Learning Scientists. Six strategies for effective learning. https:\/\/www.learningscientists.org\/downloadable\-materials]),`);
+});
+
+Deno.test("E19 mainTyp: one entry is still an array (trailing comma); the hostile entry stays text", () => {
+  const one = build({}, {}, withRefs(["Clear, J. (2018). Atomic Habits."]));
+  assertStringIncludes(one, "  references: ([Clear, J. (2018). Atomic Habits.],),\n");
+  const hostile = build({}, {}, withRefs([RC.HOSTILE_REF, "Second."]));
+  const line = hostile.split("\n")[lineOf(hostile, "references")];
+  assertEquals(line, `  references: ([${T.refEntry(RC.HOSTILE_REF)}], [Second.]),`);
+});
+
+Deno.test("E19 book.typ: references param, its chapter between Acknowledgments and About, hanging indent, smaller text", () => {
+  const typ = Deno.readTextFileSync(new URL("../js/format/book.typ", import.meta.url));
+  assertStringIncludes(typ, "references: (),");
+  const ack = typ.indexOf("chapter(title: [Acknowledgments]"), refs = typ.indexOf("chapter(title: [References]"), about = typ.indexOf("chapter(title: [About the author]");
+  assert(ack > 0 && refs > ack && about > refs, `order ${ack} ${refs} ${about}`);
+  const block = typ.slice(typ.indexOf("if references.len() > 0"), about);
+  assertStringIncludes(block, 'chapter(title: [References], plain: "References", toc: [References], recto: about-recto,');
+  assertStringIncludes(block, "hanging-indent: 0.25in");
+  assertStringIncludes(block, "first-line-indent: 0pt");
+  assertStringIncludes(block, "justify: false");
+  // STOP 2b (Claude chat Q3): no hyphenation inside References only; the body elsewhere keeps it.
+  assertStringIncludes(block, "set text(size: 0.92em, hyphenate: false)");
+  assertStringIncludes(typ, 'set text(font: st.body, size: st.size * sc, lang: "en", hyphenate: true)', "the body keeps hyphenation");
+  assertEquals((block.match(/hyphenate/g) || []).length, 1, "one hyphenate rule in the References block");
 });

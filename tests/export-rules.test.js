@@ -218,3 +218,29 @@ Deno.test("E17 bookParts: book order, one per kind, blank text out, review needs
   assertEquals(R.model({ chapters: [] }, {}).bookParts, null);
   assertEquals(R.model({ chapters: [], book_parts: [] }, {}).bookParts, []);
 });
+
+/* ── E19 References ───────────────────────── */
+
+Deno.test("E19 bookParts: references after acknowledgments, before About; titled, not front; entries as sent (strings only)", () => {
+  const R = globalThis.kdpExportRules;
+  assertEquals(R.BOOK_PARTS, ["dedication", "epigraph", "foreword", "preface", "acknowledgments", "references", "about_author", "review_request", "also_by"]);
+  assertEquals(R.PART_TITLES.references, "References");
+  const list = R.bookParts([
+    { kind: "about_author", content: "About." },
+    { kind: "references", version_id: null, content: null, entries: ["B two  spaces", 7, null, { title: "x" }, "", " a ", "A"] },
+    { kind: "acknowledgments", content: "Thanks." }]);
+  assertEquals(list.map((p) => p.kind), ["acknowledgments", "references", "about_author"]);
+  const refs = list[1];
+  assertEquals([refs.title, refs.front, refs.content], ["References", false, ""]);
+  // F1: the server sends the cleaned, sorted list; the builders keep its order and words (no trim, no sort).
+  assertEquals(refs.entries, ["B two  spaces", " a ", "A"]);
+});
+
+Deno.test("E19 bookParts: no entries → no References (never an empty heading)", () => {
+  const R = globalThis.kdpExportRules;
+  for (const entries of [[], undefined, null, [3, ""], "not a list"]) {
+    assertEquals(R.bookParts([{ kind: "references", entries }]), [], JSON.stringify(entries));
+  }
+  assertEquals(R.model({ chapters: [], book_parts: [{ kind: "references", entries: ["One."] }] }, {}).bookParts,
+    [{ kind: "references", front: false, title: "References", content: "", entries: ["One."] }]);
+});

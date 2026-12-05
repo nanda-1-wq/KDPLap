@@ -186,3 +186,16 @@ Deno.test("difference: characters XML or HTML forbids. Both remove C0 and DEL; o
     assert(epubBlocks(`a${ch}b`)[0].html.includes(ch));
   }
 });
+
+/* -- E19 References: the EPUB entry shows what the Print PDF prints -- */
+
+const RC = globalThis.kdpTypstRefCases;
+const PC = await import("./fixtures/part-cases.js").then(() => globalThis.kdpPartCases);
+
+Deno.test("E19 parity: every References entry (design 90 list, the cases, the hostile citation) shows the same text", () => {
+  const entries = [...PC.references, ...RC.cases.map((c) => c.entry), RC.HOSTILE_REF];
+  for (const e of entries) {
+    assertEquals(flat(htmlText(E.refHtml(e))), flat(typstText(T.refEntry(e))), JSON.stringify(e.slice(0, 60)));
+  }
+  for (const c of RC.cases) assertEquals(flat(typstText(T.refEntry(c.entry))), flat(c.text), c.name);
+});
