@@ -133,7 +133,7 @@ Deno.test("E17 parts: before 0035 (no book_parts) and a broken row give nothing;
 });
 
 Deno.test("E17 parts: no Mark as OK (NO_OK), and a dismissed row never hides one; the verdict counts them, never not ready", () => {
-  assertEquals(Q.NO_OK, ["part_empty", "part_not_final", "part_blanks"]);   // E18: part_blanks (tests/blank-rules.test.js)
+  assertEquals(Q.NO_OK.slice(0, 3), ["part_empty", "part_not_final", "part_blanks"]);   // E18: part_blanks (tests/blank-rules.test.js); E19: + part_no_sources
   for (const r of Q.NO_OK) assert(Q.RULES.includes(r));
   const q = withParts(parts({ dedication: { enabled: true } }), []);
   const r = run(q);
@@ -143,6 +143,57 @@ Deno.test("E17 parts: no Mark as OK (NO_OK), and a dismissed row never hides one
   assertEquals(v.open, Q.verdict(Q.results(none), q).open + 1);
   assertEquals([v.ready, /^Ready for Format, with \d+ warnings?$/.test(v.title)], [false, true]);
   // Even a qc_dismissed row (0035 refuses it, so it never exists) would only count as marked.
+  const v2 = Q.verdict(Q.results(r), { ...q, dismissed: [{ rule: x.rule, issue_key: x.key }] });
+  assertEquals(v2.title.startsWith("Ready for Format"), true);
+});
+
+/** E19: the 0040 rows, references after acknowledgments (no status, no version, no words). */
+function parts9(o = {}) {
+  const list = parts(o);
+  const i = list.findIndex((x) => x.kind === "acknowledgments") + 1;
+  list.splice(i, 0, { id: "99000000-0000-4000-8000-000000000009", kind: "references", enabled: false, status: null,
+    version_id: null, version_no: null, words: 0, has_draft: false, ...(o.references || {}) });
+  return list;
+}
+
+Deno.test("E19 part_no_sources: References on and out of the files (no sources), group 1, no section, design 91 words", () => {
+  const list = parts9({ references: { enabled: true } });
+  const r = run(withParts(list, []));
+  const got = r.items.filter((x) => x.rule.startsWith("part_"));
+  assertEquals(got.map((x) => [x.rule, x.key, x.message]), [
+    ["part_no_sources", "99000000-0000-4000-8000-000000000009|none", "References is on, but your book has no sources in 02 Research."],
+  ]);
+  for (const x of got) assertEquals([x.g, x.section_id, x.version_id, x.start, x.end, x.quote], [1, null, null, null, null, ""]);
+  // Never part_empty or part_not_final, even with stray words or a status on the row.
+  const odd = run(withParts(parts9({ references: { enabled: true, words: 5, status: "draft", version_id: V } }), []));
+  assertEquals(odd.items.filter((x) => x.rule.startsWith("part_")).map((x) => x.rule), ["part_no_sources"]);
+});
+
+Deno.test("E19 part_no_sources: off, or in the files (a source), gives nothing", () => {
+  assertEquals(run(withParts(parts9(), [])).items.filter((x) => x.rule.startsWith("part_")), []);
+  const on = parts9({ references: { enabled: true } });
+  assertEquals(run(withParts(on, [{ kind: "references", version_id: null, content: null, entries: ["Smith, A. (2020)."] }])).items.filter((x) => x.rule.startsWith("part_")), []);
+});
+
+Deno.test("E19 part_no_sources with Dedication (design 91): the fixed part order, after Dedication and before About", () => {
+  const list = parts9({ dedication: { enabled: true }, references: { enabled: true }, about_author: { enabled: true } });
+  const got = run(withParts(list, [])).items.filter((x) => x.rule.startsWith("part_"));
+  assertEquals(got.map((x) => x.message), [
+    "Dedication is on but empty.",
+    "References is on, but your book has no sources in 02 Research.",
+    "About the author is on but empty.",
+  ]);
+});
+
+Deno.test("E19 part_no_sources: in RULES (last, as 0040's qc_rule_ok) and NO_OK; a dismissed row never hides it", () => {
+  assertEquals(Q.RULES.at(-1), "part_no_sources");
+  assertEquals(Q.NO_OK, ["part_empty", "part_not_final", "part_blanks", "part_no_sources"]);
+  const q = withParts(parts9({ references: { enabled: true } }), []);
+  const r = run(q);
+  const x = hits(r, "part_no_sources")[0];
+  const v = Q.verdict(Q.results(r), q);
+  assertEquals(v.open, Q.verdict(Q.results(run(withParts(parts9(), []))), q).open + 1);
+  assertEquals(v.ready, false);
   const v2 = Q.verdict(Q.results(r), { ...q, dismissed: [{ rule: x.rule, issue_key: x.key }] });
   assertEquals(v2.title.startsWith("Ready for Format"), true);
 });

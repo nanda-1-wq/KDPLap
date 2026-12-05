@@ -115,8 +115,11 @@ async function setupQc(page) {
   };
   /** 0035 part_file_list + book_parts_files (mock mirror; the real rule is SQL only). */
   const partsFiles = () => store.parts.filter((p) => p.enabled && (
-    (p.status === 'final' && p.version && p.version.content.trim()) || p.kind === 'review_request' || (p.kind === 'also_by' && store.alsoBy.some((e) => e.valid))))
-    .map((p) => ({ kind: p.kind, version_id: p.version ? p.version.id : null, content: p.version ? p.version.content : null }));
+    (p.status === 'final' && p.version && p.version.content.trim()) || p.kind === 'review_request' || (p.kind === 'also_by' && store.alsoBy.some((e) => e.valid))
+    // E19 (0040): References while reference_list is not empty (store.refs, the cleaned list; tests add the row).
+    || (p.kind === 'references' && (store.refs || []).length)))
+    .map((p) => ({ kind: p.kind, version_id: p.version ? p.version.id : null, content: p.version ? p.version.content : null,
+      ...(p.kind === 'references' ? { entries: [...store.refs] } : {}) }));
   /** 0035 book_parts_json -> parts. */
   const partsList = () => store.parts.map((p) => ({ id: p.id, kind: p.kind, enabled: p.enabled, status: p.status, version_id: p.version ? p.version.id : null,
     version_no: p.version ? 1 : null, words: p.version ? p.version.word_count : 0, has_draft: false }));
@@ -164,7 +167,7 @@ async function setupQc(page) {
 
   const RULES = ['not_final', 'no_text', 'needs_review', 'chapter_review', 'under_target', 'stopped_run', 'cut_off', 'verify_mark', 'number_no_source', 'source_not_named',
     'same_sentence', 'same_sentence_here', 'same_paragraph', 'overused_word', 'chapter_missing', 'section_number', 'preview', 'leftover', 'two_spellings', 'us_uk', 'web_link', 'emoji', 'missing_char', 'length', 'disclaimer',
-    'part_empty', 'part_not_final', 'part_blanks'];   // 0036 qc_rule_ok (E18: part_blanks)
+    'part_empty', 'part_not_final', 'part_blanks', 'part_no_sources'];   // 0040 qc_rule_ok (E18: part_blanks, E19: part_no_sources)
   /** The 0028 shape checks that a page can break. */
   function badRun(p) {
     if (!/^[0-9a-f]{32}$/.test(p.inputs_key)) return 'inputs_key';
@@ -241,8 +244,8 @@ async function setupQc(page) {
       if (mode('okSlow')) await wait(mode('okSlow'));
       if (mode('okFail') > 0) { globalThis.__modes.okFail--; return json(r, 500, { message: 'mock: dismiss down' }); }
       if (mode('okLimit')) return fail(r, 400, 'P0001', 'qc_dismissed_limit');
-      // 0035 qc_dismissed_rule_check: a book part item has no Mark as OK (Q-P3).
-      if (['part_empty', 'part_not_final', 'part_blanks'].includes(p.rule)) return fail(r, 400, '23514', 'new row for relation "qc_dismissed" violates check constraint "qc_dismissed_rule_check"');
+      // 0035 qc_dismissed_rule_check: a book part item has no Mark as OK (Q-P3). E19: 0040 adds part_no_sources.
+      if (['part_empty', 'part_not_final', 'part_blanks', 'part_no_sources'].includes(p.rule)) return fail(r, 400, '23514', 'new row for relation "qc_dismissed" violates check constraint "qc_dismissed_rule_check"');
       if (mode('okRace')) {
         // Another tab marked it first.
         globalThis.__modes.okRace = false;

@@ -20,6 +20,8 @@
        E18 part_blanks (group 4, design 88): a part in the files (on and Final,
        data.book_parts with its text, R2) that still has [ ] blanks
        (js/blank-rules.js). Its key starts with the part id; no Mark as OK.
+       E19 part_no_sources (group 1, design 91): References on and not in the
+       server's file list (0040: no source in 02). Key "<part id>|none"; no Mark as OK.
      more: { "1": n, … } open issues past the caps.
      A dismissed issue never takes the place of an open one, and past a cap it
      is left out, not counted in more: more holds open issues only.
@@ -48,10 +50,11 @@
     'two_spellings', 'us_uk',
     'web_link', 'emoji', 'missing_char', 'length', 'disclaimer',
     'part_empty', 'part_not_final',
-    'part_blanks'];
+    'part_blanks',
+    'part_no_sources'];
   // E17 (design 84): book part items have no Mark as OK (owner Q-P3). 0035 qc_dismissed refuses them.
-  // E18 (88): part_blanks neither; 0036 qc_dismissed refuses it too.
-  const NO_OK = ['part_empty', 'part_not_final', 'part_blanks'];
+  // E18 (88): part_blanks neither; 0036 qc_dismissed refuses it too. E19 (91): part_no_sources, refused by 0040.
+  const NO_OK = ['part_empty', 'part_not_final', 'part_blanks', 'part_no_sources'];
   // The numbers of 0028 (tests/limits-parity.test.js). bytes stays under its 400,000: results::text adds spaces.
   const CAPS = { perGroup: 100, total: 400, sources: 50, sourceSections: 400, citation: 200, message: 300, quote: 300, key: 300, bytes: 370000, words: 1000000 };
   // Owner Q5: 4 or more letters, 20 or more uses and 25 or more per 10,000 words, at most 5 words.
@@ -487,6 +490,8 @@
    * Empty: no saved text. Otherwise not Final. The review request page and Also by have no text and no
    * status, so they never give an item (an Also by list change is not in qc_inputs_key: such an item
    * could never clear). The message holds the part's fixed name only, never its text.
+   * E19 (design 91): References on and out of the files has no source in 02 (0040 part_file_list):
+   * part_no_sources. qc_inputs_key hashes the sources, so adding one clears it at the next run.
    */
   function partItems(q) {
     const F = root.kdpFormatRules;
@@ -496,7 +501,9 @@
     for (const p of q.book_parts) {
       const x = obj(p);
       const row = F.PART_ROWS.find((r) => r.part && r.key === x.kind);
-      if (!row || !x.enabled || F.PART_FIXED.includes(x.kind) || inFile.has(x.kind) || typeof x.id !== 'string') continue;
+      if (!row || !x.enabled || inFile.has(x.kind) || typeof x.id !== 'string') continue;
+      if (x.kind === 'references') { out.push({ rule: 'part_no_sources', key: `${x.id}|none`, message: `${row.name} is on, but your book has no sources in 02 Research.` }); continue; }
+      if (F.PART_FIXED.includes(x.kind)) continue;
       if (!x.version_id || !(x.words > 0)) out.push({ rule: 'part_empty', key: `${x.id}|none`, message: `${row.name} is on but empty.` });
       else if (x.status !== 'final') out.push({ rule: 'part_not_final', key: `${x.id}|${x.version_id}`, message: `${row.name} is on but not Final.` });
     }

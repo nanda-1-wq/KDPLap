@@ -44,9 +44,10 @@
    kdpFormatRules.ready({ model, missing, pages, dropped, trim, paper }) → { warnings, finals } (never blocks)
 
    E17 Part 7 (design 83): the BOOK PARTS rows and the parts Ready box.
-   kdpFormatRules.partPill(part)  → 'empty' | 'draft' | null (Final) | 'fixed' | 'books'
+   kdpFormatRules.partPill(part)  → 'empty' | 'draft' | null (Final) | 'fixed' | 'books' | 'sources' (E19)
    kdpFormatRules.partsNotReady(parts, files) → the parts on but not in the files (files: 0035 book_parts_files)
    kdpFormatRules.partWhyText(x)  → "Dedication is on but empty."
+   kdpFormatRules.sourcesText(n)  → E19 (89): "1 source" / "12 sources" / "No sources"
    kdpFormatRules.partsWithBlanks(files) → E18 (88): the parts in the files whose text still has
                                     [ ] blanks (js/blank-rules.js): [{ kind, name, n }], book order
    kdpFormatRules.partBlanksText(x) → "Acknowledgments has 4 [ ] blanks."
@@ -81,8 +82,8 @@
   const PAGES_MAX_BY_TRIM = { '8.5x11': { white: 590, cream: 550 } };
   // Book parts in the fixed print order (design 83; 51b for Introduction and Conclusion).
   // always: on, no switch. needs: shown only when the book has that chapter (owner, Nov 4).
-  // later: shown off, not a switch (Notes and references: owner Q3, Nov 8).
   // part: an E17 book part (0035 book_parts.enabled, the same switch as the 06 menu).
+  // E19 (design 89): References (0040) takes the place of the "Notes and references · Comes later" stub.
   const PART_ROWS = [
     { key: 'title', name: 'Title page', always: true },
     { key: 'copyright', name: 'Copyright', always: true },
@@ -94,12 +95,12 @@
     { key: 'intro', name: 'Introduction', needs: 'intro' },
     { key: 'conclusion', name: 'Conclusion', needs: 'conclusion' },
     { key: 'acknowledgments', name: 'Acknowledgments', part: true },
-    { key: 'notes', name: 'Notes and references', later: 'Comes later' },
+    { key: 'references', name: 'References', part: true },
     { key: 'about_author', name: 'About the author', part: true },
     { key: 'review_request', name: 'Review request page', part: true },
     { key: 'also_by', name: 'Also by', part: true }
   ];
-  const PART_FIXED = ['review_request', 'also_by'];   // no text, no status (0035)
+  const PART_FIXED = ['review_request', 'also_by', 'references'];   // no text, no status (0035, E19 0040)
 
   function defaults() {
     return {
@@ -319,11 +320,13 @@
    * The state a part row shows (design 83): 'empty' (dashed pill), 'draft' (outline pill), null (Final: no
    * pill), 'fixed' (review request), 'books' (Also by). p: a book_parts_json part; books: Also by valid entries.
    * The same words as the 06 list (js/write-parts.js pill): no text is Empty, then the status.
+   * E19: 'sources' (References): built from the 02 sources, so its count, never Empty or Draft (89).
    */
   function partPill(p) {
     if (!p) return null;
     if (p.kind === 'review_request') return 'fixed';
     if (p.kind === 'also_by') return 'books';
+    if (p.kind === 'references') return 'sources';
     if (!Number(p.words)) return 'empty';
     return p.status === 'final' ? null : 'draft';
   }
@@ -332,7 +335,8 @@
    * The parts that are on but not in the files, in book order, with why (the Ready box, design 83).
    * "In the file" is never decided here: files is book_parts_files (0035 part_file_list), the one rule.
    *   parts  book_parts_json parts; files  [{ kind }] from format_json / export_json
-   * → [{ kind, id, name, why: 'empty' | 'draft' | 'no-books' }]
+   * → [{ kind, id, name, why: 'empty' | 'draft' | 'no-books' | 'no-sources' }]
+   * E19: References is in the files while it has a source (0040 part_file_list), so out of them means none.
    */
   function partsNotReady(parts, files) {
     const inFile = new Set((Array.isArray(files) ? files : []).map((f) => f && f.kind));
@@ -342,7 +346,7 @@
       if (!row.part) continue;
       const p = byKind.get(row.key);
       if (!p || !p.enabled || inFile.has(row.key)) continue;
-      const why = row.key === 'also_by' ? 'no-books' : partPill(p) === 'draft' ? 'draft' : 'empty';
+      const why = row.key === 'also_by' ? 'no-books' : row.key === 'references' ? 'no-sources' : partPill(p) === 'draft' ? 'draft' : 'empty';
       out.push({ kind: row.key, id: p.id, name: row.name, why });
     }
     return out;
@@ -352,6 +356,7 @@
   function partWhyText(x) {
     if (x.why === 'draft') return `${x.name} is a Draft.`;
     if (x.why === 'no-books') return `${x.name} has no books.`;
+    if (x.why === 'no-sources') return `${x.name} is on, but your book has no sources in 02 Research.`;
     return `${x.name} is on but empty.`;
   }
 
@@ -372,6 +377,9 @@
     return out;
   }
 
+  /** E19 (design 89): the References count, the distinct cleaned citations in the file (0040 reference_list). */
+  const sourcesText = (n) => (!(n > 0) ? 'No sources' : `${Number(n).toLocaleString('en-US')} ${n === 1 ? 'source' : 'sources'}`);
+
   /** One Ready box line: "Acknowledgments has 4 [ ] blanks." */
   const partBlanksText = (x) => `${x.name} has ${Number(x.n).toLocaleString('en-US')} [ ] ${x.n === 1 ? 'blank' : 'blanks'}.`;
 
@@ -385,6 +393,6 @@
     STYLES, CHAPTER_LABELS, PAPERS, TRIMS, LARGE, PART_KEYS, DB_PART_KEYS, PART_ROWS, HEADER_TITLE_MAX, SPINE_PER_PAGE, MARGIN,
     defaults, normalize, fromRow, partsForSave, isGroupA, isLarge, layout, maxPages, trimSize, trimText, trimsText, isbnOk, isbnClean, kdpMargin, spine, marginNote, modelOf, fileName,
     pageInfo, spineText, ready,
-    PART_FIXED, partPill, partsNotReady, partWhyText, partsWithBlanks, partBlanksText
+    PART_FIXED, partPill, partsNotReady, partWhyText, sourcesText, partsWithBlanks, partBlanksText
   };
 })(globalThis);

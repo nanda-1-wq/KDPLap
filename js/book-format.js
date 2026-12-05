@@ -41,7 +41,7 @@
      dialog, then writes book_briefs.trim_size. The yellow box shows only
      when a Print PDF exists (owner Q5).
    - Introduction and Conclusion switches show only when the book has them.
-     Notes and references: off, "Comes in v2b" (owner Q3).
+     E19 (design 89): References took the place of the Notes and references stub.
    - (E17: the Also by dialog went; 06 edits Also by, design 82.)
    E13.3 Part 3 (designs 41d, 41e; plan docs/reviews/2026-11-23-e13-3-plan.md §3):
    Kindle mode shows the EPUB that kdpEpub.build() makes, in a sandboxed
@@ -147,6 +147,17 @@
   // E18 (88): the parts in the files with [ ] blanks, each with its id for Open in 06 (warn only).
   const withBlanks = () => (bp.state === 'ready' && filesList() ? F().partsWithBlanks(filesList()).map((x) => ({ ...x, id: (partOf(x.kind) || {}).id })).filter((x) => x.id) : []);
   const partHref = (id) => `book.html?id=${encodeURIComponent(book.id)}&step=6&part=${encodeURIComponent(id)}`;
+  /** E19 (89): References in the files (0040 part_file_list: on with a source), its cleaned entries. null before export_json. */
+  const refsCount = () => {
+    const f = filesList();
+    if (!f) return null;
+    const r = f.find((x) => x && x.kind === 'references');
+    return r && Array.isArray(r.entries) ? r.entries.length : 0;
+  };
+  /** E19 (89): References opens 02 Research (its list is the 02 sources), the other parts their 06 editor. */
+  const openPartLink = (kind, id, name, cls) => (kind === 'references'
+    ? `<a class="${cls}" href="?id=${encodeURIComponent(book.id)}&step=2" data-fmt-go="2" data-fmt-open-part="references">Open in 02<span class="sr-only">: ${esc(name)}</span></a>`
+    : `<a class="${cls}" href="${partHref(id)}" data-fmt-open-part="${esc(kind)}">Open in 06<span class="sr-only">: ${esc(name)}</span></a>`);
   /** Also by books left out: ticks that are no longer valid while Also by is on (0035 book_parts). */
   const droppedAlsoBy = () => {
     const ab = filesList() && partOf('also_by');
@@ -768,15 +779,17 @@
 
   /**
    * E17 (design 83): the parts that are on but not in the files (0035 part_file_list), each with "Open in 06".
-   * '' when there are none. A warning only: it never blocks export.
+   * E19 (89): References with no sources has "Open in 02", and the box says "for now" (it waits for a
+   * source, not for Final). '' when there are none. A warning only: it never blocks export.
    */
   function partsBoxHtml(list = notReady()) {
     if (!list.length) return '';
     const n = list.length;
+    const until = list.some((x) => x.why === 'no-sources') ? 'for now' : n === 1 ? 'until it is Final' : 'until they are Final';
     return `<div class="alert alert-warning fmt-alert fmt-parts-alert" role="status" data-fmt-parts-ready>${ICON.warn(18)}
       <div class="fmt-alert-body"><span><strong>${n === 1 ? '1 book part is' : `${n} book parts are`} not ready.</strong>
-        ${n === 1 ? 'It is left out of the files until it is Final.' : 'They are left out of the files until they are Final.'}</span>
-        ${list.map((x) => `<span class="fmt-parts-line">${esc(F().partWhyText(x))} <a href="${partHref(x.id)}" class="fmt-ready-link" data-fmt-open-part="${esc(x.kind)}">Open in 06<span class="sr-only">: ${esc(x.name)}</span></a></span>`).join('')}</div></div>`;
+        ${n === 1 ? 'It is' : 'They are'} left out of the files ${until}.</span>
+        ${list.map((x) => `<span class="fmt-parts-line">${esc(F().partWhyText(x))} ${openPartLink(x.kind, x.id, x.name, 'fmt-ready-link')}</span>`).join('')}</div></div>`;
   }
   /**
    * E18 (design 88): the parts in the files that still have [ ] blanks, each with "Open in 06".
@@ -899,7 +912,6 @@
           + check('data-fmt-flag="contents_sections"', 'Show sections too', st.contents_sections, { disabled: !st.parts.contents, cls: 'is-sub' })
           + '<span class="fmt-row fmt-note is-sub">Kindle: always on (KDP needs it)</span>';
       }
-      if (p.later) return `<div class="fmt-row"><span>${p.name}</span><span class="fmt-tag">${p.later}</span></div>`;
       if (p.needs && !avail[p.needs]) return '';
       return check(`data-fmt-part="${p.key}"`, p.name, st.parts[p.key]);
     }).join('');
@@ -948,7 +960,8 @@
   /**
    * One E17 part row (design 83): name, then when on its state and "Open in 06", then the switch
    * (book_parts.enabled). 32 px, the whole row ticks (51b); the link inside never ticks (a link in a
-   * label is not a label click). '' until book_parts_json has loaded, or before 0035.
+   * label is not a label click). '' until book_parts_json has loaded, or before 0035 (References: 0040).
+   * E19 (89): References on shows "N sources" (in the file) or the dashed "No sources" pill, and "Open in 02".
    */
   function partRowHtml(row) {
     const p = bp.state === 'ready' ? partOf(row.key) : null;
@@ -964,9 +977,9 @@
       const state = kind === 'empty' ? '<span class="fmt-pill is-empty">Empty</span>'
         : kind === 'draft' ? '<span class="fmt-pill">Draft</span>'
         : kind === 'fixed' ? '<span class="fmt-tag">Fixed text</span>'
-        : kind === 'books' ? `<span class="fmt-quiet fmt-bp-books">${n} ${n === 1 ? 'book' : 'books'}</span>` : '';
-      const open = row.key === 'review_request' ? ''
-        : `<a class="fmt-link fmt-bp-open" href="${partHref(p.id)}" data-fmt-open-part="${row.key}">Open in 06<span class="sr-only">: ${esc(row.name)}</span></a>`;
+        : kind === 'books' ? `<span class="fmt-quiet fmt-bp-books">${n} ${n === 1 ? 'book' : 'books'}</span>`
+        : kind === 'sources' ? sourcesHtml(refsCount()) : '';
+      const open = row.key === 'review_request' ? '' : openPartLink(row.key, p.id, row.name, 'fmt-link fmt-bp-open');
       side = state + open;
     }
     const err = s && s.state === 'error'
@@ -974,6 +987,13 @@
           <button type="button" class="btn btn-secondary btn-sm fmt-bp-retry" data-fmt-bp-retry="${row.key}">Retry</button></p>` : '';
     return `<label class="fmt-row fmt-check fmt-bp" data-fmt-bp-row="${row.key}"${saving ? ' aria-busy="true"' : ''}><span class="fmt-bp-name">${esc(row.name)}</span>
         <span class="fmt-bp-side">${side}<input type="checkbox" data-fmt-bp="${row.key}"${on ? ' checked' : ''}${err ? ` aria-describedby="fmtBpErr-${row.key}"` : ''} /></span></label>${err}`;
+  }
+
+  /** E19 (89): "N sources" as Also by's count, or the dashed Empty pill; nothing until export_json has loaded. */
+  function sourcesHtml(n) {
+    if (n === null) return '';
+    return n > 0 ? `<span class="fmt-quiet fmt-bp-books" data-fmt-refs-count>${esc(F().sourcesText(n))}</span>`
+      : `<span class="fmt-pill is-empty" data-fmt-refs-count>${esc(F().sourcesText(0))}</span>`;
   }
 
   /** E13.2b (T9): on a large trim, KDP's Expanded Distribution takes white paper only (KDP help GQTT4W3T5AYK7L45). */

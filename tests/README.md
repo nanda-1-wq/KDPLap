@@ -602,6 +602,15 @@ Format". `window.__blobs` is pushed once per stacked init script in a reused bro
 "more" or "the same", never as +1. `format t-shots-e133` (STOP 3) and `format` and `books` `t-shots-e134` (STOP 4)
 make `docs/reviews/e13-3-stop3/` and `docs/reviews/e13-3-stop4/` (not checks; never in a sweep).
 `format t-shots-e19-2` (E19 STOP 2) makes the Kindle preview shots of a References book in `docs/reviews/e19-stop2/` (not a check; never in a sweep).
+E19 Part 3 (designs 89, 91): `format t-e19-refs` (the References row in place of the Notes and references stub:
+before 0040 no row; A off; B on with "12 sources" / "1 source" and Open in 02 to step 2; C on with the dashed
+"No sources" pill and the Ready box line "for now" with its own Open in 02; with Dedication the count goes up;
+32 px, the focus ring, the link never ticks), `qc t-e19-refs` (design 91: part_no_sources alone and with
+Dedication, Open in 02, no Mark as OK, the mock refuses it as 0040, no item with a source or off) and `write
+t-e19-refs` (06 shows no References row or menu entry, even with the 0040 row on). The test adds the 0040
+references row to the mock's 8 parts and sets `store.refs` (the cleaned list). `qc` then `format`
+`t-shots-e19-3` make `docs/reviews/e19-stop3/` (08 states B and C at 1440 and 1287 x 728 with the one-screen
+check, 07 design 91, the 89 and 91 sheets; not checks; never in a sweep).
 The E11 suites and `pen` share `tests/browser/shared/e11.js`
 (a suite's `mock.js` that starts with `// shared: e11` gets it first); it serves the Books page,
 Settings, the book page and the Export dialog, routes docx 9.5.1 to the cache and keeps every

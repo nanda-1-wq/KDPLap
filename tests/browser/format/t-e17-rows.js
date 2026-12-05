@@ -53,7 +53,8 @@ const test = async page => {
   ok((await side('epigraph')) === '' && (await side('acknowledgments')) === '', 'off: no pill, no link');
   const hrefs = await page.$$eval('.fmt-bp-open', (a) => a.map((x) => [x.dataset.fmtOpenPart, x.getAttribute('href')]));
   ok(hrefs.every(([k, h]) => h === `book.html?id=${FB}&step=6&part=${part(k).id}`) && hrefs.length === 5, `Open in 06 links to step 6 with the part (${hrefs.length})`);
-  ok(!(await page.$('[data-fmt-bp-row="notes"]')) && (await FM.all(page, '.fmt-parts > .fmt-row:has(.fmt-tag)')).some((t) => t === 'Notes and references Comes later'), 'Notes and references: Comes later, no switch');
+  // E19 (89): the stub became the References part row; this mock has no 0040 row, so no References row either (t-e19-refs.js).
+  ok(!(await page.$('[data-fmt-bp-row="notes"]')) && !(await page.$('[data-fmt-bp-row="references"]')) && !(await FM.all(page, '.fmt-parts > .fmt-row')).some((t) => /Notes and references|Comes later/.test(t)), 'no Notes and references stub; no References row before 0040');
   const hs = await page.$$eval('[data-fmt-bp-row]', (r) => r.map((x) => Math.round(x.getBoundingClientRect().height)));
   ok(hs.every((h) => h === 32), `part rows are 32 px (${hs})`);
 

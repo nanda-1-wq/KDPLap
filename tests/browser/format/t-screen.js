@@ -25,9 +25,9 @@ const test = async page => {
   /* BOOK PARTS in the fixed order (83 since E17; Introduction and Conclusion when the book has them). The part
      switches themselves (book_parts.enabled) are in t-e17-rows.js. */
   const rows = await page.$$eval('.fmt-parts > .fmt-row', (r) => r.map((x) => x.firstElementChild ? x.firstElementChild.textContent.trim() : x.textContent.trim()));
-  ok(rows.join('|') === 'Title page|Copyright|Dedication|Epigraph|Contents|Show sections too|Kindle: always on (KDP needs it)|Foreword|Preface|Introduction|Conclusion|Acknowledgments|Notes and references|About the author|Review request page|Also by', `parts: ${rows.join('|')}`);
-  ok((await FM.all(page, '.fmt-parts > .fmt-row > .fmt-tag')).join('|') === 'Always on|Always on|Comes later', 'tags (83): Always on twice, Notes and references: Comes later');
-  ok(!(await page.$('.fmt-parts .fmt-row:has(.fmt-tag) input')) && !(await FM.has(page, '.fmt-later')), 'Notes and references: a tag, no switch; the old v2b tags are gone');
+  ok(rows.join('|') === 'Title page|Copyright|Dedication|Epigraph|Contents|Show sections too|Kindle: always on (KDP needs it)|Foreword|Preface|Introduction|Conclusion|Acknowledgments|About the author|Review request page|Also by', `parts: ${rows.join('|')}`);
+  ok((await FM.all(page, '.fmt-parts > .fmt-row > .fmt-tag')).join('|') === 'Always on|Always on', 'tags (83): Always on twice; E19 (89): the Notes and references stub is gone');
+  ok(!(await page.$('.fmt-parts .fmt-row:has(.fmt-tag) input')) && !(await FM.has(page, '.fmt-later')), 'a tag row has no switch; the old v2b tags are gone');
   ok(!(await FM.has(page, '[data-fmt-alsoby]')) && !(await FM.has(page, '[data-fmt-part="about"]')), 'the 0027 About and Also by rows are gone (E17)');
   // E13.3 Part 3 (41d, Q2): the ISBN row says "Print only", and the note says the EPUB never carries it.
   ok((await FM.txt(page, '#fmtIsbnNote')) === 'Add it when KDP gives it, then export again. The EPUB never carries it: an eBook needs no ISBN.', 'ISBN note (E13.3: the EPUB line)');

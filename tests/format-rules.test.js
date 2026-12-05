@@ -248,14 +248,16 @@ Deno.test("E13.2 MARGIN equals the template's margins (js/format/book.typ)", () 
 
 Deno.test("E17 PART_ROWS: design 83 order; book_formats switches are 0027 keys, the rest are the 8 0035 kinds", () => {
   assertEquals(F.PART_ROWS.map((p) => p.key), ["title", "copyright", "dedication", "epigraph", "contents", "foreword", "preface",
-    "intro", "conclusion", "acknowledgments", "notes", "about_author", "review_request", "also_by"]);
-  for (const p of F.PART_ROWS) if (!p.later && !p.part) assert(F.PART_KEYS.includes(p.key), p.key);
-  // The part rows are the 0035 kinds, in the export order (kdpExportRules.BOOK_PARTS = part_kind_ord).
-  // E19 Part 2: the builders know references (BOOK_PARTS); its 08 row (in place of the notes stub) comes in
-  // Part 3, which puts this back to R.BOOK_PARTS in full.
-  assertEquals(F.PART_ROWS.filter((p) => p.part).map((p) => p.key), R.BOOK_PARTS.filter((k) => k !== "references"));
+    "intro", "conclusion", "acknowledgments", "references", "about_author", "review_request", "also_by"]);
+  for (const p of F.PART_ROWS) if (!p.part) assert(F.PART_KEYS.includes(p.key), p.key);
+  // The part rows are the 0035 kinds + E19 references (0040), in the export order (kdpExportRules.BOOK_PARTS = part_kind_ord).
+  assertEquals(F.PART_ROWS.filter((p) => p.part).map((p) => p.key), R.BOOK_PARTS);
   assertEquals(F.PART_ROWS.filter((p) => p.always).map((p) => p.key), ["title", "copyright"]);
-  assertEquals(F.PART_ROWS.find((p) => p.key === "notes").later, "Comes later");
+  // E19 (design 89): the "Notes and references · Comes later" stub became the References part row, in its place.
+  assertEquals(F.PART_ROWS.find((p) => p.key === "references"), { key: "references", name: "References", part: true });
+  assert(!F.PART_ROWS.some((p) => p.key === "notes" || p.later), "no stub row is left");
+  // No text, no status: a fixed part (no Empty or Draft words, no 07 part_empty).
+  assertEquals(F.PART_FIXED, ["review_request", "also_by", "references"]);
   assertEquals(F.PART_ROWS.find((p) => p.key === "review_request").name, "Review request page");
   assert(!F.PART_ROWS.some((p) => p.key === "front" || p.key === "about"), "the old v2b and 0027 About rows are gone");
 });
@@ -268,6 +270,30 @@ Deno.test("E17 partPill: the 06 words (Empty, Draft, nothing for Final, Fixed, b
   assertEquals(F.partPill({ kind: "review_request", words: 0, status: null }), "fixed");
   assertEquals(F.partPill({ kind: "also_by", words: 0, status: null }), "books");
   assertEquals(F.partPill(null), null);
+});
+
+Deno.test("E19 partPill: References shows its sources (design 89), never Empty or Draft", () => {
+  assertEquals(F.partPill({ kind: "references", words: 0, status: null }), "sources");
+  assertEquals(F.partPill({ kind: "references", words: null, status: null, version_id: null }), "sources");
+});
+
+Deno.test("E19 sourcesText: \"1 source\" / \"N sources\" (design 89)", () => {
+  assertEquals(F.sourcesText(1), "1 source");
+  assertEquals(F.sourcesText(12), "12 sources");
+  assertEquals(F.sourcesText(1200), "1,200 sources");
+  assertEquals(F.sourcesText(0), "No sources");
+});
+
+Deno.test("E19 partsNotReady: References on and not in the files is no-sources, in book order", () => {
+  const p = (kind, enabled, words, status) => ({ id: `id-${kind}`, kind, enabled, words, status });
+  const parts = [p("about_author", true, 40, "draft"), p("references", true, 0, null), p("dedication", true, 0, "draft")];
+  const out = F.partsNotReady(parts, []);
+  assertEquals(out.map((x) => [x.kind, x.why]), [["dedication", "empty"], ["references", "no-sources"], ["about_author", "draft"]]);
+  assertEquals(F.partWhyText(out[1]), "References is on, but your book has no sources in 02 Research.");
+  assertEquals(out[1].id, "id-references");
+  // In the files (the server's list: on and at least one source): ready. Off: never in the box.
+  assertEquals(F.partsNotReady([p("references", true, 0, null)], [{ kind: "references", entries: ["A"] }]), []);
+  assertEquals(F.partsNotReady([p("references", false, 0, null)], []), []);
 });
 
 Deno.test("E17 partsNotReady: on and not in book_parts_files, book order, never a second in-the-file rule", () => {

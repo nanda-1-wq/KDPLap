@@ -208,11 +208,13 @@
   /** An issue of a section that still exists opens in 06. Chapter and book-wide issues do not. */
   const opensIn06 = (x, labels) => x.rule !== 'chapter_review' && x.rule !== 'disclaimer' && !!sectionToOpen(x) && labels.has(sectionToOpen(x));
 
-  /** The link of one row: Open in 06, Open in 05, How to add one, or nothing. */
+  /** The link of one row: Open in 06, Open in 05, Open in 02 (E19), How to add one, or nothing. */
   function rowLink(x, labels) {
     // E17 (84): a part opens in 06 by its address, as the 08 rows do (no QC session: it has no spot).
     if (isPartItem(x)) {
       const p = partOfItem(x);
+      // E19 (91): References with no sources opens 02 Research, where the sources are added.
+      if (x.rule === 'part_no_sources') return `<a class="qc-lk" href="?id=${encodeURIComponent(book.id)}&step=2" data-go="2">Open in 02${p.name ? `<span class="sr-only">: ${esc(p.name)}</span>` : ''}</a>`;
       return `<a class="qc-lk" href="?id=${encodeURIComponent(book.id)}&step=6&part=${encodeURIComponent(p.id)}" data-open-part="${esc(p.id)}">Open in 06${p.name ? `<span class="sr-only">: ${esc(p.name)}</span>` : ''}</a>`;
     }
     if (x.rule === 'chapter_review') return `<a class="qc-lk" href="?id=${encodeURIComponent(book.id)}&step=5" data-go="5">Open in 05</a>`;
