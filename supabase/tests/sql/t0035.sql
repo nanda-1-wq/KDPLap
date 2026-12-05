@@ -49,11 +49,11 @@ insert into public.books (id, pen_name_id, title, subtitle, created_at) values
 :ASB
 insert into public.books (id, pen_name_id, title) values (:BOOKB, :PB, 'B Book');
 :OWNER
-select pg_temp.chk('every new book has its 8 parts, all off, with its owner',
-  (select count(*) = 40 and bool_and(not p.enabled and p.current_version_id is null and p.user_id = b.user_id)
+select pg_temp.chk('every new book has its 9 parts (E19: 0040 adds references), all off, with its owner',
+  (select count(*) = 45 and bool_and(not p.enabled and p.current_version_id is null and p.user_id = b.user_id)
      from public.book_parts p join public.books b on b.id = p.book_id));
-select pg_temp.chk('text parts start Draft; review_request and also_by have no status',
-  (select bool_and(case when kind in ('review_request', 'also_by') then status is null else status = 'draft' end) from public.book_parts));
+select pg_temp.chk('text parts start Draft; review_request, also_by and references (E19) have no status',
+  (select bool_and(case when kind in ('review_request', 'also_by', 'references') then status is null else status = 'draft' end) from public.book_parts));
 insert into public.book_formats (book_id, user_id) values (:BOOK1, :A), (:BOOKB, :B);
 insert into public.chapters (id, user_id, book_id, position, kind, title) values ('c0000000-0000-4000-8000-000000000001', :A, :BOOK1, 1, 'chapter', 'One');
 insert into public.sections (id, user_id, chapter_id, position, title, status) values ('d0000000-0000-4000-8000-000000000001', :A, 'c0000000-0000-4000-8000-000000000001', 1, 'S', 'final');
@@ -281,8 +281,8 @@ select pg_temp.chk('book_parts_files: the Final text, Also by entries with title
      from (select public.book_parts_files(:BOOK1) j) s));
 select pg_temp.chk('format_json and export_json carry the same book_parts',
   public.format_json(:BOOK1) -> 'book_parts' = public.book_parts_files(:BOOK1) and public.export_json(:BOOK1) -> 'book_parts' = public.book_parts_files(:BOOK1));
-select pg_temp.chk('qc_json carries the 8 part states and the nested data text',
-  (select jsonb_array_length(j -> 'book_parts') = 8 and j -> 'data' -> 'book_parts' = public.book_parts_files(:BOOK1) from (select public.qc_json(:BOOK1) j) s));
+select pg_temp.chk('qc_json carries the 9 part states (E19) and the nested data text',
+  (select jsonb_array_length(j -> 'book_parts') = 9 and j -> 'data' -> 'book_parts' = public.book_parts_files(:BOOK1) from (select public.qc_json(:BOOK1) j) s));
 -- E18.2 (0038): the old Also by keys left format_json (the live 08 no longer reads them).
 select pg_temp.chk('format_json has no also_by_valid or candidates (0038)', not (public.format_json(:BOOK1) ?| array['also_by_valid', 'candidates']));
 select pg_temp.chk('part_key_extra: only the new parts that are on, version only when in the file',
@@ -416,7 +416,7 @@ select pg_temp.expect('another rule can still be marked as OK', format($q$insert
 
 -- ── 07 part items (E17 Part 8, design 84): what js/qc-rules.js reads and saves ──
 select pg_temp.chk('qc_json part rows carry what 07 reads (id, kind, enabled, status, version_id, words)',
-  (select bool_and(e ?& array['id', 'kind', 'enabled', 'status', 'version_id', 'words']) and count(*) = 8
+  (select bool_and(e ?& array['id', 'kind', 'enabled', 'status', 'version_id', 'words']) and count(*) = 9 -- E19: 9 parts
      from jsonb_array_elements(public.qc_json(:BOOK1) -> 'book_parts') e));
 select pg_temp.chk('a part item (no section, no spot, the key starts with the part id) passes qc_item_ok: ' || r,
   public.qc_item_ok(jsonb_build_object('g', 1, 'rule', r, 'key', pg_temp.part(:BOOK1, 'dedication')::text || '|none', 'section_id', null,

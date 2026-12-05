@@ -28,7 +28,7 @@ insert into public.sections (id, user_id, chapter_id, position, title, status) v
 insert into public.section_versions (id, user_id, section_id, version_no, content, source) values ('f0000000-0000-4000-8000-000000000001', :A, 'd0000000-0000-4000-8000-000000000001', 1, 'Text.', 'manual');
 update public.sections set current_version_id = 'f0000000-0000-4000-8000-000000000001' where id = 'd0000000-0000-4000-8000-000000000001';
 :ASA
-select pg_temp.expect('A turns parts on', format($q$update public.book_parts set enabled = true where book_id = %L$q$, :BOOK1), 'OK 8');
+select pg_temp.expect('A turns parts on', format($q$update public.book_parts set enabled = true where book_id = %L$q$, :BOOK1), 'OK 9'); -- E19: 9 parts
 select id as pid from public.book_parts where book_id = :BOOK1 and kind = 'preface' \gset
 select pg_temp.expect('A saves', format($q$select public.save_part_version(%L, 'Hello there.', null)$q$, :'pid'), 'OK 1');
 select current_version_id as v1 from public.book_parts where id = :'pid' \gset

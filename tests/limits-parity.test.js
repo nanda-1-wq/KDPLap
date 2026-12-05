@@ -407,6 +407,30 @@ Deno.test("Settings and Export (E11 STOP 3): the browser files match 0025, the B
   assertEquals(quoted(read("js/export-rules.js").match(/const AI_EDITS = \[([^\]]*)\]/)[1]), quoted(read(f).match(/h\.source in \(([^)]*)\)/)[1]));
 });
 
+Deno.test("References (E19 Part 1): 0040's kinds are PART_KINDS + references; the server keeps its 8", () => {
+  const quoted = (x) => [...x.matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  const s35 = read(M("0035_book_parts.sql"));
+  const s40 = read(M("0040_references.sql"));
+  const nine = [...L.PART_KINDS];
+  nine.splice(nine.indexOf("acknowledgments") + 1, 0, "references");
+  // The kind check, part_kind_ord and books_create_parts: the same 9 kinds in book order.
+  assertEquals(quoted(s40.match(/constraint book_parts_kind_check check \(kind in \(([^)]*)\)\)/)[1]), nine);
+  assertEquals(quoted(s40.match(/array_position\(array\[([^\]]*)\]/)[1]), nine);
+  assertEquals(quoted(s40.match(/from unnest\(array\[([^\]]*)\]\) k\(kind\)/)[1]), nine);
+  // generate never sees references: not a PART_KIND, no Improve, no first draft (no deploy).
+  assertEquals(L.PART_KINDS.includes("references"), false);
+  assertEquals(L.partCanImprove("references") || L.partCanDraft("references"), false);
+  // The no-improve list of the part_suggestions guard: 0035's + references.
+  const refused = (s) => quoted(s.match(/p\.kind in \(([^)]*)\)\) then\s+raise exception 'part_no_improve'/)[1]);
+  assertEquals(refused(s40), [...refused(s35), "references"]);
+  // No text: the status and version checks and the 4 guards name the same 3 kinds.
+  const noText = ["review_request", "also_by", "references"];
+  assertEquals(quoted(s40.match(/book_parts_status_kind_check check \(\(status is null\) = \(kind in \(([^)]*)\)\)\)/)[1]), noText);
+  assertEquals(quoted(s40.match(/book_parts_version_kind_check check \(current_version_id is null or kind not in \(([^)]*)\)\)/)[1]), noText);
+  const lists = [...s40.matchAll(/kind in \(('review_request', 'also_by', 'references')\)\) then|v_kind in \(('review_request', 'also_by', 'references')\) then/g)];
+  assertEquals(lists.length, 3); // part_lock, book_part_versions_guard, book_part_drafts_guard
+});
+
 Deno.test("07 Quality Control: rule ids, groups and caps equal 0028; the shape copy cannot drift", () => {
   const Q = globalThis.kdpQcRules;
   const sql = read(M("0028_quality_control.sql"));
@@ -422,6 +446,11 @@ Deno.test("07 Quality Control: rule ids, groups and caps equal 0028; the shape c
   const refused = (s) => s.match(/qc_dismissed_rule_check\s+check \(\(public\.qc_rule_ok\(rule\) and rule not in \(([^)]*)\)\) or rule = 'promise_drift'\)/)[1].split(",").map((x) => x.trim().replace(/'/g, ""));
   assertEquals(refused(s36), Q.NO_OK);
   assertEquals(refused(s35), Q.NO_OK.filter((r) => r !== "part_blanks"));
+  // E19: 0040 replaces both again (+ part_no_sources, no Mark as OK). js/qc-rules.js gets it in E19 Part 3;
+  // until then 0040 = 0036 + part_no_sources.
+  const s40 = read(M("0040_references.sql"));
+  assertEquals(list(s40), [...list(s36), "part_no_sources"]);
+  assertEquals(refused(s40), [...refused(s36), "part_no_sources"]);
   const groups = sql.match(/when e ->> 'g' not in \(([^)]*)\)/);
   assertEquals(groups[1].split(",").map((x) => Number(x.trim().replace(/'/g, ""))), Q.GROUPS);
   assertEquals(one(M("0028_quality_control.sql"), String.raw`jsonb_array_length\(j -> 'items'\) > (\d+)`), Q.CAPS.total);
@@ -517,7 +546,8 @@ Deno.test("09 Cover byte measure: kdpCover.model.pgBytes equals Postgres for the
 });
 
 Deno.test("09 Cover files: the upload store size, the bucket and cover_assets agree; thumbnails match 0029", () => {
-  const store = one("js/cover/image-prep.js", String.raw`storeBytes: (\d+)`);
+  // G2 Part 2 (c4c6c65) dropped UPLOAD.storeBytes; uploads are stored as sent, capped by E16.maxBytes.
+  const store = one("js/cover/image-prep.js", String.raw`maxBytes: (\d+)`);
   assertEquals(one(M30, String.raw`bytes between 1 and (\d+)`), store);
   assertEquals(one(M("0029_cover.sql"), String.raw`values \('covers', 'covers', false, (\d+)`), store);
   const t29 = read(M("0029_cover.sql")).match(/char_length\(thumb\) <= (\d+) and thumb like '([^']+)'/);
