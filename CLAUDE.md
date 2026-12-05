@@ -18,6 +18,13 @@ Keep them working. Do not change them unless asked.
 3. Never start the next roadmap task on your own.
 4. Small commits with clear messages. Never commit secrets.
 5. If a request conflicts with this file, say so and ask.
+6. Auto mode (owner, Dec 5, 2026): auto mode is the default for all work, live checks included.
+   Normal mode only for: approving a plan in Plan mode, git push, anything near the owner's
+   account or book 919ca117, installing software, changing .claude/ settings or deny rules,
+   deleting files outside the session scratchpad. A live check in auto mode needs, in its
+   prompt: the test account only (.env.test read by script, never printed), a browser guard with
+   an AI cap and a write allow-list, the book named, and 919ca117 never opened. Deny rules
+   still apply. A commit happens only after Claude chat's review.
 
 ## 3. Stack
 | Layer | Technology |
