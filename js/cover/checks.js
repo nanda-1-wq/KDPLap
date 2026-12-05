@@ -43,7 +43,9 @@
                     sample blurb (C17); without it, neither
        opt.book: { title, subtitle, pen }, the book's words (C1b; without it, no C1b). Case and white space are
                  folded (owner Q3); the title is read with its rest line (Stack, Bold); the spine is the title and
-                 the pen name. An empty book word gives no item.
+                 the pen name. An empty book word with words on the cover is an item (K35); both empty, none.
+                 A title item with no book title has no fix (Show me only). With opt.book, no C1 for a subtitle
+                 or pen name the book does not have (K36); the title keeps C1.
    kdpCover.checks.summary(items)  → { errors, warns, tips, chip, line }  (design chipLabel and checksSummary)
    ═══════════════════════════════════════════════════ */
 (function (root) {
@@ -55,6 +57,8 @@
   // C1b: the words of each book layer, folded (case and white space only, owner Q3), and cut for the detail line.
   const WORD_NAMES = { title: 'title', subtitle: 'subtitle', pen: 'pen name', spine: 'spine words' };
   const WORD_SRC = ['title', 'subtitle', 'pen', 'spine'];
+  // K35: the detail when the book has no such words (the sentences 09 shows in Book data, Text and the drawer).
+  const NO_BOOK = { title: 'This book has no title in 04 Title.', subtitle: 'This book has no subtitle in 04 Title.', pen: 'This book has no pen name yet.', spine: 'This book has no title or pen name yet.' };
   const fold = (s) => String(s == null ? '' : s).toUpperCase().replace(/\s+/g, ' ').trim();
   const cut = (s) => { const a = Array.from(String(s == null ? '' : s).replace(/\s+/g, ' ').trim()); return a.length > 80 ? a.slice(0, 79).join('') + '…' : a.join(''); };
 
@@ -82,18 +86,25 @@
     const act = layers.filter((l) => !l.hidden && !l.noExport);
     const nm = (l) => '"' + C.names.layerName(l) + '"';
     ['title', 'subtitle', 'pen'].forEach((k) => {
+      // K36 (G3 Part 14b): a subtitle or pen name the book does not have is not missing from the cover. The title keeps C1.
+      if (o.book && k !== 'title' && !fold(o.book[k])) return;
       if (!act.some((l) => l.src === k)) out.push({ code: 'C1', sev: 'error', msg: 'The ' + BOOK_NAMES[k] + ' is not on the cover. KDP checks that the cover matches your book details.', fix: { label: 'Add it', action: 'add', key: k } });
     });
     // C1b (G3 Part 2a, K8): a book layer whose words are no longer the book's (renamed in 04, a new pen name, a typo).
+    // K35 (G3 Part 14b): also when the book has no such words and the cover still has some; both empty, no item.
     if (o.book) {
       const B = o.book, rest = act.find((l) => l.src === 'titlerest');
       const want = { title: B.title, subtitle: B.subtitle, pen: B.pen, spine: String(B.title || '') + ' ' + String(B.pen || '') };
       act.forEach((l) => {
-        if (!WORD_SRC.includes(l.src) || !fold(want[l.src])) return;
+        if (!WORD_SRC.includes(l.src)) return;
         const has = String(l.text || '') + (l.src === 'title' && rest ? ' ' + String(rest.text || '') : '');
         if (fold(has) === fold(want[l.src])) return;
-        out.push({ code: 'C1b', sev: 'error', msg: 'The ' + WORD_NAMES[l.src] + ' on the cover ' + (l.src === 'spine' ? 'differ' : 'differs') + ' from your book. KDP checks that the cover matches your book details.',
-          detail: 'On the cover: “' + cut(has) + '”. In your book: “' + cut(want[l.src]) + '”.', id: l.id, fix: { label: "Use the book's words", action: 'words' } });
+        const none = !fold(want[l.src]);
+        const it = { code: 'C1b', sev: 'error', msg: 'The ' + WORD_NAMES[l.src] + ' on the cover ' + (l.src === 'spine' ? 'differ' : 'differs') + ' from your book. KDP checks that the cover matches your book details.',
+          detail: 'On the cover: “' + cut(has) + '”. ' + (none ? NO_BOOK[l.src] : 'In your book: “' + cut(want[l.src]) + '”.'), id: l.id };
+        // R1: no book title yet: Show me only. The cover title is never emptied; the title comes from 04.
+        if (!(none && l.src === 'title')) it.fix = { label: "Use the book's words", action: 'words' };
+        out.push(it);
       });
     }
     act.forEach((l) => {

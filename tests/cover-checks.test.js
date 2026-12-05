@@ -237,13 +237,113 @@ Deno.test("C1b: case and spaces/line breaks folded", () => {
   assertEquals(c1b(set("subtitle", DESIGN_BOOK.subtitle + "."), DESIGN_BOOK).length, 1, "a full stop is not folded");
 });
 
-Deno.test("C1b: empty book word → no item", () => {
-  const fmt = { trim: "6x9", pages: 200, paper: "white" };
-  const b = K.layouts.build("band", DESIGN_BOOK, fmt, 1);
-  const layers = b.layers.concat([K.layouts.spineLayer(K.model.nextId(b.layers), fmt, DESIGN_BOOK)]);
-  assertEquals(c1b(layers, { title: "Other", subtitle: "Other", pen: "Other" }, fmt).length, 4, "other words: title, subtitle, pen, spine");
-  assertEquals(c1b(layers, { title: "", subtitle: "", pen: "" }, fmt), [], "no words in the book: no item (C1 says it when the layer is missing)");
-  assertEquals(c1b(layers, { title: DESIGN_BOOK.title, subtitle: "  ", pen: "" }, fmt).map((x) => x.msg), [MSG("spine words", "differ")], "only the spine (it has the old pen name)");
+// G3 Part 14b (K35): an empty book word with words on the cover is an item; both empty, none. The detail says the
+// book has no such words (the sentence 09 shows elsewhere). A title with no book title has Show me only: no fix,
+// the cover title is never emptied (R1). The spine joins only the words there are (R2). K36: no C1 for a subtitle
+// or pen name the book does not have; the title keeps C1.
+const F200 = { trim: "6x9", pages: 200, paper: "white" };
+const NONE = { title: "This book has no title in 04 Title.", subtitle: "This book has no subtitle in 04 Title.", pen: "This book has no pen name yet.", spine: "This book has no title or pen name yet." };
+const WORDS = { label: "Use the book's words", action: "words" };
+const full200 = () => { const b = K.layouts.build("band", DESIGN_BOOK, F200, 1); return b.layers.concat([K.layouts.spineLayer(K.model.nextId(b.layers), F200, DESIGN_BOOK)]); };
+const of = (layers, src) => layers.find((l) => l.src === src);
+const T = DESIGN_BOOK.title, P = DESIGN_BOOK.pen;
+
+Deno.test("C1b (K35): other words → 4 items; an empty subtitle with words on the cover → an item", () => {
+  assertEquals(c1b(full200(), { title: "Other", subtitle: "Other", pen: "Other" }, F200).length, 4, "other words: title, subtitle, pen, spine");
+  const b = K.layouts.build("band", DESIGN_BOOK, G6, 1), sub = of(b.layers, "subtitle");
+  for (const s of [null, undefined, "", "  "]) {
+    const book = Object.assign({}, DESIGN_BOOK, { subtitle: s });
+    assertEquals(c1b(b.layers, book), [{ code: "C1b", sev: "error", msg: MSG("subtitle"), detail: "On the cover: “" + DESIGN_BOOK.subtitle + "”. " + NONE.subtitle, id: sub.id, fix: WORDS }], "book subtitle " + JSON.stringify(s));
+    assertEquals(K.checks.summary(K.checks.run({ fmt: G6, bg: b.bg, layers: b.layers }, { book })).chip, "1 to fix", "it blocks export");
+  }
+});
+
+Deno.test("C1b (K35): an empty pen name → the pen name and the spine (the spine is then the title alone)", () => {
+  const L = full200(), book = Object.assign({}, DESIGN_BOOK, { pen: "" });
+  const it = c1b(L, book, F200);
+  assertEquals(it.map((x) => [x.id, x.msg, x.detail]), [
+    [of(L, "pen").id, MSG("pen name"), "On the cover: “" + P + "”. " + NONE.pen],
+    [of(L, "spine").id, MSG("spine words", "differ"), "On the cover: “" + T + " " + P + "”. In your book: “" + T + "”."]]);
+  assert(it.every((x) => x.fix && x.fix.action === "words"));
+});
+
+Deno.test("C1b (K35, R1): an empty book title with words on the cover → Show me only, no fix", () => {
+  const book = Object.assign({}, DESIGN_BOOK, { title: null });
+  const b = K.layouts.build("band", DESIGN_BOOK, G6, 1);
+  assertEquals(c1b(b.layers, book), [{ code: "C1b", sev: "error", msg: MSG("title"), detail: "On the cover: “" + T + "”. " + NONE.title, id: of(b.layers, "title").id }], "band: no fix");
+  const s = K.layouts.build("stack", DESIGN_BOOK, G6, 1);
+  assertEquals(c1b(s.layers, Object.assign({}, book, { title: "  " })), [{ code: "C1b", sev: "error", msg: MSG("title"), detail: "On the cover: “MICRO STUDY HABITS for Busy Adult Learners”. " + NONE.title, id: of(s.layers, "title").id }], "stack: the title with its rest line, no fix");
+});
+
+Deno.test("C1b (K35): all book words empty, a full cover → 4 items; the spine detail", () => {
+  const L = full200(), it = c1b(L, { title: "", subtitle: null, pen: " " }, F200);
+  assertEquals(it.map((x) => x.msg), [MSG("title"), MSG("subtitle"), MSG("pen name"), MSG("spine words", "differ")]);
+  assertEquals(it[3].detail, "On the cover: “" + T + " " + P + "”. " + NONE.spine);
+  assertEquals(it.map((x) => !!x.fix), [false, true, true, true], "only the title has no fix");
+});
+
+Deno.test("C1b (K35): both empty → no item, no C1; case and white space", () => {
+  for (const t of ["", "   ", "\n", " \n "]) {
+    const L = full200().map((l) => (["title", "subtitle", "pen", "spine"].includes(l.src) ? Object.assign({}, l, { text: t }) : l));
+    for (const w of [null, "", " "]) {
+      const book = { title: w, subtitle: w, pen: w };
+      assertEquals(c1b(L, book, F200), [], JSON.stringify([t, w]));
+      assert(!K.checks.run({ fmt: F200, bg: "#FFFFFF", layers: L }, { book }).some((x) => x.code === "C1"), "the layers are there: no C1");
+    }
+  }
+  const b = K.layouts.build("band", DESIGN_BOOK, G6, 1);
+  const pen = (text) => b.layers.map((l) => (l.src === "pen" ? Object.assign({}, l, { text }) : l));
+  assertEquals(c1b(pen("  jane  DOE "), Object.assign({}, DESIGN_BOOK, { pen: "" })).map((x) => x.detail), ["On the cover: “jane DOE”. " + NONE.pen], "words on the cover: an item");
+  assertEquals(c1b(pen(" "), Object.assign({}, DESIGN_BOOK, { pen: " " })), [], "spaces on both: none");
+});
+
+Deno.test("C1b (K35): the fix empties a subtitle or pen name (kept, shown), then no C1b and no C1", () => {
+  const L0 = full200(), book = Object.assign({}, DESIGN_BOOK, { subtitle: null, pen: "" });
+  let L = L0;
+  for (const src of ["subtitle", "pen"]) {
+    const id = of(L, src).id, before = L;
+    L = fixed(L, id, book);
+    const c = L.find((l) => l.id === id);
+    assertEquals([c.text, !!c.hidden, !!c.noExport, L.length], ["", false, false, L0.length], src);
+    assertEquals(L.filter((l) => l.id !== id), before.filter((l) => l.id !== id), "every other layer kept");
+  }
+  assertEquals(c1b(L, book, F200).map((x) => x.msg), [MSG("spine words", "differ")], "the spine is its own item");
+  L = fixed(L, of(L, "spine").id, book);
+  assertEquals(c1b(L, book, F200), []);
+  assert(!K.checks.run({ fmt: F200, bg: "#FFFFFF", layers: L }, { book }).some((x) => x.code === "C1"), "no C1");
+});
+
+Deno.test("C1b (K35, R2): the spine fix has no leading or trailing spaces", () => {
+  assertEquals(K.layouts.spineText(DESIGN_BOOK), T + "    " + P, "both words: as before");
+  assertEquals([K.layouts.spineText({ title: T, pen: "" }), K.layouts.spineText({ title: null, pen: P }), K.layouts.spineText({ title: " ", pen: null }), K.layouts.spineText(null)], [T, P, "", ""]);
+  for (const [book, want] of [[Object.assign({}, DESIGN_BOOK, { pen: "" }), T], [Object.assign({}, DESIGN_BOOK, { title: "" }), P], [{ title: "", subtitle: "", pen: "" }, ""]]) {
+    const L = fixed(full200(), of(full200(), "spine").id, book), sp = of(L, "spine");
+    assertEquals([sp.text, sp.text === sp.text.trim()], [want, true], JSON.stringify(book));
+    assert(!c1b(L, book, F200).some((x) => x.id === sp.id), "the fixed spine matches");
+  }
+  // Add spine text with one word gives the same words.
+  assertEquals(K.layouts.spineLayer(1, F200, Object.assign({}, DESIGN_BOOK, { pen: "" })).text, T);
+});
+
+Deno.test("C1b (K35): a thin book has no spine layer, so no spine item", () => {
+  const b = K.layouts.build("band", DESIGN_BOOK, G6, 1);
+  assert(!b.layers.some((l) => l.src === "spine"));
+  assertEquals(c1b(b.layers, { title: "", subtitle: "", pen: "" }).map((x) => x.msg), [MSG("title"), MSG("subtitle"), MSG("pen name")]);
+});
+
+Deno.test("C1 (K36): no C1 for a subtitle or pen name the book does not have; the title keeps C1", () => {
+  const b = K.layouts.build("band", DESIGN_BOOK, G6, 1);
+  const c1 = (drop, book) => K.checks.run({ fmt: G6, bg: b.bg, layers: b.layers.filter((l) => l.src !== drop) }, book === undefined ? undefined : { book }).filter((x) => x.code === "C1").map((x) => x.fix.key);
+  for (const w of [null, "", "  "]) {
+    assertEquals(c1("subtitle", Object.assign({}, DESIGN_BOOK, { subtitle: w })), [], "no book subtitle, no layer: no C1 " + JSON.stringify(w));
+    assertEquals(c1("pen", Object.assign({}, DESIGN_BOOK, { pen: w })), [], "no pen name, no layer: no C1 " + JSON.stringify(w));
+    assertEquals(c1("title", Object.assign({}, DESIGN_BOOK, { title: w })), ["title"], "no book title, no layer: C1 as today " + JSON.stringify(w));
+  }
+  assertEquals(c1("subtitle", DESIGN_BOOK), ["subtitle"], "a book subtitle, no layer: C1 as today");
+  assertEquals(c1("pen", DESIGN_BOOK), ["pen"], "a pen name, no layer: C1 as today");
+  assertEquals(c1("subtitle", undefined), ["subtitle"], "without opt.book: C1 as today (the design's rule)");
+  const hid = b.layers.map((l) => (l.src === "subtitle" ? Object.assign({}, l, { hidden: true }) : l));
+  assertEquals(K.checks.run({ fmt: G6, bg: b.bg, layers: hid }, { book: Object.assign({}, DESIGN_BOOK, { subtitle: "" }) }).filter((x) => x.code === "C1"), [], "a hidden subtitle, no book subtitle: no C1");
 });
 
 Deno.test("C1b: hidden / noExport layer skipped", () => {

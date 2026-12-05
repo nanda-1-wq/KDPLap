@@ -22,7 +22,7 @@
    kdpCover.layouts.LIST / KEYS / BLURB_PLACEHOLDER
    kdpCover.layouts.base(key, book, startId, blurbText) → { layers, bg, nextId } at 6 × 9 / 54 / white
    kdpCover.layouts.build(key, book, fmt, startId, blurbText, opt) → { layers, bg, nextId } at the book's size
-   kdpCover.layouts.spineText(book)  → "TITLE    PEN NAME" source words (caps on the layer)
+   kdpCover.layouts.spineText(book)  → "TITLE    PEN NAME" source words (caps on the layer; only the words there are)
    kdpCover.layouts.spineLayer(id, fmt, book) → the Add spine text layer (cap height, 7 to 14 pt, owner Q-9), or null
    kdpCover.layouts.applyMy(entry, book, fmt, startId, blurbText, opt) → { layers, bg, nextId }
    kdpCover.layouts.bookWordsFix(layers, id, book, nextId) → { layers, nextId }  (C1b "Use the book's words")
@@ -102,8 +102,11 @@
     return Object.assign(b, { layers: C.remap.remap(b.layers, C.geo.geo(AUTHORED), C.geo.geo(fmt), opt).layers });
   }
 
-  /** The spine words: the full title and the pen name, 4 spaces apart (caps on the layer). */
-  const spineText = (book) => String((book && book.title) || '') + '    ' + String((book && book.pen) || '');
+  /**
+   * The spine words: the full title and the pen name, 4 spaces apart (caps on the layer). Only the words the book
+   * has (G3 Part 14b, R2): one alone has no spaces around it, none gives ''.
+   */
+  const spineText = (book) => [book && book.title, book && book.pen].map((w) => String(w || '').trim()).filter(Boolean).join('    ');
 
   /**
    * Add spine text: one rotated line, IBM Plex Sans 600 in capitals, sized

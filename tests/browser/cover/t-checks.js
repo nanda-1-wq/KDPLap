@@ -84,16 +84,21 @@ const test = async page => {
   s = await CV.state(page);
   ok(!(await CV.has(page, '[data-checks]')) && s.layers.find((l) => l.id === s.sel).src === 'subtitle', 'Add it: the subtitle is added and selected, the drawer closes');
 
-  /* Several kinds at once: C1 (no pen name words: the reason, no button), C8 Check, C14 Tip with Write blurb. */
+  /* Several kinds at once: C1b on a title the book does not have yet (Show me only, G3 Part 14b R1), C8 Check, C14 Tip
+     with Write blurb. No pen name in the book and no pen name layer: no C1 (K36; before K36 it was C1 with the reason). */
   const pen = st.book.pen_name; st.book.pen_name = '';
+  const title0 = st.book.title; st.book.title = null;
   const L = f70().filter((l) => l.src !== 'pen' && l.src !== 'blurb').map((l) => (l.src === 'subtitle' ? Object.assign(l, { size: 13 }) : l));
   const t0 = L.find((l) => l.src === 'title'); t0.y = 30;   // near the top cut: C8 or C7
   st.design = designOf(L);
   await CV.open(page);
   await page.click('[data-k="chk"]');
   it = await items();
-  const c1 = it.find((x) => x.code === 'C1');
-  ok(c1 && !c1.btn && c1.why === 'This book has no pen name yet.', `C1 with no pen name: the reason, no button (${JSON.stringify(c1)})`);
+  ok(!it.some((x) => x.code === 'C1'), `no pen name in the book, none on the cover: no C1 (${it.map((x) => x.code)})`);
+  const c1t = it.find((x) => x.code === 'C1b');
+  ok(c1t && c1t.tag === 'Must fix' && c1t.msg === 'The title on the cover differs from your book. KDP checks that the cover matches your book details.'
+    && c1t.why === 'On the cover: “' + t0.text.replace(/\s+/g, ' ').trim() + '”. This book has no title in 04 Title.', `C1b, no title in the book: ${JSON.stringify(c1t)}`);
+  ok((await CV.all(page, '.cv-ck-item[data-ck-code="C1b"] button')).join(' | ') === 'Show me', 'no title in the book: Show me only (the cover title is never emptied)');
   const tip = it.find((x) => x.code === 'C14');
   ok(tip && tip.tag === 'Tip' && tip.icon && tip.btn === 'Write blurb', `C14: Tip with its icon, Write blurb (${JSON.stringify(tip)})`);
   const warn = it.find((x) => x.tag === 'Check');
@@ -106,7 +111,15 @@ const test = async page => {
   ok(await CV.has(page, '[role="dialog"][aria-labelledby="cv-bl-h"]') || await CV.has(page, '.cv-bl-head'), 'Write blurb opens the blurb dialog');
   await page.keyboard.press('Escape');
   ok(await page.evaluate(() => document.activeElement && document.activeElement.dataset.k === 'chk'), 'closing the dialog: the focus goes back to the chip');
-  st.book.pen_name = pen;
+  // The title layer deleted: C1 stays for the title (the reason, no button), and Export stays blocked.
+  await page.evaluate((id) => window.kdpBookSteps[9]._debug().removeIds([id]), t0.id);
+  await page.waitForTimeout(100);
+  await page.click('[data-k="chk"]');
+  it = await items();
+  const c1 = it.find((x) => x.code === 'C1');
+  ok(c1 && c1.tag === 'Must fix' && !c1.btn && c1.why === 'This book has no title in 04 Title.' && !it.some((x) => x.code === 'C1b'), `no title anywhere: C1 with the reason, no button (${JSON.stringify(c1)})`);
+  await page.click('[data-ck-close]');
+  st.book.pen_name = pen; st.book.title = title0;
 
   /* Owner, STOP 9: C17, the layout's sample blurb, is a Must fix with Show me and Write blurb. */
   {
@@ -196,6 +209,100 @@ const test = async page => {
     await page.click('[data-tool="text"]');
     ok((await row('.cv-bookrow')).t === 'Title ✓ On the cover', 'after Use the book\'s words: Text panel row ✓ On the cover');
     st.book.title = t0;
+  }
+
+  /* G3 Part 14b (K35, K36): a book word that is empty while the cover still has the old words. C1b shows it and blocks
+     export; "Use the book's words" empties the layer (kept, shown, one Undo step). Both empty: clean. No subtitle or
+     pen name in the book and no such layer: no C1, export on. */
+  {
+    const sub0 = st.book.subtitle, pen0 = st.book.pen_name;
+    const OLD = () => JSON.parse(JSON.stringify(band.layers));
+    const subOld = OLD().find((l) => l.src === 'subtitle').text, penOld = OLD().find((l) => l.src === 'pen').text;
+    const MSGW = (w) => 'The ' + w + ' on the cover differs from your book. KDP checks that the cover matches your book details.';
+    const rows = () => page.$$eval('.cv-bookrow', (a) => a.map((r) => [...r.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).join(' ')));
+    const card = (k) => page.$eval(`.cv-bd-card:has([data-bd-find="${k}"])`, (c) => [c.querySelector('.cv-bd-on').textContent.trim(), c.querySelector('.cv-bd-val').textContent.trim(), c.querySelector('.cv-bd-val').classList.contains('is-none')]);
+    const chip = () => CV.txt(page, '[data-k="chk"]');
+    const exportGate = async () => {
+      await page.click('[data-export]');
+      await page.waitForSelector('[data-ex-go]', { timeout: 5000 });
+      const r = { blocked: await CV.has(page, '[data-ex-blocked]'), off: await page.$eval('[data-ex-go]', (b) => b.getAttribute('aria-disabled') === 'true') };
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('[data-ex-go]'), null, { timeout: 5000 });
+      return r;
+    };
+
+    // 1. No subtitle in the book, the old one on the cover.
+    st.book.subtitle = null;
+    st.design = designOf(OLD());
+    await CV.open(page);
+    const sl = await CV.layer(page, 'subtitle');
+    ok((await chip()) === '1 to fix' && (await CV.txt(page, '[data-next-note]')) === 'Fix 1 problem before export.', `no book subtitle, old words on the cover: 1 to fix (${await chip()})`);
+    let g = await exportGate();
+    ok(g.blocked && g.off, `Export blocked (${JSON.stringify(g)})`);
+    await page.click('[data-tool="text"]');
+    ok((await rows()).includes('Subtitle Differs from your book'), `Text panel: Subtitle Differs from your book (${await rows()})`);
+    await page.click('[data-tool="book"]');
+    let cd = await card('subtitle');
+    ok(cd[0] === 'Differs from your book' && cd[1] === 'This book has no subtitle in 04 Title.' && cd[2], `Book data card: Differs, no subtitle in the book (${cd})`);
+    await page.click('[data-k="chk"]');
+    it = await items();
+    const c = it.find((x) => x.code === 'C1b');
+    ok(it.length === 1 && c && c.tag === 'Must fix' && c.msg === MSGW('subtitle'), `one C1b on the subtitle (${JSON.stringify(it)})`);
+    ok(c && c.why === 'On the cover: “' + subOld + '”. This book has no subtitle in 04 Title.', `the detail: ${c && c.why}`);
+    ok((await CV.all(page, '.cv-ck-item[data-ck-code="C1b"] button')).join(' | ') === "Show me | Use the book's words", 'Show me and Use the book\'s words');
+    await page.waitForTimeout(600);   // past the history's 500 ms window: the fix is its own step
+    const past0 = await page.evaluate(() => window.kdpBookSteps[9]._debug().hist.size().past);
+    const n0 = (await CV.state(page)).layers.length;
+    await page.click('.cv-ck-item[data-ck-code="C1b"] [data-ck-fix]');
+    await page.waitForTimeout(100);
+    let s = await CV.state(page);
+    let l = s.layers.find((x) => x.id === sl.id);
+    ok(l && l.text === '' && !l.hidden && !l.noExport && s.layers.length === n0, `the fix empties the subtitle; kept and shown (${JSON.stringify(l && { t: l.text, h: l.hidden, x: l.noExport })}, ${s.layers.length}/${n0})`);
+    ok((await chip()) === 'Ready' && await CV.has(page, '.cv-ck-ok') && !(await page.evaluate(() => window.kdpBookSteps[9]._debug().checkItems().some((x) => x.code === 'C1'))), 'Ready, no C1');
+    ok(await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('[data-checks]')), 'the focus stays in the drawer');
+    ok((await page.evaluate(() => window.kdpBookSteps[9]._debug().hist.size().past)) === past0 + 1, 'one undo step');
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.waitForTimeout(150);
+    ok((await CV.state(page)).layers.find((x) => x.id === sl.id).text === subOld && (await chip()) === '1 to fix', 'one Undo: the old words, C1b again');
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await page.waitForTimeout(150);
+    ok((await CV.state(page)).layers.find((x) => x.id === sl.id).text === '' && (await chip()) === 'Ready', 'Redo: empty again, Ready');
+    await page.click('[data-ck-close]');
+    await page.click('[data-tool="text"]');
+    ok((await rows()).includes('Subtitle ✓ On the cover'), 'after the fix: Text panel Subtitle ✓ On the cover');
+
+    // 2. Both empty on open: clean.
+    st.design = designOf(OLD().map((x) => (x.src === 'subtitle' ? Object.assign(x, { text: '' }) : x)));
+    await CV.open(page);
+    ok((await chip()) === 'Ready', `no subtitle anywhere: Ready (${await chip()})`);
+    await page.click('[data-tool="book"]');
+    cd = await card('subtitle');
+    ok(cd[0] === 'On the cover', `Book data card: On the cover (${cd})`);
+
+    // 3. K36: delete the empty subtitle layer: no C1, Ready, export on.
+    const el = await CV.layer(page, 'subtitle');
+    await page.evaluate((id) => window.kdpBookSteps[9]._debug().removeIds([id]), el.id);
+    await page.waitForTimeout(100);
+    ok(!(await CV.state(page)).layers.some((x) => x.src === 'subtitle') && (await chip()) === 'Ready', `the empty subtitle deleted: Ready (${await chip()})`);
+    ok(!(await page.evaluate(() => window.kdpBookSteps[9]._debug().checkItems().some((x) => x.code === 'C1'))), 'no C1 for a subtitle the book does not have');
+    g = await exportGate();
+    ok(!g.blocked && !g.off, `Export on (${JSON.stringify(g)})`);
+    st.book.subtitle = sub0;
+
+    // 4. No pen name in the book, the old one on the cover: C1b, the fix empties it.
+    st.book.pen_name = null;
+    st.design = designOf(OLD());
+    await CV.open(page);
+    const pl = await CV.layer(page, 'pen');
+    await page.click('[data-k="chk"]');
+    it = await items();
+    ok(it.length === 1 && it[0].code === 'C1b' && it[0].msg === MSGW('pen name') && it[0].why === 'On the cover: “' + penOld + '”. This book has no pen name yet.', `one C1b on the pen name (${JSON.stringify(it)})`);
+    await page.click('.cv-ck-item[data-ck-code="C1b"] [data-ck-fix]');
+    await page.waitForTimeout(100);
+    l = (await CV.state(page)).layers.find((x) => x.id === pl.id);
+    ok(l && l.text === '' && !l.hidden && (await chip()) === 'Ready', 'the fix empties the pen name: Ready');
+    await page.click('[data-ck-close]');
+    st.book.pen_name = pen0;
   }
 
   /* A missing picture (C15) and Show me on an image; the drawer redraws when it arrives (async). */
