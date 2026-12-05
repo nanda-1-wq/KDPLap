@@ -164,9 +164,24 @@ Status: ✅ done (E1 to E12, both review gates)
 - [x] Re-measured on the test account: made-up helpers 30 -> 0; Preface and Dedication still clean; security review 0 high, 0 medium, 3 low
 - Plan / reports: measure `docs/reviews/2026-12-02-n2-measure.md`; plan `2026-12-02-n2-b-plan.md`; re-measure `2026-12-02-n2-b-measure.md`; security review `2026-12-02-n2-b-security.md`
 
+## N3 · Wrong-form part drafts show true words and log their cause · ✅ done (Dec 2; merged to main 7bad59d, live on nicheink.com)
+- [x] A part-draft reply in the wrong form now returns `ai_bad_shape`, not `ai_unavailable`, so the 06 card no longer says "The AI service did not respond."; still failed and not counted; no migration
+- [x] The function log names the cause (9 shape cases, fixed words and counts only, never draft text); generate platform version 37 live
+- [x] Live check on the test account: a real wrong-form reply (a Dedication idea over 25 words) showed the new card and logged its cause; security review 0 high, 0 medium, 3 low
+- Plan / reports: plan `docs/reviews/2026-12-02-n3-plan.md`; reports the live check `2026-12-02-n3-live.md` and the security review `2026-12-02-n3-security.md`; shots `docs/reviews/n3-stop2/`
+
+## PACKAGE review gate · 08 Format + 09 Cover + 3 exports + stock · ✅ done (Dec 2 to Dec 5; merged to main 91a667f, live on nicheink.com)
+- [x] G1 review (main 1f5d3a2): code review of 08 Format, 09 Cover, the Print PDF, EPUB and cover exports, and `stock`; findings K1 to K32
+- [x] G2 clean-up (main 5969dba): no behavior change; baseline and proof tools for G3
+- [x] G3 fixes (main 91a667f): K18 (a Word file Word calls corrupt), K8 (a cover that keeps old book words) with migration 0039 `cover_key_words` (applied Dec 5), K19, K7 measured, K11, K23, K21, K26, K3, K5, K32, and K35 + K36 found in the live check
+- [x] generate platform version 38 and stock platform version 5 live; live check on the test account passed; security review 0 high, 0 medium, 3 low
+- [x] G4 owner walk-through: all OK; G5 empty (the N1 template text was cancelled); G6 records
+- Plan / reports: report `docs/reviews/package-gate-g3.md`; G1 `docs/reviews/package-gate-g1.md`, G2 `package-gate-g2.md`; plans `2026-12-02-package-gate-g1-plan.md`, `2026-12-03-package-gate-g2-plan.md`, `2026-12-03-package-gate-g3-plan.md`; security review `2026-12-04-package-g3-security.md`; live check `docs/reviews/package-gate-g3/live.md`
+
 ## Next
-Everything planned is live up to 0038 and generate platform version 36 (Dec 2). Next is the owner's pick: N3 (clearer
-card words when the server refuses a reply's shape), Notes and references, AI cover images, or the PACKAGE review gate.
+Everything planned is live up to 0039, generate platform version 38 and stock platform version 5 (Dec 5). Next is the
+owner's pick: Notes and references, AI cover images, E16.4 (Pixabay research), or a PRODUCE-side review gate
+for 06 book parts and 07.
 The owner publishes the real book when he chooses.
 
 ## v2 · KDP-ready files
@@ -181,7 +196,7 @@ Scope: owner decisions, v2 step A (Oct 31).
 4. 06 Book parts (front and back matter) + Also by ✅ done Nov 28 (E17); AI drafts Dec 1 (E18)
 5. 07 Quality Control ✅ done Nov 6 (E14)
 6. AI cover images
-7. PACKAGE review gate
+7. PACKAGE review gate ✅ done Dec 5
 
 Tidy-up: Topic Lab note (fix batch 2 item 3).
 
