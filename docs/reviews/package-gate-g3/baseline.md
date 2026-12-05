@@ -87,3 +87,4 @@ Notes:
 - Part 3: K33 (later, low): DOCX bold holding an *italic* span shows its stars (inlineRuns bold rule); named difference in tests/docx-parity.test.js. G2 hashes.mjs kept as the G2 record (not updated).
 - Part 4: K7 measured, no fix (owner). 12 calls rows 433-444, $0.064, 0 features, 1 soft author fact (in the blurb body; author lines clean). Kept: export 4cc2a0b6 on a5224e83 (Part 14). Later low item: 6/12 blurbs 1-7 words over the length range. G4: read a blurb on a book with a real bio.
 - Part 11: K34 (later, low): writes to a left 09 editor with no live check, no throw: editor.js:165 start() (E.uid after getSession), images.js takePdf :289-292, placePdf :314-315, pasteNow :338/343/347. Same guard pattern as K32 (save the editor, check live()).
+- Part 13 (later, low; owner Dec 5, not fixed in G3, L2 first): Security L1 col() #RRGGBB check · L2 mailto query allowlist (subject, body, cc, bcc) for EPUB + DOCX · L3 deno.lock per function
