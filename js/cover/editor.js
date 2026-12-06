@@ -140,6 +140,8 @@
       img: { rights: false, err: '', busy: '', pdf: null, tab: 'up' }, uploads: null, replaceId: null, cropping: null, pics: new Map(), bookId: null,
       // Part 8: the Layouts panel (busy: the layout being applied; fonts: the 12 layouts' faces are loaded), My layouts, the note, the blurb dialog
       lay: { busy: null, err: '', fonts: false }, my: [], toast: null, blurb: null,
+      // E20 Part 3: Suggest a cover (layouts-panel.js): the last call's state, its ideas, the Use this question
+      sug: { st: 'idle', seq: 0, ideas: null, kept: [], note: '', err: '', retry: false, ask: null },
       // Part 9: the Checks drawer, Preview final, the size note (cover_designs.last_remap), offline, the window width
       checksOpen: false, pv: { open: false, cut: true, gray: false, painted: 0 }, remapNote: null, offline: C.offline.isOffline(),
       width: C.narrow.mode(root.innerWidth), panelOpen: false, uid: null, kept: null,
@@ -355,6 +357,7 @@
       <div class="cv-stock-host" data-stock-host></div>
       <div class="cv-toast-host" data-toast-host></div>
       <div class="cv-blurb-host" data-blurb-host></div>
+      <div class="cv-sug-host" data-sug-host></div>
       <div class="cv-pv-host" data-pv-host></div>
       <div class="cv-ex-host" data-ex-host></div>
     </div>`;
@@ -374,6 +377,7 @@
     C.stock.bindPanel(panel, E);
     C.stock.bindHost(E.root.querySelector('[data-stock-host]'), E);
     C.layoutsPanel.bind(panel, E);
+    C.layoutsPanel.bindAsk(E.root.querySelector('[data-sug-host]'), E);
     C.bookData.bind(panel, E);
     C.blurb.bindHost(E.root.querySelector('[data-blurb-host]'), E);
     C.checksDrawer.bind(E.root.querySelector('[data-ck-host]'), E);
@@ -743,7 +747,7 @@
     renderSave();
     if (E.blurb && E.blurb.open) E.refreshBlurb();
     if (E.ex && E.ex.open) renderExport();
-    if (E.panel === 'images') renderPanel();
+    if (E.panel === 'images' || E.panel === 'layouts') renderPanel();   // E20: Suggest a cover is off while offline
     if (E.stock && E.stock.open) renderStock();
     if (!off) E.saver.retry();
     else if (E.saver.pending()) E.saver.flush();
@@ -1099,6 +1103,34 @@
     replaceAll(r, key, had ? `${name} applied. Your old design is one Undo away.` : null);
   }
 
+  /**
+   * E20 Part 3: a suggested idea in place of the cover (plan §5, Q6), as a ready layout: built again now with the
+   * cover's next ids (the same recipe and words as its card), one Undo step, the 6 s toast; the layout key is the
+   * ready layout's. The question about own pictures and the spine text was asked before (layouts-panel.js).
+   */
+  async function applyIdea(i) {
+    const k = E.sug.kept[i];
+    if (!k || E.lay.busy) return;
+    const me = E;
+    const r = C.suggest.build(k.idea, layoutBook(), E.cover.fmt, C.model.nextId(E.cover.layers), currentBlurb());
+    if (!r) return;   // never: the card was built from the same recipe and words
+    E.lay.busy = 'sug'; E.lay.err = ''; renderPanel();
+    try { await C.fonts.loadAll(r.layers); } catch (e) {
+      if (me !== E) return;
+      E.lay.busy = null; E.lay.err = 'We couldn’t load the fonts of this layout. Check your connection, then try again.'; renderPanel();
+      return;
+    }
+    if (me !== E) return;
+    E.lay.busy = null;
+    replaceAll(r, r.layout, 'Idea applied.');
+    renderPanel();
+  }
+  /** E20: the Positioning is locked (the book row the wizard loaded: positioning embedded, no new read). */
+  function sugLocked() {
+    const p = book && (Array.isArray(book.positioning) ? book.positioning[0] : book.positioning);
+    return !!(p && p.locked_at);
+  }
+
   /** A My layout on this book (design applyMy): its layers remapped, this book's words (plan D2), its own photos. */
   async function applyMy(id) {
     const m = (E.my || []).find((x) => x.id === id);
@@ -1314,6 +1346,8 @@
       if (E.width === 'tiny') return;
       // Part 10: the Export dialog is modal; Escape closes it (while busy: Stop).
       if (E.ex && E.ex.open) { if (k === 'Escape') { e.preventDefault(); C.exportDialog.escape(E); } return; }
+      // E20 Part 3: the Use this question is modal; Escape is Cancel.
+      if (E.sug.ask) { if (k === 'Escape') { e.preventDefault(); C.layoutsPanel.closeAsk(E, true); } return; }
       // Part 8: while the blurb dialog is open the cover's keys rest; Escape closes it.
       if (E.blurb && E.blurb.open) { if (k === 'Escape') { e.preventDefault(); E.closeBlurb(); } return; }
       // Part 9: Preview final is a modal dialog; Escape closes it.
@@ -1400,6 +1434,8 @@
       addLayer, startCrop, endCrop, movePic, gate: () => ctx.setGate(),
       // Part 8
       applyLayout, applyMy, removeMy, swapPalette, addAllBook, addSpine, bioText,
+      // E20 Part 3: Suggest a cover
+      applyIdea, sugLocked, currentBlurb, goStep: (n) => ctx.go(n),
       // G2 Part 5b: the blurb dialog lives in blurb-dialog.js (it reaches keepFocus and withFace here)
       openBlurb: (opener, opt) => C.blurbDialog.open(E, opener, opt), closeBlurb: () => C.blurbDialog.close(E),
       writeBlurb: () => C.blurbDialog.write(E), putBlurb: () => C.blurbDialog.put(E),

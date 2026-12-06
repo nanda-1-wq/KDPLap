@@ -41,6 +41,8 @@
    kdpCover.stock.panelHtml(E) / bindPanel(el, E)   the small view in the Images panel
    kdpCover.stock.hostHtml(E)  / bindHost(el, E)    the wide picker over the cover
    kdpCover.stock.open(E, src) / close(E) / escape(E)
+   kdpCover.stock.openWith(E, src, words, from)   E20: the wide picker with these words (a Suggest a cover picture idea);
+                                     one search, never a pick; closing it gives the focus back to [data-k=from]
    kdpCover.stock.show(E, src)       a source's last answer for the words, or a new search
    kdpCover.stock.creditHtml(row)   the linked credit of a stock picture (or '')
    kdpCover.stock.remoteUrl(row, px) an Unsplash link sized to px on the long side (null otherwise)
@@ -294,7 +296,7 @@
   /* ── Opening and closing the wide picker ── */
   function open(E, src) {
     const S = state(E);
-    S.open = true; S.src = src || S.src; S.prev = null; S.err = '';
+    S.open = true; S.src = src || S.src; S.prev = null; S.err = ''; S.from = null;
     if (E.img) E.img.tab = S.src;
     E.menu = null;
     show(E, S.src);
@@ -302,13 +304,21 @@
     const n = E.root.querySelector('[data-stockdlg] [data-k="sd-q"]');
     if (n) n.focus({ preventScroll: true });
   }
+  /** E20 Part 3: the picker on src with these words in its box (searched now; the book's seed words are not put in after). */
+  function openWith(E, src, words, from) {
+    const S = state(E), q = clean(words);
+    S.seeded = true; S.draft = q; S.q = q;
+    open(E, src);
+    S.from = from || null;
+  }
   function close(E) {
     const S = state(E);
     if (!S.open) return;
     cancelWait(E);   // E16.2: closing the picker ends the wait
     S.open = false; S.prev = null; S.err = '';
     refresh(E);
-    const b = E.root.querySelector('[data-stock-open]');
+    const b = E.root.querySelector(S.from ? `[data-k="${CSS.escape(S.from)}"]` : '[data-stock-open]');
+    S.from = null;
     if (b) b.focus({ preventScroll: true });
   }
   /** Escape: the preview goes back to the results; otherwise the picker closes. true when it did something. */
@@ -547,5 +557,5 @@
     });
   }
 
-  C.stock = { panelHtml, bindPanel, hostHtml, bindHost, open, close, escape, show, drawn, creditHtml, remoteUrl, errText, waitText, caption, state, clean, UTM };
+  C.stock = { panelHtml, bindPanel, hostHtml, bindHost, open, openWith, close, escape, show, drawn, creditHtml, remoteUrl, errText, waitText, caption, state, clean, UTM };
 })(globalThis);

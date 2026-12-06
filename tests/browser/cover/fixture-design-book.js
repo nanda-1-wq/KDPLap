@@ -10,6 +10,12 @@ const FIX = {
   pen: 'Adnan Haroun',
   bio: 'Adnan Haroun writes practical guides for adults who learn while they work.',
   fmt: { trim: '6x9', pages: 54, paper: 'white' },
+  // E20 Part 3: the 3 recipes of design 92 B as the server sends them (stack takes a Condensed font, F2; 2 to 6 picture words).
+  ideas: [
+    { layout: 'stack', palette: 'Navy and coral', font: 'Bebas Neue', break: 3, picture: null },
+    { layout: 'band', palette: 'Forest', font: 'Lora', break: null, picture: null },
+    { layout: 'picfull', palette: 'Charcoal', font: 'Montserrat', break: null, picture: 'calm desk with open notebook' }
+  ],
   blurbWarm: 'You signed up for the course. Then work, family and tired evenings got in the way. This book is for the nights you have twenty minutes and almost no energy left.\n\nMicro Study Habits for Busy Adult Learners shows you small routines that still move you forward: five-minute reviews, study cues you attach to things you already do, and a simple plan for the weeks that fall apart.\n\nNo all-nighters. No guilt. Just steady progress you can keep after work.',
   /**
    * The Band layout with the warm blurb, as design F59 makes it (applyLayout('band'), then blurb()),

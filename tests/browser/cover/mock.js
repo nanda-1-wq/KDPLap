@@ -31,6 +31,10 @@
 // store.ai (a function of the request, or { blurb, words, unsourced }); store.gen = the requests).
 //   __modes: myFail / myDelFail / blurbFail (n calls fail), genFail (n calls answer genCode, default ai_unavailable),
 //   genNet (n calls do not reach the function), genSlow (ms)
+// E20 Part 3: generate stage cover_suggest ({ stage, bookId } exactly, as limits.ts parseInput; 409
+// positioning_not_locked when store.book.unlocked, as the server reads the lock; the reply { stage, ideas }:
+// store.sug, a function of the request or a list of ideas, default FIX.ideas). The same genFail / genNet / genSlow modes.
+// store.book.unlocked also sends the book row's positioning with locked_at null (the 09 lock state).
 // Part 10: cover_key (32 hex, a hash of the design's layers, bg and fmt, as 0030's md5), cover_exports (one insert of
 // 1 to 3 rows, all or nothing, with 0030's guard: cover_missing, cover_pdf_missing, cover_resized, cover_stale,
 // cover_rights, cover_size and the fields check; store.exports; cover_json's last and cover_marks read them), the
@@ -99,7 +103,7 @@ async function setupCover(page) {
     pen_names: { id: FIX.PEN, name: store.book.pen_name, voice: {} }, topics: store.book.topicName ? { id: id('t'), name: store.book.topicName, checks_passed: 0 } : null,
     book_briefs: { topic_text: store.book.topicText === undefined ? 'Study habits for adults' : store.book.topicText, target_reader: 'Busy adult learners', reader_problem: 'No time to study', promise_draft: 'Study in ten minutes a day', book_type: 'how_to', book_type_label: null, trim_size: store.book.trim, length_range: '8-12k', target_words: null, chapter_count: 5, options: {}, updated_at: ago(2) },
     competitors: [{ count: 3 }], real_sources: [{ count: 1 }], chapters: [{ count: 7 }], review_chapters: [{ count: 0 }],
-    positioning: { locked_at: ago(2), one_sentence: 'x', reader_promise: 'y', approach: null, lacks: null, selling_points: [], focus_tags: [], drift_flags: [], drift_checked_at: null, updated_at: ago(2) }
+    positioning: { locked_at: store.book.unlocked ? null : ago(2), one_sentence: 'x', reader_promise: 'y', approach: null, lacks: null, selling_points: [], focus_tags: [], drift_flags: [], drift_checked_at: null, updated_at: ago(2) }
   });
   // cover_designs' CHECKs (0030): layers (cover_layers_ok), bg (cover_hex_ok). The byte cap is measured on the JSON
   // text here (kdpCover.model.pgBytes is the browser's exact measure; tests/limits-parity.test.js holds the parity).
@@ -377,6 +381,14 @@ async function setupCover(page) {
       if (take('genNet')) return r.abort();
       if (mode('genSlow')) await wait(mode('genSlow'));
       const keys = Object.keys(p || {}).sort().join(',');
+      if (p && p.stage === 'cover_suggest') {
+        if (keys !== 'bookId,stage') return json(r, 400, { error: 'bad_request' });
+        if (p.bookId !== FIX.BOOK) return json(r, 404, { error: 'not_found' });
+        if (store.book.unlocked) return json(r, 409, { error: 'positioning_not_locked' });
+        if (take('genFail')) { const c = mode('genCode') || 'ai_unavailable'; return json(r, { monthly_limit: 429, rate_limited: 429, positioning_not_locked: 409, not_enough_facts: 422 }[c] || 502, { error: c }); }
+        const ideas = typeof store.sug === 'function' ? store.sug(p) : store.sug || FIX.ideas;
+        return json(r, 200, { stage: 'cover_suggest', ideas: copy(ideas) });
+      }
       if (!p || p.stage !== 'cover_blurb' || keys !== 'authorLine,bookId,length,stage,tone' || !['short', 'medium', 'long'].includes(p.length)
         || !['warm', 'direct', 'expert'].includes(p.tone) || typeof p.authorLine !== 'boolean') return json(r, 400, { error: 'bad_request' });
       if (p.bookId !== FIX.BOOK) return json(r, 404, { error: 'not_found' });

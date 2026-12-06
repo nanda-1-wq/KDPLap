@@ -655,6 +655,57 @@
 .cv-lay-note { font-size: var(--text-xs); line-height: 1.35; color: var(--graphite); }
 .cv-lay-err { margin: 0; display: flex; gap: 6px; align-items: flex-start; font-size: var(--text-sm); line-height: 1.45; color: var(--danger); }
 .cv-lay-err svg { flex-shrink: 0; margin-top: 3px; }
+
+/* E20 Part 3: Suggest a cover (designs 92 and 92b): ink filled, grays; amber and red only on the two error boxes, with
+   an icon and words. app.css's app-spin and skel-pulse (with their reduced-motion rules) move the loading state. */
+.cv-sug { display: flex; flex-direction: column; gap: var(--space-3); }
+.cv-sug > * { flex-shrink: 0; }
+.cv-sug-btn { height: var(--control-h); width: 100%; display: flex; align-items: center; justify-content: center; gap: var(--space-2); border: 1px solid var(--ink); border-radius: var(--radius-md); background: var(--ink); color: var(--surface); font-size: var(--text-md); font-weight: 600; }
+.cv-sug-btn:hover:not([aria-disabled="true"]) { background: var(--ink-hover); }
+.cv-sug-btn[aria-disabled="true"] { border-color: var(--mist); background: var(--mist); color: var(--muted); cursor: default; }
+.cv-sug-btn[aria-busy="true"] { cursor: progress; }
+.cv-sug-spin { width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--stone-2); border-top-color: var(--graphite); border-radius: 50%; animation: app-spin 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .cv-sug-spin { animation-duration: 2.4s; } }
+.cv-sug-skels { display: flex; flex-direction: column; gap: var(--space-3); }
+.cv-sug-skel { height: 120px; box-sizing: border-box; padding: 10px; display: flex; gap: 10px; border: 1px solid var(--mist); border-radius: var(--radius-md); background: var(--surface); }
+.cv-sug-skel i { display: block; border-radius: var(--space-1); background: var(--mist); animation: skel-pulse 1.4s ease-in-out infinite; }
+.cv-sug-skel .cv-sug-skel-pv { width: 64px; height: 96px; flex-shrink: 0; }
+.cv-sug-skel span { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.cv-sug-skel span i:first-child { height: 12px; width: 60%; }
+.cv-sug-skel span i:last-child { height: 10px; width: 90%; }
+@media (prefers-reduced-motion: reduce) { .cv-sug-skel i { animation: none; } }
+.cv-sug-head { margin-top: var(--space-1); font-size: var(--text-xs); letter-spacing: 0.08em; color: var(--graphite); }
+.cv-sug-head:focus { outline: none; }
+.cv-sug-head:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cv-sug-card { display: flex; flex-direction: column; gap: var(--space-2); padding: 10px; border: 1px solid var(--stone); border-radius: var(--radius-md); background: var(--surface); }
+.cv-sug-top { display: flex; gap: 10px; }
+.cv-sug-pv { flex-shrink: 0; display: block; overflow: hidden; box-shadow: inset 0 0 0 1px var(--stone); background: var(--paper); }
+.cv-sug-pv canvas { display: block; }
+.cv-sug-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cv-sug-t { font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
+.cv-sug-m { font-size: var(--text-xs); line-height: 1.4; color: var(--graphite); overflow-wrap: anywhere; }
+.cv-sug-pic { display: flex; flex-direction: column; gap: 6px; padding-top: var(--space-2); border-top: 1px solid var(--mist); }
+.cv-sug-pw { font-size: var(--text-xs); line-height: 1.5; color: var(--graphite); overflow-wrap: anywhere; }
+.cv-sug-pix { height: var(--control-h); display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--stone-2); border-radius: var(--radius-md); background: var(--surface); font-size: var(--text-sm); color: var(--ink); }
+.cv-sug-use { height: var(--control-h); border: 1px solid var(--ink); border-radius: var(--radius-md); background: var(--surface); font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
+.cv-sug-use:hover:not([aria-disabled="true"]), .cv-sug-pix:hover { background: var(--surface-2); }
+.cv-sug-use[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
+.cv-sug-note, .cv-sug-small { margin: 0; font-size: var(--text-xs); line-height: 1.5; color: var(--graphite); }
+.cv-sug-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.cv-sug-link { min-height: var(--control-h); padding: 0; border: 0; background: transparent; font-size: var(--text-sm); font-weight: 500; color: var(--ink); text-decoration: underline; display: inline-flex; align-items: center; }
+.cv-sug-box { display: flex; gap: var(--space-2); align-items: flex-start; padding: 10px var(--space-3); border: 1px solid var(--stone); border-radius: var(--radius-md); background: var(--surface); font-size: var(--text-sm); line-height: 1.5; color: var(--ink-2); }
+.cv-sug-box svg { flex-shrink: 0; margin-top: 2px; }
+.cv-sug-box .cv-sug-link { min-height: 0; vertical-align: baseline; display: inline; position: relative; }
+.cv-sug-box .cv-sug-link::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--control-h); transform: translateY(-50%); }
+.cv-sug-box.is-warn { border-color: var(--cv-warning-line); background: var(--warning-bg); color: var(--warning); }
+.cv-sug-box.is-err { border-color: var(--cv-danger-line); background: var(--danger-bg); color: var(--danger); }
+.cv-sug-host:empty { display: none; }
+.cv-sug-wrap { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: var(--space-4); box-sizing: border-box; background: var(--overlay); }
+.cv-sug-ask { width: 420px; max-width: 100%; box-sizing: border-box; padding: var(--space-5); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-dialog); }
+.cv-sug-ask-h { margin: 0 0 var(--space-2); font-size: var(--text-lg); font-weight: 600; color: var(--ink); }
+.cv-sug-ask-p { margin: 0 0 var(--space-4); font-size: var(--text-md); line-height: 1.5; color: var(--ink-2); }
+.cv-sug-ask-btns { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.cv-sug-ask-btns .cv-btn2 { height: var(--control-h); font-weight: 600; }
 /* Book data rows (design 68 left). */
 .cv-panel[data-kind="book"] { gap: 14px; }
 .cv-bd-all { min-height: var(--control-h); border: 0; border-radius: var(--radius-md); background: var(--ink); color: var(--surface); font-size: var(--text-base); font-weight: 500; }
