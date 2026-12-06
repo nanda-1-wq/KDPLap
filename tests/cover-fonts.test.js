@@ -7,6 +7,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { K, withCatalog } from "./lib/cover-engine-load.js";
 import { typstFamily } from "../tools/cover-fonts.mjs";
+import "../js/cover/suggest.js";
 
 const ROWS = K.fontCatalog, Fo = K.fonts;
 const DESIGN = [["Source Serif 4", "Serif"], ["EB Garamond", "Serif"], ["Lora", "Serif"], ["Playfair Display", "Serif"], ["Merriweather", "Serif"], ["Libre Baskerville", "Serif"], ["Roboto Slab", "Serif"],
@@ -127,5 +128,27 @@ Deno.test("notices: THIRD-PARTY-NOTICES.md lists every catalog family with its l
   const block = t.slice(t.indexOf("<!-- cover-fonts:start"), t.indexOf("<!-- cover-fonts:end -->"));
   for (const [family, , lic, pkg] of ROWS) {
     assert(block.includes(`- ${family}: ${lic === "OFL-1.1" ? "SIL Open Font License 1.1" : "Apache License 2.0"}; \`${pkg}\``), family);
+  }
+});
+
+/* ── E20 Part 2 (plan §3): the 20 title fonts of "Suggest a cover" (js/cover/suggest.js FONTS) ── */
+
+Deno.test("suggest fonts: each of the 20 is in the catalog, with the group and weights plan §3 proves", () => {
+  const S = K.suggest;
+  // plan §3: the suggest group → the catalog's group and weights
+  const WANT = {
+    "Source Serif 4": ["Serif", "400/600/700"], "EB Garamond": ["Serif", "400/600/700"], "Lora": ["Serif", "400/600/700"], "Playfair Display": ["Serif", "400/600/700"],
+    "Merriweather": ["Serif", "400/600/700"], "Libre Baskerville": ["Serif", "400/600/700"], "Crimson Pro": ["Serif", "400/600/700"], "DM Serif Display": ["Serif", "400"],
+    "Roboto Slab": ["Serif", "400/600/700"], "Zilla Slab": ["Serif", "400/600/700"],
+    "IBM Plex Sans": ["Sans", "400/600/700"], "Inter": ["Sans", "400/600/700"], "Montserrat": ["Sans", "400/600/700"], "Poppins": ["Sans", "400/600/700"],
+    "Work Sans": ["Sans", "400/600/700"], "Libre Franklin": ["Sans", "400/600/700"],
+    "Bebas Neue": ["Display", "400"], "Anton": ["Display", "400"], "Oswald": ["Display", "400/600/700"], "Barlow Condensed": ["Sans", "400/600/700"],
+  };
+  assertEquals([...S.FONTS].sort(), Object.keys(WANT).sort());
+  for (const f of S.FONTS) {
+    assert(Fo.has(f), f);
+    const fam = Fo.families().find((x) => x.family === f);
+    assertEquals([fam.group, fam.weights.slice().sort((a, b) => a - b).join("/")], WANT[f], f);
+    for (const w of [400, 600, 700]) assert(Fo.face(f, Fo.snap(f, w)), `${f} ${w}: a file`);
   }
 });

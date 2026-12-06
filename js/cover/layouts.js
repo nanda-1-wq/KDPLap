@@ -20,8 +20,11 @@
    next free id, so every other layer keeps the design's id.
 
    kdpCover.layouts.LIST / KEYS / BLURB_PLACEHOLDER
-   kdpCover.layouts.base(key, book, startId, blurbText) → { layers, bg, nextId } at 6 × 9 / 54 / white
+   kdpCover.layouts.base(key, book, startId, blurbText, opt) → { layers, bg, nextId } at 6 × 9 / 54 / white
    kdpCover.layouts.build(key, book, fmt, startId, blurbText, opt) → { layers, bg, nextId } at the book's size
+       opt.split (E20 Part 2, Suggest a cover): the words in Stack's and Bold's big title, an integer 1 to 4;
+       anything else is 3, the default path (unchanged). The other layouts have no big title and ignore it.
+   kdpCover.layouts.REST → the rest line's font, sizes and gaps (read by kdpCover.suggest.fitTitle)
    kdpCover.layouts.spineText(book)  → "TITLE    PEN NAME" source words (caps on the layer; only the words there are)
    kdpCover.layouts.spineLayer(id, fmt, book) → the Add spine text layer (cap height, 7 to 14 pt, owner Q-9), or null
    kdpCover.layouts.applyMy(entry, book, fmt, startId, blurbText, opt) → { layers, bg, nextId }
@@ -40,8 +43,12 @@
   const AUTHORED = { trim: '6x9', pages: 54, paper: 'white' };
 
   const words = (t) => String(t || '').split(' ');
-  const head3 = (t) => words(t).slice(0, 3).map((w) => w.toUpperCase());
-  const rest3 = (t) => words(t).slice(3).join(' ');
+  const headN = (t, n) => words(t).slice(0, n).map((w) => w.toUpperCase());
+  const restN = (t, n) => words(t).slice(n).join(' ');
+  const head3 = (t) => headN(t, 3);
+  const rest3 = (t) => restN(t, 3);
+  /** E20: the words in the big title (opt.split 1 to 4), else 3. */
+  const splitOf = (opt) => (opt && Number.isInteger(opt.split) && opt.split >= 1 && opt.split <= 4 ? opt.split : 3);
   // The title's other words (STOP 8): their own line, the title color, bold, fit to the box.
   const REST = { font: 'IBM Plex Sans', weight: 700, max: 24, min: 12, gap: 8, subGap: 10 };
   /** Sizes the rest line: the largest half point from 24 down to 12 that keeps it on one line of its box. */
@@ -55,8 +62,8 @@
    * The rest line under the big title, or null when the title has 3 words or fewer. The subtitle moves down
    * only when the rest line would reach it.
    */
-  function addRest(L, B, id) {
-    const text = rest3(B.title);
+  function addRest(L, B, id, n) {
+    const text = restN(B.title, n || 3);
     if (!text) return;
     const TL = C.textlayout, i = L.findIndex((l) => l.src === 'title'), t = L[i];
     const R = fitRest(C.model.textLayer(id, { src: 'titlerest', text, x: t.x, y: 0, w: t.w, font: REST.font, size: REST.max, weight: REST.weight, color: t.color, align: t.align }));
@@ -67,8 +74,8 @@
   }
   const blurbOf = (bt) => (bt && bt.indexOf('Your back blurb goes here') < 0 ? bt : BLURB_PLACEHOLDER);
 
-  function base(key, book, startId, blurbText) {
-    const M = C.model;
+  function base(key, book, startId, blurbText, opt) {
+    const M = C.model, n = splitOf(opt);
     const B = book || {}, F = 437.25, FW = 428.75, cx = 647.25;
     let id = startId; const nid = () => id++;
     const T = (o) => M.textLayer(nid(), o), S = (o) => M.shapeLayer(nid(), o), I = (o) => M.imageLayer(nid(), o);
@@ -80,7 +87,7 @@
     let L = [], bg = '#FFFFFF';
     if (key === 'band') { bg = '#F2EDE4'; L = [S({ x: F, y: 150, w: FW, h: 210, fill: '#1F3A5F' }), title({ x: at(360), y: 175, w: 360, color: '#FFFFFF' }), sub({ x: at(330), y: 390, w: 330, color: '#1F3A5F' }), pen({ x: at(300), y: 565, w: 300, color: '#1F3A5F' }), blurb('#3D3D39')]; }
     if (key === 'center') { bg = '#F2EDE4'; L = [title({ x: at(360), y: 170, w: 360, size: 38, color: '#2F4A3A' }), S({ kind: 'line', x: at(120), y: 330, w: 120, h: 24, fillMode: 'none', sw: 2, scolor: '#2F4A3A' }), sub({ x: at(320), y: 370, w: 320, color: '#3D3D39' }), pen({ x: at(300), y: 565, w: 300, color: '#2F4A3A' }), blurb('#3D3D39')]; }
-    if (key === 'stack') { bg = '#FFFFFF'; L = [S({ x: F, y: 0, w: 30, h: 648, fill: '#E07A5F' }), T({ src: 'title', text: head3(B.title).join('\n'), x: 490, y: 90, w: 330, font: 'Bebas Neue', size: 78, color: '#1C1C1A', align: 'left' }), sub({ x: 490, y: 400, w: 320, align: 'left', color: '#3D3D39' }), pen({ x: 490, y: 565, w: 300, align: 'left', color: '#E07A5F' }), blurb('#3D3D39')]; }
+    if (key === 'stack') { bg = '#FFFFFF'; L = [S({ x: F, y: 0, w: 30, h: 648, fill: '#E07A5F' }), T({ src: 'title', text: headN(B.title, n).join('\n'), x: 490, y: 90, w: 330, font: 'Bebas Neue', size: 78, color: '#1C1C1A', align: 'left' }), sub({ x: 490, y: 400, w: 320, align: 'left', color: '#3D3D39' }), pen({ x: 490, y: 565, w: 300, align: 'left', color: '#E07A5F' }), blurb('#3D3D39')]; }
     if (key === 'corner') { bg = '#2F4A3A'; L = [title({ x: 480, y: 70, w: 330, align: 'left', color: '#F2EDE4' }), sub({ x: 480, y: 250, w: 300, align: 'left', color: '#CFE3D6' }), S({ kind: 'burst', x: 690, y: 400, w: 120, h: 120, fill: '#F2C14E', points: 14, depth: 82 }), pen({ x: 480, y: 575, w: 300, align: 'left', color: '#F2EDE4' }), blurb('#F2EDE4')]; }
     if (key === 'picfull') { bg = '#3E3557'; L = [I({ x: 0, y: 0, w: 866, h: 648, dark: 30 }), title({ x: at(360), y: 200, w: 360, color: '#FFFFFF' }), sub({ x: at(320), y: 380, w: 320, color: '#F2EDE4' }), pen({ x: at(300), y: 575, w: 300, color: '#FFFFFF' }), blurb('#FFFFFF')]; }
     if (key === 'framed') { bg = '#F2EDE4'; L = [S({ kind: 'frame', x: 472, y: 40, w: 350, h: 568, fill: '#2F4A3A', thick: 5 }), title({ x: at(300), y: 150, w: 300, size: 32, color: '#2F4A3A' }), S({ kind: 'diamond', x: cx - 9, y: 318, w: 18, h: 18, fill: '#E07A5F' }), sub({ x: at(270), y: 360, w: 270, size: 12, color: '#3D3D39' }), pen({ x: at(260), y: 530, w: 260, color: '#2F4A3A' }), blurb('#3D3D39')]; }
@@ -89,16 +96,16 @@
     if (key === 'stripes') { bg = '#FFFFFF'; L = [S({ x: 0, y: 0, w: 866, h: 52, fill: '#E07A5F' }), S({ x: 0, y: 52, w: 866, h: 52, fill: '#F2C14E' }), S({ x: 0, y: 104, w: 866, h: 52, fill: '#2F4A3A' }), title({ x: 480, y: 200, w: 340, size: 34, align: 'left', color: '#1C1C1A' }), sub({ x: 480, y: 400, w: 320, align: 'left', color: '#3D3D39' }), pen({ x: 480, y: 575, w: 300, align: 'left', color: '#2F4A3A' }), blurb('#3D3D39')]; }
     if (key === 'ribbon') { bg = '#F2EDE4'; L = [S({ kind: 'seal', x: 710, y: 50, w: 100, h: 100, fill: '#F2C14E' }), S({ kind: 'ribbon', x: F + 20, y: 230, w: FW - 40, h: 150, fill: '#7A2E2E' }), title({ x: at(300), y: 255, w: 300, size: 24, color: '#FFFFFF' }), sub({ x: at(320), y: 420, w: 320, size: 12, color: '#3D3D39' }), pen({ x: at(300), y: 575, w: 300, color: '#7A2E2E' }), blurb('#3D3D39')]; }
     if (key === 'bold') {
-      bg = '#F2C14E'; L = [T({ src: 'title', text: head3(B.title).join(' '), x: 470, y: 60, w: 360, font: 'Anton', size: 66, color: '#1C1C1A', align: 'left' }), S({ x: 470, y: 400, w: 90, h: 10, fill: '#1C1C1A' }), T({ src: 'subtitle', text: String(B.subtitle || ''), x: 470, y: 430, w: 330, font: 'IBM Plex Sans', size: 12, color: '#1C1C1A', align: 'left' }), pen({ x: 470, y: 585, w: 300, align: 'left', color: '#1C1C1A' }), blurb('#1C1C1A')];
+      bg = '#F2C14E'; L = [T({ src: 'title', text: headN(B.title, n).join(' '), x: 470, y: 60, w: 360, font: 'Anton', size: 66, color: '#1C1C1A', align: 'left' }), S({ x: 470, y: 400, w: 90, h: 10, fill: '#1C1C1A' }), T({ src: 'subtitle', text: String(B.subtitle || ''), x: 470, y: 430, w: 330, font: 'IBM Plex Sans', size: 12, color: '#1C1C1A', align: 'left' }), pen({ x: 470, y: 585, w: 300, align: 'left', color: '#1C1C1A' }), blurb('#1C1C1A')];
     }
     if (key === 'picband') { bg = '#F2EDE4'; L = [I({ x: F, y: 0, w: FW, h: 340 }), title({ x: at(360), y: 370, w: 360, size: 30, color: '#1C1C1A' }), sub({ x: at(320), y: 490, w: 320, size: 12, color: '#3D3D39' }), pen({ x: at(300), y: 585, w: 300, color: '#7A2E2E' }), blurb('#3D3D39')]; }
-    if (key === 'stack' || key === 'bold') addRest(L, B, nid());
+    if (key === 'stack' || key === 'bold') addRest(L, B, nid(), n);
     return { layers: L, bg, nextId: id };
   }
 
   function build(key, book, fmt, startId, blurbText, opt) {
     if (key === 'blank') return { layers: [], bg: '#FFFFFF', nextId: startId };
-    const b = base(key, book, startId, blurbText);
+    const b = base(key, book, startId, blurbText, opt);
     return Object.assign(b, { layers: C.remap.remap(b.layers, C.geo.geo(AUTHORED), C.geo.geo(fmt), opt).layers });
   }
 
@@ -183,5 +190,5 @@
     return { layers: L, nextId: next };
   }
 
-  C.layouts = { LIST, KEYS, BLURB_PLACEHOLDER, AUTHORED, base, build, spineText, spineLayer, applyMy, bookWordsFix };
+  C.layouts = { LIST, KEYS, BLURB_PLACEHOLDER, AUTHORED, REST, base, build, spineText, spineLayer, applyMy, bookWordsFix };
 })(globalThis);

@@ -46,6 +46,9 @@
                  the pen name. An empty book word with words on the cover is an item (K35); both empty, none.
                  A title item with no book title has no fix (Show me only). With opt.book, no C1 for a subtitle
                  or pen name the book does not have (K36); the title keeps C1.
+   kdpCover.checks.titleContrast(cover, opt) → { id, ratio, photo } or null (no title): the title color against what
+       is under its center (the top solid shape or picture below it, else the background); ratio null when that is a
+       picture (photo true) or not a solid fill. C12 and C13 read it; E20's Suggest a cover drops a ratio under 4.5.
    kdpCover.checks.summary(items)  → { errors, warns, tips, chip, line }  (design chipLabel and checksSummary)
    ═══════════════════════════════════════════════════ */
 (function (root) {
@@ -75,12 +78,26 @@
     return { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0 };
   }
 
+  /** The C12 math (E20 Part 2, Q8): pure, so Suggest a cover reads the same number. */
+  function titleContrast(cover, opt) {
+    const textH = (opt && opt.textH) || ((l) => C.textlayout.height(l));
+    const Mo = C.model, layers = cover.layers || [];
+    const act = layers.filter((l) => !l.hidden && !l.noExport);
+    const t = act.find((l) => l.src === 'title');
+    if (!t) return null;
+    const tb = Mo.bbox(t, textH);
+    const under = act.filter((l) => l.id !== t.id && layers.indexOf(l) < layers.indexOf(t) && l.type !== 'text' && !['frame', 'ring', 'line'].includes(l.kind))
+      .filter((l) => { const b = Mo.bbox(l, textH); return b.x <= tb.x + tb.w / 2 && b.x + b.w >= tb.x + tb.w / 2 && b.y <= tb.y + tb.h / 2 && b.y + b.h >= tb.y + tb.h / 2; }).pop();
+    const back = under && under.type === 'shape' && under.fillMode === 'solid' ? under.fill : !under ? cover.bg : null;
+    return { id: t.id, ratio: back ? C.palettes.contrast(t.color, back) : null, photo: !back && !!under && under.type === 'image' };
+  }
+
   function run(cover, opt) {
     const o = opt || {};
     const textH = o.textH || ((l) => C.textlayout.height(l));
     const spineInk = o.spineInk !== false;
     const missing = o.missing ? (o.missing instanceof Set ? o.missing : new Set(o.missing)) : null;
-    const Mo = C.model, P = C.palettes;
+    const Mo = C.model;
     const g = C.geo.geo(cover.fmt), layers = cover.layers || [], out = [];
     const live = [g.liveBack, g.liveFront];
     const act = layers.filter((l) => !l.hidden && !l.noExport);
@@ -148,15 +165,9 @@
       }
       if (l.type !== 'image' && b.x < g.barcode.x + g.barcode.w && x1 > g.barcode.x && b.y < g.barcode.y + g.barcode.h && y1 > g.barcode.y) out.push({ code: 'C11', sev: 'warn', msg: nm(l) + ' sits in the barcode area. KDP prints the barcode there and will cover it.', id: l.id });
     });
-    const t = act.find((l) => l.src === 'title');
-    if (t) {
-      const tb = Mo.bbox(t, textH);
-      const under = act.filter((l) => l.id !== t.id && layers.indexOf(l) < layers.indexOf(t) && l.type !== 'text' && !['frame', 'ring', 'line'].includes(l.kind))
-        .filter((l) => { const b = Mo.bbox(l, textH); return b.x <= tb.x + tb.w / 2 && b.x + b.w >= tb.x + tb.w / 2 && b.y <= tb.y + tb.h / 2 && b.y + b.h >= tb.y + tb.h / 2; }).pop();
-      const back = under && under.type === 'shape' && under.fillMode === 'solid' ? under.fill : !under ? cover.bg : null;
-      if (back) { const c = P.contrast(t.color, back); if (c < 4.5) out.push({ code: 'C12', sev: 'warn', msg: 'The title is hard to read in small sizes (contrast ' + c.toFixed(1) + ' : 1, aim for 4.5 : 1). Pick a darker or lighter color.', id: t.id }); }
-      else if (under && under.type === 'image') out.push({ code: 'C13', sev: 'tip', msg: 'The title sits on a photo. Check it in Preview final at search-result size.', id: t.id });
-    }
+    const tc = titleContrast(cover, { textH });
+    if (tc && tc.ratio != null) { const c = tc.ratio; if (c < 4.5) out.push({ code: 'C12', sev: 'warn', msg: 'The title is hard to read in small sizes (contrast ' + c.toFixed(1) + ' : 1, aim for 4.5 : 1). Pick a darker or lighter color.', id: tc.id }); }
+    else if (tc && tc.photo) out.push({ code: 'C13', sev: 'tip', msg: 'The title sits on a photo. Check it in Preview final at search-result size.', id: tc.id });
     if (!act.some((l) => l.type === 'text' && l.x + l.w <= g.foldL)) out.push({ code: 'C14', sev: 'tip', msg: 'The back cover has no text yet. Most buyers read the back blurb.', fix: { label: 'Write blurb', action: 'blurb' } });
     return out;
   }
@@ -169,5 +180,5 @@
     return { errors, warns, tips, chip, line };
   }
 
-  C.checks = { run, summary, inkBox };
+  C.checks = { run, summary, inkBox, titleContrast };
 })(globalThis);

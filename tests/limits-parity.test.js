@@ -20,6 +20,7 @@ import "../js/usage-rules.js";
 import { PROMISE_SYSTEM } from "../supabase/functions/generate/lib/promise_check.ts";
 import { COVER_SUGGEST_SYSTEM } from "../supabase/functions/generate/lib/cover_suggest.ts";
 import { K as COVER } from "./lib/cover-load.js";
+import "../js/cover/suggest.js";
 
 const read = (p) => Deno.readTextFileSync(new URL(`../${p}`, import.meta.url));
 
@@ -607,4 +608,16 @@ Deno.test("09 Cover suggest (E20 Part 1): generate's layouts, palette names and 
   for (const [k, , look] of COVER.layouts.LIST.filter(([k]) => k !== "blank")) {
     assertEquals(COVER_SUGGEST_SYSTEM.includes(` ${k}: ${look.charAt(0).toLowerCase()}${look.slice(1)}`), true, k);
   }
+});
+
+Deno.test("09 Cover suggest (E20 Part 2): the 20 title fonts, their groups, Condensed, break and photo layouts equal js/cover/suggest.js", () => {
+  const S = COVER.suggest;
+  assertEquals(S.FONT_GROUPS.map(([g, f]) => [g, [...f]]), L.SUGGEST.fontGroups.map(([g, f]) => [g, [...f]]));
+  assertEquals(S.FONTS, [...L.SUGGEST.fonts]);
+  assertEquals(S.CONDENSED, [...L.SUGGEST.condensed]);
+  assertEquals(S.BREAK_LAYOUTS, [...L.SUGGEST.breakLayouts]);
+  assertEquals(S.PHOTO_LAYOUTS, [...L.SUGGEST.photoLayouts]);
+  assertEquals(S.MAX_BREAK, L.SUGGEST.maxBreak);
+  // the prompt names every font, in the group's line
+  for (const [g, f] of S.FONT_GROUPS) for (const font of f) assertEquals(COVER_SUGGEST_SYSTEM.includes(font), true, `${g}: ${font}`);
 });
