@@ -2,7 +2,7 @@
 import { assert } from "jsr:@std/assert@1";
 import { type DriftSave, makeHandler, type OutlineCheckSave, type RunBegin, type RunFinish, type RunSaved, type SavedTitleOption, type PartSuggestionSave, type SectionCheckSave, type Store, type SuggestionSave, type UsageRow } from "./handler.ts";
 import type { PromiseCheckSave } from "./lib/types.ts";
-import type { BriefContext, Competitor, CoverBlurbContext, OutlineCheckContext, OutlineContext, OutlineDraft, OutlineRow, PartContext, PartDraftContext, PenRow, PositioningContext, PositioningRow, PromiseContext, ReviewContext, TitleContext, TitleIdea, TopicRow, WriteChapterRow, WriteContext, WriteTiming } from "./lib.ts";
+import type { BriefContext, Competitor, CoverBlurbContext, CoverSuggestContext, OutlineCheckContext, OutlineContext, OutlineDraft, OutlineRow, PartContext, PartDraftContext, PenRow, PositioningContext, PositioningRow, PromiseContext, ReviewContext, TitleContext, TitleIdea, TopicRow, WriteChapterRow, WriteContext, WriteTiming } from "./lib.ts";
 export const ID = "3f1c2a9e-8b7d-4c6e-9a5b-1d2e3f4a5b6c";
 export const USER = "11111111-2222-4333-8444-555555555555";
 export const ORIGIN = "http://127.0.0.1:5500";
@@ -300,6 +300,23 @@ export const coverCtx = (extra: Partial<CoverBlurbContext> = {}): CoverBlurbCont
 /** v28's request: Medium, Warm, no author line (the dialog's first state without the tick). */
 export const cbid = { stage: "cover_blurb", bookId: BOOK_ID, length: "medium", tone: "warm", authorLine: false };
 
+/* ── cover_suggest (E20 Part 1) ── */
+
+/** The chair yoga book for a cover suggestion: title, subtitle, pen name and the locked positioning. No bio (Q3). */
+export const suggestCtx = (extra: Partial<CoverSuggestContext> = {}): CoverSuggestContext => ({
+  bookId: BOOK_ID, book: { title: "Chair Yoga for Seniors Over 60", subtitle: "Gentle 15-Minute Routines" }, penName: "Nora Hale", positioning: LOCKED, ...extra,
+});
+export const sgid = { stage: "cover_suggest", bookId: BOOK_ID };
+/** Three good ideas: a stack (Condensed font, a break), a photo layout and a plain one (made-up words). */
+export const SUGGEST_OUT = {
+  ideas: [
+    { layout: "stack", palette: "Teal", title_font: "Oswald", title_break: 2, picture_idea: null },
+    { layout: "picfull", palette: "Forest", title_font: "Lora", title_break: null, picture_idea: "calm desk with open notebook" },
+    { layout: "center", palette: "Plum", title_font: "Inter", title_break: null, picture_idea: null },
+  ],
+};
+export const suggestReply = (out: unknown = SUGGEST_OUT) => () => Promise.resolve(anthropic("end_turn", out));
+
 /** One SSE event as Anthropic sends it. */
 export const aev = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 /** A whole Anthropic stream: message_start, the text in chunks, message_delta, message_stop. */
@@ -416,6 +433,8 @@ export type Setup = {
   promiseSaveThrows?: boolean;
   // cover_blurb (E15 Part 5)
   coverBlurb?: CoverBlurbContext | null;
+  // cover_suggest (E20 Part 1)
+  coverSuggest?: CoverSuggestContext | null;
 };
 
 export function setup(s: Setup = {}) {
@@ -534,6 +553,7 @@ export function setup(s: Setup = {}) {
       return Promise.resolve({ checked_at: save.checkedAt.replace("Z", "+00:00").replace(".000", ""), inputs_key: save.inputsKey });
     },
     getCoverBlurbContext: (id) => Promise.resolve(s.coverBlurb === undefined ? (id === BOOK_ID ? coverCtx() : null) : s.coverBlurb),
+    getCoverSuggestContext: (id) => Promise.resolve(s.coverSuggest === undefined ? (id === BOOK_ID ? suggestCtx() : null) : s.coverSuggest),
     getMonthlyLimit: () => Promise.resolve(s.limit === undefined ? 2_000_000 : s.limit),
     sumCountedTokensSince: () => Promise.resolve(s.monthTokens ?? 0),
     countCallsSince: () => Promise.resolve((s.recent ?? 0) + (s.countLogged ? logged.length : 0)),

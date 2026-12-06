@@ -6,7 +6,8 @@
      prompt     [system, schema, user message]
      interpret  the provider reply as an Outcome
      save       optional: drift_check, title_ideas, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check and promise_check save their own results
-                (cover_blurb saves nothing: the browser saves the version when the writer accepts)
+                (cover_blurb saves nothing: the browser saves the version when the writer accepts;
+                cover_suggest saves nothing: the browser builds the covers from the ideas)
      reply      the 200 body
    A stage with no entry throws "generate: unknown stage". */
 
@@ -32,6 +33,7 @@ import { interpretPartDraft, isBlankText, type PartDraftContext, type PartDraftJ
 import { checkKeyOf, type CheckJob, checkKnown, checkUserMessage, hasVoice, interpretSectionCheck, SECTION_CHECK_SCHEMA, SECTION_CHECK_SYSTEM, sectionRefs } from "./section_check.ts";
 import { chapterOf, interpretPromiseCheck, PROMISE_SCHEMA, PROMISE_SYSTEM, type PromiseContext, type PromiseJob, promiseKey, promiseKnown, promiseSections, promiseUserMessage } from "./promise_check.ts";
 import { bioText, COVER_BLURB_SYSTEM, type CoverBlurbContext, type CoverBlurbJob, coverBlurbSchema, coverBlurbUserMessage, interpretCoverBlurb } from "./cover_blurb.ts";
+import { bigTitleMax, COVER_SUGGEST_SCHEMA, COVER_SUGGEST_SYSTEM, type CoverSuggestContext, type CoverSuggestJob, coverSuggestUserMessage, interpretCoverSuggest, SUGGEST_DROPS } from "./cover_suggest.ts";
 import type { SavedTitleOption, Store } from "./types.ts";
 
 export type Job =
@@ -51,7 +53,8 @@ export type Job =
   | PartDraftJob
   | CheckJob
   | PromiseJob
-  | CoverBlurbJob;
+  | CoverBlurbJob
+  | CoverSuggestJob;
 
 /** A pre-check that stops the call: the error code and any extra reply fields. */
 export type StageFail = { fail: ErrorCode; extra?: Record<string, unknown> };
@@ -679,6 +682,42 @@ const coverBlurb: StageDef<"cover_blurb", CoverBlurbContext> = {
   },
 };
 
+/**
+ * cover_suggest (E20 Part 1, plan §1): up to 3 cover recipes (layout, palette,
+ * title font, title break, picture idea) from fixed lists; the model writes no
+ * words for the cover. Checks before any money is spent, in this order: the
+ * book is the caller's (not_found, from the read); the positioning is locked;
+ * the book has a title (not_enough_facts, missing "title"). Then the handler's
+ * monthly and per-minute limits, from server constants only (rule Nov 20). The
+ * server saves nothing. A reply with the wrong shape (ai_bad_shape, N3) is
+ * failed and not counted; fewer than 3 kept ideas still count. Drops and
+ * refusals are logged with fixed words and integers only, never model text.
+ */
+const coverSuggest: StageDef<"cover_suggest", CoverSuggestContext> = {
+  read: (store, input) => store.getCoverSuggestContext(input.bookId),
+  check: (input, ctx) => {
+    if (!ctx.positioning?.locked_at) return { fail: "positioning_not_locked" };
+    if (!str(ctx.book.title)) return { fail: "not_enough_facts", extra: { missing: "title" } };
+    return { stage: "cover_suggest", ctx, bookId: input.bookId, maxBreak: bigTitleMax(ctx.book.title) };
+  },
+  prompt: (job) => [COVER_SUGGEST_SYSTEM, COVER_SUGGEST_SCHEMA, coverSuggestUserMessage(job.ctx, job.maxBreak)],
+  interpret: (job, httpOk, body) => {
+    const out = interpretCoverSuggest(job, httpOk, body);
+    if (out.dropped) {
+      const w = out.dropped;
+      const n = SUGGEST_DROPS.reduce((a, d) => a + w[d], 0);
+      console.warn(`generate: cover_suggest dropped ${n} of ${out.listed} ideas: ${SUGGEST_DROPS.map((d) => `${d} ${w[d]}`).join(", ")}`);
+    }
+    if (out.refused) {
+      const { reason, count } = out.refused;
+      console.warn(`generate: cover_suggest refused a reply shape: ${reason}${count === null ? "" : " " + count}`);
+    }
+    const { dropped: _d, refused: _r, listed: _l, ...rest } = out;
+    return rest;
+  },
+  reply: (_job, out) => ({ stage: "cover_suggest", ideas: out.coverSuggest }),
+};
+
 // deno-lint-ignore no-explicit-any
 export const STAGE_TABLE: { [S in Stage]: StageDef<S, any> } = {
   bio,
@@ -698,6 +737,7 @@ export const STAGE_TABLE: { [S in Stage]: StageDef<S, any> } = {
   section_check: sectionCheck,
   promise_check: promiseCheck,
   cover_blurb: coverBlurb,
+  cover_suggest: coverSuggest,
 };
 
 // deno-lint-ignore no-explicit-any
@@ -748,7 +788,7 @@ export function interpretJob(job: Job, httpOk: boolean, body: unknown): Outcome 
 /**
  * Map a reply without the job. Only for bio, amazon_import, brief_help (no
  * sources) and review_insights. positioning_help, drift_check, title_ideas,
- * competitor_import, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check, promise_check and cover_blurb need their job's data: they throw (use interpretJob).
+ * competitor_import, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check, promise_check, cover_blurb and cover_suggest need their job's data: they throw (use interpretJob).
  */
 export function interpretResponse(stage: Stage, httpOk: boolean, body: unknown, books: Competitor[] = []): Outcome {
   const def = stageDef(stage);

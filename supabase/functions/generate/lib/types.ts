@@ -17,6 +17,7 @@ import type { ImproveNotes } from "./section_improve.ts";
 import type { CheckAreas, SectionFinding } from "./section_check.ts";
 import type { PromiseContext, PromiseResult } from "./promise_check.ts";
 import type { CoverBlurbContext } from "./cover_blurb.ts";
+import type { CoverSuggestContext } from "./cover_suggest.ts";
 import type { PartContext } from "./part_improve.ts";
 import type { PartDraftContext } from "./part_draft.ts";
 
@@ -131,6 +132,12 @@ export interface Store {
    * null = not the caller's book. The stage saves nothing.
    */
   getCoverBlurbContext(bookId: string): Promise<CoverBlurbContext | null>;
+  /**
+   * cover_suggest (E20 Part 1): the book's title and subtitle, its pen name and
+   * the positioning, through RLS. No bio (Q3), nothing from the Brief or Research.
+   * null = not the caller's book. The stage saves nothing.
+   */
+  getCoverSuggestContext(bookId: string): Promise<CoverSuggestContext | null>;
   getMonthlyLimit(): Promise<number | null>;          // null = no settings row yet
   sumCountedTokensSince(userId: string, iso: string): Promise<number>;
   countCallsSince(userId: string, iso: string): Promise<number>;

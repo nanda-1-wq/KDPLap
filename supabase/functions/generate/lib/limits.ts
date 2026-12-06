@@ -3,7 +3,7 @@
 
 /* ── Stages and models ───────────────────── */
 
-export const STAGES = ["bio", "amazon_import", "brief_help", "review_insights", "positioning_help", "drift_check", "title_ideas", "competitor_import", "outline_ideas", "outline_check", "section_write", "section_improve", "part_improve", "part_draft", "section_check", "promise_check", "cover_blurb"] as const;
+export const STAGES = ["bio", "amazon_import", "brief_help", "review_insights", "positioning_help", "drift_check", "title_ideas", "competitor_import", "outline_ideas", "outline_check", "section_write", "section_improve", "part_improve", "part_draft", "section_check", "promise_check", "cover_blurb", "cover_suggest"] as const;
 export type Stage = (typeof STAGES)[number];
 
 // Model IDs from https://platform.claude.com/docs/en/models/overview (checked 2026-09-29).
@@ -30,17 +30,18 @@ export const MODEL_FOR_STAGE: Record<Stage, string> = {
   section_check: MODELS.sonnet,
   promise_check: MODELS.sonnet,
   cover_blurb: MODELS.sonnet,
+  cover_suggest: MODELS.sonnet,
 };
 
 /* ── Limits ──────────────────────────────── */
 
 // The request reader stops at the largest stage cap; each stage then checks its own.
-export const BODY_BYTES: Record<Stage, number> = { bio: 2048, amazon_import: 262_144, brief_help: 2048, review_insights: 2048, positioning_help: 2048, drift_check: 2048, title_ideas: 2048, competitor_import: 262_144, outline_ideas: 2048, outline_check: 2048, section_write: 2048, section_improve: 65_536, part_improve: 65_536, part_draft: 2048, section_check: 2048, promise_check: 2048, cover_blurb: 2048 };
+export const BODY_BYTES: Record<Stage, number> = { bio: 2048, amazon_import: 262_144, brief_help: 2048, review_insights: 2048, positioning_help: 2048, drift_check: 2048, title_ideas: 2048, competitor_import: 262_144, outline_ideas: 2048, outline_check: 2048, section_write: 2048, section_improve: 65_536, part_improve: 65_536, part_draft: 2048, section_check: 2048, promise_check: 2048, cover_blurb: 2048, cover_suggest: 2048 };
 export const MAX_BODY_BYTES = Math.max(...Object.values(BODY_BYTES));
 export const CALLS_PER_MINUTE = 10;
 export const DEFAULT_MONTHLY_LIMIT = 2_000_000; // user_settings default (0001)
-export const TIMEOUT_MS: Record<Stage, number> = { bio: 60_000, amazon_import: 120_000, brief_help: 60_000, review_insights: 120_000, positioning_help: 90_000, drift_check: 60_000, title_ideas: 90_000, competitor_import: 120_000, outline_ideas: 120_000, outline_check: 60_000, section_write: 100_000, section_improve: 120_000, part_improve: 120_000, part_draft: 60_000, section_check: 90_000, promise_check: 60_000, cover_blurb: 60_000 };
-export const MAX_TOKENS: Record<Stage, number> = { bio: 600, amazon_import: 8000, brief_help: 1200, review_insights: 2000, positioning_help: 2000, drift_check: 1200, title_ideas: 3000, competitor_import: 4000, outline_ideas: 8000, outline_check: 1500, section_write: 4600, section_improve: 4800, part_improve: 4800, part_draft: 1000, section_check: 1500, promise_check: 500, cover_blurb: 800 };
+export const TIMEOUT_MS: Record<Stage, number> = { bio: 60_000, amazon_import: 120_000, brief_help: 60_000, review_insights: 120_000, positioning_help: 90_000, drift_check: 60_000, title_ideas: 90_000, competitor_import: 120_000, outline_ideas: 120_000, outline_check: 60_000, section_write: 100_000, section_improve: 120_000, part_improve: 120_000, part_draft: 60_000, section_check: 90_000, promise_check: 60_000, cover_blurb: 60_000, cover_suggest: 60_000 };
+export const MAX_TOKENS: Record<Stage, number> = { bio: 600, amazon_import: 8000, brief_help: 1200, review_insights: 2000, positioning_help: 2000, drift_check: 1200, title_ideas: 3000, competitor_import: 4000, outline_ideas: 8000, outline_check: 1500, section_write: 4600, section_improve: 4800, part_improve: 4800, part_draft: 1000, section_check: 1500, promise_check: 500, cover_blurb: 800, cover_suggest: 600 };
 export const MAX_BIO_CHARS = 3000; // same as the browser (js/pen-name-common.js)
 
 // Amazon import: pasted page text and extracted books (same caps as js/topic-import.js and 0006).
@@ -237,6 +238,38 @@ export const COVER = {
   blurbChars: 1500,
 } as const;
 
+// The AI cover suggestion (stage cover_suggest, E20 Part 1, plan §1 and §3; not streamed).
+// One call returns up to listMax ideas; our code keeps the first `ideas` valid ones, each
+// with a different layout (F1). An idea is a recipe from these fixed lists only: a ready
+// layout (blank is not one), a palette name, a title font. Stack and bold take a break
+// (words in the big title, 1 to min(maxBreak, title words)) and only a Condensed font (F2);
+// picfull, picband and arch take a picture idea (2 to 6 plain lower case words, at most
+// pictureChars). The fonts are the 20 proven in js/cover/font-catalog.js (plan §3); the
+// browser's own copies (js/cover/layouts.js KEYS, js/cover/palettes.js PALETTES, and in
+// Part 2 js/cover/suggest.js FONTS) are held equal by tests/limits-parity.test.js.
+const SUGGEST_FONT_GROUPS = [
+  ["Serif", ["Source Serif 4", "EB Garamond", "Lora", "Playfair Display", "Merriweather", "Libre Baskerville", "Crimson Pro", "DM Serif Display"]],
+  ["Slab", ["Roboto Slab", "Zilla Slab"]],
+  ["Sans", ["IBM Plex Sans", "Inter", "Montserrat", "Poppins", "Work Sans", "Libre Franklin"]],
+  ["Condensed", ["Bebas Neue", "Anton", "Oswald", "Barlow Condensed"]],
+] as const;
+export const SUGGEST = {
+  layouts: ["band", "center", "stack", "corner", "picfull", "picband", "framed", "arch", "circle", "stripes", "ribbon", "bold"],
+  palettes: ["Navy and coral", "Forest", "Plum", "Teal", "Brick", "Charcoal"],
+  /** The title fonts by group, in the prompt's order (one line per group). */
+  fontGroups: SUGGEST_FONT_GROUPS,
+  fonts: SUGGEST_FONT_GROUPS.flatMap(([, f]) => f),
+  breakLayouts: ["stack", "bold"],
+  photoLayouts: ["picfull", "picband", "arch"],
+  /** The only fonts stack and bold take (F2, owner Dec 6). */
+  condensed: SUGGEST_FONT_GROUPS[3][1],
+  maxBreak: 4,
+  pictureChars: 60,
+  pictureWords: [2, 6],
+  ideas: 3,
+  listMax: 5,
+} as const;
+
 export const WRITE_TIMING = {
   beatMs: 1000,            // heartbeat, crash copy, stop check
   flushMs: 150,            // text to the browser in batches
@@ -335,6 +368,7 @@ export type GenerateInput =
   | { stage: "promise_check"; bookId: string; chapterId: string }
   | { stage: "cover_blurb"; bookId: string; length: CoverLength; tone: CoverTone; authorLine: boolean }
   | { stage: "part_draft"; bookId: string; partId: string }
+  | { stage: "cover_suggest"; bookId: string }
   | {
     stage: "section_improve"; bookId: string; sectionId: string; baseVersionId: string | null; action: ImproveAction;
     selection: string; before: string; after: string; instruction: string | null;
@@ -372,6 +406,7 @@ const sameKeys = (o: Record<string, unknown>, want: string[]) =>
  *   cover_blurb:     { stage, bookId, length, tone, authorLine }   at most 2 KB; length one of
  *                    COVER_LENGTHS, tone one of COVER_TONES, authorLine true or false (v28)
  *   part_draft:      { stage, bookId, partId }      at most 2 KB (E18; nothing else: the server reads the rest)
+ *   cover_suggest:   { stage, bookId }              at most 2 KB (E20; the server reads the book and its Positioning)
  * Anything else is null.
  */
 export function parseInput(raw: string): GenerateInput | null {
@@ -480,7 +515,7 @@ export function parseInput(raw: string): GenerateInput | null {
     return { stage, bookId: o.bookId.toLowerCase(), length: o.length as CoverLength, tone: o.tone as CoverTone, authorLine: o.authorLine };
   }
 
-  if (stage === "brief_help" || stage === "review_insights" || stage === "drift_check" || stage === "title_ideas" || stage === "outline_check") {
+  if (stage === "brief_help" || stage === "review_insights" || stage === "drift_check" || stage === "title_ideas" || stage === "outline_check" || stage === "cover_suggest") {
     if (!sameKeys(o, ["stage", "bookId"])) return null;
     if (typeof o.bookId !== "string" || !UUID_RE.test(o.bookId)) return null;
     return { stage, bookId: o.bookId.toLowerCase() };

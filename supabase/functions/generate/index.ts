@@ -31,6 +31,9 @@
    POST { stage: "part_draft", bookId, partId }  → { stage, suggestionId, kind, text, words } or, for a dedication,
                                                   { stage, suggestionId, kind, ideas }   (E18, not streamed; saved to
                                                   part_suggestions, accepted with apply_part_draft)
+   POST { stage: "cover_suggest", bookId }       → { stage, ideas: [{ layout, palette, font, break, picture }] }
+                                                  (E20, not streamed; 1 to 3 ideas; nothing is saved: the
+                                                  browser builds the covers from the ideas)
    or { error: <code> }.
    Deploy with verify_jwt ON (the default; never --no-verify-jwt).
    Secret: ANTHROPIC_API_KEY. SUPABASE_URL, SUPABASE_ANON_KEY and
@@ -50,7 +53,7 @@
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.117.2";
 import { makeHandler, type SavedTitleOption, type Store, type UsageRow } from "./handler.ts";
-import type { BriefContext, Competitor, CoverBlurbContext, OutlineContext, OutlineRow, PartContext, PartDraftContext, PartRow, PenRow, PositioningContext, PromiseContext, ReviewContext, TitleContext, TopicRow, WriteChapterRow, WriteContext } from "./lib.ts";
+import type { BriefContext, Competitor, CoverBlurbContext, CoverSuggestContext, OutlineContext, OutlineRow, PartContext, PartDraftContext, PartRow, PenRow, PositioningContext, PromiseContext, ReviewContext, TitleContext, TopicRow, WriteChapterRow, WriteContext } from "./lib.ts";
 import { outlineHasWriting, RUN_STALE, stopAllRuns, WRITE_TIMING } from "./lib.ts";
 
 const PAGE = 1000; // PostgREST returns at most 1000 rows per request
@@ -556,6 +559,24 @@ function openStore(authHeader: string): Store {
         penName: pen?.name ?? null,
         bio: pen?.bio_text ?? null,
         positioning: one(data.positioning) as CoverBlurbContext["positioning"],
+      };
+    },
+
+    // cover_suggest (E20 Part 1), through RLS as the caller: the title, the
+    // subtitle, the pen name and the positioning. No bio column is read (Q3),
+    // nothing from the Brief or Research. null = not the caller's book. The
+    // stage saves nothing.
+    async getCoverSuggestContext(bookId) {
+      const data = await readBook(bookId, `id, title, subtitle, pen_names ( name ),
+        positioning ( one_sentence, reader_promise, approach, lacks, selling_points, focus_tags,
+                      drift_flags, drift_checked_at, locked_at, updated_at )`);
+      if (!data) return null;
+      const pen = one(data.pen_names) as { name: string } | null;
+      return {
+        bookId: data.id as string,
+        book: { title: data.title ?? null, subtitle: data.subtitle ?? null },
+        penName: pen?.name ?? null,
+        positioning: one(data.positioning) as CoverSuggestContext["positioning"],
       };
     },
 

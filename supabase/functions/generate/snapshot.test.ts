@@ -10,7 +10,7 @@ import {
   OUTLINE_OUT, oid, outlineCtx, outlineReply, checkReply, ocid, outlineCheckCtx, outlineRows, V_ID, wid, writeCtx,
   iid, IMPROVE_SEL, improveCtx, improveReply,
   checkCtx, chkid, sectionCheckReply, pid, promiseCtx,
-  cbid, coverCtx,
+  cbid, coverCtx, sgid, suggestCtx, SUGGEST_OUT,
   ptid, partCtx, pdid, partDraftCtx, PREFACE, THANKS, IDEAS, draftReply,
 } from "./test_fakes.ts";
 
@@ -378,5 +378,31 @@ Deno.test("snapshot: part_draft requests and replies", async (t) => {
   console.warn = () => {};
   try {
     for (const [name, s, req] of cases) await assertSnapshot(t, await run(s, req()), { name: `handler part_draft ${name}` });
+  } finally { console.warn = warn; }
+});
+
+/* ── cover_suggest (E20 Part 1): the request and every reply and error shape ── */
+
+Deno.test("snapshot: cover_suggest request and replies", async (t) => {
+  const job = L.stageDef("cover_suggest").check(L.parseInput(JSON.stringify(sgid))!, suggestCtx()) as L.CoverSuggestJob;
+  await assertSnapshot(t, L.buildRequest(job), { name: "buildRequest cover_suggest" });
+  const two = { ideas: [SUGGEST_OUT.ideas[0], { ...SUGGEST_OUT.ideas[0], palette: "Brick" }, { ...SUGGEST_OUT.ideas[2], palette: "Gold" }] };
+  const cases: [string, Setup, () => Request][] = [
+    ["success", { provider: reply("end_turn", SUGGEST_OUT) }, () => post(sgid)],
+    ["one kept", { provider: reply("end_turn", two) }, () => post(sgid)],
+    ["no ideas list", { provider: reply("end_turn", { notes: [] }) }, () => post(sgid)],
+    ["no valid idea", { provider: reply("end_turn", { ideas: [{ ...SUGGEST_OUT.ideas[2], layout: "poster" }] }) }, () => post(sgid)],
+    ["max_tokens", { provider: reply("max_tokens", '{"ideas":[{"lay') }, () => post(sgid)],
+    ["refusal", { provider: reply("refusal", "") }, () => post(sgid)],
+    ["timeout", { provider: timeout }, () => post(sgid)],
+    ["not locked", { coverSuggest: suggestCtx({ positioning: { ...LOCKED, locked_at: null } }) }, () => post(sgid)],
+    ["no title", { coverSuggest: suggestCtx({ book: { title: null, subtitle: null } }) }, () => post(sgid)],
+    ["not visible", { coverSuggest: null }, () => post(sgid)],
+    ["extra key", {}, () => post({ ...sgid, layouts: ["band"] })],
+  ];
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    for (const [name, s, req] of cases) await assertSnapshot(t, await run(s, req()), { name: `handler cover_suggest ${name}` });
   } finally { console.warn = warn; }
 });

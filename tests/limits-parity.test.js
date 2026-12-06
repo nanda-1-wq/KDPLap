@@ -18,6 +18,7 @@ import "../js/qc-glyphs.js";
 import "../js/qc-rules.js";
 import "../js/usage-rules.js";
 import { PROMISE_SYSTEM } from "../supabase/functions/generate/lib/promise_check.ts";
+import { COVER_SUGGEST_SYSTEM } from "../supabase/functions/generate/lib/cover_suggest.ts";
 import { K as COVER } from "./lib/cover-load.js";
 
 const read = (p) => Deno.readTextFileSync(new URL(`../${p}`, import.meta.url));
@@ -596,4 +597,14 @@ Deno.test("09 Cover blurb (E16 Part 8): the dialog's lengths, tones and cap equa
   assertEquals(Number(one(M("0029_cover.sql"), String.raw`char_length\(body\) between 1 and (\d+) and body = btrim\(body\)`)), L.COVER.blurbChars);
   // the fit note's last step is the cap (a draft the database could not save is "too long")
   assertEquals(COVER.blurb.FIT.at10, COVER.blurb.MAX_CHARS);
+});
+
+Deno.test("09 Cover suggest (E20 Part 1): generate's layouts, palette names and layout looks equal the 09 lists", () => {
+  // The ready layouts without Blank, in the panel's order; the palette names in the panel's order.
+  assertEquals([...L.SUGGEST.layouts], COVER.layouts.KEYS.filter((k) => k !== "blank"));
+  assertEquals([...L.SUGGEST.palettes], COVER.palettes.PALETTES.map((p) => p[0]));
+  // The prompt's look of each layout is the Layouts panel's line, first letter in lower case.
+  for (const [k, , look] of COVER.layouts.LIST.filter(([k]) => k !== "blank")) {
+    assertEquals(COVER_SUGGEST_SYSTEM.includes(` ${k}: ${look.charAt(0).toLowerCase()}${look.slice(1)}`), true, k);
+  }
 });
