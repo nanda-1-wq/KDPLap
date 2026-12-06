@@ -79,7 +79,8 @@
   /** E17: typed text (titles, the pen name) as Markdown that shows it as typed: ASCII punctuation gets a backslash (CommonMark). */
   const mdText = (s) => str(s).replace(/[\\`*_{}\[\]<>()#+\-.!|~&$@"']/g, (c) => `\\${c}`);
   // E19: a References entry is one paragraph: a line break that still came (0040 cleans them, F1) is a space.
-  const oneLine = (s) => str(s).replace(/[\r\n\u0085\u2028\u2029]/g, ' ');
+  // Part 5b (L3): then C0 (XML_CONTROL) and C1 controls go, as in the EPUB, so Markdown does not count on the server.
+  const oneLine = (s) => str(s).replace(/[\r\n\u0085\u2028\u2029]/g, ' ').replace(XML_CONTROL, '').replace(/[\u0080-\u009F]/g, '');
   // E17: the parts of the model (null when data.book_parts is missing: then no parts print; E18.2 removed
   // the old pen name bio About, so About is only ever the about_author part).
   const partOf = (m, kind) => (m.bookParts ? m.bookParts.find((p) => p.kind === kind) || null : null);

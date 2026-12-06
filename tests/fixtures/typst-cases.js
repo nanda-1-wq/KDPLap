@@ -125,8 +125,27 @@
     while (s.length < 500) s += 'Padding #$@ [x] text. ';
     return s.slice(0, 500);
   })();
+  // E19 Part 5b (security L2): more hostile citations for all 4 builders. Not in `cases` (the parity
+  // tests and tools/e19-samples.mjs loop over cases and HOSTILE_REF, and keep their inputs).
+  // LONG_REF is 10,000 characters: the builders must not count on the 500 cap of the database (0008).
+  const LONG_REF = (() => {
+    let s = '';
+    while (s.length < 10000) s += 'Long, L. (2020). A source <i>title</i> #1 [x] *b* $5 @me. ';
+    return s.slice(0, 10000);
+  })();
+  const HOSTILE_MORE = {
+    SCRIPT_REF: 'Evil, A. (2020). <script>alert(1)</script> Title.',
+    LONG_REF,
+    JS_URL_REF: 'Bad, B. (2021). Link javascript:alert(1) here.',
+    // EPUB: only http(s) can become a link. data: and file: stay text.
+    DATA_FILE_REF: 'Odd, O. data:text/html,<script>alert(1)</script> and file:///etc/passwd and data:image/png;base64,AAAA end.',
+    // C0 (U+0001, U+000B) and C1 (U+0085, U+009B). U+0085 is a line break: it reads as a space.
+    CTRL_REF: 'Ctrl, C. one\u0001two\u000Bthree nel\u0085four csi\u009Bfive.',
+    CTRL_OUT: 'Ctrl, C. onetwothree nel four csifive.',
+  };
   root.kdpTypstRefCases = {
     HOSTILE_REF,
+    ...HOSTILE_MORE,
     cases: [
       { name: 'plain', entry: 'Clear, J. (2018). Atomic Habits. New York: Avery.', typst: 'Clear, J. (2018). Atomic Habits. New York: Avery.', text: 'Clear, J. (2018). Atomic Habits. New York: Avery.' },
       { name: 'url', entry: 'The Learning Scientists. Six strategies. https://www.learningscientists.org/downloadable-materials',

@@ -368,6 +368,43 @@ Deno.test("E19 mainTyp: one entry is still an array (trailing comma); the hostil
   assertEquals(line, `  references: ([${T.refEntry(RC.HOSTILE_REF)}], [Second.]),`);
 });
 
+/* ── E19 Part 5b (security L2, L3): more hostile citations ── */
+const refLine = (entries) => { const t = build({}, {}, withRefs(entries)); return t.split("\n")[lineOf(t, "references")]; };
+
+Deno.test("E19 5b Typst: a <script> citation is text (< and > escaped), printed as typed", () => {
+  const out = T.refEntry(RC.SCRIPT_REF);
+  assertEquals(out, String.raw`Evil, A. (2020). \<script\>alert(1)\<\/script\> Title.`);
+  assertEquals(firstUnescaped(out), -1, out);
+  assertEquals(unescape(out), RC.SCRIPT_REF);
+  assertEquals(refLine([RC.SCRIPT_REF]), `  references: ([${out}],),`);
+});
+
+Deno.test("E19 5b Typst: a 10,000-character citation is whole, escaped and on one line (no 500 cap in the builder)", () => {
+  assertEquals(RC.LONG_REF.length, 10000);
+  const out = T.refEntry(RC.LONG_REF);
+  assertEquals(firstUnescaped(out), -1);
+  assertEquals(unescape(out), RC.LONG_REF, "every character, none cut");
+  assertEquals(refLine([RC.LONG_REF, "Second."]), `  references: ([${out}], [Second.]),`);
+});
+
+Deno.test("E19 5b Typst: a javascript: URL prints as plain text, no link", () => {
+  const out = T.refEntry(RC.JS_URL_REF);
+  assertEquals(out, "Bad, B. (2021). Link javascript:alert(1) here.");
+  assertEquals(unescape(out), RC.JS_URL_REF);
+  assertNotMatch(refLine([RC.JS_URL_REF]), /#link|link\(/, "no Typst link call in the entry");
+  // book.typ prints each entry with par(r): no link() in its References block.
+  const typ = Deno.readTextFileSync(new URL("../js/format/book.typ", import.meta.url));
+  const from = typ.indexOf("if references.len() > 0");
+  assertNotMatch(typ.slice(from, typ.indexOf("if about != none", from)), /link\(/);
+});
+
+Deno.test("E19 5b Typst (L3): C0 (U+0001, U+000B) and C1 (U+0085, U+009B) are gone from the entry", () => {
+  const out = T.refEntry(RC.CTRL_REF);
+  assertNotMatch(out, /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/, JSON.stringify(out));
+  assertEquals(unescape(out), RC.CTRL_OUT);
+  assertNotMatch(refLine([RC.CTRL_REF]), /[\u0001\u000B\u0085\u009B]/);
+});
+
 Deno.test("E19 book.typ: references param, its chapter between Acknowledgments and About, hanging indent, smaller text", () => {
   const typ = Deno.readTextFileSync(new URL("../js/format/book.typ", import.meta.url));
   assertStringIncludes(typ, "references: (),");

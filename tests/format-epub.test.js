@@ -731,6 +731,36 @@ Deno.test("E19 hostile: the 500-character citation is escaped XHTML, no control 
   for (const f of b.files.filter((x) => /\.(xhtml|ncx|opf)$/.test(x.name))) assertEquals(wellFormed(f.name, f.text), true, f.name);
 });
 
+/* ── E19 Part 5b (security L2): more hostile citations ── */
+const refP = (t) => [...t.matchAll(/<p class="ref">([\s\S]*?)<\/p>/g)].map((m) => m[1]);
+const unXml = (s) => s.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+
+Deno.test("E19 5b EPUB: a <script> citation is escaped text; no <script in references.xhtml", () => {
+  const t = file(withRefs([RC.SCRIPT_REF]), "OEBPS/references.xhtml");
+  assertEquals(wellFormed("OEBPS/references.xhtml", t), true);
+  assertNotMatch(t, /<script/i);
+  assertEquals(refP(t), ["Evil, A. (2020). &lt;script&gt;alert(1)&lt;/script&gt; Title."]);
+});
+
+Deno.test("E19 5b EPUB: a 10,000-character citation is one whole paragraph (no 500 cap in the builder)", () => {
+  const b = withRefs([RC.LONG_REF, "Second."]);
+  const t = file(b, "OEBPS/references.xhtml");
+  assertEquals(wellFormed("OEBPS/references.xhtml", t), true);
+  const ps = refP(t);
+  assertEquals(ps.length, 2);
+  assertNotMatch(ps[0], /<(?!\/?a\b)/, "no tag but links");
+  assertEquals(unXml(ps[0]), RC.LONG_REF, "every character, none cut");
+});
+
+Deno.test("E19 5b EPUB: data: and file: URLs give no link", () => {
+  const t = file(withRefs([RC.DATA_FILE_REF, RC.JS_URL_REF]), "OEBPS/references.xhtml");
+  assertEquals(wellFormed("OEBPS/references.xhtml", t), true);
+  assertNotMatch(t, /<a\b/, "no link at all");
+  assertNotMatch(t, /<script/i);
+  assertEquals(refP(t).map(unXml), [RC.DATA_FILE_REF, RC.JS_URL_REF]);
+  assertEquals(E.refHtml(RC.DATA_FILE_REF), "Odd, O. data:text/html,&lt;script&gt;alert(1)&lt;/script&gt; and file:///etc/passwd and data:image/png;base64,AAAA end.");
+});
+
 Deno.test("E19: the 3 checks before download pass with References on", () => {
   const b = withRefs([...PC.references, RC.HOSTILE_REF]);
   const d = B.data();

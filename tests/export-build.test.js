@@ -529,3 +529,36 @@ Deno.test("E19 DOCX hostile: XML-safe, one paragraph, no link", async () => {
   const xmlBody = (x) => x.replace(/^<\?xml[^?]*\?>\s*/, "");
   assertEquals(wellFormed("word/document.xml", xmlBody(files.get("word/document.xml"))), true);
 });
+
+/* ── E19 Part 5b (security L2, L3): more hostile citations ── */
+const mdLines = (entries) => mdRefs(mdOf(refsData(entries))).trim().split("\n\n").slice(1);
+
+Deno.test("E19 5b Markdown: <script>, 10,000 chars and javascript: stay literal text, one line each, no link", () => {
+  const lines = mdLines([RC.SCRIPT_REF, RC.LONG_REF, RC.JS_URL_REF]);
+  assertEquals(lines.length, 3, "one block per entry");
+  assertEquals(lines[0], String.raw`Evil, A\. \(2020\)\. \<script\>alert\(1\)\</script\> Title\.`);
+  assertEquals(lines[1], X.mdText(RC.LONG_REF), "the 10,000 characters, none cut");
+  assertEquals(lines[1].replace(/\\(.)/g, "$1"), RC.LONG_REF);
+  assertEquals(lines[2], String.raw`Bad, B\. \(2021\)\. Link javascript:alert\(1\) here\.`);
+  for (const l of lines) {
+    assert(!l.includes("\n"), "one line");
+    assert(!/(?<!\\)[\[\]<>()]/.test(l), `no link or tag can form: ${l.slice(0, 60)}`);
+  }
+});
+
+Deno.test("E19 5b Markdown (L3): C0 (U+0001, U+000B) and C1 (U+0085, U+009B) are gone from the entry", () => {
+  const [l] = mdLines([RC.CTRL_REF]);
+  assert(!/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/.test(l), JSON.stringify(l));
+  assertEquals(l, X.mdText(RC.CTRL_OUT));
+});
+
+Deno.test("E19 5b DOCX: <script>, 10,000 chars and javascript: are plain text runs, no link, XML-safe", async () => {
+  const { doc, files } = await build(ON, refsData([RC.SCRIPT_REF, RC.LONG_REF, RC.JS_URL_REF]));
+  const p = [...doc.matchAll(/<w:p>(?:(?!<\/w:p>)[\s\S])*?<w:ind w:left="360" w:hanging="360"\/>[\s\S]*?<\/w:p>/g)].map((m) => m[0]);
+  assertEquals(p.map((x) => ent(visible(x))), [RC.SCRIPT_REF, RC.LONG_REF, RC.JS_URL_REF], "the words as sent, none cut");
+  assert(!/<script/i.test(doc), "no <script");
+  for (const x of p) assert(!x.includes("<w:hyperlink"), "no link");
+  assert(!/javascript:/i.test(files.get("word/_rels/document.xml.rels") || ""), "no javascript: relationship");
+  const xmlBody = (x) => x.replace(/^<\?xml[^?]*\?>\s*/, "");
+  assertEquals(wellFormed("word/document.xml", xmlBody(files.get("word/document.xml"))), true);
+});

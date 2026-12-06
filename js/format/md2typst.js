@@ -64,8 +64,10 @@
    * E19: one References entry → markup. The server already cleaned it (0040 reference_list, F1);
    * an entry is one paragraph, so a line break that still came is a space. Then escapeText: the
    * escaped "/" also keeps a URL from becoming a link or a comment (the probe: it still breaks).
+   * Part 5b (L3): C0 (CONTROL) and C1 controls go too, after the breaks became spaces, as the
+   * EPUB and Word builders do, so the builder does not count on the server alone.
    */
-  const refEntry = (s) => escapeText(String(s).replace(/[\r\n\u0085\u2028\u2029]/g, ' '));
+  const refEntry = (s) => escapeText(String(s).replace(/[\r\n\u0085\u2028\u2029]/g, ' ').replace(CONTROL, '').replace(/[\u0080-\u009F]/g, ''));
 
   /** A Typst string literal. */
   function str(s) {
