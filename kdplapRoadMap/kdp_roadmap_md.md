@@ -89,7 +89,7 @@ Status: ✅ done (E1 to E12, both review gates)
   - the cold first visit can be slow on jsdelivr (55 to 142 s seen); self-hosting the engine was measured as the fallback (median 4.8 s vs 9.9 s, STOP 4);
   - private windows download the engine again on every visit;
   - EPUB and the Kindle preview: done in E13.3 (0034, Nov 25);
-  - Notes and references come in v2b.
+  - Notes and references: references done in E19 (0040, Dec 6); inline notes stay parked.
 
 ## E16 · 09 Cover · ✅ done (Nov 18; merged to main 773f746, live on nicheink.com)
 - [x] Migrations 0029 (Nov 11), 0030 (Nov 15) and 0031 (Nov 16, "stock") live; generate v28 (`cover_blurb` v2) live; Edge Function `stock` v1 live (Nov 16)
@@ -178,9 +178,16 @@ Status: ✅ done (E1 to E12, both review gates)
 - [x] G4 owner walk-through: all OK; G5 empty (the N1 template text was cancelled); G6 records
 - Plan / reports: report `docs/reviews/package-gate-g3.md`; G1 `docs/reviews/package-gate-g1.md`, G2 `package-gate-g2.md`; plans `2026-12-02-package-gate-g1-plan.md`, `2026-12-03-package-gate-g2-plan.md`, `2026-12-03-package-gate-g3-plan.md`; security review `2026-12-04-package-g3-security.md`; live check `docs/reviews/package-gate-g3/live.md`
 
+## E19 · References · ✅ done (Dec 6; merged to main 024e595, live on nicheink.com)
+- [x] A References page at the back, built by code from the book's 02 Research sources (A to Z, a duplicate (same text after spacing is cleaned) prints once); off by default for every book
+- [x] 08 References row with "Open in 02" (design 89); the page in the Print PDF, Kindle (EPUB), Word and Markdown files (design 90); 07 item (design 91)
+- [x] Migration 0040 `references` part (applied Dec 5); no AI, no Edge Function deploy (generate 38 and stock 5 unchanged)
+- [x] Live check on the test account passed; security review 0 high, 0 medium, 3 low; L2 (hostile References tests) and L3 (builders strip C0/C1) fixed
+- Plan / reports: plan `docs/reviews/2026-12-05-e19-plan.md`; find-out `2026-12-05-notes-refs-findout.md`; live check `2026-12-05-e19-live.md`; security review `2026-12-06-e19-security.md`; readback `docs/reviews/e19/0040-readback.sql`
+
 ## Next
-Everything planned is live up to 0039, generate platform version 38 and stock platform version 5 (Dec 5). Next is the
-owner's pick: Notes and references, AI cover images, E16.4 (Pixabay research), or a PRODUCE-side review gate
+Everything planned is live up to 0040, generate platform version 38 and stock platform version 5 (Dec 6). Next is the
+owner's pick: AI cover images + idea B, E16.4 (Pixabay research), or the PRODUCE-side review gate
 for 06 book parts and 07.
 The owner publishes the real book when he chooses.
 
