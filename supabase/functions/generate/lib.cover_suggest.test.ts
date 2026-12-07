@@ -50,7 +50,7 @@ Deno.test("SUGGEST: the fixed lists and numbers of plan §1 and §3", () => {
   assertEquals([...S.breakLayouts], ["stack", "bold"]);
   assertEquals([...S.photoLayouts], ["picfull", "picband", "arch"]);
   for (const k of [...S.breakLayouts, ...S.photoLayouts]) assert((S.layouts as readonly string[]).includes(k), k);
-  assertEquals([S.maxBreak, S.pictureChars, [...S.pictureWords], S.ideas, S.listMax, S.offerLayouts], [4, 60, [2, 6], 3, 5, 6]);
+  assertEquals([S.maxBreak, S.pictureChars, [...S.pictureWords], S.ideas, S.listMax, S.offerLayouts], [4, 60, [2, 8], 3, 5, 6]);
   assertEquals(new Set(S.layouts).size, 12);
   assert(!(S.layouts as readonly string[]).includes("blank"));
 });
@@ -72,9 +72,11 @@ Deno.test("cover_suggest checks: the positioning is locked, then the book has a 
   assertEquals((check(suggestCtx({ book: { title: "Breathe", subtitle: null }, penName: null })) as L.CoverSuggestJob).maxBreak, 1);
 });
 
-Deno.test("bookNameWords: only the pen name's words, in lower case (owner Q1, option B)", () => {
+Deno.test("bookNameWords: only the pen name's words of 2 letters or more, in lower case (owner Q1, option B; Part 5b e)", () => {
   assertEquals([...L.bookNameWords(suggestCtx())], ["nora", "hale"]);
-  assertEquals([...L.bookNameWords(suggestCtx({ penName: "Mary-Ann O'Neil" }))], ["mary", "ann", "o", "neil"]);
+  assertEquals([...L.bookNameWords(suggestCtx({ penName: "Mary-Ann O'Neil" }))], ["mary", "ann", "neil"]);
+  assertEquals([...L.bookNameWords(suggestCtx({ penName: "J. A. Smith" }))], ["smith"]);
+  assertEquals([...L.bookNameWords(suggestCtx({ penName: "Jo Ann É. Li" }))], ["jo", "ann", "li"]);
   assertEquals([...L.bookNameWords(suggestCtx({ penName: null }))], []);
   assertEquals([...L.bookNameWords(suggestCtx({ penName: "  " }))], []);
 });
@@ -145,7 +147,7 @@ Deno.test("cover_suggest system prompt: LAYOUTS lists only the 6 offered, in the
 
 Deno.test("cover_suggest system prompt: every font once; the Condensed and picture rules kept; no bio", () => {
   const sys = L.coverSuggestSystem(L.pickOffer(seeded(SUGGEST_SEED)));
-  assertStringIncludes(sys, "picture_idea: for picfull, picband and arch only, 2 to 6 plain lower case words");
+  assertStringIncludes(sys, "picture_idea: for picfull, picband and arch only, 2 to 8 plain lower case words");
   for (const [g, f] of L.SUGGEST.fontGroups) assertStringIncludes(sys, `\n${g}: ${f.join(", ")}.`);
   assertStringIncludes(sys, "For stack and bold, only a font from the Condensed group.");
   assertStringIncludes(sys, "Give 3 ideas, each with a different layout.");

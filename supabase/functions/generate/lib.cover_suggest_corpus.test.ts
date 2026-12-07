@@ -1,5 +1,7 @@
 // generate lib tests: the cover_suggest reply rules (E20 Part 1, plan §1, F1, F2;
-// Part 3b F2: a layout this call did not offer is dropped, "not offered"). The jobs
+// Part 3b F2: a layout this call did not offer is dropped, "not offered"; Part 5b: a picture
+// on a layout that takes none is set to null, 2 to 8 words, trim and one trailing period,
+// the picture sub-words, pen-name initials are not name words). The jobs
 // come from the stage's check with the tests' seed (test_fakes SUGGEST_SEED: center,
 // ribbon, stack, picfull, arch, stripes offered). The rule table KEPT runs with every
 // layout offered, so each rule is seen on its own; OFFERED runs with the seed's offer.
@@ -57,25 +59,42 @@ const KEPT: [string, unknown[], string[], Record<string, number>][] = [
   ["null break on stack", [{ ...STACK, title_break: null }, CENTER], ["center"], { break: 1 }],
   ["break on band", [idea({ layout: "band", title_break: 2 }), STACK], ["stack"], { break: 1 }],
   ["break on a photo layout", [{ ...PHOTO, title_break: 1 }, STACK], ["stack"], { break: 1 }],
-  // picture_idea: null except on picfull, picband and arch.
-  ["picture on band", [idea({ layout: "band", picture_idea: "calm desk with notebook" }), STACK], ["stack"], { picture: 1 }],
-  ["picture on stack", [{ ...STACK, picture_idea: "calm desk with notebook" }, CENTER], ["center"], { picture: 1 }],
-  ["no picture on picfull", [photo(null), STACK], ["stack"], { picture: 1 }],
-  ["empty picture on arch", [photo("", "arch"), STACK], ["stack"], { picture: 1 }],
+  // picture_idea (Part 5b a): a picture idea on a layout that takes none is set to null; the idea is kept.
+  ["picture on band is set to null, kept", [idea({ layout: "band", picture_idea: "calm desk with notebook" }), STACK], ["band", "stack"], {}],
+  ["picture on stack is set to null, kept", [{ ...STACK, picture_idea: "calm desk with notebook" }, CENTER], ["stack", "center"], {}],
+  ["hostile picture on center is set to null, kept", [idea({ picture_idea: "https://example.com/Nora 9" })], ["center"], {}],
+  ["a picture not a string on band is set to null, kept", [idea({ layout: "band", picture_idea: { q: "desk" } })], ["band"], {}],
+  ["picture on band, but another rule breaks: dropped for that rule", [idea({ layout: "band", palette: "Gold", picture_idea: "calm desk" }), STACK], ["stack"], { palette: 1 }],
+  // On picfull, picband and arch: 2 to 8 plain lower case words, at most 60 characters (Part 5b b, c, d).
+  ["no picture on picfull", [photo(null), STACK], ["stack"], { "picture missing": 1 }],
+  ["empty picture on arch", [photo("", "arch"), STACK], ["stack"], { "picture missing": 1 }],
+  ["only spaces and a period", [photo("  . "), STACK], ["stack"], { "picture missing": 1 }],
+  ["picture not a string", [photo(7), STACK], ["stack"], { "picture missing": 1 }],
   ["each photo layout", [photo("calm desk with notebook"), photo("morning light on a chair", "picband"), photo("soft green leaves", "arch")], ["picfull", "picband", "arch"], {}],
   ["commas, apostrophes and hyphens", [photo("woman's sun-lit window, soft light")], ["picfull"], {}],
-  ["a URL", [photo("https://example.com/desk"), STACK], ["stack"], { picture: 1 }],
-  ["a link without a scheme", [photo("www.example.com desk"), STACK], ["stack"], { picture: 1 }],
-  ["capitals", [photo("Calm desk with notebook"), STACK], ["stack"], { picture: 1 }],
-  ["digits", [photo("desk with 2 cups"), STACK], ["stack"], { picture: 1 }],
-  ["a new line", [photo("calm desk\nnotebook"), STACK], ["stack"], { picture: 1 }],
-  ["a quote mark", [photo('calm "desk" here'), STACK], ["stack"], { picture: 1 }],
-  ["accented letters", [photo("café table with cup"), STACK], ["stack"], { picture: 1 }],
-  ["ends with a space", [photo("calm desk with notebook "), STACK], ["stack"], { picture: 1 }],
-  ["1 word", [photo("desk"), STACK], ["stack"], { picture: 1 }],
-  ["7 words", [photo("a calm desk with an open notebook"), STACK], ["stack"], { picture: 1 }],
-  ["2 and 6 words are the edges", [photo("calm desk"), photo("a calm desk with open notebook", "arch")], ["picfull", "arch"], {}],
-  ["over 60 characters", [photo("extraordinarily peaceful contemplative meditation sanctuary atmosphere"), STACK], ["stack"], { picture: 1 }],
+  ["a URL", [photo("https://example.com/desk"), STACK], ["stack"], { "picture form": 1 }],
+  ["a link without a scheme", [photo("www.example.com desk"), STACK], ["stack"], { "picture form": 1 }],
+  ["capitals", [photo("Calm desk with notebook"), STACK], ["stack"], { "picture form": 1 }],
+  ["digits", [photo("desk with 2 cups"), STACK], ["stack"], { "picture form": 1 }],
+  ["a new line", [photo("calm desk\nnotebook"), STACK], ["stack"], { "picture form": 1 }],
+  ["a quote mark", [photo('calm "desk" here'), STACK], ["stack"], { "picture form": 1 }],
+  ["accented letters", [photo("café table with cup"), STACK], ["stack"], { "picture form": 1 }],
+  ["two trailing periods (only one is taken off)", [photo("calm desk with notebook.."), STACK], ["stack"], { "picture form": 1 }],
+  ["a space before the period", [photo("calm desk with notebook ."), STACK], ["stack"], { "picture form": 1 }],
+  ["a period inside", [photo("calm desk. open notebook"), STACK], ["stack"], { "picture form": 1 }],
+  ["spaces at the ends are trimmed", [photo("  calm desk with notebook "), STACK], ["picfull", "stack"], {}],
+  ["1 word", [photo("desk"), STACK], ["stack"], { "picture words": 1 }],
+  ["2 and 8 words are the edges", [photo("calm desk"), photo("older woman doing gentle chair yoga at home", "arch")], ["picfull", "arch"], {}],
+  ["9 words", [photo("senior woman doing gentle chair yoga in sunny room"), STACK], ["stack"], { "picture words": 1 }],
+  ["60 characters is the edge", [photo("peaceful contemplative meditation sanctuary with warm lights"), STACK], ["picfull", "stack"], {}],
+  ["61 characters", [photo("peaceful contemplative meditation sanctuary with gentle light"), STACK], ["stack"], { "picture length": 1 }],
+  ["61 with a trailing period is 60 once cleaned (the cap reads the cleaned text)", [photo("peaceful contemplative meditation sanctuary with warm lights."), STACK], ["picfull", "stack"], {}],
+  ["over 60 characters", [photo("extraordinarily peaceful contemplative meditation sanctuary atmosphere"), STACK], ["stack"], { "picture length": 1 }],
+  // The Dec 7 shapes (the owner's real-book call): 7 and 8 words, a trailing period.
+  ["Dec 7: 7 words", [photo("older adult stretching on a wooden chair"), STACK], ["picfull", "stack"], {}],
+  ["Dec 7: 8 words", [photo("older woman doing gentle chair yoga at home", "picband"), STACK], ["picband", "stack"], {}],
+  ["Dec 7: a trailing period", [photo("older adult stretching on a wooden chair.", "arch"), STACK], ["arch", "stack"], {}],
+  ["Dec 7: picture on band", [idea({ layout: "band", picture_idea: "older adult stretching on a wooden chair." }), STACK], ["band", "stack"], {}],
   // The name check (owner Q1, option B): only the pen name's words are names. Title and subtitle words are the topic.
   ["the pen name", [photo("nora reading by a window"), STACK], ["stack"], { name: 1 }],
   ["the pen name's last word", [photo("hale garden at dawn"), STACK], ["stack"], { name: 1 }],
@@ -106,7 +125,8 @@ const OFFERED: [string, unknown[], string[], Record<string, number>][] = [
   ["each offered layout once", [idea({ layout: "ribbon" }), photo("soft green leaves", "arch"), idea({ layout: "stripes" })], ["ribbon", "arch", "stripes"], {}],
   ["F1 still: a repeated offered layout", [CENTER, idea({ palette: "Brick" }), STACK], ["center", "stack"], { "layout repeat": 1 }],
   ["F2 still: stack with a serif font", [{ ...STACK, title_font: "Lora" }, CENTER], ["center"], { condensed: 1 }],
-  ["picture rules still: capitals on picfull", [photo("Calm desk with notebook"), STACK], ["stack"], { picture: 1 }],
+  ["picture rules still: capitals on picfull", [photo("Calm desk with notebook"), STACK], ["stack"], { "picture form": 1 }],
+  ["a picture on an offered layout that takes none is set to null", [idea({ layout: "ribbon", picture_idea: "calm desk" }), CENTER], ["ribbon", "center"], {}],
   ["5 items, 3 not offered", [idea({ layout: "band" }), idea({ layout: "corner" }), STACK, idea({ layout: "circle" }), CENTER], ["stack", "center"], { "not offered": 3 }],
 ];
 
@@ -129,6 +149,24 @@ Deno.test("cover_suggest corpus: the ideas kept and the drops per reason", async
     assertEquals(o.coverSuggest!.map((i) => i.layout), layouts, name);
     assertEquals(hits(o.dropped), drops, name);
   }
+});
+
+Deno.test("cover_suggest corpus (Part 5b): the kept picture is the trimmed text without its period; a picture on a layout that takes none goes as null", async () => {
+  const o = await read({ ideas: [photo("  older adult stretching on a wooden chair. "), idea({ layout: "band", picture_idea: "calm desk with notebook" })] });
+  assertEquals(o.coverSuggest!.map((i) => i.picture), ["older adult stretching on a wooden chair", null]);
+  assertEquals(o.dropped, undefined);
+  // The trimmed text is what the duplicate check sees.
+  const d = await read({ ideas: [photo("calm desk"), photo("calm desk. ")] });
+  assertEquals([d.coverSuggest!.length, hits(d.dropped)], [1, { duplicate: 1 }]);
+});
+
+/** Part 5b e, Dec 7: a pen name with initials ("J. A. Smith"). A 1-letter word is not a name word. */
+Deno.test("cover_suggest corpus (Part 5b): pen-name initials do not make \"a\" a name word; the other words still do", async () => {
+  const j = every(job(suggestCtx({ penName: "J. A. Smith" })));
+  const kept = await read({ ideas: [photo("a woman stretching on a chair"), photo("j shaped path in a garden", "arch")] }, j);
+  assertEquals([kept.coverSuggest!.map((i) => i.layout), hits(kept.dropped)], [["picfull", "arch"], {}]);
+  const drop = await read({ ideas: [photo("smith garden at dawn"), STACK] }, j);
+  assertEquals([drop.coverSuggest!.map((i) => i.layout), hits(drop.dropped)], [["stack"], { name: 1 }]);
 });
 
 Deno.test("cover_suggest corpus: a kept idea goes to the browser as { layout, palette, font, break, picture }", async () => {
@@ -179,7 +217,10 @@ Deno.test("cover_suggest corpus: what readReply refuses stays ai_unavailable, ai
 });
 
 Deno.test("cover_suggest corpus: the counts cover every reason; the cases reach each one", () => {
-  assertEquals([...L.SUGGEST_DROPS], ["keys", "layout", "not offered", "palette", "font", "condensed", "break", "picture", "name", "duplicate", "layout repeat"]);
+  assertEquals([...L.SUGGEST_DROPS], [
+    "keys", "layout", "not offered", "palette", "font", "condensed", "break",
+    "picture missing", "picture length", "picture form", "picture words", "name", "duplicate", "layout repeat",
+  ]);
   const seen = new Set([...KEPT, ...OFFERED].flatMap(([, , , d]) => Object.keys(d)));
   for (const r of L.SUGGEST_DROPS) assert(seen.has(r), `no case drops for ${r}`);
 });
@@ -190,21 +231,31 @@ Deno.test("cover_suggest log: fixed words and integers only, never the model's t
     idea({ layout: `${SECRET}layout`, palette: `${SECRET}palette` }), { ...CENTER, [`${SECRET}key`]: `${SECRET}value` },
     photo(`nora ${SECRET} lamp`), photo(`Nora ${SECRET} notebook`, "arch"), STACK,
   ] };
+  // Part 5b d: each picture sub-word, and a picture on a layout that takes none (set to null, never sent).
+  const pics = { ideas: [
+    photo({ q: SECRET }), photo(`${SECRET} `.repeat(16)), photo(`${SECRET} desk `.repeat(5), "arch"),
+    idea({ layout: "ribbon", picture_idea: `${SECRET} desk` }), CENTER,
+  ] };
   const lines: string[] = [];
   const warn = console.warn;
   console.warn = (...a: unknown[]) => { lines.push(a.join(" ")); };
   try {
     const def = L.stageDef("cover_suggest");
     const kept = def.interpret(job(), true, await body(out));
+    const picKept = def.interpret(job(), true, await body(pics));
     const none = def.interpret(job(), true, await body({ ideas: out.ideas.slice(0, 2) }));
     def.interpret(job(), true, await body({ ideas: [] }));
-    assertEquals([kept.code, none.code], [null, "ai_bad_shape"]);
+    assertEquals([kept.code, picKept.code, none.code], [null, null, "ai_bad_shape"]);
+    assertEquals(picKept.coverSuggest!.map((i) => [i.layout, i.picture]), [["ribbon", null], ["center", null]]);
+    assert(!JSON.stringify(picKept).includes(SECRET), "the reply holds no picture text from a layout that takes none");
     // The stage strips the log fields from the outcome.
-    assertEquals(["dropped" in kept, "refused" in none], [false, false]);
+    assertEquals(["dropped" in kept, "dropped" in picKept, "refused" in none], [false, false, false]);
   } finally { console.warn = warn; }
+  const z = "not offered 0, palette 0, font 0, condensed 0, break 0";
   assertEquals(lines, [
-    "generate: cover_suggest dropped 4 of 5 ideas: keys 1, layout 1, not offered 0, palette 0, font 0, condensed 0, break 0, picture 1, name 1, duplicate 0, layout repeat 0",
-    "generate: cover_suggest dropped 2 of 2 ideas: keys 1, layout 1, not offered 0, palette 0, font 0, condensed 0, break 0, picture 0, name 0, duplicate 0, layout repeat 0",
+    `generate: cover_suggest dropped 4 of 5 ideas: keys 1, layout 1, ${z}, picture missing 0, picture length 0, picture form 1, picture words 0, name 1, duplicate 0, layout repeat 0`,
+    `generate: cover_suggest dropped 3 of 5 ideas: keys 0, layout 0, ${z}, picture missing 1, picture length 1, picture form 0, picture words 1, name 0, duplicate 0, layout repeat 0`,
+    `generate: cover_suggest dropped 2 of 2 ideas: keys 1, layout 1, ${z}, picture missing 0, picture length 0, picture form 0, picture words 0, name 0, duplicate 0, layout repeat 0`,
     "generate: cover_suggest refused a reply shape: no valid idea 2",
     "generate: cover_suggest refused a reply shape: ideas 0",
   ]);

@@ -10,7 +10,10 @@
    again gives new ideas); an idea on a layout not offered is dropped.
    Facts come only from the locked Positioning, the title, subtitle and pen
    name. No bio is read or sent (Q3). A picture idea may not hold a word of
-   the pen name (the name check, owner Q1 option B). The server saves nothing.
+   the pen name (the name check, owner Q1 option B). Part 5b (Dec 7): a picture
+   idea on a layout that takes none is set to null (the idea is kept), 2 to 8
+   words, trimmed and one trailing period taken off before the checks, and the
+   log names which picture check failed. The server saves nothing.
    This file holds the pure parts: the context, the prompt and reading the
    reply. The stage entry is in lib/stages.ts. lib.ts re-exports the public
    names. */
@@ -142,7 +145,13 @@ export function coverSuggestUserMessage(ctx: CoverSuggestContext, maxBreak: numb
 /* ── Reply: our code decides what is kept ── */
 
 /** Why an idea was dropped, in the order the rules run (the log's order). */
-export const SUGGEST_DROPS = ["keys", "layout", "not offered", "palette", "font", "condensed", "break", "picture", "name", "duplicate", "layout repeat"] as const;
+export const SUGGEST_DROPS = [
+  "keys", "layout", "not offered", "palette", "font", "condensed", "break",
+  // Part 5b d: which picture check failed (missing: not a string, or empty once cleaned; length: over pictureChars;
+  // form: not PICTURE_RE; words: not pictureWords).
+  "picture missing", "picture length", "picture form", "picture words",
+  "name", "duplicate", "layout repeat",
+] as const;
 export type SuggestDrop = (typeof SUGGEST_DROPS)[number];
 /** The wrong shape (ai_bad_shape, N3): S1 "no ideas list", S2 "ideas" N (not 1 to listMax), S3 "no valid idea" N. */
 export type SuggestShape = "no ideas list" | "ideas" | "no valid idea";
@@ -157,13 +166,38 @@ const isIn = (list: readonly string[], v: unknown) => typeof v === "string" && l
  * The name check (owner Q1, option B, Dec 6): every word of the pen name, in
  * lower case, split on anything not a letter. Title and subtitle words are the
  * book's topic, not names: a title-case title would otherwise drop "chair yoga".
+ * A word of 1 letter is left out (Part 5b e): the initials of "J. A. Smith" would
+ * make "a" a name word and drop every picture idea that holds it.
  */
 export function bookNameWords(ctx: CoverSuggestContext): Set<string> {
-  return new Set(str(ctx.penName).split(/[^\p{L}]+/u).filter(Boolean).map((w) => w.toLowerCase()));
+  return new Set(str(ctx.penName).split(/[^\p{L}]+/u).filter((w) => [...w].length > 1).map((w) => w.toLowerCase()));
 }
 
-/** The first rule an idea breaks, or null when it is valid on its own (duplicates are checked after). */
-function dropWhy(raw: unknown, maxBreak: number, names: Set<string>, offer: SuggestOffer): SuggestDrop | null {
+/** Part 5b c: trim, then take off one trailing period. Nothing else changes: no lower-casing (the capitals rule stays). */
+const cleanPicture = (s: string) => {
+  const t = s.trim();
+  return t.endsWith(".") ? t.slice(0, -1) : t;
+};
+
+/**
+ * The picture idea of an idea whose other values are valid: the text to keep, or the check it fails.
+ * A layout that takes no picture gets null, whatever the model wrote (Part 5b a): the text never leaves the server.
+ */
+function pictureOf(o: Record<string, unknown>, names: Set<string>): SuggestDrop | { picture: string | null } {
+  if (!isIn(SUGGEST.photoLayouts, o.layout)) return { picture: null };
+  if (typeof o.picture_idea !== "string") return "picture missing";
+  const pic = cleanPicture(o.picture_idea);
+  if (!pic) return "picture missing";
+  if (pic.length > SUGGEST.pictureChars) return "picture length";
+  if (!PICTURE_RE.test(pic)) return "picture form";
+  const words = pic.split(/[ ,]+/).filter(Boolean).length;
+  if (words < PIC_MIN || words > PIC_MAX) return "picture words";
+  if (pic.split(/[^a-z]+/).some((w) => names.has(w))) return "name";
+  return { picture: pic };
+}
+
+/** The first rule an idea breaks, or its picture when it is valid on its own (duplicates are checked after). */
+function dropWhy(raw: unknown, maxBreak: number, names: Set<string>, offer: SuggestOffer): SuggestDrop | { picture: string | null } {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "keys";
   const o = raw as Record<string, unknown>;
   if (JSON.stringify(Object.keys(o).sort()) !== JSON.stringify([...IDEA_KEYS].sort())) return "keys";
@@ -175,13 +209,7 @@ function dropWhy(raw: unknown, maxBreak: number, names: Set<string>, offer: Sugg
   if (big && !isIn(SUGGEST.condensed, o.title_font)) return "condensed";
   const b = o.title_break;
   if (big ? !(typeof b === "number" && Number.isInteger(b) && b >= 1 && b <= maxBreak) : b !== null) return "break";
-  const pic = o.picture_idea;
-  if (!isIn(SUGGEST.photoLayouts, o.layout)) return pic === null ? null : "picture";
-  if (typeof pic !== "string" || pic.length > SUGGEST.pictureChars || !PICTURE_RE.test(pic)) return "picture";
-  const words = pic.split(/[ ,]+/).filter(Boolean).length;
-  if (words < PIC_MIN || words > PIC_MAX) return "picture";
-  if (pic.split(/[^a-z]+/).some((w) => names.has(w))) return "name";
-  return null;
+  return pictureOf(o, names);
 }
 
 /**
@@ -191,7 +219,7 @@ function dropWhy(raw: unknown, maxBreak: number, names: Set<string>, offer: Sugg
  *   S1 no ideas list ("no ideas list"), S2 not 1 to listMax ideas ("ideas" N),
  *   S3 no valid idea ("no valid idea" N).
  * Then each idea, in order, until 3 are kept; one is dropped when it breaks a
- * rule (dropWhy; a layout this call did not offer: "not offered"), equals a kept one (duplicate) or repeats a kept one's layout
+ * rule (dropWhy; a layout this call did not offer: "not offered"; the picture checks: pictureOf), equals a kept one (duplicate) or repeats a kept one's layout
  * (F1). `dropped` counts the drops per reason and `listed` the ideas sent, for
  * the log (integers only). A reply readReply refuses (HTTP, stop_reason, not
  * JSON) stays ai_unavailable, ai_stopped or ai_declined.
@@ -211,12 +239,13 @@ export function interpretCoverSuggest(
   const kept: CoverIdea[] = [];
   for (const item of raw) {
     if (kept.length >= SUGGEST.ideas) break;
-    let d = dropWhy(item, job.maxBreak, names, job.offer);
-    if (!d) {
+    const v = dropWhy(item, job.maxBreak, names, job.offer);
+    let d: SuggestDrop | null = typeof v === "string" ? v : null;
+    if (typeof v !== "string") {
       const o = item as Record<string, unknown>;
       const idea: CoverIdea = {
         layout: o.layout as string, palette: o.palette as string, font: o.title_font as string,
-        break: o.title_break as number | null, picture: o.picture_idea as string | null,
+        break: o.title_break as number | null, picture: v.picture,
       };
       if (kept.some((k) => JSON.stringify(k) === JSON.stringify(idea))) d = "duplicate";
       else if (kept.some((k) => k.layout === idea.layout)) d = "layout repeat";

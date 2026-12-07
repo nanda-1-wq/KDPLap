@@ -266,7 +266,7 @@ export const SUGGEST = {
   condensed: SUGGEST_FONT_GROUPS[3][1],
   maxBreak: 4,
   pictureChars: 60,
-  pictureWords: [2, 6],
+  pictureWords: [2, 8],   // Part 5b b (Dec 7): Sonnet's photo phrases run 7 to 8 words; pictureChars still bounds the text
   ideas: 3,
   listMax: 5,
   /** Each call offers this many of the layouts, picked at random on the server (E20 Part 3b F2: Try again varies). */

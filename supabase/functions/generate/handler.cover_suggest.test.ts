@@ -67,7 +67,7 @@ Deno.test("cover_suggest: fewer than 3 kept still counts; drops are logged with 
   assertEquals(r.status, 200);
   assertEquals((await json(r)).ideas.map((i: { layout: string }) => i.layout), ["stack"]);
   assertEquals(t.logged, [row(true)]);
-  assertEquals(lines, ["generate: cover_suggest dropped 2 of 3 ideas: keys 0, layout 0, not offered 0, palette 1, font 0, condensed 0, break 0, picture 0, name 0, duplicate 0, layout repeat 1"]);
+  assertEquals(lines, ["generate: cover_suggest dropped 2 of 3 ideas: keys 0, layout 0, not offered 0, palette 1, font 0, condensed 0, break 0, picture missing 0, picture length 0, picture form 0, picture words 0, name 0, duplicate 0, layout repeat 1"]);
 }));
 
 Deno.test("cover_suggest Try again (Part 3b F2): each call a new random offer from the server's source; a layout not offered is dropped", quiet(async () => {
@@ -83,7 +83,7 @@ Deno.test("cover_suggest Try again (Part 3b F2): each call a new random offer fr
   assertEquals(new Set([0, 1, 2].map(layoutsLine)).size, 3, "3 calls, 3 different LAYOUTS lines");
   // The same reply each time: what a call's offer left out is dropped, counted with "not offered" (integers only).
   const want = [0, 1, 2].map((i) => ["stack", "picfull", "center"].filter((k) => !keys(layoutsLine(i)).includes(k)).length).filter((n) => n > 0)
-    .map((n) => `generate: cover_suggest dropped ${n} of 3 ideas: keys 0, layout 0, not offered ${n}, palette 0, font 0, condensed 0, break 0, picture 0, name 0, duplicate 0, layout repeat 0`);
+    .map((n) => `generate: cover_suggest dropped ${n} of 3 ideas: keys 0, layout 0, not offered ${n}, palette 0, font 0, condensed 0, break 0, picture missing 0, picture length 0, picture form 0, picture words 0, name 0, duplicate 0, layout repeat 0`);
   assertEquals(lines, want);
   assert(want.length > 0, "the seed's calls 2 and 3 leave out a layout of the reply (the case is reached)");
   // Another handler with another seed: another first offer.
@@ -99,7 +99,7 @@ Deno.test("cover_suggest: a reply on layouts not offered keeps the rest; the dro
     r = await t.handle(post(sgid));
   });
   assertEquals((await json(r)).ideas.map((i: { layout: string }) => i.layout), ["stack", "picfull", "center"]);
-  assertEquals(lines, ["generate: cover_suggest dropped 1 of 4 ideas: keys 0, layout 0, not offered 1, palette 0, font 0, condensed 0, break 0, picture 0, name 0, duplicate 0, layout repeat 0"]);
+  assertEquals(lines, ["generate: cover_suggest dropped 1 of 4 ideas: keys 0, layout 0, not offered 1, palette 0, font 0, condensed 0, break 0, picture missing 0, picture length 0, picture form 0, picture words 0, name 0, duplicate 0, layout repeat 0"]);
 }));
 
 Deno.test("cover_suggest shape errors: 502 ai_bad_shape, failed, not counted, nothing saved, one reason line each (N3)", quiet(async () => {
@@ -117,7 +117,7 @@ Deno.test("cover_suggest shape errors: 502 ai_bad_shape, failed, not counted, no
     "generate: cover_suggest refused a reply shape: no ideas list",
     "generate: cover_suggest refused a reply shape: ideas 0",
     "generate: cover_suggest refused a reply shape: ideas 6",
-    "generate: cover_suggest dropped 2 of 2 ideas: keys 0, layout 2, not offered 0, palette 0, font 0, condensed 0, break 0, picture 0, name 0, duplicate 0, layout repeat 0",
+    "generate: cover_suggest dropped 2 of 2 ideas: keys 0, layout 2, not offered 0, palette 0, font 0, condensed 0, break 0, picture missing 0, picture length 0, picture form 0, picture words 0, name 0, duplicate 0, layout repeat 0",
     "generate: cover_suggest refused a reply shape: no valid idea 2",
   ]);
 }));

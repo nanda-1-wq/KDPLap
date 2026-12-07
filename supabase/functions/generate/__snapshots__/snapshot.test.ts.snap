@@ -13094,7 +13094,7 @@ Give 3 ideas, each with a different layout. For each idea choose:
 - palette: one name from PALETTES.
 - title_font: one font from FONTS. For stack and bold, only a font from the Condensed group.
 - title_break: for stack and bold only, how many of the title's first words go in the big title, from 1 to the number the last line of the user message gives. The other words go on a smaller line under it. Otherwise null.
-- picture_idea: for picfull, picband and arch only, 2 to 6 plain lower case words to search a stock photo site, for example "calm desk with open notebook". No names of people, places, brands or books, no numbers, no links. Otherwise null.
+- picture_idea: for picfull, picband and arch only, 2 to 8 plain lower case words to search a stock photo site, for example "calm desk with open notebook". No names of people, places, brands or books, no numbers, no links. Otherwise null.
 
 Fit the reader and the promise in <locked_positioning>. Calm, reflective books suit a serif font and soft colors. Practical how-to books suit a clean sans font. Direct, high-energy books suit Condensed fonts and strong colors.
 
@@ -13151,7 +13151,7 @@ snapshot[`handler cover_suggest success 1`] = `
   logs: [],
   provider: [
     {
-      bodySha: "0907f4382e35bfd4",
+      bodySha: "8c71507b55073a91",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -13206,7 +13206,7 @@ snapshot[`handler cover_suggest one kept 1`] = `
   logs: [],
   provider: [
     {
-      bodySha: "0907f4382e35bfd4",
+      bodySha: "8c71507b55073a91",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -13254,7 +13254,7 @@ snapshot[`handler cover_suggest no ideas list 1`] = `
   ],
   provider: [
     {
-      bodySha: "0907f4382e35bfd4",
+      bodySha: "8c71507b55073a91",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -13302,7 +13302,7 @@ snapshot[`handler cover_suggest no valid idea 1`] = `
   ],
   provider: [
     {
-      bodySha: "0907f4382e35bfd4",
+      bodySha: "8c71507b55073a91",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -13350,7 +13350,7 @@ snapshot[`handler cover_suggest max_tokens 1`] = `
   ],
   provider: [
     {
-      bodySha: "0907f4382e35bfd4",
+      bodySha: "8c71507b55073a91",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -13398,7 +13398,7 @@ snapshot[`handler cover_suggest refusal 1`] = `
   ],
   provider: [
     {
-      bodySha: "0907f4382e35bfd4",
+      bodySha: "8c71507b55073a91",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -13446,7 +13446,7 @@ snapshot[`handler cover_suggest timeout 1`] = `
   ],
   provider: [
     {
-      bodySha: "0907f4382e35bfd4",
+      bodySha: "8c71507b55073a91",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
