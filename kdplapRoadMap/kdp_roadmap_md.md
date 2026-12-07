@@ -185,10 +185,14 @@ Status: ✅ done (E1 to E12, both review gates)
 - [x] Live check on the test account passed; security review 0 high, 0 medium, 3 low; L2 (hostile References tests) and L3 (builders strip C0/C1) fixed
 - Plan / reports: plan `docs/reviews/2026-12-05-e19-plan.md`; find-out `2026-12-05-notes-refs-findout.md`; live check `2026-12-05-e19-live.md`; security review `2026-12-06-e19-security.md`; readback `docs/reviews/e19/0040-readback.sql`
 
+## E20 · 09 AI cover suggestion (idea B) · ✅ done (Dec 7; main 3769996; generate platform 41; no migration)
+- [x] Picks a layout, palette, title font and title break from ready parts; picture idea for Pixabay on photo layouts. Does not draw new art.
+
 ## Next
-Everything planned is live up to 0040, generate platform version 38 and stock platform version 5 (Dec 6). Next is the
-owner's pick: AI cover images + idea B, E16.4 (Pixabay research), or the PRODUCE-side review gate
-for 06 book parts and 07.
+Everything planned is live up to 0040, generate platform version 41 and stock platform version 5 (Dec 7). Next:
+- E22 09 AI cover images: AI draws the front picture from the picture idea (next).
+- E21 09 cover splitter: level 1 upload + fit, level 2 PDF text to text layers (after E22; level 3 parked, i30).
+
 The owner publishes the real book when he chooses.
 
 ## v2 · KDP-ready files
