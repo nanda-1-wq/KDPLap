@@ -38,8 +38,9 @@
    at once, with the 6 s Undo note), the Book data panel (bookdata.js) and
    the back blurb dialog (blurb.js, blurb-dialog.js; generate cover_blurb v28). A layout, a
    palette and a blurb put on the cover are each one Undo step
-   (history.step). The pressed layout is saved in cover_designs.layout. A
-   layout's sample photo is a Must fix (C16, STOP 6 N2 rec, opt.samples).
+   (history.step). The pressed layout is saved in cover_designs.layout and
+   is part of every Undo step (E20 Part 3b F1). A layout's sample photo is
+   a Must fix (C16, STOP 6 N2 rec, opt.samples).
 
    Part 9 (designs 69, 70, 72, 73b, 74, 74b) adds the Checks drawer
    (checks-drawer.js; the chip opens it), Preview final (preview.js), the
@@ -756,9 +757,12 @@
   /* ── Changes ── */
   const textH = (l) => C.textlayout.height(l);
 
-  /** Every change to the layers or the background goes here: undo, save, draw. */
+  /**
+   * Every change to the layers or the background goes here: undo, save, draw. opt.layout: the pressed layout key
+   * this change sets (replaceAll); the key goes into the same Undo step as the layers (E20 Part 3b F1).
+   */
   function commit(layers, bg, act, opt) {
-    const prev = { layers: E.cover.layers, bg: E.cover.bg };
+    const prev = { layers: E.cover.layers, bg: E.cover.bg, layout: E.cover.layout == null ? null : E.cover.layout };
     if (layers === prev.layers && bg === prev.bg) return false;
     // The caps 0030 checks (200 layers, 512 KB): a change that adds layers past them is refused here with a plain
     // note, so a save never fails on them (its Retry could never pass).
@@ -770,7 +774,7 @@
     // Part 8: the layout note's Undo is for the layout only: any later change closes it (replaceAll shows its own after).
     if (E.toast && !act) hideToast(false);
     E.hist.change(prev, act || null);
-    E.cover = Object.assign({}, E.cover, { layers, bg });
+    E.cover = Object.assign({}, E.cover, { layers, bg }, opt && opt.layout !== undefined ? { layout: opt.layout } : null);
     E.saver.changed();
     afterChange(act, opt);
     return true;
@@ -1037,10 +1041,14 @@
     patchLayer(l.id, { px: c.px, py: c.py }, null, { panel: false });
   }
 
-  function undo() { const s = E.hist.undo({ layers: E.cover.layers, bg: E.cover.bg }); if (s) restore(s); }
-  function redo() { const s = E.hist.redo({ layers: E.cover.layers, bg: E.cover.bg }); if (s) restore(s); }
+  /** The state history.js keeps: the layers, the background and the pressed layout key (E20 Part 3b F1). */
+  const histState = () => ({ layers: E.cover.layers, bg: E.cover.bg, layout: E.cover.layout == null ? null : E.cover.layout });
+  function undo() { const s = E.hist.undo(histState()); if (s) restore(s); }
+  function redo() { const s = E.hist.redo(histState()); if (s) restore(s); }
   function restore(s) {
-    E.cover = Object.assign({}, E.cover, { layers: s.layers, bg: s.bg });
+    // The layout note's Undo is for the step it named: any Undo or Redo closes it (else it would take a second step).
+    if (E.toast) hideToast(false);
+    E.cover = Object.assign({}, E.cover, { layers: s.layers, bg: s.bg, layout: s.layout });
     const k = C.history.keepSelection(s, E.sel, E.multi);
     E.sel = k.sel; E.multi = k.multi.length > 1 ? k.multi : []; E.editing = null; E.cropping = null;
     for (const l of s.layers) C.images.ensure(E, l);
@@ -1070,19 +1078,17 @@
 
   /**
    * One layout (ready or My) in place of the cover: one Undo step of its own (the toast's Undo takes back
-   * only this), the pressed layout saved with the design, the selection cleared.
+   * only this), the pressed layout saved with the design and kept in that step (F1), the selection cleared.
    */
   function replaceAll(r, layoutKey, text) {
-    const prevLayout = E.cover.layout == null ? null : E.cover.layout;
     if (E.editing != null) stopEdit(false);
     E.sel = null; E.multi = []; E.cropping = null; E.menu = null; E.replaceId = null; E.layerMenu = null;
-    E.cover.layout = layoutKey;
     E.hist.step();
-    if (!commit(r.layers, r.bg, null)) { E.cover.layout = prevLayout; renderPanel(); return; }
+    if (!commit(r.layers, r.bg, null, { layout: layoutKey })) { renderPanel(); return; }
     E.hist.step();
     for (const l of r.layers) C.images.ensure(E, l);
     E.view_.sync(); renderBars();
-    if (text) showToast(text, prevLayout); else hideToast(false);
+    if (text) showToast(text); else hideToast(false);
   }
 
   /** A ready layout (or Blank) at once (design applyLayout); the note offers Undo when it replaced layers. */
@@ -1225,10 +1231,10 @@
         <button type="button" class="cv-toast-x" data-k="toast-x" data-toast-x aria-label="Close">×</button></div>` : '';
     });
   }
-  function showToast(text, prevLayout) {
+  function showToast(text) {
     if (E.toast) clearTimeout(E.toast.timer);
     const me = E;
-    E.toast = { text, prevLayout, timer: setTimeout(() => { if (me === E && E.toast) hideToast(false); }, TOAST_MS) };
+    E.toast = { text, timer: setTimeout(() => { if (me === E && E.toast) hideToast(false); }, TOAST_MS) };
     renderToast();
   }
   function hideToast(refocus) {
@@ -1238,14 +1244,11 @@
     E.toast = null; renderToast();
     if (refocus || had) { const c = E.root.querySelector('[data-canvas]'); if (c) c.focus({ preventScroll: true }); }
   }
-  /** Undo from the note: the layout's step, and the pressed layout as it was. */
+  /** Undo from the note: the layout's step (the history step holds the pressed layout as it was, F1). */
   function toastUndo() {
-    const t = E.toast; if (!t) return;
+    if (!E.toast) return;
     hideToast(true);
     undo();
-    E.cover.layout = t.prevLayout;
-    E.saver.changed();
-    renderPanel();
   }
 
   /* ── Menus and the picker ── */

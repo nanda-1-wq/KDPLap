@@ -13098,8 +13098,8 @@ Give 3 ideas, each with a different layout. For each idea choose:
 
 Fit the reader and the promise in <locked_positioning>. Calm, reflective books suit a serif font and soft colors. Practical how-to books suit a clean sans font. Direct, high-energy books suit Condensed fonts and strong colors.
 
-LAYOUTS (key: look): band: title on a color band. center: calm, centered type. stack: big stacked title. corner: dark cover, title top left, badge. picfull: photo behind everything. picband: photo on top, words below. framed: thin frame, classic look. arch: photo in an arch window. circle: title inside a sun circle. stripes: color stripes across the top. ribbon: title on a ribbon, award seal. bold: huge title on bright color.
-PALETTES: Navy and coral, Forest, Plum, Teal, Brick, Charcoal.
+LAYOUTS (key: look): center: calm, centered type. ribbon: title on a ribbon, award seal. stack: big stacked title. picfull: photo behind everything. arch: photo in an arch window. stripes: color stripes across the top.
+PALETTES: Forest, Charcoal, Plum, Teal, Brick, Navy and coral.
 FONTS:
 Serif: Source Serif 4, EB Garamond, Lora, Playfair Display, Merriweather, Libre Baskerville, Crimson Pro, DM Serif Display.
 Slab: Roboto Slab, Zilla Slab.
@@ -13151,7 +13151,7 @@ snapshot[`handler cover_suggest success 1`] = `
   logs: [],
   provider: [
     {
-      bodySha: "67c0627ba06c0583",
+      bodySha: "0907f4382e35bfd4",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -13206,7 +13206,7 @@ snapshot[`handler cover_suggest one kept 1`] = `
   logs: [],
   provider: [
     {
-      bodySha: "67c0627ba06c0583",
+      bodySha: "0907f4382e35bfd4",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -13254,7 +13254,7 @@ snapshot[`handler cover_suggest no ideas list 1`] = `
   ],
   provider: [
     {
-      bodySha: "67c0627ba06c0583",
+      bodySha: "0907f4382e35bfd4",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -13302,7 +13302,7 @@ snapshot[`handler cover_suggest no valid idea 1`] = `
   ],
   provider: [
     {
-      bodySha: "67c0627ba06c0583",
+      bodySha: "0907f4382e35bfd4",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -13350,7 +13350,7 @@ snapshot[`handler cover_suggest max_tokens 1`] = `
   ],
   provider: [
     {
-      bodySha: "67c0627ba06c0583",
+      bodySha: "0907f4382e35bfd4",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -13398,7 +13398,7 @@ snapshot[`handler cover_suggest refusal 1`] = `
   ],
   provider: [
     {
-      bodySha: "67c0627ba06c0583",
+      bodySha: "0907f4382e35bfd4",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -13446,7 +13446,7 @@ snapshot[`handler cover_suggest timeout 1`] = `
   ],
   provider: [
     {
-      bodySha: "67c0627ba06c0583",
+      bodySha: "0907f4382e35bfd4",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",

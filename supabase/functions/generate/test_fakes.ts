@@ -2,7 +2,8 @@
 import { assert } from "jsr:@std/assert@1";
 import { type DriftSave, makeHandler, type OutlineCheckSave, type RunBegin, type RunFinish, type RunSaved, type SavedTitleOption, type PartSuggestionSave, type SectionCheckSave, type Store, type SuggestionSave, type UsageRow } from "./handler.ts";
 import type { PromiseCheckSave } from "./lib/types.ts";
-import type { BriefContext, Competitor, CoverBlurbContext, CoverSuggestContext, OutlineCheckContext, OutlineContext, OutlineDraft, OutlineRow, PartContext, PartDraftContext, PenRow, PositioningContext, PositioningRow, PromiseContext, ReviewContext, TitleContext, TitleIdea, TopicRow, WriteChapterRow, WriteContext, WriteTiming } from "./lib.ts";
+import { parseInput, stageDef } from "./lib.ts";
+import type { BriefContext, Competitor, CoverBlurbContext, CoverSuggestContext, CoverSuggestJob, OutlineCheckContext, OutlineContext, OutlineDraft, OutlineRow, PartContext, PartDraftContext, PenRow, PositioningContext, PositioningRow, PromiseContext, ReviewContext, TitleContext, TitleIdea, TopicRow, WriteChapterRow, WriteContext, WriteTiming } from "./lib.ts";
 export const ID = "3f1c2a9e-8b7d-4c6e-9a5b-1d2e3f4a5b6c";
 export const USER = "11111111-2222-4333-8444-555555555555";
 export const ORIGIN = "http://127.0.0.1:5500";
@@ -316,6 +317,22 @@ export const SUGGEST_OUT = {
   ],
 };
 export const suggestReply = (out: unknown = SUGGEST_OUT) => () => Promise.resolve(anthropic("end_turn", out));
+/** A seeded random source (mulberry32), 0 <= r < 1: the same seed gives the same offers (E20 Part 3b F2). */
+export function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** The tests' seed. Its first offer: center, ribbon, stack, picfull, arch, stripes (SUGGEST_OUT's 3 layouts in it; band and bold not). */
+export const SUGGEST_SEED = 26;
+/** A cover_suggest job read through the stage's check, with the tests' seed (or another). */
+export const suggestJob = (ctx: CoverSuggestContext = suggestCtx(), seed = SUGGEST_SEED) =>
+  stageDef("cover_suggest").check(parseInput(JSON.stringify(sgid))!, ctx, seeded(seed)) as CoverSuggestJob;
 
 /** One SSE event as Anthropic sends it. */
 export const aev = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -435,6 +452,8 @@ export type Setup = {
   coverBlurb?: CoverBlurbContext | null;
   // cover_suggest (E20 Part 1)
   coverSuggest?: CoverSuggestContext | null;
+  /** cover_suggest's random offer: the handler's seed (default SUGGEST_SEED; E20 Part 3b F2). */
+  seed?: number;
 };
 
 export function setup(s: Setup = {}) {
@@ -572,6 +591,7 @@ export function setup(s: Setup = {}) {
     waitUntil: (p) => { runs.push(p); },
     writeTiming: s.timing ?? FAST,
     uuid: () => "f0000000-0000-4000-8000-000000000001",
+    random: seeded(s.seed ?? SUGGEST_SEED),
   });
   /** Waits for every run handed to waitUntil (the save happens there). */
   const settle = () => Promise.all(runs);

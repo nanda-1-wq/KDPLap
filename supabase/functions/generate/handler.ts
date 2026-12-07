@@ -24,6 +24,8 @@ export type Deps = {
   writeTiming?: Partial<L.WriteTiming>;
   /** section_write: the run id (tests pass a fixed one). */
   uuid?: () => string;
+  /** cover_suggest (E20 Part 3b F2): the source of the random offer, 0 <= r < 1 (tests pass a seeded one). Default Math.random. */
+  random?: () => number;
 };
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
@@ -85,7 +87,7 @@ export function makeHandler(deps: Deps) {
       const def = L.stageDef(input.stage);
       const ctx = await def.read(store, input);
       if (!ctx) return fail("not_found");
-      const checked: L.Job | L.StageFail = def.check(input, ctx);
+      const checked: L.Job | L.StageFail = def.check(input, ctx, deps.random ?? Math.random);
       if (L.isFail(checked)) return fail(checked.fail, checked.extra);
       const job = checked;
 

@@ -240,7 +240,8 @@ export const COVER = {
 
 // The AI cover suggestion (stage cover_suggest, E20 Part 1, plan §1 and §3; not streamed).
 // One call returns up to listMax ideas; our code keeps the first `ideas` valid ones, each
-// with a different layout (F1). An idea is a recipe from these fixed lists only: a ready
+// with a different layout (F1). Each call offers offerLayouts of the layouts and every palette, in a
+// random order (Part 3b F2). An idea is a recipe from these fixed lists only: a ready
 // layout (blank is not one), a palette name, a title font. Stack and bold take a break
 // (words in the big title, 1 to min(maxBreak, title words)) and only a Condensed font (F2);
 // picfull, picband and arch take a picture idea (2 to 6 plain lower case words, at most
@@ -268,6 +269,8 @@ export const SUGGEST = {
   pictureWords: [2, 6],
   ideas: 3,
   listMax: 5,
+  /** Each call offers this many of the layouts, picked at random on the server (E20 Part 3b F2: Try again varies). */
+  offerLayouts: 6,
 } as const;
 
 export const WRITE_TIMING = {

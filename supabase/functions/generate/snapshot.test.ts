@@ -10,7 +10,7 @@ import {
   OUTLINE_OUT, oid, outlineCtx, outlineReply, checkReply, ocid, outlineCheckCtx, outlineRows, V_ID, wid, writeCtx,
   iid, IMPROVE_SEL, improveCtx, improveReply,
   checkCtx, chkid, sectionCheckReply, pid, promiseCtx,
-  cbid, coverCtx, sgid, suggestCtx, SUGGEST_OUT,
+  cbid, coverCtx, sgid, suggestCtx, suggestJob, SUGGEST_OUT,
   ptid, partCtx, pdid, partDraftCtx, PREFACE, THANKS, IDEAS, draftReply,
 } from "./test_fakes.ts";
 
@@ -384,7 +384,7 @@ Deno.test("snapshot: part_draft requests and replies", async (t) => {
 /* ── cover_suggest (E20 Part 1): the request and every reply and error shape ── */
 
 Deno.test("snapshot: cover_suggest request and replies", async (t) => {
-  const job = L.stageDef("cover_suggest").check(L.parseInput(JSON.stringify(sgid))!, suggestCtx()) as L.CoverSuggestJob;
+  const job = suggestJob();   // the tests' seed (Part 3b F2): the offer in the request is fixed
   await assertSnapshot(t, L.buildRequest(job), { name: "buildRequest cover_suggest" });
   const two = { ideas: [SUGGEST_OUT.ideas[0], { ...SUGGEST_OUT.ideas[0], palette: "Brick" }, { ...SUGGEST_OUT.ideas[2], palette: "Gold" }] };
   const cases: [string, Setup, () => Request][] = [

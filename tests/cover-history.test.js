@@ -62,7 +62,7 @@ Deno.test("a drag that has pushed once does not push again, even after a pause",
 
 Deno.test("undo then redo returns the same objects; a new change clears redo; reset empties both", () => {
   let t = 1000; const h = H().create({ now: () => (t += 1000) });
-  const a = { layers: ["a"], bg: "#111111" }, b = { layers: ["b"], bg: "#222222" };
+  const a = { layers: ["a"], bg: "#111111", layout: "band" }, b = { layers: ["b"], bg: "#222222", layout: "stack" };
   h.change(a);
   const back = h.undo(b);
   assertEquals(back, a);
@@ -81,8 +81,22 @@ Deno.test("undo keeps the selection only for layers that still exist (design res
   assertEquals(H().keepSelection({ layers: [{ id: 1 }] }, 5, null), { sel: null, multi: [] });
 });
 
-Deno.test("history keeps { layers, bg } only", () => {
+Deno.test("history keeps { layers, bg, layout } only (E20 Part 3b F1: the pressed layout key undoes with the design)", () => {
   let t = 0; const h = H().create({ now: () => (t += 1000) });
-  h.change({ layers: [], bg: "#FFFFFF", fmt: "x", sel: 3 });
-  assertEquals(Object.keys(h.undo({ layers: [], bg: "" })), ["layers", "bg"]);
+  h.change({ layers: [], bg: "#FFFFFF", layout: "band", fmt: "x", sel: 3 });
+  assertEquals(h.undo({ layers: [], bg: "", layout: "stack" }), { layers: [], bg: "#FFFFFF", layout: "band" });
+  assertEquals(h.redo({ layers: [], bg: "#FFFFFF", layout: "band" }).layout, "stack");
+  // No key (an empty cover, or a design from before E16 Part 8) is kept as null, never undefined.
+  h.reset(); h.change({ layers: [], bg: "#FFFFFF" });
+  assertEquals(Object.keys(h.undo({ layers: [], bg: "" })), ["layers", "bg", "layout"]);
+  assertEquals(h.redo({ layers: [], bg: "#FFFFFF" }).layout, null);
+});
+
+Deno.test("a layout, then Undo and Redo: the old key, then the new key (E20 Part 3b F1)", () => {
+  let t = 0; const h = H().create({ now: () => (t += 1000) });
+  let st = { layers: ["band"], bg: "#F2EDE4", layout: "band" };
+  h.step(); h.change(st); st = { layers: ["stack"], bg: "#1D3557", layout: "stack" }; h.step();
+  st = h.undo(st); assertEquals(st.layout, "band");
+  st = h.redo(st); assertEquals(st.layout, "stack");
+  st = h.undo(st); assertEquals([st.layout, st.layers], ["band", ["band"]]);
 });

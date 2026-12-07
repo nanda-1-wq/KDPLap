@@ -96,16 +96,36 @@ const test = async page => {
   ok(s.layers.find((l) => l.src === 'blurb').text === FIX.blurbWarm, 'the back keeps the book\'s blurb');
   ok((await toast()) === 'Idea applied. Undo ×', `the toast: ${await toast()}`);
   ok((await dbg()).n === 3 && !(await dbg()).ask, 'no question; the cards stay');
-  const items = await E(() => window.kdpCover.checks.run(window.kdpBookSteps[9]._debug().cover).filter((x) => x.code === 'C1b'));
-  ok(items.length === 0, 'C1b clear: the words are the book\'s');
+  // E20 Part 3b F3: with the editor's own options (opt.book: the book's words), so C1b really runs; a planted wrong
+  // pen name proves it can fail.
+  const c1b = (plant) => E((plant) => {
+    const x = window.kdpBookSteps[9]._debug(), cover = JSON.parse(JSON.stringify(x.cover));
+    if (plant) cover.layers.find((l) => l.src === 'pen').text = plant;
+    return window.kdpCover.checks.run(cover, x.checkOpt()).filter((i) => i.code === 'C1b').map((i) => i.id === cover.layers.find((l) => l.src === 'pen').id ? 'pen' : 'other');
+  }, plant);
+  ok((await c1b(null)).length === 0, 'C1b clear: the words are the book\'s (checked against the book)');
+  ok(JSON.stringify(await c1b('Nora Hale')) === '["pen"]', `a planted wrong pen name: one C1b on the pen name (${JSON.stringify(await c1b('Nora Hale'))})`);
   await CV.settled(page, 'saved');
   ok(CV.lastSave().body.layout === 'stack', 'the save carries layout "stack" (a ready layout key)');
   await page.click('[data-toast-undo]');
   ok((await sig()) === before && (await dbg()).layout === 'band' && (await toast()) === '', 'Undo in the toast: Band is back, layout "band", the toast gone');
   await page.keyboard.press('Meta+Shift+z');
-  ok((await dbg()).layout === 'stack' || (await CV.state(page)).layers.some((l) => l.font === 'Bebas Neue'), 'Redo brings Idea 1 back (one step)');
+  ok((await dbg()).layout === 'stack' && (await CV.state(page)).layers.some((l) => l.font === 'Bebas Neue'), 'Redo brings Idea 1 back (one step), layout "stack"');
   await page.keyboard.press('Meta+z');
-  ok((await sig()) === before, 'and one Undo takes it away again');
+  ok((await sig()) === before && (await dbg()).layout === 'band', 'and one Undo takes it away again, layout "band"');
+  // E20 Part 3b F1: the toolbar Undo and Redo after Use this take the layout key too, and the save follows.
+  await page.click('[data-sug-use="0"]');
+  await page.waitForFunction(() => window.kdpBookSteps[9]._debug().cover.layout === 'stack', null, { timeout: 10000 });
+  await page.click('[data-k="undo"]');
+  ok((await sig()) === before && (await dbg()).layout === 'band' && (await toast()) === '', 'toolbar Undo after Use this: Band, layout "band", the toast gone');
+  await CV.settled(page, 'saved');
+  ok(CV.lastSave().body.layout === 'band', 'the save carries layout "band"');
+  await page.click('[data-k="redo"]');
+  ok((await dbg()).layout === 'stack' && (await CV.state(page)).layers.some((l) => l.font === 'Bebas Neue'), 'toolbar Redo: Idea 1, layout "stack"');
+  await CV.settled(page, 'saved');
+  ok(CV.lastSave().body.layout === 'stack', 'the save carries layout "stack"');
+  await page.click('[data-k="undo"]');
+  ok((await sig()) === before && (await dbg()).layout === 'band', 'toolbar Undo again: Band');
   // The toast goes after 6 s.
   await page.click('[data-sug-use="1"]');
   await page.waitForFunction(() => window.kdpBookSteps[9]._debug().cover.layout === 'band' && window.kdpBookSteps[9]._debug().cover.layers.find((l) => l.src === 'title').font === 'Lora', null, { timeout: 10000 });

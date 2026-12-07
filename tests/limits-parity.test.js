@@ -18,7 +18,7 @@ import "../js/qc-glyphs.js";
 import "../js/qc-rules.js";
 import "../js/usage-rules.js";
 import { PROMISE_SYSTEM } from "../supabase/functions/generate/lib/promise_check.ts";
-import { COVER_SUGGEST_SYSTEM } from "../supabase/functions/generate/lib/cover_suggest.ts";
+import { coverSuggestSystem, pickOffer } from "../supabase/functions/generate/lib/cover_suggest.ts";
 import { K as COVER } from "./lib/cover-load.js";
 import "../js/cover/suggest.js";
 
@@ -604,9 +604,11 @@ Deno.test("09 Cover suggest (E20 Part 1): generate's layouts, palette names and 
   // The ready layouts without Blank, in the panel's order; the palette names in the panel's order.
   assertEquals([...L.SUGGEST.layouts], COVER.layouts.KEYS.filter((k) => k !== "blank"));
   assertEquals([...L.SUGGEST.palettes], COVER.palettes.PALETTES.map((p) => p[0]));
-  // The prompt's look of each layout is the Layouts panel's line, first letter in lower case.
+  // The prompt's look of each layout is the Layouts panel's line, first letter in lower case (a prompt that offers
+  // all 12; one call offers 6 of them, E20 Part 3b F2).
+  const sysAll = coverSuggestSystem({ layouts: [...L.SUGGEST.layouts], palettes: [...L.SUGGEST.palettes] });
   for (const [k, , look] of COVER.layouts.LIST.filter(([k]) => k !== "blank")) {
-    assertEquals(COVER_SUGGEST_SYSTEM.includes(` ${k}: ${look.charAt(0).toLowerCase()}${look.slice(1)}`), true, k);
+    assertEquals(sysAll.includes(` ${k}: ${look.charAt(0).toLowerCase()}${look.slice(1)}`), true, k);
   }
 });
 
@@ -618,6 +620,7 @@ Deno.test("09 Cover suggest (E20 Part 2): the 20 title fonts, their groups, Cond
   assertEquals(S.BREAK_LAYOUTS, [...L.SUGGEST.breakLayouts]);
   assertEquals(S.PHOTO_LAYOUTS, [...L.SUGGEST.photoLayouts]);
   assertEquals(S.MAX_BREAK, L.SUGGEST.maxBreak);
-  // the prompt names every font, in the group's line
-  for (const [g, f] of S.FONT_GROUPS) for (const font of f) assertEquals(COVER_SUGGEST_SYSTEM.includes(font), true, `${g}: ${font}`);
+  // the prompt names every font, in the group's line, whatever the offer
+  const sys = coverSuggestSystem(pickOffer(() => 0.5));
+  for (const [g, f] of S.FONT_GROUPS) for (const font of f) assertEquals(sys.includes(font), true, `${g}: ${font}`);
 });

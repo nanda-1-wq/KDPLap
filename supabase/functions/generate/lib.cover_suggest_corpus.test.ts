@@ -1,4 +1,8 @@
-// generate lib tests: the cover_suggest reply rules (E20 Part 1, plan §1, F1, F2).
+// generate lib tests: the cover_suggest reply rules (E20 Part 1, plan §1, F1, F2;
+// Part 3b F2: a layout this call did not offer is dropped, "not offered"). The jobs
+// come from the stage's check with the tests' seed (test_fakes SUGGEST_SEED: center,
+// ribbon, stack, picfull, arch, stripes offered). The rule table KEPT runs with every
+// layout offered, so each rule is seen on its own; OFFERED runs with the seed's offer.
 // Our code decides what is kept: each case gives the model's ideas and the
 // layouts kept, or the shape refused (ai_bad_shape, N3), with the drop counts
 // per reason. The log has fixed words and integers only, never model text.
@@ -7,16 +11,18 @@
 // deno test --allow-read=supabase/functions/generate supabase/functions/generate/  (from the repo root)
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import * as L from "./lib.ts";
-import { anthropic, SUGGEST_OUT, sgid, suggestCtx } from "./test_fakes.ts";
+import { anthropic, SUGGEST_OUT, suggestCtx, suggestJob } from "./test_fakes.ts";
 
 type Idea = { layout: unknown; palette: unknown; title_font: unknown; title_break: unknown; picture_idea: unknown };
 const [STACK, PHOTO, CENTER] = SUGGEST_OUT.ideas as Idea[];
 const idea = (o: Partial<Idea> & Record<string, unknown> = {}): Idea => ({ ...CENTER, ...o });
 const photo = (picture_idea: unknown, layout = "picfull") => idea({ layout, picture_idea, title_font: "Lora" });
 
-const job = (ctx = suggestCtx()) => L.stageDef("cover_suggest").check(L.parseInput(JSON.stringify(sgid))!, ctx) as L.CoverSuggestJob;
+const job = (ctx = suggestCtx()) => suggestJob(ctx);
+/** A job with all 12 layouts offered: the rules below are about the reply, not about the offer. */
+const every = (j = job()): L.CoverSuggestJob => ({ ...j, offer: { layouts: [...L.SUGGEST.layouts], palettes: [...L.SUGGEST.palettes] } });
 const body = (out: unknown) => anthropic("end_turn", out).json();
-const read = async (out: unknown, j = job()) => L.interpretCoverSuggest(j, true, await body(out));
+const read = async (out: unknown, j = every()) => L.interpretCoverSuggest(j, true, await body(out));
 /** The drop counts with only the reasons that hit. */
 const hits = (d?: Record<string, number>) => Object.fromEntries(Object.entries(d ?? {}).filter(([, n]) => n > 0));
 
@@ -89,6 +95,33 @@ const KEPT: [string, unknown[], string[], Record<string, number>][] = [
   ["5 items, 2 dropped", [idea({ layout: "poster" }), STACK, idea({ palette: "Gold" }), PHOTO, CENTER], ["stack", "picfull", "center"], { layout: 1, palette: 1 }],
 ];
 
+/** Part 3b F2, with the seed's offer (center, ribbon, stack, picfull, arch, stripes): [name, ideas, layouts kept, drops]. */
+const OFFERED: [string, unknown[], string[], Record<string, number>][] = [
+  ["good 3, all offered", [STACK, PHOTO, CENTER], ["stack", "picfull", "center"], {}],
+  ["band not offered", [idea({ layout: "band" }), STACK, PHOTO], ["stack", "picfull"], { "not offered": 1 }],
+  ["bold not offered, even with a Condensed font", [{ ...STACK, layout: "bold" }, CENTER], ["center"], { "not offered": 1 }],
+  ["picband not offered, even with a good picture", [photo("calm desk with notebook", "picband"), STACK], ["stack"], { "not offered": 1 }],
+  ["not offered comes before the palette rule", [idea({ layout: "framed", palette: "Gold" }), CENTER], ["center"], { "not offered": 1 }],
+  ["an unknown key is still layout, not not offered", [idea({ layout: "poster" }), CENTER], ["center"], { layout: 1 }],
+  ["each offered layout once", [idea({ layout: "ribbon" }), photo("soft green leaves", "arch"), idea({ layout: "stripes" })], ["ribbon", "arch", "stripes"], {}],
+  ["F1 still: a repeated offered layout", [CENTER, idea({ palette: "Brick" }), STACK], ["center", "stack"], { "layout repeat": 1 }],
+  ["F2 still: stack with a serif font", [{ ...STACK, title_font: "Lora" }, CENTER], ["center"], { condensed: 1 }],
+  ["picture rules still: capitals on picfull", [photo("Calm desk with notebook"), STACK], ["stack"], { picture: 1 }],
+  ["5 items, 3 not offered", [idea({ layout: "band" }), idea({ layout: "corner" }), STACK, idea({ layout: "circle" }), CENTER], ["stack", "center"], { "not offered": 3 }],
+];
+
+Deno.test("cover_suggest corpus: a layout not offered is dropped (Part 3b F2); the other rules hold with the offer", async () => {
+  for (const [name, ideas, layouts, drops] of OFFERED) {
+    const o = await read({ ideas }, job());
+    assertEquals([o.status, o.counted, o.code], ["ok", true, null], name);
+    assertEquals(o.coverSuggest!.map((i) => i.layout), layouts, name);
+    assertEquals(hits(o.dropped), drops, name);
+  }
+  // Only layouts not offered: the wrong shape (S3), failed, not counted.
+  const o = await read({ ideas: [idea({ layout: "band" }), idea({ layout: "bold" })] }, job());
+  assertEquals([o.code, o.refused, hits(o.dropped)], ["ai_bad_shape", { reason: "no valid idea", count: 2 }, { "not offered": 2 }]);
+});
+
 Deno.test("cover_suggest corpus: the ideas kept and the drops per reason", async () => {
   for (const [name, ideas, layouts, drops] of KEPT) {
     const o = await read({ ideas });
@@ -109,7 +142,7 @@ Deno.test("cover_suggest corpus: a kept idea goes to the browser as { layout, pa
 });
 
 Deno.test("cover_suggest corpus: the big title's words cap the break (a 2-word title takes 1 or 2)", async () => {
-  const j = job(suggestCtx({ book: { title: "Chair Yoga", subtitle: null } }));
+  const j = every(job(suggestCtx({ book: { title: "Chair Yoga", subtitle: null } })));
   assertEquals(j.maxBreak, 2);
   const o = await read({ ideas: [{ ...STACK, title_break: 3 }, { ...STACK, layout: "bold", title_break: 2 }] }, j);
   assertEquals([o.coverSuggest!.map((i) => i.layout), hits(o.dropped)], [["bold"], { break: 1 }]);
@@ -146,8 +179,8 @@ Deno.test("cover_suggest corpus: what readReply refuses stays ai_unavailable, ai
 });
 
 Deno.test("cover_suggest corpus: the counts cover every reason; the cases reach each one", () => {
-  assertEquals([...L.SUGGEST_DROPS], ["keys", "layout", "palette", "font", "condensed", "break", "picture", "name", "duplicate", "layout repeat"]);
-  const seen = new Set(KEPT.flatMap(([, , , d]) => Object.keys(d)));
+  assertEquals([...L.SUGGEST_DROPS], ["keys", "layout", "not offered", "palette", "font", "condensed", "break", "picture", "name", "duplicate", "layout repeat"]);
+  const seen = new Set([...KEPT, ...OFFERED].flatMap(([, , , d]) => Object.keys(d)));
   for (const r of L.SUGGEST_DROPS) assert(seen.has(r), `no case drops for ${r}`);
 });
 
@@ -170,8 +203,8 @@ Deno.test("cover_suggest log: fixed words and integers only, never the model's t
     assertEquals(["dropped" in kept, "refused" in none], [false, false]);
   } finally { console.warn = warn; }
   assertEquals(lines, [
-    "generate: cover_suggest dropped 4 of 5 ideas: keys 1, layout 1, palette 0, font 0, condensed 0, break 0, picture 1, name 1, duplicate 0, layout repeat 0",
-    "generate: cover_suggest dropped 2 of 2 ideas: keys 1, layout 1, palette 0, font 0, condensed 0, break 0, picture 0, name 0, duplicate 0, layout repeat 0",
+    "generate: cover_suggest dropped 4 of 5 ideas: keys 1, layout 1, not offered 0, palette 0, font 0, condensed 0, break 0, picture 1, name 1, duplicate 0, layout repeat 0",
+    "generate: cover_suggest dropped 2 of 2 ideas: keys 1, layout 1, not offered 0, palette 0, font 0, condensed 0, break 0, picture 0, name 0, duplicate 0, layout repeat 0",
     "generate: cover_suggest refused a reply shape: no valid idea 2",
     "generate: cover_suggest refused a reply shape: ideas 0",
   ]);

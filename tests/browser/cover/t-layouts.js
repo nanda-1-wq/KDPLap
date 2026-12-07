@@ -58,10 +58,33 @@ const test = async page => {
   ok(s.layers.length === 5 && s.layers[0].type === 'shape' && s.layers[0].kind !== 'line', 'Undo in the note: Band is back');
   ok((await E(() => window.kdpBookSteps[9]._debug().cover.layout)) === 'band' && (await toast()) === '', 'the pressed layout is Band again; the note is gone');
   // One Undo more takes back Band itself (an empty cover): each layout is its own step.
+  const key = () => E(() => window.kdpBookSteps[9]._debug().cover.layout);
   await page.click('[data-k="undo"]');
-  ok((await st()).layers.length === 0, 'Undo once more: the empty cover (Band was one step)');
+  ok((await st()).layers.length === 0 && (await key()) === null, 'Undo once more: the empty cover (Band was one step), no layout pressed');
   await page.click('[data-k="redo"]');
-  ok((await st()).layers.length === 5, 'Redo: Band');
+  ok((await st()).layers.length === 5 && (await key()) === 'band', 'Redo: Band, layout "band"');
+
+  /* E20 Part 3b F1: the toolbar Undo and Redo, and Cmd+Z, take the layout key with the layers (not only the note's Undo). */
+  await page.click('[data-lay="center"]');
+  await page.waitForFunction(() => window.kdpBookSteps[9]._debug().cover.layout === 'center', null, { timeout: 10000 });
+  await CV.settled(page, 'saved');
+  ok(CV.lastSave().body.layout === 'center', 'Center applied and saved');
+  await page.click('[data-k="undo"]');
+  s = await st();
+  ok((await key()) === 'band' && s.layers.length === 5 && s.layers[0].kind !== 'line', `toolbar Undo: Band and layout "band" (${await key()})`);
+  ok((await toast()) === '', 'the toolbar Undo closes the note (its Undo would take a second step)');
+  ok(await page.$eval('[data-lay="band"]', (b) => b.getAttribute('aria-pressed') === 'true') && await page.$eval('[data-lay="center"]', (b) => b.getAttribute('aria-pressed') === 'false'), 'the Band tile is pressed again, Center is not');
+  await CV.settled(page, 'saved');
+  ok(CV.lastSave().body.layout === 'band', 'the save carries layout "band" again');
+  await page.click('[data-k="redo"]');
+  ok((await key()) === 'center' && (await st()).layers.some((l) => l.kind === 'line'), 'toolbar Redo: Center, layout "center"');
+  await CV.settled(page, 'saved');
+  ok(CV.lastSave().body.layout === 'center', 'the save carries layout "center"');
+  await page.$eval('[data-canvas]', (c) => c.focus());
+  await page.keyboard.press('ControlOrMeta+z');
+  ok((await key()) === 'band', 'Cmd+Z: layout "band"');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  ok((await key()) === 'center', 'Shift+Cmd+Z: layout "center"');
 
   /* A change right after a layout is its own step too (the 500 ms window does not merge it). */
   await page.click('[data-lay="stack"]');

@@ -84,7 +84,7 @@ export {
   bioText, cleanAuthorLine, cleanBlurb, COVER_BLURB_AUTHOR_SCHEMA, COVER_BLURB_SCHEMA, COVER_BLURB_SYSTEM, type CoverBlurbChoice, type CoverBlurbContext, type CoverBlurbJob, coverBlurbKnown, type CoverBlurbResult, coverBlurbSchema, coverBlurbUserMessage, interpretCoverBlurb, lengthWords,
 } from "./lib/cover_blurb.ts";
 export {
-  bigTitleMax, bookNameWords, COVER_SUGGEST_SCHEMA, COVER_SUGGEST_SYSTEM, type CoverIdea, type CoverSuggestContext, type CoverSuggestJob, coverSuggestUserMessage, interpretCoverSuggest, SUGGEST_DROPS, type SuggestDrop, type SuggestRefused, type SuggestShape,
+  bigTitleMax, bookNameWords, COVER_SUGGEST_SCHEMA, type CoverIdea, type CoverSuggestContext, type CoverSuggestJob, coverSuggestSystem, coverSuggestUserMessage, interpretCoverSuggest, pickOffer, SUGGEST_DROPS, type SuggestDrop, type SuggestOffer, type SuggestRefused, type SuggestShape,
 } from "./lib/cover_suggest.ts";
 export { sseEvent, ssePing, sseReader, type SseEvent } from "./lib/sse.ts";
 export { endPolicy, type EndReason, openRunCount, startWriteRun, stopAllRuns, type WriteJob, type WriteTiming } from "./lib/write_run.ts";

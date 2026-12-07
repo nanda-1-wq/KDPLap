@@ -33,7 +33,7 @@ import { interpretPartDraft, isBlankText, type PartDraftContext, type PartDraftJ
 import { checkKeyOf, type CheckJob, checkKnown, checkUserMessage, hasVoice, interpretSectionCheck, SECTION_CHECK_SCHEMA, SECTION_CHECK_SYSTEM, sectionRefs } from "./section_check.ts";
 import { chapterOf, interpretPromiseCheck, PROMISE_SCHEMA, PROMISE_SYSTEM, type PromiseContext, type PromiseJob, promiseKey, promiseKnown, promiseSections, promiseUserMessage } from "./promise_check.ts";
 import { bioText, COVER_BLURB_SYSTEM, type CoverBlurbContext, type CoverBlurbJob, coverBlurbSchema, coverBlurbUserMessage, interpretCoverBlurb } from "./cover_blurb.ts";
-import { bigTitleMax, COVER_SUGGEST_SCHEMA, COVER_SUGGEST_SYSTEM, type CoverSuggestContext, type CoverSuggestJob, coverSuggestUserMessage, interpretCoverSuggest, SUGGEST_DROPS } from "./cover_suggest.ts";
+import { bigTitleMax, COVER_SUGGEST_SCHEMA, type CoverSuggestContext, type CoverSuggestJob, coverSuggestSystem, coverSuggestUserMessage, interpretCoverSuggest, pickOffer, SUGGEST_DROPS } from "./cover_suggest.ts";
 import type { SavedTitleOption, Store } from "./types.ts";
 
 export type Job =
@@ -67,7 +67,8 @@ type InputOf<S extends Stage> = Extract<GenerateInput, { stage: S }>;
 
 export type StageDef<S extends Stage, C> = {
   read(store: Store, input: InputOf<S>): Promise<C | null>;
-  check(input: InputOf<S>, ctx: C): JobOf<S> | StageFail;
+  /** random: the server's random source (handler deps; cover_suggest's offer, Part 3b F2). Default Math.random. */
+  check(input: InputOf<S>, ctx: C, random?: () => number): JobOf<S> | StageFail;
   prompt(job: JobOf<S>): [string, unknown, string];
   interpret(job: JobOf<S>, httpOk: boolean, body: unknown): Outcome;
   /** For the stages that work without their job's data (interpretResponse). */
@@ -695,12 +696,12 @@ const coverBlurb: StageDef<"cover_blurb", CoverBlurbContext> = {
  */
 const coverSuggest: StageDef<"cover_suggest", CoverSuggestContext> = {
   read: (store, input) => store.getCoverSuggestContext(input.bookId),
-  check: (input, ctx) => {
+  check: (input, ctx, random = Math.random) => {
     if (!ctx.positioning?.locked_at) return { fail: "positioning_not_locked" };
     if (!str(ctx.book.title)) return { fail: "not_enough_facts", extra: { missing: "title" } };
-    return { stage: "cover_suggest", ctx, bookId: input.bookId, maxBreak: bigTitleMax(ctx.book.title) };
+    return { stage: "cover_suggest", ctx, bookId: input.bookId, maxBreak: bigTitleMax(ctx.book.title), offer: pickOffer(random) };
   },
-  prompt: (job) => [COVER_SUGGEST_SYSTEM, COVER_SUGGEST_SCHEMA, coverSuggestUserMessage(job.ctx, job.maxBreak)],
+  prompt: (job) => [coverSuggestSystem(job.offer), COVER_SUGGEST_SCHEMA, coverSuggestUserMessage(job.ctx, job.maxBreak)],
   interpret: (job, httpOk, body) => {
     const out = interpretCoverSuggest(job, httpOk, body);
     if (out.dropped) {
