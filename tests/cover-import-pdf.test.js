@@ -1,0 +1,145 @@
+// deno test --allow-read tests/cover-import-pdf.test.js   (from the repo root)
+// 09 Cover, E21 Part 2: the Split cover reader's pure parts (js/cover/import-pdf.js): the bounds-checked
+// name-table parser (on hand-made fonts and on the 2 fonts inside fixture A), path geometry, the rect test,
+// text axes, joining runs, the caps and getDocument options of plan §2, the refusals made before pdf.js,
+// and the fixtures against their sha256 list. tests/browser/cover/t-split-read.js runs the reader on pdf.js.
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import "../js/cover/import-pdf.js";
+
+const R = globalThis.kdpCover.importPdf, U = R._pure;
+const be16 = (v) => [(v >> 8) & 255, v & 255];
+const be32 = (v) => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+const utf16 = (s) => [...s].flatMap((c) => be16(c.charCodeAt(0)));
+
+/** An sfnt with one name table: recs = [[platform, encoding, language, nameID, bytes]]. */
+function font(recs, { tag = 0x00010000, patch } = {}) {
+  let so = 0;
+  const strs = [], rows = [];
+  for (const [p, e, l, id, b] of recs) { rows.push(...be16(p), ...be16(e), ...be16(l), ...be16(id), ...be16(b.length), ...be16(so)); strs.push(...b); so += b.length; }
+  const name = [...be16(0), ...be16(recs.length), ...be16(6 + rows.length), ...rows, ...strs];
+  const bytes = new Uint8Array([...be32(tag), ...be16(1), 0, 16, 0, 0, 0, 0, 0x6e, 0x61, 0x6d, 0x65, 0, 0, 0, 0, ...be32(28), ...be32(name.length), ...name]);
+  if (patch) patch(new DataView(bytes.buffer));
+  return bytes;
+}
+const win = (id, s) => [3, 1, 0x409, id, utf16(s)];
+const mac = (id, s) => [1, 0, 0, id, [...s].map((c) => c.charCodeAt(0))];
+
+Deno.test("plan §2: caps and getDocument options", () => {
+  assertEquals(R.CAPS, { bytes: 25 * 1024 * 1024, ops: 100000, parts: 2000, side: 12000 });
+  assertEquals(R.OPTIONS, { verbosity: 0, isEvalSupported: false, fontExtraProperties: true, isOffscreenCanvasSupported: false, disableFontFace: true });
+});
+
+Deno.test("fontNames: Windows names first, then Mac; IDs 1, 2, 4, 6, 16, 17", () => {
+  const f = font([mac(1, "Mac Family"), win(1, "Splittest Serif Condensed"), win(2, "Bold"), win(4, "Splittest Serif Condensed Bold"), win(6, "SplittestSerifCondensed-Bold"), win(16, "Splittest Serif"), win(17, "Condensed Bold"), win(0, "Copyright")]);
+  assertEquals(R.fontNames(f), { family: "Splittest Serif Condensed", sub: "Bold", full: "Splittest Serif Condensed Bold", ps: "SplittestSerifCondensed-Bold", tfamily: "Splittest Serif", tsub: "Condensed Bold" });
+  assertEquals(R.fontNames(font([mac(1, "Only Mac"), mac(6, "OnlyMac-Regular")])), { family: "Only Mac", sub: null, full: null, ps: "OnlyMac-Regular", tfamily: null, tsub: null });
+  assertEquals(R.fontNames(font([win(1, "Lora")], { tag: 0x4f54544f })).family, "Lora", "an OpenType CFF ('OTTO') file");
+  assertEquals(R.fontNames(font([[1, 0, 0, 1, [76, 0xe9, 7, 97]]])).family, "L?a", "Mac bytes over 127 become ?, control characters go");
+  assertEquals(R.fontNames(font([win(1, "x".repeat(300))])).family.length, 200, "a name is cut at 200 characters");
+});
+
+Deno.test("fontNames: untrusted bytes never read out of bounds", () => {
+  const good = font([win(1, "Lora")]);
+  assertEquals(R.fontNames(new Uint8Array(0)), null);
+  assertEquals(R.fontNames(good.subarray(0, 11)), null, "shorter than the header");
+  assertEquals(R.fontNames(good.subarray(0, 40)), null, "the name table runs past the end");
+  assertEquals(R.fontNames(font([win(1, "Lora")], { tag: 0x74746366 })), null, "a collection ('ttcf') is not read");
+  assertEquals(R.fontNames(font([win(1, "Lora")], { patch: (d) => d.setUint16(4, 65) })), null, "more than 64 tables");
+  assertEquals(R.fontNames(font([win(1, "Lora")], { patch: (d) => d.setUint32(20, 0xfffffff0) })), null, "a table offset past the end");
+  assertEquals(R.fontNames(font([win(1, "Lora")], { patch: (d) => d.setUint16(30, 2000) })), null, "a record count past the table");
+  assertEquals(R.fontNames(font([win(1, "Lora")], { patch: (d) => d.setUint16(32, 9999) })), null, "a string area past the table");
+  assertEquals(R.fontNames(font([win(1, "Lora"), win(4, "Lora Regular")], { patch: (d) => d.setUint16(28 + 6 + 12 + 10, 500) })).full, null, "one string past the table is skipped, the rest read");
+  assertEquals(R.fontNames(font([[3, 1, 0x409, 1, [0, 76, 0]]])).family, "L", "an odd UTF-16 length stops at the last full character");
+  assertEquals(R.fontNames(font([win(2, "Bold")])), null, "no family, full or PostScript name: null");
+  assertEquals(R.fontNames("not bytes"), null);
+});
+
+Deno.test("fontNames on the 2 fonts inside fixture A (as subset and renamed by the builder)", async () => {
+  const pdf = await Deno.readFile("tests/fixtures/split/A.pdf");
+  const s = new TextDecoder("latin1").decode(pdf), names = [];
+  for (const m of s.matchAll(/<< \/Length (\d+) \/Length1 \d+ \/Filter \/FlateDecode >>\nstream\n/g)) {
+    const at = m.index + m[0].length, z = pdf.subarray(at, at + Number(m[1]));
+    const raw = new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+    names.push(R.fontNames(raw));
+  }
+  assertEquals(names.map((n) => `${n.family} | ${n.sub} | ${n.full} | ${n.ps}`).sort(), [
+    "Lora | Regular | Lora Regular | Lora-Regular",
+    "Splittest Serif Condensed | Bold | Splittest Serif Condensed Bold | SplittestSerifCondensed-Bold"]);
+});
+
+Deno.test("pathOf: DrawOPS through the page matrix, exact boxes, quads as cubics", () => {
+  const flip = [1, 0, 0, -1, 0, 100];   // y up → y down, page 100 pt high
+  const k = 0.5523, r = 10;
+  const circle = new Float32Array([0, 20 + r, 50, 2, 20 + r, 50 + k * r, 20 + k * r, 50 + r, 20, 50 + r, 2, 20 - k * r, 50 + r, 20 - r, 50 + k * r, 20 - r, 50,
+    2, 20 - r, 50 - k * r, 20 - k * r, 50 - r, 20, 50 - r, 2, 20 + k * r, 50 - r, 20 + r, 50 - k * r, 20 + r, 50, 4]);
+  const c = U.pathOf(circle, flip);
+  assertEquals(c.box, [10, 40, 30, 60]);
+  assertEquals(c.subs, 1);
+  assertEquals(c.d.split(" ").filter((t) => t === "C").length, 4);
+  assert(c.d.startsWith("M 30 50 C 30 44.48"), c.d);
+  const bump = U.pathOf(new Float32Array([0, 0, 0, 2, 0, 10, 10, 10, 10, 0]), [1, 0, 0, 1, 0, 0]);
+  assertEquals(bump.box, [0, 0, 10, 7.5], "a cubic's box is its curve's, not its control points'");
+  const q = U.pathOf(new Float32Array([0, 0, 0, 3, 5, 10, 10, 0]), [1, 0, 0, 1, 0, 0]);
+  assertEquals(q.segs[1][0], "C");
+  assertEquals(q.box, [0, 0, 10, 5]);
+  assertEquals(U.pathOf(new Float32Array([0, 1, 1, 9, 5, 5]), [1, 0, 0, 1, 0, 0]).segs.length, 1, "an unknown op stops the path");
+  assertEquals(U.pathOf(null, flip).box, null);
+});
+
+Deno.test("isRect: an axis-aligned rectangle only", () => {
+  const P = (a) => U.pathOf(new Float32Array(a), [1, 0, 0, 1, 0, 0]).segs;
+  assert(U.isRect(P([0, 0, 0, 1, 10, 0, 1, 10, 5, 1, 0, 5, 4])));
+  assert(U.isRect(P([0, 0, 0, 1, 10, 0, 1, 10, 5, 1, 0, 5, 1, 0, 0])), "4 lines back to the start");
+  assert(!U.isRect(P([0, 0, 0, 1, 10, 0, 1, 10, 5, 1, 0, 5])), "open");
+  assert(!U.isRect(P([0, 5, 0, 1, 5, 0, 1, 10, 5, 1, 5, 10, 4])), "a diamond");
+  assert(!U.isRect(P([0, 0, 0, 1, 10, 0, 1, 10, 5, 4, 0, 20, 20, 1, 30, 20, 1, 30, 30, 4])), "2 subpaths");
+  assert(!U.isRect(P([0, 0, 0, 2, 3, 0, 7, 0, 10, 0, 1, 10, 5, 1, 0, 5, 4])), "a curve");
+});
+
+Deno.test("axes: size across the baseline, rotation clockwise, skew, mirror", () => {
+  const flip = [1, 0, 0, -1, 0, 0];
+  const up = U.axes(U.mul([12, 0, 0, 12, 0, 0], flip));
+  assertEquals([up.h, up.rot, up.skew, up.mirror], [12, 0, false, false]);
+  const sk = U.axes(U.mul([1, 0, 0.3, 1, 0, 0], flip));
+  assertEquals([Math.round(sk.h * 1000) / 1000, sk.skew], [1, true], "a shear keeps the height");
+  const down = U.axes(U.mul([0, -1, 1, 0, 0, 0], flip));
+  assertEquals([down.rot, down.skew, down.mirror], [90, false, false], "spine text, top to bottom: 90");
+  assertEquals(U.axes(U.mul([-1, 0, 0, 1, 0, 0], flip)).mirror, true);
+});
+
+Deno.test("joinRuns: touching runs on one line join, anything else stays", () => {
+  const t = (str, x, x2, o = {}) => ({ kind: "text", str, font: "f1", size: 20, color: "#FFFFFF", mode: 0, rot: 0, skew: false, alpha: 1, clip: [], x, y: 100, x2, y2: 100, w: x2 - x, trail: 0, ops: 1, box: [x, 80, x2, 105], ...o });
+  const j = U.joinRuns([t("WO", 10, 40), t("RKBOOK", 40.5, 120), { kind: "path", box: [0, 0, 1, 1] }, t("A", 0, 10), t("B", 20, 30)]);
+  assertEquals(j.map((p) => p.str || p.kind), ["WORKBOOK", "path", "A", "B"], "a 10 pt gap (0.5 em) does not join");
+  assertEquals([j[0].ops, j[0].x2, j[0].w, j[0].box], [2, 120, 110, [10, 80, 120, 105]]);
+  assertEquals(j.map((p) => p.z), [0, 1, 2, 3]);
+  assertEquals(U.joinRuns([t("A", 0, 10), t("B", 10, 20, { color: "#000000" })]).length, 2, "another color");
+  assertEquals(U.joinRuns([t("A", 0, 10), t("B", 10, 20, { y: 120, y2: 120 })]).length, 2, "another line");
+  assertEquals(U.joinRuns([t("A", 0, 10), t("B", 10, 20, { size: 19 })]).length, 2, "another size");
+  assertEquals(U.joinRuns([t("A", 0, 10), t("B", 10, 20, { clip: [3] })]).length, 2, "another clip");
+});
+
+Deno.test("read: refusals made before pdf.js", async () => {
+  const lib = { getDocument: () => { throw new Error("pdf.js must not be called"); } };
+  assertEquals(await R.read(lib, new TextEncoder().encode("hello")), { ok: false, error: "notPdf" });
+  assertEquals(await R.read(lib, "not bytes"), { ok: false, error: "notPdf" });
+  const big = new Uint8Array(25 * 1024 * 1024 + 1); big.set([37, 80, 68, 70, 45]);
+  assertEquals(await R.read(lib, big), { ok: false, error: "bytes" });
+});
+
+Deno.test("read: a document pdf.js cannot open is 'broken', a password one is 'broken' and locked", async () => {
+  const task = (err) => ({ promise: Promise.reject(err), destroy: () => Promise.resolve() });
+  const pdf = new TextEncoder().encode("%PDF-1.7\n");
+  assertEquals(await R.read({ getDocument: () => task(new Error("Invalid PDF structure")) }, pdf), { ok: false, error: "broken", locked: false });
+  assertEquals(await R.read({ getDocument: () => task(Object.assign(new Error("pw"), { name: "PasswordException" })) }, pdf), { ok: false, error: "broken", locked: true });
+});
+
+Deno.test("fixtures: every file matches tests/fixtures/split/fixtures.sha256", async () => {
+  const list = (await Deno.readTextFile("tests/fixtures/split/fixtures.sha256")).trim().split("\n");
+  assertEquals(list.length, 13);
+  for (const line of list) {
+    const [want, file] = line.split("  ");
+    const got = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await Deno.readFile(file)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    assertEquals(got, want, file);
+  }
+});

@@ -332,6 +332,8 @@ tests/browser/run.sh cover t-shots4.js   # STOP 4 compare shots → docs/reviews
 # Part 5
 tests/browser/run.sh cover t-effects.js  # design 61: 9 styles and their controls, effect color, curve, distortion basic and free (the green corners), Cancel, OK, undo
 tests/browser/run.sh cover t-shapes.js   # design 64: 27 tiles, the shape bar, Change shape + settings, Fill solid / gradient / none, Border, More, size, saved
+tests/browser/run.sh cover t-split-read.js  # E21 P2: the Split cover reader on the real pdf.js, each fixture against tests/fixtures/split/expected.json, refusals, caps, Cancel; records parts.json
+node tools/make-split-fixtures.mjs [--check]  # E21 P2: the made-up cover PDFs in tests/fixtures/split/ and their sha256 list (--check: rebuilt bytes equal the files)
 tests/browser/run.sh cover t-icons.js    # the Tabler icons: loaded on first open, failed load + Retry, grid, search, no brands, add, recolor, reload without the set
 tests/browser/run.sh cover t-multi.js    # design 65: Shift / Cmd-click, box select, Cmd+A, align ×6 to 5 targets, space, duplicate, lock, delete, drag all, keys
 tests/browser/run.sh cover t-layers.js   # design 66: rows front first, select, eye, lock, ⋮ menu, rename, drag and keyboard reorder, Background row

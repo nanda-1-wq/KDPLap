@@ -516,3 +516,15 @@ OFL 1.1: https://openfontlicense.org. Apache 2.0: https://www.apache.org/license
 - Zeyada: SIL Open Font License 1.1; `@expo-google-fonts/zeyada@0.4.1`, weights 400; https://fonts.google.com/specimen/Zeyada
 - Zilla Slab: SIL Open Font License 1.1; `@expo-google-fonts/zilla-slab@0.4.1`, weights 400, 600, 700; https://fonts.google.com/specimen/Zilla+Slab
 <!-- cover-fonts:end -->
+
+## Test fixtures (09 Cover, E21 Split cover)
+
+`tests/fixtures/split/*.pdf` are made-up cover PDFs written by `tools/make-split-fixtures.mjs`
+for tests only; the app never loads them. They embed subsets of 2 fonts of the 300 above,
+both under the SIL Open Font License 1.1:
+- Lora Regular (`@expo-google-fonts/lora@0.4.2`), under its own name.
+- Noto Serif Bold (`@expo-google-fonts/noto-serif@0.4.2`), renamed "Splittest Serif Condensed"
+  (PostScript name `SplittestSerifCondensed-Bold`), so the fixtures hold a font that is not one
+  of the 300. The OFL allows a renamed modified version; Noto Serif has no Reserved Font Name.
+  The copyright and licence strings (name IDs 0, 13, 14) are kept: "Copyright 2022 The Noto
+  Project Authors (https://github.com/notofonts/latin-greek-cyrillic)", OFL 1.1.

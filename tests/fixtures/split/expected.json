@@ -1,0 +1,2256 @@
+{
+ "note": "E21 P2: the builder's own list per fixture (tools/make-split-fixtures.mjs). Scene pt: top-left of the bleed box, y down.",
+ "fonts": {
+  "lora": {
+   "glyphs": 45,
+   "bytes": 8536
+  },
+  "split": {
+   "glyphs": 22,
+   "bytes": 4684
+  }
+ },
+ "fixtures": {
+  "A.pdf": {
+   "page": {
+    "w": 891.08,
+    "h": 666
+   },
+   "fmt": {
+    "trim": "6x9",
+    "pages": 56,
+    "bleed": true,
+    "spine": 9.08
+   },
+   "text": {
+    "runs": 10,
+    "showText": 11,
+    "items": [
+     {
+      "str": "SMALL STEPS, EVERY DAY",
+      "font": "split",
+      "size": 18,
+      "color": "#FFFFFF",
+      "x": 104.49,
+      "y": 300,
+      "w": 241.02,
+      "ops": 1
+     },
+     {
+      "str": "Learn in ten-minute blocks",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 340,
+      "w": 151.88,
+      "ops": 1
+     },
+     {
+      "str": "Practice on the train ",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 364,
+      "w": 117.9,
+      "ops": 1
+     },
+     {
+      "str": "Review before sleep",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 388,
+      "w": 111.16,
+      "ops": 1
+     },
+     {
+      "str": "SPLIT PRESS",
+      "font": "lora",
+      "size": 9,
+      "color": "#FFFFFF",
+      "x": 87,
+      "y": 562,
+      "w": 53.81,
+      "ops": 1
+     },
+     {
+      "str": "MICRO STUDY HABITS",
+      "font": "split",
+      "size": 30,
+      "color": "#1F2A44",
+      "x": 495.73,
+      "y": 140,
+      "w": 340.71,
+      "ops": 2
+     },
+     {
+      "str": "FOR BUSY ADULT LEARNERS",
+      "font": "split",
+      "size": 17,
+      "color": "#1F2A44",
+      "x": 541.39,
+      "y": 168,
+      "w": 249.37,
+      "ops": 1
+     },
+     {
+      "str": "How to Keep Up With Your Course After Work, Even on Low-Energy Days",
+      "font": "lora",
+      "size": 10,
+      "color": "#1F2A44",
+      "x": 493.96,
+      "y": 196,
+      "w": 344.24,
+      "ops": 1
+     },
+     {
+      "str": "NEW EDITION",
+      "font": "lora",
+      "size": 11,
+      "color": "#9D0004",
+      "x": 480.08,
+      "y": 236,
+      "w": 75.63,
+      "ops": 1,
+      "skew": 0.3
+     },
+     {
+      "str": "Adnan Haroun",
+      "font": "lora",
+      "size": 16,
+      "color": "#1F2A44",
+      "x": 612.2,
+      "y": 585,
+      "w": 107.76,
+      "ops": 1
+     }
+    ]
+   },
+   "pictures": {
+    "total": 5,
+    "shadows": 3,
+    "items": [
+     {
+      "name": "stars picture",
+      "w": 240,
+      "h": 240,
+      "rgba": false,
+      "clip": "star",
+      "ppi": 144
+     },
+     {
+      "name": "shadow",
+      "w": 343,
+      "h": 45,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "shadow",
+      "w": 476,
+      "h": 61,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "shadow",
+      "w": 354,
+      "h": 44,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "photo",
+      "w": 360,
+      "h": 540,
+      "rgba": false,
+      "clip": "circle",
+      "ppi": 108
+     }
+    ]
+   },
+   "paths": {
+    "painted": 16,
+    "fill": 15,
+    "stroke": 1,
+    "items": [
+     {
+      "name": "background",
+      "kind": "rect",
+      "color": "#FBF6EE",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "back panel (crosses the spine)",
+      "kind": "rect",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "stripe (re, crosses the spine)",
+      "kind": "rect",
+      "color": "#1F2A44",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "white disc",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "ring (stroke 7.5)",
+      "kind": "ring",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": true
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "logo (3 subpaths)",
+      "kind": "free",
+      "color": "#FFFFFF",
+      "rule": "eo",
+      "stroke": false
+     },
+     {
+      "name": "red disc",
+      "kind": "circle",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     }
+    ]
+   },
+   "clips": {
+    "made": 7,
+    "kept": 3,
+    "items": [
+     {
+      "name": "ring self-clip",
+      "kind": "circle"
+     },
+     {
+      "name": "star",
+      "kind": "star"
+     },
+     {
+      "name": "form BBox (never cuts)",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "page-size rect around the logo (never cuts)",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "gradient band rect",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "photo circle",
+      "kind": "circle"
+     },
+     {
+      "name": "page-size rect around the pen name (never cuts)",
+      "kind": "rect-dropped"
+     }
+    ]
+   },
+   "shades": 1,
+   "mcids": 23,
+   "fonts": [
+    {
+     "pdf": "AAAAAA+Lora-Regular",
+     "family": "Lora",
+     "full": "Lora Regular",
+     "ps": "Lora-Regular"
+    },
+    {
+     "pdf": "BBBBBB+SplittestSerifCondensed-Bold",
+     "family": "Splittest Serif Condensed",
+     "full": "Splittest Serif Condensed Bold",
+     "ps": "SplittestSerifCondensed-Bold"
+    }
+   ],
+   "colors": [
+    "#1F2A44",
+    "#9D0004",
+    "#F2B705",
+    "#FBF6EE",
+    "#FFFFFF"
+   ]
+  },
+  "A-marks.pdf": {
+   "page": {
+    "w": 945.08,
+    "h": 720
+   },
+   "fmt": {
+    "trim": "6x9",
+    "pages": 56,
+    "bleed": true,
+    "spine": 9.08
+   },
+   "text": {
+    "runs": 10,
+    "showText": 11,
+    "items": [
+     {
+      "str": "SMALL STEPS, EVERY DAY",
+      "font": "split",
+      "size": 18,
+      "color": "#FFFFFF",
+      "x": 104.49,
+      "y": 300,
+      "w": 241.02,
+      "ops": 1
+     },
+     {
+      "str": "Learn in ten-minute blocks",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 340,
+      "w": 151.88,
+      "ops": 1
+     },
+     {
+      "str": "Practice on the train ",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 364,
+      "w": 117.9,
+      "ops": 1
+     },
+     {
+      "str": "Review before sleep",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 388,
+      "w": 111.16,
+      "ops": 1
+     },
+     {
+      "str": "SPLIT PRESS",
+      "font": "lora",
+      "size": 9,
+      "color": "#FFFFFF",
+      "x": 87,
+      "y": 562,
+      "w": 53.81,
+      "ops": 1
+     },
+     {
+      "str": "MICRO STUDY HABITS",
+      "font": "split",
+      "size": 30,
+      "color": "#1F2A44",
+      "x": 495.73,
+      "y": 140,
+      "w": 340.71,
+      "ops": 2
+     },
+     {
+      "str": "FOR BUSY ADULT LEARNERS",
+      "font": "split",
+      "size": 17,
+      "color": "#1F2A44",
+      "x": 541.39,
+      "y": 168,
+      "w": 249.37,
+      "ops": 1
+     },
+     {
+      "str": "How to Keep Up With Your Course After Work, Even on Low-Energy Days",
+      "font": "lora",
+      "size": 10,
+      "color": "#1F2A44",
+      "x": 493.96,
+      "y": 196,
+      "w": 344.24,
+      "ops": 1
+     },
+     {
+      "str": "NEW EDITION",
+      "font": "lora",
+      "size": 11,
+      "color": "#9D0004",
+      "x": 480.08,
+      "y": 236,
+      "w": 75.63,
+      "ops": 1,
+      "skew": 0.3
+     },
+     {
+      "str": "Adnan Haroun",
+      "font": "lora",
+      "size": 16,
+      "color": "#1F2A44",
+      "x": 612.2,
+      "y": 585,
+      "w": 107.76,
+      "ops": 1
+     }
+    ]
+   },
+   "pictures": {
+    "total": 5,
+    "shadows": 3,
+    "items": [
+     {
+      "name": "stars picture",
+      "w": 240,
+      "h": 240,
+      "rgba": false,
+      "clip": "star",
+      "ppi": 144
+     },
+     {
+      "name": "shadow",
+      "w": 343,
+      "h": 45,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "shadow",
+      "w": 476,
+      "h": 61,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "shadow",
+      "w": 354,
+      "h": 44,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "photo",
+      "w": 360,
+      "h": 540,
+      "rgba": false,
+      "clip": "circle",
+      "ppi": 108
+     }
+    ]
+   },
+   "paths": {
+    "painted": 28,
+    "fill": 15,
+    "stroke": 13,
+    "items": [
+     {
+      "name": "background",
+      "kind": "rect",
+      "color": "#FBF6EE",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "back panel (crosses the spine)",
+      "kind": "rect",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "stripe (re, crosses the spine)",
+      "kind": "rect",
+      "color": "#1F2A44",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "white disc",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "ring (stroke 7.5)",
+      "kind": "ring",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": true
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "logo (3 subpaths)",
+      "kind": "free",
+      "color": "#FFFFFF",
+      "rule": "eo",
+      "stroke": false
+     },
+     {
+      "name": "red disc",
+      "kind": "circle",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     }
+    ]
+   },
+   "clips": {
+    "made": 7,
+    "kept": 3,
+    "items": [
+     {
+      "name": "ring self-clip",
+      "kind": "circle"
+     },
+     {
+      "name": "star",
+      "kind": "star"
+     },
+     {
+      "name": "form BBox (never cuts)",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "page-size rect around the logo (never cuts)",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "gradient band rect",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "photo circle",
+      "kind": "circle"
+     },
+     {
+      "name": "page-size rect around the pen name (never cuts)",
+      "kind": "rect-dropped"
+     }
+    ]
+   },
+   "shades": 1,
+   "mcids": 23,
+   "fonts": [
+    {
+     "pdf": "AAAAAA+Lora-Regular",
+     "family": "Lora",
+     "full": "Lora Regular",
+     "ps": "Lora-Regular"
+    },
+    {
+     "pdf": "BBBBBB+SplittestSerifCondensed-Bold",
+     "family": "Splittest Serif Condensed",
+     "full": "Splittest Serif Condensed Bold",
+     "ps": "SplittestSerifCondensed-Bold"
+    }
+   ],
+   "colors": [
+    "#1F2A44",
+    "#9D0004",
+    "#F2B705",
+    "#FBF6EE",
+    "#FFFFFF"
+   ],
+   "marks": {
+    "margin": {
+     "l": 27,
+     "r": 27,
+     "t": 27,
+     "b": 27
+    },
+    "bleedBox": [
+     27,
+     27,
+     918.08,
+     693
+    ],
+    "lines": 12,
+    "items": [
+     [
+      36,
+      0,
+      36,
+      21
+     ],
+     [
+      36,
+      699,
+      36,
+      720
+     ],
+     [
+      909.08,
+      0,
+      909.08,
+      21
+     ],
+     [
+      909.08,
+      699,
+      909.08,
+      720
+     ],
+     [
+      0,
+      36,
+      21,
+      36
+     ],
+     [
+      924.08,
+      36,
+      945.08,
+      36
+     ],
+     [
+      0,
+      684,
+      21,
+      684
+     ],
+     [
+      924.08,
+      684,
+      945.08,
+      684
+     ],
+     [
+      468,
+      0,
+      468,
+      21
+     ],
+     [
+      468,
+      699,
+      468,
+      720
+     ],
+     [
+      477.08,
+      0,
+      477.08,
+      21
+     ],
+     [
+      477.08,
+      699,
+      477.08,
+      720
+     ]
+    ]
+   }
+  },
+  "B.pdf": {
+   "page": {
+    "w": 891.08,
+    "h": 666
+   },
+   "fmt": {
+    "trim": "6x9",
+    "pages": 56,
+    "bleed": true,
+    "spine": 9.08
+   },
+   "text": {
+    "runs": 10,
+    "showText": 11,
+    "items": [
+     {
+      "str": "SMALL STEPS, EVERY DAY",
+      "font": "split",
+      "size": 18,
+      "color": "#FFFFFF",
+      "x": 104.49,
+      "y": 300,
+      "w": 241.02,
+      "ops": 1
+     },
+     {
+      "str": "Learn in ten-minute blocks",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 340,
+      "w": 151.88,
+      "ops": 1
+     },
+     {
+      "str": "Practice on the train ",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 364,
+      "w": 117.9,
+      "ops": 1
+     },
+     {
+      "str": "Review before sleep",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 388,
+      "w": 111.16,
+      "ops": 1
+     },
+     {
+      "str": "SPLIT PRESS",
+      "font": "lora",
+      "size": 9,
+      "color": "#FFFFFF",
+      "x": 87,
+      "y": 562,
+      "w": 53.81,
+      "ops": 1
+     },
+     {
+      "str": "MICRO STUDY HABITS",
+      "font": "split",
+      "size": 30,
+      "color": "#1F2A44",
+      "x": 495.73,
+      "y": 140,
+      "w": 340.71,
+      "ops": 2
+     },
+     {
+      "str": "FOR BUSY ADULT LEARNERS",
+      "font": "split",
+      "size": 17,
+      "color": "#1F2A44",
+      "x": 541.39,
+      "y": 168,
+      "w": 249.37,
+      "ops": 1
+     },
+     {
+      "str": "How to Keep Up With Your Course After Work, Even on Low-Energy Days",
+      "font": "lora",
+      "size": 10,
+      "color": "#1F2A44",
+      "x": 493.96,
+      "y": 196,
+      "w": 344.24,
+      "ops": 1
+     },
+     {
+      "str": "NEW EDITION",
+      "font": "lora",
+      "size": 11,
+      "color": "#9D0004",
+      "x": 480.08,
+      "y": 236,
+      "w": 75.63,
+      "ops": 1,
+      "skew": 0.3
+     },
+     {
+      "str": "Adnan Haroun",
+      "font": "lora",
+      "size": 16,
+      "color": "#1F2A44",
+      "x": 612.2,
+      "y": 585,
+      "w": 107.76,
+      "ops": 1
+     }
+    ]
+   },
+   "pictures": {
+    "total": 5,
+    "shadows": 3,
+    "items": [
+     {
+      "name": "stars picture",
+      "w": 240,
+      "h": 240,
+      "rgba": false,
+      "clip": "star",
+      "ppi": 144
+     },
+     {
+      "name": "shadow",
+      "w": 343,
+      "h": 45,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "shadow",
+      "w": 476,
+      "h": 61,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "shadow",
+      "w": 354,
+      "h": 44,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "photo",
+      "w": 360,
+      "h": 540,
+      "rgba": false,
+      "clip": "circle",
+      "ppi": 108
+     }
+    ]
+   },
+   "paths": {
+    "painted": 16,
+    "fill": 15,
+    "stroke": 1,
+    "items": [
+     {
+      "name": "background",
+      "kind": "rect",
+      "color": "#FBF6EE",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "back panel (crosses the spine)",
+      "kind": "rect",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "stripe (re, crosses the spine)",
+      "kind": "rect",
+      "color": "#1F2A44",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "white disc",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "ring (stroke 7.5)",
+      "kind": "ring",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": true
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "logo (3 subpaths)",
+      "kind": "free",
+      "color": "#FFFFFF",
+      "rule": "eo",
+      "stroke": false
+     },
+     {
+      "name": "red disc",
+      "kind": "circle",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     }
+    ]
+   },
+   "clips": {
+    "made": 7,
+    "kept": 3,
+    "items": [
+     {
+      "name": "ring self-clip",
+      "kind": "circle"
+     },
+     {
+      "name": "star",
+      "kind": "star"
+     },
+     {
+      "name": "form BBox (never cuts)",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "page-size rect around the logo (never cuts)",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "gradient band rect",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "photo circle",
+      "kind": "circle"
+     },
+     {
+      "name": "page-size rect around the pen name (never cuts)",
+      "kind": "rect-dropped"
+     }
+    ]
+   },
+   "shades": 1,
+   "mcids": 0,
+   "fonts": [
+    {
+     "pdf": "AAAAAA+Lora-Regular",
+     "family": "Lora",
+     "full": "Lora Regular",
+     "ps": "Lora-Regular"
+    },
+    {
+     "pdf": "BBBBBB+SplittestSerifCondensed-Bold",
+     "family": "Splittest Serif Condensed",
+     "full": "Splittest Serif Condensed Bold",
+     "ps": "SplittestSerifCondensed-Bold"
+    }
+   ],
+   "colors": [
+    "#1F2A44",
+    "#9D0004",
+    "#F2B705",
+    "#FBF6EE",
+    "#FFFFFF"
+   ]
+  },
+  "A-spine120.pdf": {
+   "page": {
+    "w": 901.457,
+    "h": 666
+   },
+   "fmt": {
+    "trim": "6x9",
+    "pages": 120,
+    "bleed": true,
+    "spine": 19.457
+   },
+   "text": {
+    "runs": 11,
+    "showText": 12,
+    "items": [
+     {
+      "str": "SMALL STEPS, EVERY DAY",
+      "font": "split",
+      "size": 18,
+      "color": "#FFFFFF",
+      "x": 104.49,
+      "y": 300,
+      "w": 241.02,
+      "ops": 1
+     },
+     {
+      "str": "Learn in ten-minute blocks",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 340,
+      "w": 151.88,
+      "ops": 1
+     },
+     {
+      "str": "Practice on the train ",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 364,
+      "w": 117.9,
+      "ops": 1
+     },
+     {
+      "str": "Review before sleep",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 388,
+      "w": 111.16,
+      "ops": 1
+     },
+     {
+      "str": "SPLIT PRESS",
+      "font": "lora",
+      "size": 9,
+      "color": "#FFFFFF",
+      "x": 87,
+      "y": 562,
+      "w": 53.81,
+      "ops": 1
+     },
+     {
+      "str": "MICRO STUDY HABITS",
+      "font": "split",
+      "size": 30,
+      "color": "#1F2A44",
+      "x": 506.1,
+      "y": 140,
+      "w": 340.71,
+      "ops": 2
+     },
+     {
+      "str": "FOR BUSY ADULT LEARNERS",
+      "font": "split",
+      "size": 17,
+      "color": "#1F2A44",
+      "x": 551.77,
+      "y": 168,
+      "w": 249.37,
+      "ops": 1
+     },
+     {
+      "str": "How to Keep Up With Your Course After Work, Even on Low-Energy Days",
+      "font": "lora",
+      "size": 10,
+      "color": "#1F2A44",
+      "x": 504.34,
+      "y": 196,
+      "w": 344.24,
+      "ops": 1
+     },
+     {
+      "str": "NEW EDITION",
+      "font": "lora",
+      "size": 11,
+      "color": "#9D0004",
+      "x": 490.46,
+      "y": 236,
+      "w": 75.63,
+      "ops": 1,
+      "skew": 0.3
+     },
+     {
+      "str": "Adnan Haroun",
+      "font": "lora",
+      "size": 16,
+      "color": "#1F2A44",
+      "x": 622.58,
+      "y": 585,
+      "w": 107.76,
+      "ops": 1
+     },
+     {
+      "str": "MICRO STUDY HABITS",
+      "font": "split",
+      "size": 9,
+      "color": "#FFFFFF",
+      "x": 447.52,
+      "y": 281.89,
+      "w": 102.21,
+      "ops": 1,
+      "skew": 1,
+      "rot": 90
+     }
+    ]
+   },
+   "pictures": {
+    "total": 5,
+    "shadows": 3,
+    "items": [
+     {
+      "name": "stars picture",
+      "w": 240,
+      "h": 240,
+      "rgba": false,
+      "clip": "star",
+      "ppi": 144
+     },
+     {
+      "name": "shadow",
+      "w": 343,
+      "h": 45,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "shadow",
+      "w": 476,
+      "h": 61,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "shadow",
+      "w": 354,
+      "h": 44,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "photo",
+      "w": 360,
+      "h": 540,
+      "rgba": false,
+      "clip": "circle",
+      "ppi": 108
+     }
+    ]
+   },
+   "paths": {
+    "painted": 16,
+    "fill": 15,
+    "stroke": 1,
+    "items": [
+     {
+      "name": "background",
+      "kind": "rect",
+      "color": "#FBF6EE",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "back panel (crosses the spine)",
+      "kind": "rect",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "stripe (re, crosses the spine)",
+      "kind": "rect",
+      "color": "#1F2A44",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "white disc",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "ring (stroke 7.5)",
+      "kind": "ring",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": true
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "logo (3 subpaths)",
+      "kind": "free",
+      "color": "#FFFFFF",
+      "rule": "eo",
+      "stroke": false
+     },
+     {
+      "name": "red disc",
+      "kind": "circle",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     }
+    ]
+   },
+   "clips": {
+    "made": 7,
+    "kept": 3,
+    "items": [
+     {
+      "name": "ring self-clip",
+      "kind": "circle"
+     },
+     {
+      "name": "star",
+      "kind": "star"
+     },
+     {
+      "name": "form BBox (never cuts)",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "page-size rect around the logo (never cuts)",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "gradient band rect",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "photo circle",
+      "kind": "circle"
+     },
+     {
+      "name": "page-size rect around the pen name (never cuts)",
+      "kind": "rect-dropped"
+     }
+    ]
+   },
+   "shades": 1,
+   "mcids": 24,
+   "fonts": [
+    {
+     "pdf": "AAAAAA+Lora-Regular",
+     "family": "Lora",
+     "full": "Lora Regular",
+     "ps": "Lora-Regular"
+    },
+    {
+     "pdf": "BBBBBB+SplittestSerifCondensed-Bold",
+     "family": "Splittest Serif Condensed",
+     "full": "Splittest Serif Condensed Bold",
+     "ps": "SplittestSerifCondensed-Bold"
+    }
+   ],
+   "colors": [
+    "#1F2A44",
+    "#9D0004",
+    "#F2B705",
+    "#FBF6EE",
+    "#FFFFFF"
+   ]
+  },
+  "neg-2pages.pdf": {
+   "pages": 2
+  },
+  "neg-5.5x8.5.pdf": {
+   "page": {
+    "w": 819.08,
+    "h": 630
+   },
+   "fmt": {
+    "trim": "5.5x8.5",
+    "pages": 56,
+    "bleed": true,
+    "spine": 9.08
+   },
+   "text": {
+    "runs": 3,
+    "showText": 4,
+    "items": [
+     {
+      "str": "MICRO STUDY HABITS",
+      "font": "split",
+      "size": 30,
+      "color": "#1F2A44",
+      "x": 441.73,
+      "y": 140,
+      "w": 340.71,
+      "ops": 2
+     },
+     {
+      "str": "FOR BUSY ADULT LEARNERS",
+      "font": "split",
+      "size": 17,
+      "color": "#1F2A44",
+      "x": 487.39,
+      "y": 168,
+      "w": 249.37,
+      "ops": 1
+     },
+     {
+      "str": "Adnan Haroun",
+      "font": "lora",
+      "size": 16,
+      "color": "#1F2A44",
+      "x": 558.2,
+      "y": 585,
+      "w": 107.76,
+      "ops": 1
+     }
+    ]
+   },
+   "pictures": {
+    "total": 0,
+    "shadows": 0,
+    "items": []
+   },
+   "paths": {
+    "painted": 2,
+    "fill": 2,
+    "stroke": 0,
+    "items": [
+     {
+      "name": "background",
+      "kind": "rect",
+      "color": "#FBF6EE",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "back panel (crosses the spine)",
+      "kind": "rect",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     }
+    ]
+   },
+   "clips": {
+    "made": 1,
+    "kept": 0,
+    "items": [
+     {
+      "name": "page-size rect around the pen name (never cuts)",
+      "kind": "rect-dropped"
+     }
+    ]
+   },
+   "shades": 0,
+   "mcids": 4,
+   "fonts": [
+    {
+     "pdf": "AAAAAA+Lora-Regular",
+     "family": "Lora",
+     "full": "Lora Regular",
+     "ps": "Lora-Regular"
+    },
+    {
+     "pdf": "BBBBBB+SplittestSerifCondensed-Bold",
+     "family": "Splittest Serif Condensed",
+     "full": "Splittest Serif Condensed Bold",
+     "ps": "SplittestSerifCondensed-Bold"
+    }
+   ],
+   "colors": [
+    "#1F2A44",
+    "#9D0004",
+    "#FBF6EE"
+   ]
+  },
+  "neg-trim-6.3x9.3.pdf": {
+   "page": {
+    "w": 934.28,
+    "h": 687.6
+   },
+   "fmt": {
+    "trim": "6.3x9.3",
+    "pages": 56,
+    "bleed": true,
+    "spine": 9.08
+   },
+   "text": {
+    "runs": 3,
+    "showText": 4,
+    "items": [
+     {
+      "str": "MICRO STUDY HABITS",
+      "font": "split",
+      "size": 30,
+      "color": "#1F2A44",
+      "x": 528.13,
+      "y": 140,
+      "w": 340.71,
+      "ops": 2
+     },
+     {
+      "str": "FOR BUSY ADULT LEARNERS",
+      "font": "split",
+      "size": 17,
+      "color": "#1F2A44",
+      "x": 573.79,
+      "y": 168,
+      "w": 249.37,
+      "ops": 1
+     },
+     {
+      "str": "Adnan Haroun",
+      "font": "lora",
+      "size": 16,
+      "color": "#1F2A44",
+      "x": 644.6,
+      "y": 585,
+      "w": 107.76,
+      "ops": 1
+     }
+    ]
+   },
+   "pictures": {
+    "total": 0,
+    "shadows": 0,
+    "items": []
+   },
+   "paths": {
+    "painted": 2,
+    "fill": 2,
+    "stroke": 0,
+    "items": [
+     {
+      "name": "background",
+      "kind": "rect",
+      "color": "#FBF6EE",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "back panel (crosses the spine)",
+      "kind": "rect",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     }
+    ]
+   },
+   "clips": {
+    "made": 1,
+    "kept": 0,
+    "items": [
+     {
+      "name": "page-size rect around the pen name (never cuts)",
+      "kind": "rect-dropped"
+     }
+    ]
+   },
+   "shades": 0,
+   "mcids": 4,
+   "fonts": [
+    {
+     "pdf": "AAAAAA+Lora-Regular",
+     "family": "Lora",
+     "full": "Lora Regular",
+     "ps": "Lora-Regular"
+    },
+    {
+     "pdf": "BBBBBB+SplittestSerifCondensed-Bold",
+     "family": "Splittest Serif Condensed",
+     "full": "Splittest Serif Condensed Bold",
+     "ps": "SplittestSerifCondensed-Bold"
+    }
+   ],
+   "colors": [
+    "#1F2A44",
+    "#9D0004",
+    "#FBF6EE"
+   ]
+  },
+  "neg-no-bleed.pdf": {
+   "page": {
+    "w": 873.08,
+    "h": 648
+   },
+   "fmt": {
+    "trim": "6x9",
+    "pages": 56,
+    "bleed": false,
+    "spine": 9.08
+   },
+   "text": {
+    "runs": 3,
+    "showText": 4,
+    "items": [
+     {
+      "str": "MICRO STUDY HABITS",
+      "font": "split",
+      "size": 30,
+      "color": "#1F2A44",
+      "x": 486.73,
+      "y": 140,
+      "w": 340.71,
+      "ops": 2
+     },
+     {
+      "str": "FOR BUSY ADULT LEARNERS",
+      "font": "split",
+      "size": 17,
+      "color": "#1F2A44",
+      "x": 532.39,
+      "y": 168,
+      "w": 249.37,
+      "ops": 1
+     },
+     {
+      "str": "Adnan Haroun",
+      "font": "lora",
+      "size": 16,
+      "color": "#1F2A44",
+      "x": 603.2,
+      "y": 585,
+      "w": 107.76,
+      "ops": 1
+     }
+    ]
+   },
+   "pictures": {
+    "total": 0,
+    "shadows": 0,
+    "items": []
+   },
+   "paths": {
+    "painted": 2,
+    "fill": 2,
+    "stroke": 0,
+    "items": [
+     {
+      "name": "background",
+      "kind": "rect",
+      "color": "#FBF6EE",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "back panel (crosses the spine)",
+      "kind": "rect",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     }
+    ]
+   },
+   "clips": {
+    "made": 1,
+    "kept": 0,
+    "items": [
+     {
+      "name": "page-size rect around the pen name (never cuts)",
+      "kind": "rect-dropped"
+     }
+    ]
+   },
+   "shades": 0,
+   "mcids": 4,
+   "fonts": [
+    {
+     "pdf": "AAAAAA+Lora-Regular",
+     "family": "Lora",
+     "full": "Lora Regular",
+     "ps": "Lora-Regular"
+    },
+    {
+     "pdf": "BBBBBB+SplittestSerifCondensed-Bold",
+     "family": "Splittest Serif Condensed",
+     "full": "Splittest Serif Condensed Bold",
+     "ps": "SplittestSerifCondensed-Bold"
+    }
+   ],
+   "colors": [
+    "#1F2A44",
+    "#9D0004",
+    "#FBF6EE"
+   ]
+  },
+  "neg-unequal-margins.pdf": {
+   "page": {
+    "w": 936.08,
+    "h": 729
+   },
+   "fmt": {
+    "trim": "6x9",
+    "pages": 56,
+    "bleed": true,
+    "spine": 9.08
+   },
+   "text": {
+    "runs": 10,
+    "showText": 11,
+    "items": [
+     {
+      "str": "SMALL STEPS, EVERY DAY",
+      "font": "split",
+      "size": 18,
+      "color": "#FFFFFF",
+      "x": 104.49,
+      "y": 300,
+      "w": 241.02,
+      "ops": 1
+     },
+     {
+      "str": "Learn in ten-minute blocks",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 340,
+      "w": 151.88,
+      "ops": 1
+     },
+     {
+      "str": "Practice on the train ",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 364,
+      "w": 117.9,
+      "ops": 1
+     },
+     {
+      "str": "Review before sleep",
+      "font": "lora",
+      "size": 12,
+      "color": "#FFFFFF",
+      "x": 81,
+      "y": 388,
+      "w": 111.16,
+      "ops": 1
+     },
+     {
+      "str": "SPLIT PRESS",
+      "font": "lora",
+      "size": 9,
+      "color": "#FFFFFF",
+      "x": 87,
+      "y": 562,
+      "w": 53.81,
+      "ops": 1
+     },
+     {
+      "str": "MICRO STUDY HABITS",
+      "font": "split",
+      "size": 30,
+      "color": "#1F2A44",
+      "x": 495.73,
+      "y": 140,
+      "w": 340.71,
+      "ops": 2
+     },
+     {
+      "str": "FOR BUSY ADULT LEARNERS",
+      "font": "split",
+      "size": 17,
+      "color": "#1F2A44",
+      "x": 541.39,
+      "y": 168,
+      "w": 249.37,
+      "ops": 1
+     },
+     {
+      "str": "How to Keep Up With Your Course After Work, Even on Low-Energy Days",
+      "font": "lora",
+      "size": 10,
+      "color": "#1F2A44",
+      "x": 493.96,
+      "y": 196,
+      "w": 344.24,
+      "ops": 1
+     },
+     {
+      "str": "NEW EDITION",
+      "font": "lora",
+      "size": 11,
+      "color": "#9D0004",
+      "x": 480.08,
+      "y": 236,
+      "w": 75.63,
+      "ops": 1,
+      "skew": 0.3
+     },
+     {
+      "str": "Adnan Haroun",
+      "font": "lora",
+      "size": 16,
+      "color": "#1F2A44",
+      "x": 612.2,
+      "y": 585,
+      "w": 107.76,
+      "ops": 1
+     }
+    ]
+   },
+   "pictures": {
+    "total": 5,
+    "shadows": 3,
+    "items": [
+     {
+      "name": "stars picture",
+      "w": 240,
+      "h": 240,
+      "rgba": false,
+      "clip": "star",
+      "ppi": 144
+     },
+     {
+      "name": "shadow",
+      "w": 343,
+      "h": 45,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "shadow",
+      "w": 476,
+      "h": 61,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "shadow",
+      "w": 354,
+      "h": 44,
+      "rgba": true,
+      "clip": null,
+      "ppi": 96,
+      "shadow": true
+     },
+     {
+      "name": "photo",
+      "w": 360,
+      "h": 540,
+      "rgba": false,
+      "clip": "circle",
+      "ppi": 108
+     }
+    ]
+   },
+   "paths": {
+    "painted": 28,
+    "fill": 15,
+    "stroke": 13,
+    "items": [
+     {
+      "name": "background",
+      "kind": "rect",
+      "color": "#FBF6EE",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "back panel (crosses the spine)",
+      "kind": "rect",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "stripe (re, crosses the spine)",
+      "kind": "rect",
+      "color": "#1F2A44",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "white disc",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "ring (stroke 7.5)",
+      "kind": "ring",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": true
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "bullet dot",
+      "kind": "circle",
+      "color": "#FFFFFF",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "flower petal",
+      "kind": "free",
+      "color": "#F2B705",
+      "rule": "nz",
+      "stroke": false
+     },
+     {
+      "name": "logo (3 subpaths)",
+      "kind": "free",
+      "color": "#FFFFFF",
+      "rule": "eo",
+      "stroke": false
+     },
+     {
+      "name": "red disc",
+      "kind": "circle",
+      "color": "#9D0004",
+      "rule": "nz",
+      "stroke": false
+     }
+    ]
+   },
+   "clips": {
+    "made": 7,
+    "kept": 3,
+    "items": [
+     {
+      "name": "ring self-clip",
+      "kind": "circle"
+     },
+     {
+      "name": "star",
+      "kind": "star"
+     },
+     {
+      "name": "form BBox (never cuts)",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "page-size rect around the logo (never cuts)",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "gradient band rect",
+      "kind": "rect-dropped"
+     },
+     {
+      "name": "photo circle",
+      "kind": "circle"
+     },
+     {
+      "name": "page-size rect around the pen name (never cuts)",
+      "kind": "rect-dropped"
+     }
+    ]
+   },
+   "shades": 1,
+   "mcids": 23,
+   "fonts": [
+    {
+     "pdf": "AAAAAA+Lora-Regular",
+     "family": "Lora",
+     "full": "Lora Regular",
+     "ps": "Lora-Regular"
+    },
+    {
+     "pdf": "BBBBBB+SplittestSerifCondensed-Bold",
+     "family": "Splittest Serif Condensed",
+     "full": "Splittest Serif Condensed Bold",
+     "ps": "SplittestSerifCondensed-Bold"
+    }
+   ],
+   "colors": [
+    "#1F2A44",
+    "#9D0004",
+    "#F2B705",
+    "#FBF6EE",
+    "#FFFFFF"
+   ],
+   "marks": {
+    "margin": {
+     "l": 27,
+     "r": 18,
+     "t": 27,
+     "b": 36
+    },
+    "bleedBox": [
+     27,
+     27,
+     918.08,
+     693
+    ],
+    "lines": 12,
+    "items": [
+     [
+      36,
+      0,
+      36,
+      21
+     ],
+     [
+      36,
+      699,
+      36,
+      729
+     ],
+     [
+      909.08,
+      0,
+      909.08,
+      21
+     ],
+     [
+      909.08,
+      699,
+      909.08,
+      729
+     ],
+     [
+      0,
+      36,
+      21,
+      36
+     ],
+     [
+      924.08,
+      36,
+      936.08,
+      36
+     ],
+     [
+      0,
+      684,
+      21,
+      684
+     ],
+     [
+      924.08,
+      684,
+      936.08,
+      684
+     ],
+     [
+      468,
+      0,
+      468,
+      21
+     ],
+     [
+      468,
+      699,
+      468,
+      729
+     ],
+     [
+      477.08,
+      0,
+      477.08,
+      21
+     ],
+     [
+      477.08,
+      699,
+      477.08,
+      729
+     ]
+    ]
+   }
+  },
+  "neg-broken.pdf": {
+   "broken": true
+  },
+  "neg-not-pdf.pdf": {
+   "notPdf": true
+  },
+  "neg-empty.pdf": {
+   "page": {
+    "w": 891.08,
+    "h": 666
+   },
+   "empty": true
+  }
+ }
+}
