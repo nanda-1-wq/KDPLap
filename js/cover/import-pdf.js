@@ -34,6 +34,8 @@
      path:  d ('M x y L x y C … Z', 2 decimals), subs, rule ('nz' | 'eo'), fill, stroke ('#RRGGBB' or
             null), pat (fill pattern kind or null), lw (pt)
      shade: type (pdf.js shading kind); its box is its clip's
+   oi: the indices of the part's paint ops in the operator list (E21 Part 5: the panel bakes a part by drawing
+     only these; toJSON leaves them out)
    clip: { id, d, rule, box, rect (an axis-aligned rectangle) }
    font: { key, pdf (BaseFont), type, bold, italic, type3, missing, vertical, ascent, descent,
            family, sub, full, ps, tfamily, tsub }
@@ -155,7 +157,7 @@
         const ux = (q.x2 - q.x) / L, uy = (q.y2 - q.y) / L, dx = p.x - q.x2, dy = p.y - q.y2;
         const along = dx * ux + dy * uy, across = Math.abs(dx * uy - dy * ux);
         if (L > 0.01 && across <= 0.5 && Math.abs(along) <= 0.15 * p.size) {
-          out[out.length - 1] = { ...q, str: q.str + p.str, x2: p.x2, y2: p.y2, w: r2(q.w + along + p.w), trail: p.trail, ops: q.ops + p.ops, box: union(q.box, p.box).map(r3) };
+          out[out.length - 1] = { ...q, str: q.str + p.str, x2: p.x2, y2: p.y2, w: r2(q.w + along + p.w), trail: p.trail, ops: q.ops + p.ops, box: union(q.box, p.box).map(r3), ...(q.oi ? { oi: q.oi.concat(p.oi || []) } : {}) };
           continue;
         }
       }
@@ -265,7 +267,7 @@
     let gs = { ctm: [1, 0, 0, 1, 0, 0], fill: '#000000', stroke: '#000000', pat: null, lw: 1, ca: 1, CA: 1, smask: false, clips: [], form: null, group: 0,
       font: null, size: 0, cs: 0, ws: 0, hs: 1, lead: 0, rise: 0, mode: 0 };
     const stack = [], marked = [];
-    let tm = [1, 0, 0, 1, 0, 0], tlm = tm, pendingClip = null, forms = 0;
+    let tm = [1, 0, 0, 1, 0, 0], tlm = tm, pendingClip = null, forms = 0, cur = 0;
     const fonts = {};
     const fontOf = async (key) => {
       if (!(key in fonts)) {
@@ -281,7 +283,7 @@
     const push = (p) => {
       if (parts.length >= CAPS.parts) throw Object.assign(new Error('parts'), { cap: 'parts' });
       const hidden = gs.clips.some((id) => !meets(p.box, clips[id].box));
-      parts.push({ ...p, mcid: mcid(), form: gs.form, clip: keep(p.box), alpha: r3(p.kind === 'path' && p.stroke && !p.fill ? gs.CA : gs.ca), smask: gs.smask, group: gs.group > 0, ...(hidden ? { hidden: true } : {}) });
+      parts.push({ ...p, mcid: mcid(), form: gs.form, clip: keep(p.box), alpha: r3(p.kind === 'path' && p.stroke && !p.fill ? gs.CA : gs.ca), smask: gs.smask, group: gs.group > 0, ...(hidden ? { hidden: true } : {}), oi: [cur] });
     };
     const addClip = (data, rule) => {
       const pth = pathOf(data, M());
@@ -351,6 +353,7 @@
     const fn = list.fnArray, args = list.argsArray;
     for (let i = 0; i < fn.length; i++) {
       if ((i & 1023) === 0 && gone()) return { ok: false, error: 'cancel' };
+      cur = i;
       const op = NAME[fn[i]], a = args[i] || [];
       try {
         switch (op) {
@@ -462,7 +465,8 @@
   function toJSON(r) {
     if (!r || !r.ok) return r;
     const { images, ...rest } = r;
-    return { ...rest, images: images.map((px) => ({ bytes: px.length, fnv: pixHash(px) })) };
+    // oi (the paint ops' indices, for baking in the panel) is left out, parts in its place: parts.json stays as Part 2 recorded it
+    return { ...rest, parts: rest.parts.map(({ oi, ...p }) => p), images: images.map((px) => ({ bytes: px.length, fnv: pixHash(px) })) };
   }
 
   C.importPdf = { CAPS, OPTIONS, read, fontNames, toJSON, _pure: { mul, ap, pathOf, isRect, axes, joinRuns, cubicRange, rgbaOf } };

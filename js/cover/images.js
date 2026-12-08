@@ -272,6 +272,11 @@
     if (Array.isArray(E.uploads)) E.uploads = [row].concat(E.uploads.filter((x) => x.id !== row.id));
     else if (E.data) E.data.assets = ((E.data.assets) || []).filter((x) => x.id !== row.id).concat([row]);
   }
+  /** E21 Part 5: a picture Split cover drew and stored: ready on the canvas (no download) and in Uploads. */
+  function keep(E, row, screen) {
+    store(E).set(row.id, { st: 'ready', src: screen, thumb: P().thumb(screen, 240, row.transparent), row });
+    remember(E, row);
+  }
   /** A stock pick (Part 7): the server stored the row (and, for Pixabay, the file). Add or replace as an upload does. */
   function adopt(E, row) {
     if (!row || !row.id) return;
@@ -730,7 +735,7 @@
   function focusBar(E, k) { E.refreshBars(); const b = E.root.querySelector(`.cv-textbar [data-k="${k}"]`); if (b) b.focus({ preventScroll: true }); }
 
   C.images = { SAMPLE, panelHtml, bindPanel, barHtml, bindBar, state, source, missing, sample, loadUsed, loadUploads, ensure, takeFile, takePdf, placePdf,
-    onPaste, pasteNow, dpiBadge, helpText, fillPatch, zoomPatch, cropPct, rowOf, adopt, nameOf,
+    onPaste, pasteNow, dpiBadge, helpText, fillPatch, zoomPatch, cropPct, rowOf, adopt, nameOf, keep,
     // Part 10
     full, askRemove, doRemove, cancelRemove, rmText };
 })(globalThis);

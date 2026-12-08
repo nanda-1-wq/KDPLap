@@ -1,0 +1,342 @@
+// E21 Part 5: the Split cover tool (js/cover/split-panel.js) with the mock, the real pdf.js 6.4.299 and the real fonts.
+// The 7th tool and its panel (designs 93, 93b, 93c): idle words and hints, Choose a PDF (.pdf) and drop, Reading +
+// Cancel (the loading task destroyed), errors 3-8 and the reused 09 sentences (25 MB, pdf.js down, fonts down, the
+// caps), the summary (counts, shadows, baked, marks, swaps, the amber spine line), the rights tick, the confirm (N =
+// all layers), pictures and baked parts drawn and uploaded through kdp.uploadCoverAsset only (source pdf, rights
+// ticked), error 11 + Try again (saved pictures reused), one Undo (layers, bg, layout key), the Layers names, the
+// singular forms, keyboard and focus, a11y, and one screen at 1287 × 728 (7 tools without scroll). Nothing is saved
+// on any error.
+const test = async page => {
+  const { log, ok } = CV.log();
+  const st = globalThis.__store;
+  const E = (f, a) => page.evaluate(f, a);
+  const D = () => E(() => { const S = window.kdpBookSteps[9]._debug().split; return { st: S.st, err: S.err, rights: S.rights, ask: S.ask }; });
+  const panel = () => CV.txt(page, '[data-panel]');
+  const settle = () => page.waitForFunction(() => { const S = window.kdpBookSteps[9]._debug().split; return S.st !== 'reading' && S.st !== 'making'; }, null, { timeout: 40000 });
+  const writes = () => st.writes.filter((w) => w.table === 'cover_designs' || w.table === 'cover_assets' || w.table === 'cover_design_history').length;
+  const cover = () => E(() => { const c = window.kdpBookSteps[9]._debug().cover; return JSON.stringify({ layers: c.layers, bg: c.bg, layout: c.layout }); });
+  const focusK = () => E(() => { const a = document.activeElement; return a ? a.getAttribute('data-k') || a.tagName : null; });
+  /** A fixture (or bytes made in the page) given through the file input (Choose a PDF) or dropped on the drop area. */
+  const give = (name, how, big) => E(async ([n, how, big]) => {
+    let f;
+    if (big) { const b = new Uint8Array(big); b.set([37, 80, 68, 70, 45]); f = new File([b], n, { type: 'application/pdf' }); }
+    else f = new File([await (await fetch(`/tests/fixtures/split/${n}`, { cache: 'no-store' })).arrayBuffer()], n, { type: n.endsWith('.pdf') ? 'application/pdf' : 'image/png' });
+    const dt = new DataTransfer(); dt.items.add(f);
+    if (how === 'drop') {
+      const z = document.querySelector('[data-split-drop]');
+      const over = new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true });
+      z.dispatchEvent(over);
+      window.__overPrevented = over.defaultPrevented;
+      const drop = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
+      z.dispatchEvent(drop);
+      window.__dropPrevented = drop.defaultPrevented;
+    } else {
+      const i = document.querySelector('[data-split-file]');
+      i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }, [name, how || 'input', big || 0]);
+  const run = async (name, how) => { await give(name, how); await settle(); };
+  // every upload goes through kdp.uploadCoverAsset: count its calls (and optionally fail one)
+  const spyUploads = () => E(() => {
+    if (window.__upSpy) return;
+    const real = window.kdp.uploadCoverAsset.bind(window.kdp);
+    window.__up = { calls: [], failAt: 0 };
+    window.kdp.uploadCoverAsset = async (a) => {
+      window.__up.calls.push({ source: a.source, rightsTicked: a.rightsTicked, mime: a.mime, w: a.width, h: a.height, transparent: a.transparent, name: a.name, origin: a.originBookId });
+      if (window.__up.failAt && window.__up.calls.length === window.__up.failAt) return { data: null, error: new Error('mock: failed upload') };
+      return real(a);
+    };
+    window.__upSpy = true;
+  });
+
+  /* ── One screen at 1287 × 728, the 7th tool (F5) ── */
+  await page.setViewportSize({ width: 1287, height: 728 });
+  await CV.open(page, { design: 'band' });
+  const tools = await E(() => {
+    const nav = document.querySelector('[data-tools]'), bs = [...nav.querySelectorAll('[data-tool]')], nr = nav.getBoundingClientRect();
+    const last = bs[bs.length - 1].getBoundingClientRect();
+    return { keys: bs.map((b) => b.dataset.tool), labels: bs.map((b) => b.innerText.trim()), navH: nr.height, navBottom: nr.bottom, lastBottom: last.bottom, scrollH: nav.scrollHeight, clientH: nav.clientHeight,
+      svg: !!bs[6].querySelector('svg[aria-hidden="true"]'), h: last.height, w: last.width };
+  });
+  ok(tools.keys.join() === 'layouts,book,text,images,shapes,layers,split' && tools.labels[6] === 'Split cover', `7 tools, the 7th "Split cover" under Layers (${tools.labels.join(' | ')})`);
+  ok(tools.svg && tools.h >= 44 && tools.w >= 44, `the tool has its icon (aria-hidden) and is ${tools.w} × ${tools.h} px (44 px at least)`);
+  ok(tools.lastBottom <= tools.navBottom && tools.scrollH <= tools.clientH, `1287 × 728: the 7 tools fit the column without scroll (last tool bottom ${tools.lastBottom.toFixed(1)} px, column bottom ${tools.navBottom.toFixed(1)} px, ${tools.navH.toFixed(0)} px high)`);
+  log.push(`MEASURE tools column ${tools.navH.toFixed(1)} px high; 7th tool bottom ${tools.lastBottom.toFixed(1)} px; column bottom ${tools.navBottom.toFixed(1)} px; free ${(tools.navBottom - tools.lastBottom).toFixed(1)} px`);
+
+  // pdf.js down (before it ever loads in this page): the reused 09 sentence, nothing saved
+  await page.click('[data-tool="split"]');
+  const idle = await panel();
+  const wantIdle = 'SPLIT COVER Bring in a cover you made in Canva or another tool. Each part becomes its own layer: text, pictures and shapes. Drop your cover PDF here Choose a PDF One page, with bleed. In Canva: Download, PDF Print, tick Crop marks and bleed. Your book: 6 × 9 in, 54 pages, white paper. Runs on your computer. Not counted in your usage.';
+  ok(idle === wantIdle, `idle panel words (design 93): "${idle}"`);
+  const a11y = await E(() => {
+    const p = document.querySelector('[data-panel]'), t = document.querySelector('[data-tool="split"]'), i = document.querySelector('[data-split-file]');
+    const ch = document.querySelector('[data-split-choose]');
+    return { label: p.getAttribute('aria-label'), pressed: t.getAttribute('aria-pressed'), accept: i && i.getAttribute('accept'), hiddenInput: i && (i.hidden || getComputedStyle(i).display === 'none'), inTab: i ? i.tabIndex : null,
+      chooseH: ch.getBoundingClientRect().height, chooseW: ch.getBoundingClientRect().width, panelW: p.getBoundingClientRect().width };
+  });
+  ok(a11y.label === 'Split cover' && a11y.pressed === 'true', 'the panel is named "Split cover"; the tool is pressed');
+  ok(a11y.accept === '.pdf,application/pdf' && a11y.hiddenInput && a11y.inTab === -1, 'the file input takes .pdf only and is hidden (Choose a PDF is the keyboard path)');
+  ok(a11y.chooseH >= 44 && a11y.chooseW > 150, `Choose a PDF: full width, ${a11y.chooseH} px high`);
+  const one0 = await E(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth }));
+  ok(one0.h <= 728 && one0.w <= 1287, `idle: no page scroll (${one0.w} × ${one0.h})`);
+
+  await spyUploads();
+  const w0 = writes(), c0 = await cover();
+  globalThis.__modes.pdfDown = true;
+  await run('A.pdf');
+  ok((await D()).err === 'The PDF reader did not load. Check your connection, then try again.', `pdf.js down: "${(await D()).err}" (09's sentence, image-prep pdfEngine)`);
+  globalThis.__modes.pdfDown = false;
+  // fonts down (the read works, the faces do not load)
+  globalThis.__modes.fontsDown = true;
+  await run('A.pdf');
+  ok((await D()).err === 'We couldn’t load the fonts of your cover. Check your connection, then try again.', `fonts down: "${(await D()).err}" (09's sentence, the editor's font load)`);
+  globalThis.__modes.fontsDown = false;
+
+  /* ── Errors 3-8 and the reused sentences: the red box, the drop area again, nothing saved ── */
+  const errs = [
+    ['neg-not-pdf.pdf', 'Choose a PDF file.'],
+    ['neg-2pages.pdf', 'This PDF has 2 pages. Export only the cover page.'],
+    ['neg-5.5x8.5.pdf', 'This cover is for 5.5 × 8.5. Your book is 6 × 9. Change the trim in 08, or use a cover made for 6 × 9.'],
+    ['neg-trim-6.3x9.3.pdf', 'This cover is for 6.30 × 9.30. Your book is 6 × 9. Change the trim in 08, or use a cover made for 6 × 9.'],
+    ['neg-no-bleed.pdf', 'This PDF has no bleed. In Canva, download as PDF Print with Crop marks and bleed.'],
+    ['neg-broken.pdf', 'We couldn’t read this PDF. Download it again from your tool.'],
+    ['neg-empty.pdf', 'We found nothing to import in this PDF.']
+  ];
+  for (const [i, [name, want]] of errs.entries()) {
+    await run(name, i % 2 ? 'drop' : 'input');
+    const s = await D();
+    const box = await E(() => { const b = document.querySelector('[data-panel] [data-split-err]'); return b ? { role: b.getAttribute('role'), svg: !!b.querySelector('svg'), cls: b.className, drop: !!document.querySelector('[data-panel] [data-split-drop]'), file: !!document.querySelector('[data-panel] [data-split-file]') } : null; });
+    ok(s.st === 'error' && s.err === want && box && box.role === 'alert' && box.svg && /is-err/.test(box.cls) && box.drop && box.file, `${name} (${i % 2 ? 'dropped' : 'chosen'}): "${s.err}" in a red box with its icon (role alert), then the drop area`);
+  }
+  ok(await E(() => window.__overPrevented === true && window.__dropPrevented === true), 'a drop on the drop area is taken (the browser does not open the PDF)');
+  const neg = await E(() => { const p = document.querySelector('[data-panel]'); const z = p.querySelector('[data-split-err]'); return z ? z.textContent : ''; });
+  log.push(`INFO last error box: ${neg}`);
+  // over 25 MB: 09's sentence, before reading
+  await give('big.pdf', 'input', 25 * 1024 * 1024 + 1); await settle();
+  ok((await D()).err === 'This PDF is over 25 MB.', `over 25 MB: "${(await D()).err}" (09's sentence, image-prep pdfBytes)`);
+  // the caps words (no fixture makes 201 layers here: the panel's words for the mapper's caps error)
+  const capW = await E(() => { const W = window.kdpCover.splitPanel.errorText; return [W({ error: 'caps', reason: 'layers', n: 201 }), W({ error: 'caps', reason: 'bytes' }), W({ error: 'parts' }), W({ error: 'ops' }), W({ error: 'side' }), W({ error: 'broken', locked: true }), W({ error: 'bytes' })]; });
+  ok(capW[0] === 'The cover is full: it holds 200 layers at most. Delete a layer, then add again.' && capW[1] === 'The cover is full: its layers hold 512 KB of drawing at most. Delete a layer, then add again.', `caps: 09's two "cover is full" sentences (${capW[0]} / ${capW[1]})`);
+  ok(capW[2] === capW[0] && capW[3] === capW[0], 'the reader caps (2,000 parts, 100,000 ops) say the layers cap sentence');
+  ok(capW[4] === 'This picture is over 12,000 px on one side. Save it smaller and try again.' && capW[5] === 'We couldn’t read this PDF. Download it again from your tool.' && capW[6] === 'This PDF is over 25 MB.', 'a 12,000 px side, a locked PDF and 25 MB: 09\'s sentences and error 7');
+  ok(writes() === w0 && st.uploads.length === 0 && (await E(() => window.__up.calls.length)) === 0 && (await cover()) === c0, 'no error saved anything: no design, history or picture write, no upload, the cover unchanged');
+
+  /* ── Reading + Cancel: the loading task is destroyed ── */
+  await E(() => {
+    const T = window.kdpTypstRun, real = T.loadPdfjs;
+    window.__realLoad = real; window.__destroyed = 0;
+    T.loadPdfjs = async () => {
+      const lib = await real();
+      const o = Object.create(lib);   // lib is a module namespace: a plain assignment on o would fail silently
+      Object.defineProperty(o, 'getDocument', { value: (opts) => {
+        const t = lib.getDocument(opts), p = t.promise, d = t.destroy.bind(t);
+        t.destroy = () => { window.__destroyed++; return d(); };
+        Object.defineProperty(t, 'promise', { value: new Promise((res, rej) => { p.then((v) => { window.__go = () => res(v); }, rej); }), configurable: true });
+        return t;
+      } });
+      return o;
+    };
+  });
+  await give('A.pdf', 'input');
+  await page.waitForFunction(() => window.kdpBookSteps[9]._debug().split.st === 'reading' && typeof window.__go === 'function', null, { timeout: 15000 });
+  const reading = await panel();
+  const readEl = await E(() => { const s = document.querySelector('[data-panel] [data-split-busy]'); return s ? { role: s.getAttribute('role'), live: s.getAttribute('aria-live'), spin: !!s.querySelector('.cv-sp-spin') } : null; });
+  ok(reading === 'SPLIT COVER Bring in a cover you made in Canva or another tool. Each part becomes its own layer: text, pictures and shapes. A.pdf Choose another Reading your PDF… Cancel', `Reading (93c 1): "${reading}"`);
+  ok(readEl && readEl.role === 'status' && readEl.spin, 'Reading is a status line with the spinner');
+  ok((await focusK()) === 'split-cancel', 'focus on Cancel while reading');
+  await page.keyboard.press('Enter');
+  await settle();
+  const afterCancel = await D();
+  ok(afterCancel.st === 'idle' && afterCancel.err === '' && (await E(() => window.__destroyed)) === 1, `Cancel: the loading task destroyed (${await E(() => window.__destroyed)}), back to the drop area, no error`);
+  ok((await focusK()) === 'split-choose', 'after Cancel the focus is on Choose a PDF');
+  await E(() => { window.kdpTypstRun.loadPdfjs = window.__realLoad; window.__go = null; });
+
+  /* ── The summary (93b C, 93c 2): fixture A, made for 56 pages, on the 54-page book ── */
+  // Choose a PDF by keyboard: Enter opens the file chooser (the input's click, spied: a real chooser would hold the
+  // playwright-cli session in a modal state), then the file is given to that input
+  await E(() => { const i = document.querySelector('[data-split-file]'); window.__picks = 0; i.click = () => { window.__picks++; }; });
+  await page.focus('[data-split-choose]');
+  await page.keyboard.press('Enter');
+  ok((await E(() => window.__picks)) === 1, 'Enter on Choose a PDF opens the file chooser (the hidden input\'s click)');
+  await run('A.pdf');
+  const want = await E(async () => {
+    const lib = await window.kdpTypstRun.loadPdfjs();
+    const bytes = new Uint8Array(await (await fetch('/tests/fixtures/split/A.pdf', { cache: 'no-store' })).arrayBuffer());
+    const K = window.kdpCover, Ed = window.kdpBookSteps[9]._debug();
+    const r = await K.importPdf.read(lib, bytes);
+    const m = K.importMap.map(r, { fmt: Ed.cover.fmt, ...Ed.layoutBook() }, { firstId: 1, measure: K.fonts.measure });
+    return { sum: m.summary, warn: m.warn, n: m.layers.length, pics: m.jobs.pics.length, bake: m.jobs.bake.length };
+  });
+  const S = want.sum;
+  log.push(`INFO A: ${S.text} text, ${S.pictures} picture, ${S.shapes} shapes, ${S.baked} baked, ${S.shadows} shadows, src [${S.src.join(', ')}], swaps [${S.swaps.join(' | ')}], warn ${JSON.stringify(want.warn)}`);
+  const names = { title: 'title', subtitle: 'subtitle', pen: 'pen name' };
+  const marks = [...new Set(S.src.map((k) => (k === 'titlerest' ? 'title' : k)))].map((k) => names[k]);
+  const marksLine = marks.length ? `${marks.join(', ').replace(/^./, (c) => c.toUpperCase())}: matched to your book.` : '';
+  const sumText = await panel();
+  const wantSum = ['SPLIT COVER Bring in a cover you made in Canva or another tool. Each part becomes its own layer: text, pictures and shapes.',
+    'A.pdf 1 page · 6 × 9 with bleed Choose another',
+    'Found 9 text pieces, 1 picture and 10 shapes.', '3 Canva shadows will be removed.', '3 parts were kept as pictures because 09 can’t edit them.',
+    marksLine, ...S.swaps,
+    'Your PDF was made for 56 pages. Your book has 54. We fit the back and front and adjust the spine. Check the spine before export.',
+    'I have the rights to use this cover and its pictures. Import Import replaces your cover. Undo brings it back.'].filter(Boolean).join(' ');
+  ok(sumText === wantSum, `summary words (93b C): "${sumText}"`);
+  if (sumText !== wantSum) log.push(`INFO want: "${wantSum}"`);
+  const sumEl = await E(() => {
+    const p = document.querySelector('[data-panel]');
+    const ln = [...p.querySelectorAll('[data-split-sum] .cv-sp-ln')].map((l) => ({ ok: l.classList.contains('is-ok'), svg: !!l.querySelector('svg') }));
+    const warn = p.querySelector('[data-split-warn]'), imp = p.querySelector('[data-split-import]'), tick = p.querySelector('[data-split-rights]');
+    return { ln, warn: warn && { cls: warn.className, svg: !!warn.querySelector('svg') }, impOff: imp.getAttribute('aria-disabled'), tickType: tick.type, tickLabel: tick.closest('label') ? tick.closest('label').textContent.trim() : '',
+      impH: imp.getBoundingClientRect().height, impBottom: imp.getBoundingClientRect().bottom, ph: p.getBoundingClientRect().bottom, pScroll: p.scrollHeight > p.clientHeight };
+  });
+  ok(sumEl.ln.length === 3 + (marksLine ? 1 : 0) + S.swaps.length && sumEl.ln.slice(0, 3 + (marksLine ? 1 : 0)).every((l) => l.ok && l.svg) && sumEl.ln.slice(3 + (marksLine ? 1 : 0)).every((l) => !l.ok && l.svg),
+    'counts, shadows, baked and marks lines: green check lines; swap lines: info lines with an icon');
+  ok(sumEl.warn && /is-warn/.test(sumEl.warn.cls) && sumEl.warn.svg, 'the spine line is the amber box with its icon');
+  ok(sumEl.impOff === 'true' && sumEl.tickType === 'checkbox' && sumEl.tickLabel === 'I have the rights to use this cover and its pictures.', 'Import is off until the rights box is ticked (93c 2); the box has its label');
+  ok((await focusK()) === 'split-rights', 'after reading, the focus is on the rights box');
+  await E(() => document.querySelector('[data-split-import]').click());   // Playwright will not click an aria-disabled button
+  ok((await D()).st === 'summary' && !(await D()).ask && st.uploads.length === 0, 'Import pressed before the tick does nothing');
+  await page.focus('[data-split-rights]');
+  await page.keyboard.press('Space');
+  ok((await D()).rights === true && (await E(() => document.querySelector('[data-split-import]').getAttribute('aria-disabled'))) !== 'true', 'Space ticks the box; Import is on');
+  ok((await focusK()) === 'split-rights', 'the focus stays on the box after the tick (the panel redraw keeps it)');
+  const imp = await E(() => { const b = document.querySelector('[data-split-import]'), p = document.querySelector('[data-panel]'); b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(), q = p.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, pb: q.bottom, pt: q.top, h: r.height }; });
+  ok(imp.bottom <= imp.pb + 0.5 && imp.top >= imp.pt - 0.5 && imp.h >= 44, `Import reachable in the panel at 1287 × 728 (the panel scrolls inside: ${imp.top.toFixed(0)} to ${imp.bottom.toFixed(0)} in ${imp.pt.toFixed(0)} to ${imp.pb.toFixed(0)}), ${imp.h} px high`);
+  const one1 = await E(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth }));
+  ok(one1.h <= 728 && one1.w <= 1287, `summary: no page scroll (${one1.w} × ${one1.h})`);
+
+  /* ── The confirm (93c 10): N = all layers; Cancel and Escape keep the cover ── */
+  const nBand = await E(() => window.kdpBookSteps[9]._debug().cover.layers.length);
+  await page.focus('[data-split-import]');
+  await page.keyboard.press('Enter');
+  const ask = await E(() => { const d = document.querySelector('[data-split-ask]'); return d ? { role: d.getAttribute('role'), modal: d.getAttribute('aria-modal'), h: document.getElementById(d.getAttribute('aria-labelledby')).textContent, p: document.getElementById(d.getAttribute('aria-describedby')).textContent, btns: [...d.querySelectorAll('button')].map((b) => b.textContent.trim()), focus: document.activeElement && document.activeElement.textContent.trim() } : null; });
+  ok(ask && ask.role === 'alertdialog' && ask.modal === 'true' && ask.h === 'Replace your cover?' && ask.p === `Your ${nBand} layers leave the cover. Undo brings them back.` && ask.btns.join() === 'Cancel,Replace cover', `confirm: "${ask && ask.h}" / "${ask && ask.p}" / ${ask && ask.btns.join(' / ')}`);
+  ok(ask && ask.focus === 'Cancel', 'the focus starts on Cancel');
+  await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
+  ok((await E(() => document.activeElement.textContent.trim())) === 'Cancel', 'Tab stays inside the dialog');
+  await page.keyboard.press('Escape');
+  ok(!(await CV.has(page, '[data-split-ask]')) && (await focusK()) === 'split-import' && (await cover()) === c0 && st.uploads.length === 0, 'Escape = Cancel: the dialog goes, the focus is back on Import, nothing changed');
+  await page.click('[data-split-import]');
+  await page.click('[data-split-ask] button:text("Cancel")');
+  ok(!(await CV.has(page, '[data-split-ask]')) && (await cover()) === c0 && st.uploads.length === 0, 'Cancel: nothing changed');
+
+  /* ── Error 11: the 3rd picture upload fails; Try again reuses the 2 saved ones ── */
+  await E(() => { window.__up.calls = []; window.__up.failAt = 3; });
+  const wBefore = writes();
+  await page.click('[data-split-import]');
+  await page.click('[data-split-ask] button:text("Replace cover")');
+  await settle();
+  const e11 = await D();
+  const e11Text = await panel();
+  ok(e11.st === 'error' && e11Text === 'SPLIT COVER Bring in a cover you made in Canva or another tool. Each part becomes its own layer: text, pictures and shapes. We couldn’t save the picture. Your cover is unchanged. Try again', `picture not saved (93c 11): "${e11Text}"`);
+  ok((await cover()) === c0, 'error 11: the cover is unchanged');
+  ok(writes() - wBefore === 2, `error 11: only the 2 saved pictures' rows were written (${writes() - wBefore}), no design save`);
+  ok((await focusK()) === 'split-retry', 'the focus is on Try again');
+  await E(() => { window.__up.failAt = 0; });
+  await page.keyboard.press('Enter');
+  await settle();
+  const calls = await E(() => window.__up.calls);
+  ok(calls.length === 3 + (want.pics + want.bake - 2), `Try again uploaded only the ${want.pics + want.bake - 2} missing pictures (calls ${calls.length}: 3 the first time, ${calls.length - 3} now)`);
+  ok(calls.every((c) => c.source === 'pdf' && c.rightsTicked === true && c.origin === FIX.BOOK), 'every upload: source pdf, rights ticked, this book');
+  ok(st.uploads.length === want.pics + want.bake && st.uploads.length === calls.length - 1, `uploads only through kdp.uploadCoverAsset (${st.uploads.length} files = ${calls.length} calls − 1 failed)`);
+  const pngs = calls.filter((c) => c.mime === 'image/png'), jpgs = calls.filter((c) => c.mime === 'image/jpeg');
+  ok(pngs.every((c) => c.transparent) && jpgs.every((c) => !c.transparent) && pngs.length >= want.bake, `pictures re-encoded: ${jpgs.length} JPEG (opaque), ${pngs.length} PNG (alpha; the ${want.bake} baked parts among them)`);
+
+  /* ── The result (93b D): the cover replaced in one step, the toast, the green line, the Layers names ── */
+  const after = await E(() => { const Ed = window.kdpBookSteps[9]._debug(); return { n: Ed.cover.layers.length, bg: Ed.cover.bg, layout: Ed.cover.layout, assets: Ed.cover.layers.filter((l) => l.type === 'image').map((l) => l.asset), toast: Ed.toast && Ed.toast.text, sel: Ed.sel }; });
+  ok(after.n === want.n && after.bg === S.bg && after.layout === null && after.assets.every(Boolean) && after.sel === null, `the cover: ${after.n} layers, bg ${after.bg}, layout key null, every picture has its asset`);
+  // the layers made: the baked parts are picture layers too (owner, STOP 5 item 1): A = 9 text layers, 4 pictures, 10 shapes
+  const toastWant = `Cover imported: ${S.text} text layers, ${S.pictures + want.bake} pictures, ${S.shapes} shapes.`;
+  ok(toastWant === 'Cover imported: 9 text layers, 4 pictures, 10 shapes.', `A's import line: ${toastWant}`);
+  ok(after.toast === toastWant, `toast: "${after.toast}"`);
+  const toastEl = await E(() => { const t = document.querySelector('[data-toast-host]'); return { text: t.innerText.replace(/\s+/g, ' ').trim(), undo: !!t.querySelector('[data-toast-undo]') }; });
+  ok(toastEl.undo && toastEl.text.startsWith(toastWant), `the toast has Undo (${toastEl.text})`);
+  const doneText = await panel();
+  ok(doneText === `SPLIT COVER Bring in a cover you made in Canva or another tool. Each part becomes its own layer: text, pictures and shapes. ${toastWant} See them in Layers. Drop your cover PDF here Choose a PDF One page, with bleed. In Canva: Download, PDF Print, tick Crop marks and bleed. Your book: 6 × 9 in, 54 pages, white paper. Runs on your computer. Not counted in your usage.`, `the panel after Import (93b D): "${doneText}"`);
+  const green = await E(() => { const b = document.querySelector('[data-panel] [data-split-done]'); return b ? { cls: b.className, svg: !!b.querySelector('svg'), role: b.getAttribute('role') } : null; });
+  ok(green && /is-ok/.test(green.cls) && green.svg && green.role === 'status', 'the green line with its check icon (role status)');
+  await CV.settled(page, 'saved');
+  const saved = CV.lastSave();
+  ok(saved && saved.body.layers.length === want.n && saved.body.bg === S.bg && saved.body.layout === null, 'autosave stored the new layers, bg and the null layout key');
+  const imgs = await E(() => window.kdpBookSteps[9]._debug().cover.layers.filter((l) => l.type === 'image').map((l) => ({ name: l.name, natW: l.natW, natH: l.natH, asset: l.asset })));
+  const rows = st.assets.filter((a) => imgs.some((l) => l.asset === a.id));
+  ok(rows.length === imgs.length && rows.every((a) => a.source === 'pdf' && !!a.rights_at && a.origin_book_id === FIX.BOOK) && imgs.every((l) => rows.some((a) => a.id === l.asset && a.width === l.natW && a.height === l.natH && a.name === l.name)), 'each picture layer points at its new row (source pdf, rights ticked), with its size and name');
+  log.push(`INFO picture names: ${imgs.map((l) => l.name).join(' | ')}`);
+  const drawn = await E(() => { const Ed = window.kdpBookSteps[9]._debug(); return Ed.cover.layers.filter((l) => l.type === 'image').every((l) => { const s = Ed.pics.get(l.asset); return s && s.st === 'ready' && s.src; }); });
+  ok(drawn, 'the new pictures are ready on the canvas (no download)');
+  // baked parts: pdf.js drew only their own paint ops, on clear pixels (with every op drawn, the page's background
+  // would fill each box and no pixel would be clear)
+  const bakeChk = await E(() => {
+    const Ed = window.kdpBookSteps[9]._debug();
+    return Ed.cover.layers.filter((l) => l.type === 'image' && / part \d+$/.test(l.name)).map((l) => {
+      const s = Ed.pics.get(l.asset).src, c = document.createElement('canvas');
+      c.width = s.width; c.height = s.height;
+      const g = c.getContext('2d'); g.drawImage(s, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let painted = 0, clear = 0;
+      for (let i = 3; i < d.length; i += 4) { if (d[i] > 0) painted++; else clear++; }
+      return { name: l.name, painted, clear, w: c.width, h: c.height };
+    });
+  });
+  ok(bakeChk.length === want.bake && bakeChk.every((b) => b.painted > 0) && bakeChk.filter((b) => b.clear > 0).length >= 2,
+    `baked parts drawn alone: ${bakeChk.map((b) => `${b.name} ${b.w} × ${b.h} px, ${b.painted} painted, ${b.clear} clear`).join('; ')}`);
+  await page.click('[data-tool="layers"]');
+  const lnames = await CV.all(page, '[data-panel] .cv-lr-name');
+  const texts = await E(() => window.kdpBookSteps[9]._debug().cover.layers.filter((l) => l.type === 'text').map((l) => window.kdpCover.names.layerName(l)));
+  ok(lnames.length === want.n && texts.every((t) => lnames.includes(t)) && lnames.includes('Free shape') && lnames.includes('Rectangle') && lnames.includes('Circle') && imgs.every((l) => lnames.includes(l.name)), `Layers lists the ${lnames.length} new layers by name: text by their words, Rectangle, Circle, Free shape, the pictures`);
+  log.push(`INFO Layers: ${lnames.join(' | ')}`);
+  await page.click('[data-tool="split"]');
+
+  /* ── One Undo: layers, bg and the layout key back ── */
+  await page.click('[data-toast-undo]');
+  await page.waitForTimeout(100);
+  ok((await cover()) === c0, 'the toast\'s Undo restores the layers, the bg and the layout key (band) in one step');
+  ok(st.assets.filter((a) => a.source === 'pdf').length === want.pics + want.bake, `the uploaded pictures stay in Uploads after Undo (${want.pics + want.bake}, expected)`);
+  await page.click('[data-k="redo"]');
+  await page.waitForTimeout(100);
+  const redo = await E(() => { const c = window.kdpBookSteps[9]._debug().cover; return { n: c.layers.length, layout: c.layout }; });
+  ok(redo.n === want.n && redo.layout === null, 'Redo brings the import back in one step');
+
+  /* ── An empty cover: no question; a second import of B ── */
+  await CV.open(page, { design: 'empty' });
+  await spyUploads();
+  await page.click('[data-tool="split"]');
+  await run('B.pdf', 'drop');
+  ok((await D()).st === 'summary', 'B.pdf dropped: the summary');
+  const bSum = await panel();
+  log.push(`INFO B summary: ${bSum}`);
+  await page.click('[data-split-rights]');
+  await page.click('[data-split-import]');
+  ok(!(await CV.has(page, '[data-split-ask]')), 'an empty cover imports without the question');
+  await settle();
+  ok((await D()).st === 'done' && (await E(() => window.kdpBookSteps[9]._debug().cover.layers.length)) > 0, 'B imported');
+  // "Choose another" from the summary goes back to choosing
+  await run('A.pdf');
+  await page.click('[data-split-another]');
+  ok((await D()).st === 'idle' && (await focusK()) === 'split-choose', 'Choose another: back to the drop area, the focus on Choose a PDF');
+
+  /* ── Singular forms and every word ── */
+  const sing = await E(() => {
+    const W = window.kdpCover.splitPanel.words;
+    return [W.found({ text: 1, pictures: 1, shapes: 1 }), W.found({ text: 0, pictures: 0, shapes: 2 }), W.shadows(1), W.baked(1), W.baked(2), W.imported({ text: 1, pictures: 1, shapes: 1 }),
+      W.imported({ text: 2, pictures: 0, shapes: 0 }), W.replaceBody(1), W.replaceBody(14), W.spine({ pdfPages: 1, bookPages: 54 }), W.marks(['pen']), W.marks(['title', 'titlerest', 'subtitle', 'pen']), W.marks([]), W.shadows(0), W.baked(0)];
+  });
+  const singWant = ['Found 1 text piece, 1 picture and 1 shape.', 'Found 0 text pieces, 0 pictures and 2 shapes.', '1 Canva shadow will be removed.',
+    '1 part was kept as a picture because 09 can’t edit it.', '2 parts were kept as pictures because 09 can’t edit them.', 'Cover imported: 1 text layer, 1 picture, 1 shape.',
+    'Cover imported: 2 text layers, 0 pictures, 0 shapes.', 'Your 1 layer leaves the cover. Undo brings it back.', 'Your 14 layers leave the cover. Undo brings them back.',
+    'Your PDF was made for 1 page. Your book has 54. We fit the back and front and adjust the spine. Check the spine before export.',
+    'Pen name: matched to your book.', 'Title, subtitle, pen name: matched to your book.', '', '', ''];
+  sing.forEach((s, i) => ok(s === singWant[i], `word ${i + 1}: "${s}"`));
+
+  /* ── 900 px: the tool and the panel over the cover ── */
+  await page.setViewportSize({ width: 900, height: 728 });
+  await CV.open(page, { design: 'band' });
+  const t9 = await E(() => { const nav = document.querySelector('[data-tools]'), b = nav.querySelector('[data-tool="split"]'); const r = b.getBoundingClientRect(), n = nav.getBoundingClientRect(); return { vis: r.bottom <= n.bottom && r.height > 0, scroll: nav.scrollHeight <= nav.clientHeight }; });
+  ok(t9.vis && t9.scroll, '900 px: the 7 tools fit without scroll');
+  await page.click('[data-tool="split"]');
+  const p9 = await E(() => { const p = document.querySelector('[data-panel]'); const r = p.getBoundingClientRect(); return { w: r.width, vis: getComputedStyle(p).display !== 'none' && r.width > 0, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight }; });
+  ok(p9.vis && p9.sw <= 900 && p9.sh <= 728, `900 px: the panel opens (${p9.w} px), no page scroll (${p9.sw} × ${p9.sh})`);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  ok(CV.mockErrors().length === 0, `no mock errors${CV.mockErrors().length ? ': ' + CV.mockErrors().join(' | ') : ''}`);
+  return log.join('\n');
+};

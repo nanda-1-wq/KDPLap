@@ -66,9 +66,9 @@ const test = async page => {
   ok(/step=9/.test(page.url()), '08 Next opens 09');
   ok((await CV.state(page)).status === 'ready', '09 draws the editor');
 
-  /* The tool rail: every tool works (Layouts and Book data from Part 8). */
+  /* The tool rail: every tool works (Layouts and Book data from Part 8; Split cover from E21 Part 5). */
   const tools = await page.$$eval('[data-tool]', (a) => a.map((b) => [b.dataset.tool, b.getAttribute('aria-pressed'), b.getAttribute('aria-disabled'), b.title, b.innerText.trim()]));
-  ok(tools.map((t) => t[4]).join('|') === 'Layouts|Book data|Text|Images|Shapes|Layers', `tools: ${tools.map((t) => t[4])}`);
+  ok(tools.map((t) => t[4]).join('|') === 'Layouts|Book data|Text|Images|Shapes|Layers|Split cover', `tools: ${tools.map((t) => t[4])}`);
   for (const t of tools) {
     if (t[0] === 'text') ok(t[1] === 'true' && !t[2], 'Text: on');
     else ok(t[1] === 'false' && !t[2], `${t[4]}: a live tool`);

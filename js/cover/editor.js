@@ -76,6 +76,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const inert = (part) => ` aria-disabled="true" title="Comes in Part ${part}" data-inert="${part}"`;
   const ICON = {
+    split: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></svg>',
     layouts: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>',
     book: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>',
     text: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>',
@@ -90,8 +91,9 @@
     eye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     lock20: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
   };
-  const TOOLS = [['layouts', 'Layouts', 0], ['book', 'Book data', 0], ['text', 'Text', 0], ['images', 'Images', 0], ['shapes', 'Shapes', 0], ['layers', 'Layers', 0]];
-  const PANEL_LABEL = { layouts: 'Layouts', book: 'Book data', text: 'Text', images: 'Images', shapes: 'Shapes', layers: 'Layers' };
+  // E21 Part 5: the 7th tool, Split cover (design 93), under Layers.
+  const TOOLS = [['layouts', 'Layouts', 0], ['book', 'Book data', 0], ['text', 'Text', 0], ['images', 'Images', 0], ['shapes', 'Shapes', 0], ['layers', 'Layers', 0], ['split', 'Split cover', 0]];
+  const PANEL_LABEL = { layouts: 'Layouts', book: 'Book data', text: 'Text', images: 'Images', shapes: 'Shapes', layers: 'Layers', split: 'Split cover' };
   const TOAST_MS = 6000;
   // The checks the editor runs: C15 (a removed picture), C16 (a layout's sample photo, STOP 6 N2 rec) and C1b (the
   // cover's words against the book's, G3 Part 2a, K8).
@@ -143,6 +145,8 @@
       lay: { busy: null, err: '', fonts: false }, my: [], toast: null, blurb: null,
       // E20 Part 3: Suggest a cover (layouts-panel.js): the last call's state, its ideas, the Use this question
       sug: { st: 'idle', seq: 0, ideas: null, kept: [], note: '', err: '', retry: false, ask: null },
+      // E21 Part 5: Split cover (split-panel.js)
+      split: C.splitPanel.fresh(),
       // Part 9: the Checks drawer, Preview final, the size note (cover_designs.last_remap), offline, the window width
       checksOpen: false, pv: { open: false, cut: true, gray: false, painted: 0 }, remapNote: null, offline: C.offline.isOffline(),
       width: C.narrow.mode(root.innerWidth), panelOpen: false, uid: null, kept: null,
@@ -359,6 +363,7 @@
       <div class="cv-toast-host" data-toast-host></div>
       <div class="cv-blurb-host" data-blurb-host></div>
       <div class="cv-sug-host" data-sug-host></div>
+      <div class="cv-sug-host" data-split-host></div>
       <div class="cv-pv-host" data-pv-host></div>
       <div class="cv-ex-host" data-ex-host></div>
     </div>`;
@@ -379,6 +384,8 @@
     C.stock.bindHost(E.root.querySelector('[data-stock-host]'), E);
     C.layoutsPanel.bind(panel, E);
     C.layoutsPanel.bindAsk(E.root.querySelector('[data-sug-host]'), E);
+    C.splitPanel.bind(panel, E);
+    C.splitPanel.bindAsk(E.root.querySelector('[data-split-host]'), E);
     C.bookData.bind(panel, E);
     C.blurb.bindHost(E.root.querySelector('[data-blurb-host]'), E);
     C.checksDrawer.bind(E.root.querySelector('[data-ck-host]'), E);
@@ -425,7 +432,7 @@
     p.dataset.kind = E.panel;
     keepFocus(p, () => {
       p.innerHTML = E.panel === 'shapes' ? C.shapesUi.panelHtml(E) : E.panel === 'layers' ? C.layersPanel.html(E) : E.panel === 'images' ? C.images.panelHtml(E)
-        : E.panel === 'layouts' ? C.layoutsPanel.html(E) : E.panel === 'book' ? C.bookData.html(E) : C.text.panelHtml(E);
+        : E.panel === 'layouts' ? C.layoutsPanel.html(E) : E.panel === 'book' ? C.bookData.html(E) : E.panel === 'split' ? C.splitPanel.html(E) : C.text.panelHtml(E);
     });
     if (E.panel === 'layouts') C.layoutsPanel.paint(p, E);
     p.scrollTop = top;
@@ -779,10 +786,12 @@
     afterChange(act, opt);
     return true;
   }
+  /** The "cover is full" words (E21 Part 5: Split cover says them too). */
+  const capText = (reason) => (reason === 'layers' ? `The cover is full: it holds ${C.model.CAPS.layers} layers at most. Delete a layer, then add again.`
+    : 'The cover is full: its layers hold 512 KB of drawing at most. Delete a layer, then add again.');
   /** The "cover is full" note (a warning with its icon and words), or none. */
   function capNote(reason) {
-    E.capMsg = reason === 'layers' ? `The cover is full: it holds ${C.model.CAPS.layers} layers at most. Delete a layer, then add again.`
-      : reason ? 'The cover is full: its layers hold 512 KB of drawing at most. Delete a layer, then add again.' : null;
+    E.capMsg = reason ? capText(reason) : null;
     const n = E.root.querySelector('[data-capnote]'); if (!n) return;
     n.hidden = !E.capMsg;
     n.innerHTML = E.capMsg ? `${ICON.warn}<span>${esc(E.capMsg)}</span><button type="button" class="cv-x" data-k="cap-x" data-cap-x aria-label="Close">×</button>` : '';
@@ -1351,6 +1360,8 @@
       if (E.ex && E.ex.open) { if (k === 'Escape') { e.preventDefault(); C.exportDialog.escape(E); } return; }
       // E20 Part 3: the Use this question is modal; Escape is Cancel.
       if (E.sug.ask) { if (k === 'Escape') { e.preventDefault(); C.layoutsPanel.closeAsk(E, true); } return; }
+      // E21 Part 5: Replace your cover? is modal; Escape is Cancel.
+      if (E.split.ask) { if (k === 'Escape') { e.preventDefault(); C.splitPanel.closeAsk(E, true); } return; }
       // Part 8: while the blurb dialog is open the cover's keys rest; Escape closes it.
       if (E.blurb && E.blurb.open) { if (k === 'Escape') { e.preventDefault(); E.closeBlurb(); } return; }
       // Part 9: Preview final is a modal dialog; Escape closes it.
@@ -1439,6 +1450,8 @@
       applyLayout, applyMy, removeMy, swapPalette, addAllBook, addSpine, bioText,
       // E20 Part 3: Suggest a cover
       applyIdea, sugLocked, currentBlurb, goStep: (n) => ctx.go(n),
+      // E21 Part 5: Split cover (split-panel.js) replaces the cover as a layout does: one Undo step
+      replaceAll, layoutBook, capText,
       // G2 Part 5b: the blurb dialog lives in blurb-dialog.js (it reaches keepFocus and withFace here)
       openBlurb: (opener, opt) => C.blurbDialog.open(E, opener, opt), closeBlurb: () => C.blurbDialog.close(E),
       writeBlurb: () => C.blurbDialog.write(E), putBlurb: () => C.blurbDialog.put(E),
