@@ -108,8 +108,9 @@
 
   function shapeLayer(l) {
     // An icon (Part 5): one curve per path, non-zero (the SVG's rule); a shape: one even-odd curve (frame and ring holes).
-    const icon = l.kind === 'icon';
-    const all = (icon ? C.shapes.iconPaths(l) : [C.shapes.path(l)]).map((d) => C.shapes.typstCurve(d)).filter(Boolean);
+    // A free shape (E21 Part 1): one curve per path, with its own rule (nz or eo).
+    const icon = l.kind === 'icon', free = l.kind === 'path';
+    const all = (icon || free ? C.shapes.iconPaths(l) : [C.shapes.path(l)]).map((d) => C.shapes.typstCurve(d)).filter(Boolean);
     if (!all.length) return '';
     const fill = l.kind === 'line' || l.fillMode === 'none' ? 'none' : col(l.fill);   // a gradient never gets here (flattened)
     let stroke = 'none';
@@ -118,7 +119,7 @@
       const dash = l.dash === 'dash' ? `, dash: (${n(t * 3)}pt, ${n(t * 2)}pt)` : l.dash === 'dot' ? `, dash: (0pt, ${n(t * 2)}pt)` : '';
       stroke = `(paint: ${col(l.scolor)}, thickness: ${n(t)}pt, cap: "round", join: "round"${dash})`;
     }
-    const rule = icon ? 'non-zero' : 'even-odd';
+    const rule = icon || (free && l.rule === 'nz') ? 'non-zero' : 'even-odd';
     return `#shape-box(${n(l.x)}, ${n(l.y)}, ${n(l.w)}, ${n(l.h)}, ${n(l.rot || 0)}, ${l.flipH ? -1 : 1}, ${l.flipV ? -1 : 1})[${all.map((comps) => `#place(top + left, curve(fill: ${fill}, fill-rule: "${rule}", stroke: ${stroke}, ${comps}))`).join('')}]`;
   }
 

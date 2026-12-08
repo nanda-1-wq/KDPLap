@@ -159,6 +159,61 @@ const test = async page => {
   await CV.settled(page, 'saved');
   const saved = CV.lastSave().body.layers;
   ok(saved.length === 1 && saved[0].kind === 'ellipse' && saved[0].fill === '#1F3A5F', 'saved');
+
+  /* E21 Part 1: a free shape (kind 'path'; only the Split cover import makes one). A square with a square hole:
+     even-odd leaves the hole empty; drawn, selected, moved, resized, named "Free shape", its bar has no Change shape. */
+  const geo = await page.evaluate(() => { const g = kdpCover.geo.geo(window.kdpBookSteps[9]._debug().cover.fmt); return { cx: g.frontCX, H: g.H }; });
+  const DONUT = ['M0 0 L24 0 L24 24 L0 24 Z M6 6 L18 6 L18 18 L6 18 Z'];
+  const free = { id: 1, type: 'shape', kind: 'path', rule: 'eo', paths: DONUT, x: geo.cx - 120, y: geo.H / 2 - 120, w: 240, h: 240, fillMode: 'solid', fill: '#7A2E2E', fill2: '#E07A5F', gAngle: 90,
+    sw: 0, scolor: '#1C1C1A', dash: 'solid', radius: 0, points: 5, depth: 45, head: 40, thick: 18, flipH: false, flipV: false, name: 'path', rot: 0, op: 100, lock: false, noExport: false, hidden: false };
+  globalThis.__store.design.layers = [free];
+  await CV.open(page);
+  await page.waitForTimeout(150);
+  s = await CV.state(page);
+  ok(s.layers.length === 1 && s.layers[0].kind === 'path' && s.layers[0].rule === 'eo' && s.layers[0].paths.join() === DONUT.join(), 'a saved free shape opens as it is');
+  const fp = async (fx, fy) => { const L = (await CV.state(page)).layers[0]; const [x, y] = await CV.pt(page, L.x + L.w * fx, L.y + L.h * fy); return CV.px(page, x, y); };
+  const isFill = (p, hex, a = 255) => [1, 3, 5].every((i, j) => Math.abs(p[j] - parseInt(hex.slice(i, i + 2), 16)) < 6) && Math.abs(p[3] - a) < 4;
+  let ring = await fp(0.12, 0.5), hole = await fp(0.5, 0.5);
+  ok(isFill(ring, '#7A2E2E') && !isFill(hole, '#7A2E2E'), `drawn even-odd: the ring in its fill (${ring}), the hole empty (${hole})`);
+  /* Select it: the bar names it, no Change shape; Fill, Border, opacity, flip are there. */
+  let [cx, cy] = await CV.pt(page, free.x + 20, free.y + free.h / 2);
+  await page.mouse.click(cx, cy);
+  ok((await CV.state(page)).sel === 1, 'a click on the ring selects it');
+  bar = await CV.txt(page, '[data-textbar]');
+  ok(/^Free shape Fill Border 100% /.test(bar) && !(await CV.has(page, '[data-k="shape"]')) && (await CV.txt(page, '.cv-shname')) === 'Free shape', `free shape bar, no Change shape: ${bar.slice(0, 40)}`);
+  ok((await page.$$eval('[data-textbar] [data-k]', (a) => a.map((b) => b.dataset.k))).join() === 'sfill,stroke,op,flipH,arr,dup,lock,more,del', 'its bar: Fill, Border, opacity, flip, Arrange, duplicate, lock, More, delete');
+  await page.click('[data-k="sfill"]'); await page.click('.cv-pop-sfill [data-hex="#2F4A3A"]'); await page.keyboard.press('Escape');
+  await page.click('[data-k="stroke"]'); await page.$eval('[data-sk="sw"]', (r) => { r.value = 3; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); }); await page.keyboard.press('Escape');
+  await page.click('[data-k="op"]'); await page.$eval('[data-sk="op"]', (r) => { r.value = 80; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); }); await page.keyboard.press('Escape');
+  await page.click('[data-k="flipH"]');
+  l = await sel();
+  ok(l.fill === '#2F4A3A' && l.sw === 3 && l.op === 80 && l.flipH === true && l.kind === 'path' && l.paths.join() === DONUT.join(), 'fill, border, opacity and flip set; the paths stay');
+  await page.click('[data-k="flipH"]');
+  /* Move (drag the ring) and resize (a corner handle): the box changes, the paths do not. */
+  const z2 = (await CV.state(page)).z;
+  [cx, cy] = await CV.pt(page, l.x + 30, l.y + 70);   // on the ring, clear of the 44 px handles
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 40 * z2, cy + 30 * z2, { steps: 6 }); await page.mouse.up();
+  let m = await sel();
+  ok(Math.abs(m.x - (l.x + 40)) < 1.5 && Math.abs(m.y - (l.y + 30)) < 1.5 && m.w === 240, `moved by 40, 30 (${(m.x - l.x).toFixed(1)}, ${(m.y - l.y).toFixed(1)})`);
+  const se = await page.$eval('[data-handle="box"][data-c="se"]', (h) => { const r = h.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await page.mouse.move(se[0], se[1]); await page.mouse.down(); await page.mouse.move(se[0] + 60 * z2, se[1] + 60 * z2, { steps: 6 }); await page.mouse.up();
+  const rz = await sel();
+  ok(rz.w > m.w + 30 && rz.h > m.h + 30 && Math.abs(rz.w / rz.h - 1) < 0.02 && rz.paths.join() === DONUT.join(), `a corner handle resizes, the shape kept (${rz.w.toFixed(1)} × ${rz.h.toFixed(1)})`);
+  ok((await page.$$('[data-handle="box"]')).length === 8, '8 handles, as a shape');
+  await page.waitForTimeout(150);
+  ring = await fp(0.12, 0.5); hole = await fp(0.5, 0.5);
+  ok(isFill(ring, '#2F4A3A', 204) && hole[3] === 0, `redrawn at the new size at 80% opacity (${ring}), the hole still empty (${hole})`);
+  /* Layers: named "Free shape", its own drawing with its rule. */
+  await page.click('[data-tool="layers"]');
+  ok((await CV.all(page, '.cv-lr-name')).join() === 'Free shape', 'Layers: "Free shape"');
+  ok(await page.$eval('.cv-lr-sh svg', (v) => v.querySelectorAll('path').length === 1 && v.querySelector('path').getAttribute('fill-rule') === 'evenodd' && v.querySelector('path').getAttribute('fill') === '#2F4A3A'), 'Layers: its thumbnail draws its paths even-odd in its fill');
+  await page.evaluate(() => window.kdpBookSteps[9]._debug().patchLayer(1, { w: 600, h: 150 }));
+  await page.waitForTimeout(100);
+  const th = await page.$eval('.cv-lr-sh svg', (v) => [v.getAttribute('width'), v.getAttribute('height'), v.getAttribute('viewBox')].join(' '));
+  ok(th === '28 11 -2 -2 32 11', `Layers: a wide free shape (600 × 150) gives a wide thumbnail, its true proportions (${th})`);
+  await CV.settled(page, 'saved');
+  const fs = CV.lastSave().body.layers;
+  ok(fs.length === 1 && fs[0].kind === 'path' && fs[0].rule === 'eo' && fs[0].paths.join() === DONUT.join() && fs[0].fill === '#2F4A3A', 'saved with its paths and rule');
   ok(CV.mockErrors().length === 0, 'no mock errors');
   return log.join('\n');
 };

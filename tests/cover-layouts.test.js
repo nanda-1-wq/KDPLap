@@ -178,3 +178,20 @@ Deno.test("K23: applyMy clamps size 9999, color 'red;x', unknown src", () => {
   assertEquals(odd && odd.src, null);
   assertEquals(r.layers.length, b.layers.length);
 });
+
+// ---------- E21 Part 1: a free shape in My layouts (plan §3: the paths travel in the layer) ----------
+Deno.test("My layouts: a free shape saves with its paths and rule and comes back on another book, moved, never a rectangle", () => {
+  const b = K.layouts.build("band", DESIGN_BOOK, G6, 1);
+  const free = Object.assign(K.model.shapeLayer(50, { x: 520, y: 150, w: 240, h: 120, fill: "#7A2E2E" }), { kind: "path", rule: "eo", paths: ["M0 0 L24 0 L24 24 Z", "M2 2 C4 1 6 1 8 2 Z"], name: "path" });
+  // the saved row is the cover's layers as they are (export-dialog saveMyLayout), read back as JSON
+  const row = JSON.parse(JSON.stringify({ fmt: G6, bg: b.bg, layers: b.layers.concat([free]) }));
+  assert(K.model.fits(row).ok);
+  const to = { trim: "8.5x11", pages: 200, paper: "cream" };
+  const r = K.layouts.applyMy(row, DESIGN_BOOK, to, 1);
+  const back = r.layers.find((l) => l.kind === "path");
+  assert(back, "the free shape is still there");
+  assertEquals([back.rule, back.paths, back.fill, back.name], ["eo", free.paths, "#7A2E2E", "path"]);
+  assert(back.x !== free.x, "moved to the new book's front");
+  assertEquals(r.layers.length, row.layers.length);
+  assertEquals(r.layers.filter((l) => l.kind === "rect").length, row.layers.filter((l) => l.kind === "rect").length);
+});

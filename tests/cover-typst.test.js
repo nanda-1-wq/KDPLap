@@ -153,3 +153,22 @@ Deno.test("source: empty and hidden texts write nothing; a turned text keeps its
   assert(!/#run/.test(src([T(1, { text: "   " }), T(2, { hidden: true }), T(3, { noExport: true })]).mainTyp));
   assertMatch(src([T(1, { rot: -12 })]).mainTyp, /#layer\(500, 100, 300, [\d.]+, -12\)\[/);
 });
+
+// ---------- E21 Part 1: the free shape (kind 'path', plan §3) ----------
+const FREE = (id, o) => Object.assign(S(id, { x: 520, y: 150, w: 240, h: 120, fill: "#7A2E2E" }), { kind: "path", rule: "nz", paths: ["M0 0 L24 0 L24 24 Z", "M2 2 L22 2 L22 22 L2 22 Z M6 6 L18 6 L18 18 L6 18 Z"] }, o || {});
+
+Deno.test("source: a free shape is one curve per path with its own fill rule (nz → non-zero, eo → even-odd), no arc", () => {
+  const nz = src([FREE(1)]).mainTyp, eo = src([FREE(1, { rule: "eo" })]).mainTyp;
+  assertEquals((nz.match(/curve\(fill: rgb\("#7A2E2E"\), fill-rule: "non-zero"/g) || []).length, 2);
+  assertEquals((eo.match(/curve\(fill: rgb\("#7A2E2E"\), fill-rule: "even-odd"/g) || []).length, 2);
+  assert(!/curve\.arc/.test(nz + eo));
+  // the 24-unit paths stretched to 240 × 120 px, in pt (72 / 70): the first point of the hole
+  assertMatch(nz, /curve\.move\(\(61\.714pt, 30\.857pt\)\)/);
+});
+
+Deno.test("source: a free shape keeps flips, border and no fill as a shape; a solid one stays vector, a gradient one is a picture", () => {
+  const s = src([FREE(1, { flipH: true, fillMode: "none", sw: 2, scolor: "#1C1C1A", dash: "dash" })]).mainTyp;
+  assertMatch(s, /#shape-box\([^)]*, -1, 1\)\[#place\(top \+ left, curve\(fill: none, fill-rule: "non-zero", stroke: \(paint: rgb\("#1C1C1A"\), thickness: [\d.]+pt, cap: "round", join: "round", dash:/);
+  const c = { fmt: G6, bg: "#FFFFFF", layers: [FREE(1), FREE(2, { fillMode: "grad" })] };
+  assertEquals(c.layers.map((l) => F.classify(l).cls), ["vector", "raster"]);
+});

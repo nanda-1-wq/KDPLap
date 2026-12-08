@@ -357,3 +357,16 @@ Deno.test("C1b: hidden / noExport layer skipped", () => {
   const s = K.layouts.build("stack", DESIGN_BOOK, G6, 1);
   assertEquals(c1b(s.layers.map((l) => (l.src === "titlerest" ? Object.assign({}, l, { hidden: true }) : l)), DESIGN_BOOK).length, 1, "a hidden rest line is not read: the title is short of words");
 });
+
+// ---------- E21 Part 1: the free shape (plan §3: checks read boxes, nothing new) ----------
+Deno.test("a free shape is checked by its box, as any shape: C9 near the edge, C11 in the barcode box, named \"Free shape\"", () => {
+  const fmt = G6, g = K.geo.geo(fmt);
+  const free = (id, o) => Object.assign(K.model.shapeLayer(id, Object.assign({ w: 200, h: 100 }, o)), { kind: "path", rule: "nz", paths: ["M0 0 L24 0 L24 24 Z"] });
+  const items = K.checks.run({ fmt, bg: "#FFFFFF", layers: [free(1, { x: 6, y: 300 }), free(2, { x: g.barcode.x + 10, y: g.barcode.y + 10 })] }, { textH: designTextH, spineInk: false });
+  assertEquals(items.filter((x) => x.id === 1).map((x) => [x.code, x.msg.slice(0, 32)]), [["C9", '"Free shape" stops just short of']]);
+  assertEquals(items.filter((x) => x.id === 2).map((x) => [x.code, x.msg.slice(0, 32)]), [["C11", '"Free shape" sits in the barcode']]);
+  // the same boxes as a rectangle give the same codes
+  const rect = (l) => Object.assign({}, l, { kind: "rect" });
+  const r = K.checks.run({ fmt, bg: "#FFFFFF", layers: [rect(free(1, { x: 6, y: 300 })), rect(free(2, { x: g.barcode.x + 10, y: g.barcode.y + 10 }))] }, { textH: designTextH, spineInk: false });
+  assertEquals(r.map((x) => x.code), items.map((x) => x.code));
+});

@@ -39,3 +39,27 @@ Deno.test("Kindle plan into any box (the preview 200 × 320, the thumbnail 75 ×
   near(K.kindle.plan(f, { w: 75, h: 120 }).dst.w, 75);
   assertEquals(K.kindle.SIZE, { w: 1600, h: 2560 });
 });
+
+// ---------- E21 Part 1: the free shape on the Kindle JPG (plan §3: same canvas painting) ----------
+Deno.test("Kindle: a free shape paints each of its paths with its own rule, through the same canvas painting", async () => {
+  await import("../js/cover/flatten.js");
+  await import("../js/cover/render.js");
+  const fills = [];
+  const saved = globalThis.Path2D;
+  globalThis.Path2D = class { constructor(d) { this.d = d; } };
+  const ctx = new Proxy({ fillStyle: "", fills }, { get(t, k) {
+    if (k in t) return t[k];
+    if (k === "fill") return (p, r) => fills.push([p && p.d, r, t.fillStyle]);
+    if (k === "getTransform") return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+    return () => {};
+  }, set(t, k, v) { t[k] = v; return true; } });
+  try {
+    const fmt = { trim: "6x9", pages: 54, paper: "white" }, g = K.geo.geo(fmt);
+    const l = Object.assign(K.model.shapeLayer(1, { x: g.foldR + 60, y: 200, w: 240, h: 120, fill: "#7A2E2E" }), { kind: "path", rule: "eo", paths: ["M0 0 L24 0 L24 24 Z", "M2 2 L22 2 L22 22 Z"] });
+    K.kindle.paint(ctx, { fmt, bg: "#FFFFFF", layers: [l] }, { w: 1600, h: 2560 });
+    assertEquals(fills, K.shapes.iconPaths(l).map((d) => [d, "evenodd", "#7A2E2E"]));
+    fills.length = 0;
+    K.kindle.paint(ctx, { fmt, bg: "#FFFFFF", layers: [Object.assign({}, l, { rule: "nz" })] }, { w: 1600, h: 2560 });
+    assertEquals(fills.map((f) => f[1]), ["nonzero", "nonzero"]);
+  } finally { globalThis.Path2D = saved; }
+});

@@ -29,6 +29,17 @@
                                            so a stretched icon stays exact (an arc cannot stretch)
    kdpCover.shapes.iconDefaults(row, g)  → a new icon layer's fields (120 × 120 px, centered on the front)
    kdpCover.shapes.iconLabel(name)       → "laurel-wreath-1" → "Laurel wreath 1"
+
+   Free shapes (E21 Part 1, plan §3): a shape layer with kind 'path' ("Free shape") keeps
+   its own path strings (`paths`, 24 × 24 units, stretched to w × h as an icon) and a fill
+   rule (`rule`: 'nz' non-zero or 'eo' even-odd), each path filled on its own. Only the
+   Split cover import makes one; it is not one of the 27 panel shapes.
+   kdpCover.shapes.PATH_CAPS           → the icon caps (16 paths, 4,000 characters a path, 6,000 in all)
+   kdpCover.shapes.pathOk(paths)       → as iconPathsOk
+   kdpCover.shapes.pathSplit(paths)    → { groups: [paths, …] } each within the caps (one layer each), or
+                                         { bake: true }: the import keeps it as a picture. Order: kept as it
+                                         is; else split by subpath (a hole stays with its outline), then
+                                         2 decimals; else bake
    ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -102,7 +113,7 @@
         const el = (ax, ay) => 'M' + f(w / 2 - ax) + ' ' + f(h / 2) + ' A' + f(ax) + ' ' + f(ay) + ' 0 1 0 ' + f(w / 2 + ax) + ' ' + f(h / 2) + ' A' + f(ax) + ' ' + f(ay) + ' 0 1 0 ' + f(w / 2 - ax) + ' ' + f(h / 2) + ' Z';
         return el(rx, ry) + ' ' + el(ix, iy);
       }
-      case 'icon': return iconPaths(l).join(' ');
+      case 'icon': case 'path': return iconPaths(l).join(' ');
       default: return '';
     }
   }
@@ -269,5 +280,76 @@
       points: 5, depth: 45, head: 40, thick: 18, flipH: false, flipV: false, name: row[0] };
   }
 
-  C.shapes = { LIST, KINDS, path, defaults, swapKind, parse, arcToCubics, toCurves, typstCurve, iconPathsOk, iconPaths, iconDefaults, iconLabel };
+  // ---- free shapes (E21 Part 1) ----
+  const PATH_CAPS = ICON_CAPS, pathOk = iconPathsOk, MAX_SUBS = 2000;
+  /** A path's subpaths, absolute, arcs as cubics: [[{ op, pts }, …], …], each starting at its M. */
+  function subpathsOf(d) {
+    const out = []; let cur = null;
+    for (const s of toCurves(d)) { if (s.op === 'M') { cur = [s]; out.push(cur); } else if (cur) cur.push(s); }
+    return out;
+  }
+  /**
+   * Subpaths whose boxes touch or overlap stay together (a hole with its outline): a point outside a
+   * subpath's box gets no winding from it, so pieces with apart boxes fill the same on their own.
+   * → pieces in the path's order (each piece: its subpaths in the path's order).
+   */
+  function pieces(subs) {
+    const bb = subs.map((sub) => {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const s of sub) for (const p of s.pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+      return [x0, y0, x1, y1];
+    });
+    const par = subs.map((_, i) => i);
+    const find = (i) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+    for (let i = 0; i < subs.length; i++) for (let j = i + 1; j < subs.length; j++) {
+      const a = bb[i], b = bb[j];
+      if (a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]) { const ri = find(i), rj = find(j); if (ri !== rj) par[Math.max(ri, rj)] = Math.min(ri, rj); }
+    }
+    const by = new Map();
+    subs.forEach((sub, i) => { const r = find(i); if (!by.has(r)) by.set(r, []); by.get(r).push(sub); });
+    return [...by.keys()].sort((a, b) => a - b).map((r) => by.get(r));
+  }
+  function subString(sub, dp) {
+    const f = (n) => { const v = +n.toFixed(dp); return Object.is(v, -0) ? 0 : v; };
+    const P = (p) => f(p[0]) + ' ' + f(p[1]);
+    return sub.map((s) => (s.op === 'Z' ? 'Z' : s.op + s.pts.map(P).join(' '))).join(' ');
+  }
+  /** Pieces → strings (never mixing two paths: each path fills on its own) → groups within the caps, or null. */
+  function pack(units, dp) {
+    const strs = [];
+    for (const list of units) {
+      let cur = '';
+      for (const pc of list) {
+        const s = pc.map((sub) => subString(sub, dp)).join(' ');
+        if (s.length > PATH_CAPS.chars) return null;
+        if (cur && cur.length + 1 + s.length > PATH_CAPS.chars) { strs.push(cur); cur = s; } else cur = cur ? cur + ' ' + s : s;
+      }
+      if (cur) strs.push(cur);
+    }
+    const groups = []; let g = [], tot = 0;
+    for (const s of strs) {
+      if (g.length && (g.length >= PATH_CAPS.paths || tot + s.length > PATH_CAPS.total)) { groups.push(g); g = []; tot = 0; }
+      g.push(s); tot += s.length;
+    }
+    if (g.length) groups.push(g);
+    return groups.length && groups.every(pathOk) ? groups : null;
+  }
+  function pathSplit(paths) {
+    if (pathOk(paths)) return { groups: [paths.slice()] };
+    if (!Array.isArray(paths) || !paths.length) return { bake: true };
+    const units = [];
+    let n = 0;
+    for (const d of paths) {
+      if (typeof d !== 'string' || !PATH_CHARS.test(d)) return { bake: true };
+      let subs;
+      try { subs = subpathsOf(d); } catch (e) { return { bake: true }; }
+      n += subs.length;
+      if (n > MAX_SUBS) return { bake: true };
+      units.push(pieces(subs));
+    }
+    for (const dp of [3, 2]) { const groups = pack(units, dp); if (groups) return { groups }; }
+    return { bake: true };
+  }
+
+  C.shapes = { LIST, KINDS, path, defaults, swapKind, parse, arcToCubics, toCurves, typstCurve, iconPathsOk, iconPaths, iconDefaults, iconLabel, PATH_CAPS, pathOk, pathSplit };
 })(globalThis);

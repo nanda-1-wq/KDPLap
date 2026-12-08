@@ -4,6 +4,8 @@
 // against the design; then normalize (defaults, unknown fields, ranges) and the caps.
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { K, GOLDEN, near, pos, designTextH, DESIGN_BOOK, fk, G6 } from "./lib/cover-load.js";
+import "../js/cover/icon-set.js";
+import "./fixtures/cover-qa.js";
 
 const M = () => K.model;
 
@@ -222,4 +224,59 @@ Deno.test("caps: 200 layers, 2,000 characters a text, 512 KB of layers", () => {
 Deno.test("next free id", () => {
   assertEquals(M().nextId([]), 1);
   assertEquals(M().nextId([{ id: 3 }, { id: 9 }, { id: "x" }]), 10);
+});
+
+// ---------- E21 Part 1: the free shape (kind 'path', plan §3) ----------
+const FREE = (o) => Object.assign(M().shapeLayer(7, { x: 400, y: 200, w: 240, h: 120 }), { kind: "path", rule: "nz", paths: ["M0 0 L24 0 L24 24 Z", "M2 2 C4 1 6 1 8 2 Z"], name: "path" }, o || {});
+
+Deno.test("normalize: a free shape keeps its paths and its rule ('nz' or 'eo'); nothing else new", () => {
+  const n = M().normalizeLayer(FREE({ rule: "eo", fillMode: "grad" }));
+  assertEquals([n.kind, n.rule, n.paths, n.fillMode, "icon" in n], ["path", "eo", FREE().paths, "grad", false]);
+  const icon = Object.keys(M().normalizeLayer(Object.assign(FREE(), { kind: "icon", icon: "crown" })));
+  assertEquals(Object.keys(n).sort(), icon.filter((k) => k !== "icon").concat(["rule"]).sort());
+  assertEquals(M().normalizeLayer(n), n, "a second normalize changes nothing");
+});
+
+Deno.test("normalize: bad free-shape data drops the layer (never a rectangle)", () => {
+  for (const o of [{ rule: undefined }, { rule: "evenodd" }, { paths: [] }, { paths: "M0 0h1" }, { paths: ["M0 0 X"] }, { paths: Array(17).fill("M0 0h1") }, { paths: ["M0 0" + " L1 1".repeat(800)] }]) {
+    assertEquals(M().normalizeLayer(FREE(o)), null, JSON.stringify(o).slice(0, 40));
+  }
+  const c = M().normalize({ fmt: G6, bg: "#FFFFFF", layers: [FREE({ id: 1 }), FREE({ id: 2, rule: "x" }), FREE({ id: 3 })] });
+  assertEquals(c.layers.map((l) => [l.id, l.kind]), [[1, "path"], [3, "path"]]);
+});
+
+Deno.test("normalize: the old kinds get no new field (a stray rule or paths is dropped)", () => {
+  for (const kind of K.shapes.KINDS) {
+    const n = M().normalizeLayer(Object.assign(M().shapeLayer(3, { kind, x: 1, y: 1, w: 10, h: 10 }), { rule: "eo", paths: ["M0 0h1"] }));
+    assertEquals([n.kind, "rule" in n, "paths" in n], [kind, false, false]);
+  }
+  const i = M().normalizeLayer(Object.assign(FREE(), { kind: "icon", icon: "crown", rule: "eo" }));
+  assertEquals([i.kind, "rule" in i], ["icon", false]);
+});
+
+Deno.test("normalize: every old cover and layer is byte-equal to the code before E21 (770 items, sha256)", async () => {
+  // The same walk as on 1376a82 (before the free shape): every golden layer and cover, the QA sheets and layouts.
+  const QA = globalThis.kdpCoverQa, out = [];
+  for (const a of Object.values(GOLDEN)) if (Array.isArray(a)) for (const c of a) {
+    for (const f of ["l", "layer"]) if (c[f] && c[f].type) out.push(M().normalizeLayer(Object.assign({ id: 1 }, c[f])));
+    if (Array.isArray(c.layers)) out.push(M().normalize({ fmt: c.fmt || c.to || G6, bg: c.bg, layers: c.layers }));
+  }
+  for (const t of ["5x8", "6x9", "8.5x11"]) {
+    const fmt = { trim: t, pages: 120, paper: "white" };
+    for (const s of QA.SHEETS) out.push(M().normalize(QA.sheet(s, fmt)));
+    for (const key of K.layouts.KEYS) out.push(M().normalize(QA.layout(key, fmt)));
+  }
+  const s = JSON.stringify(out);
+  const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join("");
+  assertEquals([out.length, (s.match(/"kind":"icon"/g) || []).length, h], [770, 84, "f537394450abb252c23b935e1e11d73fa0594cb34b45bcf938ddd801e87b915d"]);
+});
+
+Deno.test("caps: a free shape saves under the 0030 caps; 120 at the full 6,000 characters do not (bytes)", () => {
+  const half = "M0 0" + " L1.25 1.75".repeat(272) + " Z", max = [half, half];   // 2 × 2,998 characters (a path holds at most 4,000)
+  assert(K.shapes.pathOk(max) && max.join("").length > 5990, String(max.join("").length));
+  assert(M().fits({ layers: [M().normalizeLayer(FREE({ paths: max }))] }).ok);
+  const many = Array.from({ length: 120 }, (_, i) => M().normalizeLayer(FREE({ id: i + 1, paths: max })));
+  assertEquals(many.length, 120);
+  assertEquals(M().fits({ layers: many }).reason, "bytes");
+  assert(M().fits({ layers: many.slice(0, 80) }).ok);
 });

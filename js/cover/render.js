@@ -19,6 +19,7 @@
      a mesh (the design's matrix3d), 24 × 24 cells;
    - shapes: the design's shapePath() as a Path2D, even-odd fill, gradient,
      border with dash and dot; icons (Part 5): each path on its own, non-zero;
+     free shapes (E21 Part 1): each path on its own, with the layer's rule;
    - pictures: crop, flip, our own pixel filters (brightness, contrast,
      saturation, blur, black and white, sepia; Safari's ctx.filter is not
      reliable, R6), darken, mask (rounded, circle, arch), border;
@@ -256,8 +257,10 @@
     if (l.flipH || l.flipV) ctx.scale(l.flipH ? -1 : 1, l.flipV ? -1 : 1);
     ctx.translate(-l.w / 2, -l.h / 2);
     // An icon (Part 5): each of its paths filled and stroked on its own, non-zero, as the SVG draws it.
-    const icon = l.kind === 'icon';
-    const ps = icon ? C.shapes.iconPaths(l).map((d) => new root.Path2D(d)) : [new root.Path2D(C.shapes.path(l))];
+    // A free shape (E21 Part 1): the same, with its own rule (nz or eo).
+    const icon = l.kind === 'icon', free = l.kind === 'path';
+    const ps = icon || free ? C.shapes.iconPaths(l).map((d) => new root.Path2D(d)) : [new root.Path2D(C.shapes.path(l))];
+    const rule = icon || (free && l.rule === 'nz') ? 'nonzero' : 'evenodd';
     if (l.kind !== 'line' && l.fillMode !== 'none') {
       if (l.fillMode === 'grad') {
         // The design's SVG gradient: from (gx1, gy1) to (gx2, gy2), shares of the box.
@@ -266,7 +269,7 @@
         gr.addColorStop(0, l.fill); gr.addColorStop(1, l.fill2);
         ctx.fillStyle = gr;
       } else ctx.fillStyle = l.fill;
-      for (const p of ps) ctx.fill(p, icon ? 'nonzero' : 'evenodd');
+      for (const p of ps) ctx.fill(p, rule);
     }
     if (l.sw > 0) {
       const lw = l.sw * PT;

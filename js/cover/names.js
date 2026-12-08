@@ -18,6 +18,7 @@
     if (l.type === 'text') { const t = String(l.text).replace(/\s+/g, ' ').trim(); return t.length > 26 ? t.slice(0, 26) + '…' : t || 'Text'; }
     if (l.type === 'image') return l.name || 'Picture';
     if (l.kind === 'icon') return C.shapes.iconLabel(l.icon);
+    if (l.kind === 'path') return 'Free shape';   // E21 Part 1: made by Split cover
     const sh = C.shapes.LIST.find((x) => x[0] === l.kind); return sh ? sh[1] : 'Shape';
   }
 

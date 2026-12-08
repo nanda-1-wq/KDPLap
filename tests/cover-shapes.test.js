@@ -137,3 +137,79 @@ Deno.test("arcs bulge the right way: a rounded corner bends outward, the half ci
   const q1 = bez(sc[0].pts[0], sc[1].pts)(0.5);
   assert(q1[1] < 50, "above the middle, not below the base");
 });
+
+// ---------- E21 Part 1: the free shape (kind 'path', plan §3) ----------
+// A free shape keeps its own path strings in 24 × 24 units (as an icon) and a fill rule ('nz' or 'eo').
+// Only the Split cover import makes one. A group over the caps splits by subpath (holes stay with their
+// outline), then rounds to 2 decimals, then (last) is baked to a picture by the import.
+const sq = (x, y, s) => `M${x} ${y} L${x + s} ${y} L${x + s} ${y + s} L${x} ${y + s} Z`;
+const subs = (d) => (d.match(/M/g) || []).length;
+
+Deno.test("free shape: the icon caps (16 paths, 4,000 / 6,000 characters); not one of the 27 panel shapes", () => {
+  assertEquals(S().PATH_CAPS, { paths: 16, chars: 4000, total: 6000 });
+  assertEquals(S().LIST.length, 27);
+  assert(!S().KINDS.includes("path"));
+  assertEquals(S().pathOk([sq(1, 1, 4)]), true);
+  for (const bad of [[], "M0 0h1", ["M0 0 X"], [""], Array(17).fill("M0 0h1"), ["M0 0" + " L1 1".repeat(800)], Array(2).fill("M0 0" + " L1 1".repeat(700)), [1]]) {
+    assertEquals(S().pathOk(bad), false, JSON.stringify(bad).slice(0, 40));
+  }
+});
+
+Deno.test("free shape: its 24-unit paths stretch to the layer's w × h (as an icon); path() joins them", () => {
+  const l = { type: "shape", kind: "path", rule: "eo", paths: [sq(0, 0, 24), sq(6, 6, 12)], w: 240, h: 120 };
+  assertEquals(S().iconPaths(l), ["M0 0 L240 0 L240 120 L0 120 Z", "M60 30 L180 30 L180 90 L60 90 Z"]);
+  assertEquals(S().path(l), S().iconPaths(l).join(" "));
+  assertEquals(S().path(Object.assign({}, l, { paths: ["M0 0 X"] })), "");
+});
+
+Deno.test("pathSplit: a group within the caps is kept as it is (one group, the same strings)", () => {
+  const p = [sq(1.23456, 2, 3), "M0 0 C1 1 2 2 3 0 Z"];
+  assertEquals(S().pathSplit(p), { groups: [p] });
+});
+
+Deno.test("pathSplit: over 16 paths → groups of at most 16 paths and 6,000 characters, every one valid", () => {
+  const p = Array.from({ length: 40 }, (_, i) => sq(i % 20, Math.floor(i / 20) * 2, 0.5));
+  const r = S().pathSplit(p);
+  assertEquals(r.groups.length, 3);
+  assertEquals(r.groups.flat().length, 40);
+  for (const g of r.groups) assert(S().pathOk(g) && g.length <= 16);
+});
+
+Deno.test("pathSplit: one long path splits by subpath into strings of at most 4,000 characters; a hole stays with its outline", () => {
+  // 200 squares with a hole each (outline + hole in one string, even-odd), far apart from each other.
+  let d = "";
+  for (let i = 0; i < 200; i++) { const x = (i % 20) * 1.2 + 0.001, y = Math.floor(i / 20) * 2.4 + 0.001; d += sq(x, y, 1) + " " + sq(x + 0.25, y + 0.25, 0.5) + " "; }
+  assert(d.length > 4000);
+  const r = S().pathSplit([d.trim()]);
+  assert(r.groups && r.groups.length >= 1);
+  const all = r.groups.flat();
+  for (const g of r.groups) assert(S().pathOk(g));
+  for (const s of all) assert(s.length <= 4000 && subs(s) % 2 === 0, "each string keeps whole pairs");
+  assertEquals(all.reduce((n, s) => n + subs(s), 0), 400);
+  // every hole is in the same string as its outline
+  for (const s of all) {
+    const segs = S().parse(s).filter((x) => x.op === "M").map((x) => x.pts[0]);
+    for (let i = 0; i < segs.length; i += 2) assertEquals([+(segs[i + 1][0] - segs[i][0]).toFixed(3), +(segs[i + 1][1] - segs[i][1]).toFixed(3)], [0.25, 0.25]);
+  }
+});
+
+Deno.test("pathSplit: one piece over 4,000 characters at 3 decimals but not at 2 → 2 decimals", () => {
+  const pts = Array.from({ length: 320 }, (_, i) => `L${5 + (i % 10) + 0.123} ${7 + (i % 7) + 0.456}`);
+  const d = "M1.123 1.456 " + pts.join(" ") + " Z";
+  assert(d.length > 4000);
+  const r = S().pathSplit([d]);
+  assertEquals(r.groups.length, 1);
+  assertEquals(r.groups[0].length, 1);
+  const s = r.groups[0][0];
+  assert(s.length <= 4000 && S().pathOk([s]));
+  assert(!/\d\.\d{3}/.test(s), "2 decimals at most");
+  assert(s.startsWith("M1.12 1.46 L5.12 7.46"));
+});
+
+Deno.test("pathSplit: a piece too long even at 2 decimals, or over 2,000 subpaths → bake", () => {
+  const pts = Array.from({ length: 700 }, (_, i) => `L${5 + (i % 10) + 0.123} ${7 + (i % 7) + 0.456}`);
+  assertEquals(S().pathSplit(["M1 1 " + pts.join(" ") + " Z"]), { bake: true });
+  const many = Array.from({ length: 2001 }, (_, i) => sq((i % 40) * 0.6, Math.floor(i / 40) * 0.45, 0.2)).join(" ");
+  assertEquals(S().pathSplit([many]), { bake: true });
+  assertEquals(S().pathSplit(["M0 0 X"]), { bake: true });
+});

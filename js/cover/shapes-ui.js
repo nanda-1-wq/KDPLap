@@ -15,7 +15,8 @@
    dashed, dotted, color; "Line" for a line), opacity, flip left to right,
    the size in inches, Arrange, duplicate, lock, More (rotation, flip top to
    bottom, exclude from export) and delete. An icon's name is a label, not a
-   menu: an icon does not turn into a shape.
+   menu: an icon does not turn into a shape. Nor does a free shape (E21 Part 1,
+   "Free shape", made by Split cover): its bar is an icon's.
 
    kdpCover.shapesUi.panelHtml(E) / barHtml(E) / bindPanel(el, E) / bindBar(el, E)
    kdpCover.shapesUi.iconRows(q)   → the icon rows for the grid (cover favorites first)
@@ -83,6 +84,8 @@
   function layerSvg(l) {
     const w = 28, h = l.kind === 'line' ? 8 : Math.max(6, Math.min(28, 28 * l.h / Math.max(1, l.w)));
     if (l.kind === 'icon') return `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${l.paths.map((d) => `<path d="${esc(d)}" fill="${l.fillMode === 'none' ? 'none' : l.fill}" stroke="${l.fillMode === 'none' ? l.scolor : 'none'}" stroke-width="1.5"/>`).join('')}</svg>`;
+    // A free shape (E21 Part 1): its true proportions, as the other shapes (28 px wide), each path with its own rule.
+    if (l.kind === 'path') return `<svg width="28" height="${Math.round(h + 4)}" viewBox="-2 -2 ${w + 4} ${h + 4}" aria-hidden="true">${C.shapes.iconPaths(Object.assign({}, l, { w, h })).map((d) => `<path d="${esc(d)}" fill="${l.fillMode === 'none' ? 'none' : l.fill}" fill-rule="${l.rule === 'eo' ? 'evenodd' : 'nonzero'}" stroke="${l.fillMode === 'none' ? l.scolor : 'none'}" stroke-width="1.5"/>`).join('')}</svg>`;
     const d = C.shapes.path(Object.assign({}, l, { w, h, radius: Math.min(l.radius || 0, 6) }));
     const att = l.kind === 'line' ? `fill="none" stroke="${l.scolor}" stroke-width="2"` : `fill="${l.fillMode === 'none' ? 'none' : l.fill}" fill-rule="evenodd" stroke="${l.fillMode === 'none' ? l.scolor : 'none'}" stroke-width="1.5"`;
     return `<svg width="28" height="${Math.round(h + 4)}" viewBox="-2 -2 ${w + 4} ${h + 4}" aria-hidden="true"><path d="${d}" ${att}/></svg>`;
@@ -144,12 +147,13 @@
   function barHtml(E) {
     const l = E.selLayer();
     if (!l || l.type !== 'shape' || E.multi.length > 1) return '';
-    const m = E.menu, icon = l.kind === 'icon', line = l.kind === 'line';
+    // An icon and a free shape (E21 Part 1) never turn into another shape: their name is a label, not a menu.
+    const m = E.menu, icon = l.kind === 'icon' || l.kind === 'path', line = l.kind === 'line';
     const name = C.names.layerName(Object.assign({}, l, { label: null }));
     const R = C.model.RANGE;
     const pk = (title) => `<div class="cv-pk-embed" data-picker>${C.picker.html(E.pk, { cur: colorFor(E, l), embed: true, title })}</div>`;
     return `
-      ${icon ? `<span class="cv-shname" title="Icon">${esc(name)}</span>`
+      ${icon ? `<span class="cv-shname" title="${l.kind === 'path' ? 'Free shape' : 'Icon'}">${esc(name)}</span>`
         : `<button type="button" class="cv-tb${m === 'shape' ? ' is-open' : ''}" data-k="shape" data-sact="shape" aria-expanded="${m === 'shape'}" aria-label="Shape: ${esc(name)}">${esc(name)} ▾</button>`}
       ${line ? '' : `<button type="button" class="cv-tb${m === 'sfill' ? ' is-open' : ''}" data-k="sfill" data-sact="sfill" aria-expanded="${m === 'sfill'}">${fillSwatch(l)}Fill</button>`}
       <button type="button" class="cv-tb${m === 'stroke' ? ' is-open' : ''}" data-k="stroke" data-sact="stroke" aria-expanded="${m === 'stroke'}">${l.sw > 0 || line ? `<span class="cv-strokeic" style="--sw:${l.scolor}">${I.line}</span>` : I.line}${line ? 'Line' : 'Border'}</button>
