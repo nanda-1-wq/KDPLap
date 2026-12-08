@@ -7,7 +7,8 @@
 // ICC profile, no OutputIntents, transparency or security, every letter in its font, line widths within 0.5%, the
 // chosen faces only, no font warning), the PNG (header, 3712 × 2775), the Kindle JPG (1600 × 2560, plain sRGB, read
 // back), the rows. The files are saved to tests/browser/cover/out/stop10/ for the independent checks in the report
-// (unzip -t, sips, file). Never in a sweep (slow, writes files).
+// (unzip -t, sips, file). Slow (real Typst engine); writes only to the git-ignored tests/browser/cover/out/stop10/.
+// In the sweep since PACKAGE G1 (mocked data).
 globalThis.__withFonts = true;
 const test = async page => {
   const { log, ok } = CV.log();

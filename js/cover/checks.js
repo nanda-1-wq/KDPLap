@@ -180,5 +180,5 @@
     return { errors, warns, tips, chip, line };
   }
 
-  C.checks = { run, summary, inkBox, titleContrast };
+  C.checks = { run, summary, inkBox, titleContrast, fold };   // fold: also the Split cover marks (E21 Part 4)
 })(globalThis);

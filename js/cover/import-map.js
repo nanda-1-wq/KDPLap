@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════
-   NicheInk · 09 Cover: Split cover, the mapper (E21 Part 3: geometry)
+   NicheInk · 09 Cover: Split cover, the mapper (E21 Part 3: geometry; Part 4: text)
    /js/cover/import-map.js   (pure, no DOM; tested by tests/cover-import-map.test.js)
 
    Turns the reader's parts (import-pdf.js) and the book's size into 09 layers.
@@ -21,18 +21,34 @@
    - parts 09 can't hold (gradients, patterns, skewed text…) → baked, counted;
    - a full-page flat fill painted first → the Background color; z-order = paint order;
    - caps: 200 layers, model.fits (512 KB).
-   Text gets its position here (baseline kept); its font, size fit and marks are Part 4:
-   until then a text layer has the placeholder font and placeText() can re-place it.
+   Text (Part 4) keeps its baseline. Its font: the same family when it is one of our 300
+   (font-catalog.js); else the name stem (Condensed, Ethiopic, Display, Text, Pro… dropped);
+   else, of the first 5 families of the same group (Serif, Sans…, from the name; Sans when
+   the name says nothing), the one whose measured runs are closest to the PDF widths
+   (Claude chat, STOP 4 point 1; ties: catalog order). Its size is lowered (never raised, never
+   under 7 pt unless the PDF's was) in 0.1 pt steps until the measured run fits the PDF
+   width; within 0.5 % the size stays and the box takes the measured width. placeText puts
+   the baseline back after the swap. summary.swaps: one line per swapped PDF font,
+   "<PDF font> → <our font>." with " (smaller size to keep the width)" before the stop when a
+   run of it got smaller. Marks: a run (or 2 adjacent runs, same font and color → title +
+   titlerest) whose folded words (checks.fold, as C1b) are the book's title, subtitle or pen
+   name gets that src (one each; the larger run first); else src null. summary.src lists them.
+   opts.measure(font, weight, sizePx, text) → px (fixed widths in Deno, kdpCover.fonts.measure
+   in the browser, after fontsNeeded's faces are loaded). Without it: no size fit, and the
+   first candidate.
 
    Baked parts and pictures carry no pixels here: `jobs` tells the panel (Part 5) what to
    draw and upload. jobs.pics: { id, pix } (the reader's picture index); jobs.bake: { id,
    parts (reader part indices), box (PDF page pt, before the cut) }; jobs.text: { id, part,
-   font (the reader's font key), base [x, y] (baseline start, board px), w, rot }.
+   font (the reader's font key), base [x, y] (baseline start, board px), w, rot, match
+   ('exact' | 'stem' | 'group' | 'none'), size0 (the PDF size) }.
 
    kdpCover.importMap.map(read, book, opts) →
      { ok: true, layers, bg, summary, warn, jobs } or { ok: false, error, … }
      error: a reader error (passed on), 'trim' (pdf, book), 'bleed', 'empty', 'caps' (reason, n | bytes)
-     book: { fmt: { trim, pages, paper } }; opts.firstId: the first layer id (default 1)
+     book: { fmt: { trim, pages, paper }, title, subtitle, pen }; opts.firstId: the first layer id (default 1),
+     opts.measure (above)
+   kdpCover.importMap.fontsNeeded(read)    → [{ family, weight }]: every face the text may get (load before measuring)
    kdpCover.importMap.sizeCheck(page, fmt, parts) → { cut: [x, y], spine } (pt) or { error, … }
    kdpCover.importMap.shadows(read)        → the reader indices of the shadow rasters
    kdpCover.importMap.placeText(l, base)   → l with x, y set so its baseline starts at base
@@ -47,7 +63,10 @@
   const SW_MAX = 20;             // pt, the 09 border range
   const SIZE = [6, 160];         // pt, the 09 text size range
   const BAKE_PPI = 300;
-  const PLACEHOLDER_FONT = 'IBM Plex Sans';   // Part 4 swaps it for the matched font
+  const PLACEHOLDER_FONT = 'IBM Plex Sans';   // only when the font catalog is not loaded
+  const MIN_PT = 7;              // KDP: no text under 7 pt (a run already smaller keeps its size)
+  const FIT_TOL = 0.005;         // within 0.5 % the size stays; the box takes the measured width
+  const CANDIDATES = 5;          // the first families of a group, by popularity (catalog order)
   // KDP paperback trims (in), for naming the PDF's trim when it is wrong
   const KDP_TRIMS = ['5x8', '5.06x7.81', '5.25x8', '5.5x8.5', '6x9', '6.14x9.21', '6.69x9.61', '7x10', '7.44x9.69', '7.5x9.25',
     '8x10', '8.25x6', '8.25x8.25', '8.5x8.5', '8.5x11', '8.27x11.69', '8.25x11'];
@@ -165,6 +184,139 @@
     const cx = base[0] - (ux * Math.cos(a) - uy * Math.sin(a)), cy = base[1] - (ux * Math.sin(a) + uy * Math.cos(a));
     return Object.assign(l, { x: r3(cx - l.w / 2), y: r3(cy - h / 2) });
   }
+
+  /* ── Text: font match (E21 Part 4) ── */
+  // words a family name loses on the way to its stem: widths, scripts, optical sizes, styles
+  const STEM = new Set(('condensed semicondensed extracondensed ultracondensed compressed narrow expanded extended wide semi extra ultra '
+    + 'display text pro std lt mt sc caption subhead book ethiopic armenian georgian hebrew arabic thai lao khmer myanmar sinhala devanagari '
+    + 'bengali tamil telugu kannada malayalam gujarati gurmukhi cherokee jp kr tc hk cjk').split(' '));
+  const STYLE = new Set('thin hairline extralight ultralight light regular normal medium semibold demibold bold extrabold ultrabold black heavy italic oblique'.split(' '));
+  const WEIGHT_WORD = { 400: '', 600: ' Semibold', 700: ' Bold' };   // as the 09 text bar names them
+  const camel = (s) => String(s || '').replace(/^[A-Z]{6}\+/, '').split('-')[0].replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
+  /** The PDF font's family, without style words at its end ("Lora SemiBold" → "Lora"); a PostScript name split at capitals. */
+  function pdfFamily(f) {
+    const w = String(f.family || f.tfamily || camel(f.ps) || camel(f.pdf) || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+    while (w.length > 1 && STYLE.has(w[w.length - 1].toLowerCase())) w.pop();
+    return w.join(' ');
+  }
+  /** The name shown in the swap list: the full name, without a trailing "Regular". */
+  const pdfName = (f) => String(f.full || [pdfFamily(f), f.sub].filter(Boolean).join(' ') || f.ps || 'A PDF font').replace(/\s+/g, ' ').replace(/ Regular$/i, '').trim();
+  function pdfWeight(f) {
+    const s = [f.sub, f.full, f.ps].filter(Boolean).join(' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]/g, ' ').toLowerCase()
+      .replace(/\b(semi|demi|extra|ultra) bold\b/g, '$1bold');
+    if (/\b(semibold|demibold)\b/.test(s)) return 600;
+    if (/\b(bold|extrabold|ultrabold|black|heavy)\b/.test(s)) return 700;
+    if (/\bmedium\b/.test(s)) return 500;
+    return f.bold ? 700 : 400;
+  }
+  function groupOf(name) {
+    const n = String(name);
+    if (/\bmono\b|code|courier|typewriter/i.test(n)) return 'Mono';
+    if (/\bsans\b|grotesk|grotesque|gothic|helvetica|arial/i.test(n)) return 'Sans';
+    if (/serif|slab|times|garamond|baskerville|georgia|roman|caslon|bodoni|didot|antiqua/i.test(n)) return 'Serif';
+    if (/script|hand|brush|callig/i.test(n)) return 'Script';
+    if (/display|poster|headline/i.test(n)) return 'Display';
+    return 'Sans';
+  }
+  let CAT = null, CAT_SRC = null;
+  function catalog() {
+    if (!Array.isArray(C.fontCatalog)) return null;
+    if (CAT_SRC !== C.fontCatalog) { CAT = new Map(C.fontCatalog.map((r) => [r[0].toLowerCase(), r])); CAT_SRC = C.fontCatalog; }
+    return CAT;
+  }
+  /** The nearest weight the family has (500 and up: the heavier on a tie, as kdpCover.fonts.snap). */
+  function snapW(row, w) {
+    const ws = Object.keys(row[4]).map(Number);
+    if (ws.includes(w)) return w;
+    return ws.sort((a, b) => (Math.abs(a - w) - Math.abs(b - w)) || (w >= 500 ? b - a : a - b))[0];
+  }
+  /** The catalog rows a PDF font may become: one (exact, stem) or the first CANDIDATES of its group. */
+  function candidates(f) {
+    const cat = catalog();
+    if (!cat) return null;
+    const fam = pdfFamily(f), words = fam.split(' ').filter(Boolean), w0 = pdfWeight(f);
+    const get = (ws) => (ws.length ? cat.get(ws.join(' ').toLowerCase()) : null);
+    let row = get(words);
+    if (row) return { match: 'exact', rows: [row], w0 };
+    const stem = (x) => STEM.has(x.toLowerCase());
+    const ws = words.slice();
+    while (ws.length > 1 && stem(ws[ws.length - 1])) { ws.pop(); if ((row = get(ws))) return { match: 'stem', rows: [row], w0 }; }
+    if ((row = get(words.filter((x) => !stem(x))))) return { match: 'stem', rows: [row], w0 };
+    const g = groupOf(fam);
+    return { match: 'group', rows: C.fontCatalog.filter((r) => r[1] === g).slice(0, CANDIDATES), w0 };
+  }
+  /** Every face the text of a read may get: load them before measuring. */
+  function fontsNeeded(read) {
+    const out = [], seen = new Set(), keys = new Set();
+    for (const p of (read && read.parts) || []) if (p.kind === 'text' && p.font != null) keys.add(p.font);
+    for (const k of keys) {
+      const c = candidates((read.fonts && read.fonts[k]) || {});
+      if (!c) continue;
+      for (const r of c.rows) {
+        const w = snapW(r, c.w0), id = r[0] + '|' + w;
+        if (!seen.has(id)) { seen.add(id); out.push({ family: r[0], weight: w }); }
+      }
+    }
+    return out;
+  }
+  /** One match per PDF font: the candidate whose measured runs (their own text, at the PDF size) are closest to the PDF
+      widths (the sum of the differences over its runs; ties: catalog order); without a measure, the first. */
+  function chooseFonts(read, runs, meas) {
+    const out = new Map();
+    for (const p of runs) {
+      if (out.has(p.font)) continue;
+      const f = (read.fonts && read.fonts[p.font]) || {}, c = candidates(f);
+      if (!c) { out.set(p.font, { family: PLACEHOLDER_FONT, weight: 400, match: 'none', pdf: pdfName(f) }); continue; }
+      const mine = runs.filter((q) => q.font === p.font);
+      let best = c.rows[0], bestW = Infinity;
+      if (meas && c.rows.length > 1) {
+        for (const r of c.rows) {
+          const w = snapW(r, c.w0), sum = mine.reduce((n, q) => n + Math.abs(meas(r[0], w, q.size * PT, String(q.str).replace(/ +$/, '')) / PT - Math.max(0, q.w - (q.trail || 0))), 0);
+          if (sum < bestW - 1e-9) { best = r; bestW = sum; }
+        }
+      }
+      out.set(p.font, { family: best[0], weight: snapW(best, c.w0), match: c.match, pdf: pdfName(f) });
+    }
+    return out;
+  }
+  /** Size fit: the PDF size, or the largest 0.1 pt step under it whose measured run fits the PDF width. */
+  function fitSize(p, font, weight, meas) {
+    const s0 = String(p.str).replace(/ +$/, ''), target = Math.max(0, p.w - (p.trail || 0));
+    if (!meas || !s0) return { size: p.size, need: 0 };
+    const at = (z) => meas(font, weight, z * PT, s0) / PT;
+    let size = p.size;
+    const w0 = at(size);
+    if (w0 > target * (1 + FIT_TOL) && w0 > 0) {
+      const floor = Math.min(p.size, MIN_PT), r1 = (z) => Math.round(z * 10) / 10;
+      let z = Math.min(r1(Math.floor(size * target / w0 * 10) / 10), r1(size - 0.1));
+      while (z > floor && at(z) > target) z = r1(z - 0.1);
+      while (r1(z + 0.1) < size && at(r1(z + 0.1)) <= target) z = r1(z + 0.1);
+      size = Math.max(floor, z);
+    }
+    return { size, need: Math.ceil(at(size) * PT * 1000) / 1000 };
+  }
+  /** Marks: which text item gets title, titlerest, subtitle or pen (C1b's fold: case and white space). */
+  function marksFor(texts, book) {
+    const fold = (C.checks && C.checks.fold) || ((s) => String(s == null ? '' : s).toUpperCase().replace(/\s+/g, ' ').trim());
+    const src = new Map(), B = book || {}, taken = (t) => src.has(t);
+    const one = (k) => {
+      const want = fold(B[k]);
+      if (!want) return false;
+      const hit = texts.filter((t) => !taken(t) && fold(t.p.str) === want).sort((a, b) => b.p.size - a.p.size)[0];
+      if (hit) src.set(hit, k);
+      return !!hit;
+    };
+    if (!one('title') && fold(B.title)) {
+      for (let i = 0; i + 1 < texts.length; i++) {
+        const a = texts[i], b = texts[i + 1];
+        if (taken(a) || taken(b) || a.p.font !== b.p.font || String(a.p.color).toUpperCase() !== String(b.p.color).toUpperCase()) continue;
+        if (fold(String(a.p.str) + ' ' + String(b.p.str)) === fold(B.title)) { src.set(a, 'title'); src.set(b, 'titlerest'); break; }
+      }
+    }
+    one('subtitle');
+    one('pen');
+    return src;
+  }
   const rotN = (r) => { let x = ((Number(r) || 0) % 360 + 360) % 360; if (x > 180) x -= 360; return r3(x); };
 
   /* ── The mapper ── */
@@ -256,10 +408,17 @@
       else for (const paths of split.groups) items.push({ t: 'path', parts, p, box, paths });
     }
 
+    // text: one font per PDF font, the marks
+    const meas = typeof o.measure === 'function' ? o.measure : null;
+    const texts = items.filter((x) => x.t === 'text');
+    const fontOf = chooseFonts(read, texts.map((x) => x.p), meas);
+    const srcOf = marksFor(texts, book);
+    const swaps = new Map();
     // the spine map, then board px
     const panelCX = [BLEED + tw * 36, spineCX, foldR + tw * 36];
     const layers = [], jobs = { pics: [], bake: [], text: [] };
-    const sum = { text: 0, pictures: 0, shapes: 0, rect: 0, circle: 0, ring: 0, path: 0, baked: 0, shadows: shadowSet.size, marks, bg: bg || null };
+    const sum = { text: 0, pictures: 0, shapes: 0, rect: 0, circle: 0, ring: 0, path: 0, baked: 0, shadows: shadowSet.size, marks, bg: bg || null,
+      swaps: [], src: ['title', 'titlerest', 'subtitle', 'pen'].filter((k) => [...srcOf.values()].includes(k)) };
     let id = Number.isInteger(o.firstId) ? o.firstId : 1;
     const px = (b) => ({ x: r3(b[0] * PT), y: r3(b[1] * PT), w: r3((b[2] - b[0]) * PT), h: r3((b[3] - b[1]) * PT) });
     const moveBox = (b, stretch) => {
@@ -284,12 +443,22 @@
         const onSpine = Math.abs(Math.abs(rot) - 90) < 0.5 && near(cx, spineCX, TOL);
         const align = panelCX.some((c) => near(cx, c, TOL)) ? 'center' : 'left';
         const dx = onSpine ? 0 : mapX(cx) - cx;
-        const base = [r3((p.x - ox + dx) * PT), r3((p.y - oy) * PT)];
-        const L = C.model.textLayer(id, { text: String(p.str), font: PLACEHOLDER_FONT, size: p.size, weight: 400, color: p.color, align, caps: false, ls: 0, rot, op: op(p), w: r3(p.w * PT) });
+        const fo = fontOf.get(p.font), fit = fitSize(p, fo.family, fo.weight, meas);
+        let w = r3(p.w * PT), bx = (p.x - ox + dx) * PT, by = (p.y - oy) * PT;
+        if (fit.need > w) {   // the run stays on one line: the box widens (a centered run keeps its center)
+          if (align === 'center') { const h = (fit.need - w) / 2, a = rot * Math.PI / 180; bx -= h * Math.cos(a); by -= h * Math.sin(a); }
+          w = fit.need;
+        }
+        const base = [r3(bx), r3(by)];
+        const L = C.model.textLayer(id, { src: srcOf.get(it) || null, text: String(p.str), font: fo.family, size: fit.size, weight: fo.weight, color: p.color, align, caps: false, ls: 0, rot, op: op(p), w });
         placeText(L, base);
         if (onSpine) L.x = r3(g.spineCX - L.w / 2);   // centered on the new spine, never stretched (F4)
         layers.push(L);
-        jobs.text.push({ id, part: it.i, font: p.font, base, w: L.w, rot });
+        jobs.text.push({ id, part: it.i, font: p.font, base, w: L.w, rot, match: fo.match, size0: p.size });
+        if (fo.match !== 'exact' && fo.match !== 'none') {
+          const k = fo.pdf + ' → ' + fo.family + WEIGHT_WORD[fo.weight], was = swaps.get(k);
+          swaps.set(k, !!was || fit.size < p.size);
+        }
         sum.text++; id++;
         continue;
       }
@@ -323,6 +492,7 @@
       sum[it.t]++; sum.shapes++; id++;
     }
 
+    sum.swaps = [...swaps].map(([k, smaller]) => k + (smaller ? ' (smaller size to keep the width).' : '.'));
     const warn = [];
     if (mapSpine) {
       const pages = Math.round(pSp / perPagePt(fmt.paper));
@@ -335,5 +505,6 @@
     return { ok: true, layers, bg: bg || '#FFFFFF', summary: sum, warn, jobs };
   }
 
-  C.importMap = { KDP_TRIMS, PLACEHOLDER_FONT, map, sizeCheck, shadows, placeText, _pure: { segs, rectOf, circleOf, toUnits, rotN } };
+  C.importMap = { KDP_TRIMS, PLACEHOLDER_FONT, map, sizeCheck, shadows, placeText, fontsNeeded,
+    _pure: { segs, rectOf, circleOf, toUnits, rotN, pdfFamily, pdfName, pdfWeight, groupOf, candidates, fitSize } };
 })(globalThis);

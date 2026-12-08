@@ -141,6 +141,46 @@ const test = async page => {
   ok(r && r.ok && named(r) === named(out['A.pdf']), 'after a Cancel the next read works and gives the same parts (font keys are per document)');
   ok(!(await page.evaluate(() => typeof window.kdpCover.importPdf.read !== 'function' || document.fonts.size > 0 && [...document.fonts].some((f) => /Splittest|Lora-Regular|g_d/.test(f.family)))), 'no font faces added to the page (disableFontFace)');
 
+  // E21 Part 4: text on real widths. The fonts the mapper may pick are loaded first (importMap.fontsNeeded), then each
+  // run is measured on the canvas with the editor's own measure (kdpCover.fonts.measure): no imported run breaks into
+  // 2 lines, no size goes up, the group pick is the closest of its candidates to the PDF widths, the swap list and the marks (the book's words as fixture A prints them, other case).
+  const WORDS = { title: 'Micro Study Habits for Busy Adult Learners', subtitle: 'How to keep up with your course after work, even on low-energy days', pen: 'ADNAN HAROUN' };
+  for (const name of ['A.pdf', 'A-spine120.pdf']) {
+    const t = await page.evaluate(async ([x, w]) => {
+      const C = window.kdpCover, need = C.importMap.fontsNeeded(x);
+      await Promise.all(need.map((f) => C.fonts.load(f.family, f.weight)));
+      const loaded = need.every((f) => C.fonts.loaded(C.fonts.face(f.family, f.weight)));
+      C.textlayout.setMeasure(C.fonts.measure);
+      const m = C.importMap.map(x, Object.assign({ fmt: { trim: '6x9', pages: 56, paper: 'white' } }, w), { measure: C.fonts.measure });
+      if (!m.ok) return { error: m.error };
+      const rows = m.jobs.text.map((j) => {
+        const l = m.layers.find((y) => y.id === j.id), p = x.parts[j.part], f = x.fonts[p.font];
+        return { str: p.str, pdf: f.full || f.ps, font: l.font, weight: l.weight, match: j.match, size0: j.size0, size: l.size, src: l.src, lines: C.textlayout.lines(l).length };
+      });
+      // the group pick (STOP 4 point 1): of the candidates, the closest to the PDF widths over the font's runs
+      const close = {};
+      for (const j of m.jobs.text.filter((j) => j.match === 'group')) {
+        const p = x.parts[j.part], l = m.layers.find((y) => y.id === j.id), ws = close[p.font] || (close[p.font] = { pick: l.font, sums: {} });
+        for (const f of need.filter((n) => n.weight === l.weight)) {
+          const d = Math.abs(C.fonts.measure(f.family, f.weight, p.size * (70 / 72), String(p.str).replace(/ +$/, '')) / (70 / 72) - (p.w - (p.trail || 0)));
+          ws.sums[f.family] = (ws.sums[f.family] || 0) + d;
+        }
+      }
+      return { need, loaded, rows, swaps: m.summary.swaps, src: m.summary.src, close: Object.values(close) };
+    }, [await read(name), WORDS]);
+    if (!t || t.error) { ok(false, `${name}: map (${t && t.error})`); continue; }
+    ok(t.loaded && t.need.length >= 2, `${name}: ${t.need.length} candidate faces loaded before measuring (${t.need.map((f) => f.family + ' ' + f.weight).join(', ')})`);
+    for (const r of t.rows) {
+      ok(r.lines === 1 && r.size <= r.size0, `${name}: "${r.str}" ${r.pdf} → ${r.font} ${r.weight} (${r.match}), ${r.size0} → ${r.size} pt, ${r.lines} line${r.lines === 1 ? '' : 's'}, src ${r.src}`);
+    }
+    ok(Array.isArray(t.swaps) && t.swaps.length >= 1 && t.swaps.every((x) => /^Splittest Serif Condensed Bold → .+?( \(smaller size to keep the width\))?\.$/.test(x)), `${name}: swap list: ${JSON.stringify(t.swaps)}`);
+    ok(JSON.stringify(t.src) === JSON.stringify(['title', 'titlerest', 'subtitle', 'pen']), `${name}: marks ${JSON.stringify(t.src)}`);
+    for (const c of t.close) {
+      const best = Math.min(...Object.values(c.sums));
+      ok(c.sums[c.pick] === best, `${name}: group pick ${c.pick} is the closest to the PDF widths (sum of differences, pt: ${Object.entries(c.sums).map(([f, v]) => f + ' ' + v.toFixed(2)).join(', ')})`);
+    }
+  }
+
   // parts.json: saved through a download (run-code has no file access)
   const json = JSON.stringify({ note: 'E21 P2: kdpCover.importPdf.read on the real pdf.js 6.4.299 per fixture (tests/browser/cover/t-split-read.js); pixels as a hash.', fixtures: out }, null, 1) + '\n';
   const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate((t) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = 'parts.json'; document.body.appendChild(a); a.click(); a.remove(); }, json)]);

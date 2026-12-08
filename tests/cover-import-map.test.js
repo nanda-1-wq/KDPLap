@@ -6,6 +6,7 @@
 // stretched), shadows (no false hit), baked parts, the Background color, z-order and the caps.
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { K } from "./lib/cover-load.js";
+import "../js/cover/font-catalog.js";
 import "../js/cover/import-map.js";
 
 const M = K.importMap, PT = 70 / 72;
@@ -72,7 +73,8 @@ Deno.test("fixture A: layer counts by kind, bg, shadows, baked, z-order", () => 
   assert(r.ok);
   const count = (k) => r.layers.filter((l) => kindOf(l) === k).length;
   assertEquals({ text: count("text"), image: count("image"), rect: count("rect"), ellipse: count("ellipse"), path: count("path") }, { text: 9, image: 4, rect: 2, ellipse: 6, path: 2 });
-  assertEquals(r.summary, { text: 9, pictures: 1, shapes: 10, rect: 2, circle: 5, ring: 1, path: 2, baked: 3, shadows: 3, marks: 0, bg: "#FBF6EE" });
+  assertEquals(r.summary, { text: 9, pictures: 1, shapes: 10, rect: 2, circle: 5, ring: 1, path: 2, baked: 3, shadows: 3, marks: 0, bg: "#FBF6EE",
+    swaps: ["Splittest Serif Condensed Bold → Playfair Display Bold."], src: [] }, "Part 4: the swap list (no measure: the first serif); no book words, no marks");
   assertEquals(r.bg, "#FBF6EE", "the full-page flat fill painted first is the Background color, not a layer");
   assertEquals(r.warn, []);
   assertEquals(r.layers.map((l) => l.id), r.layers.map((_, i) => i + 1), "ids from 1, in paint order");
@@ -215,12 +217,12 @@ Deno.test("spine map: crop kept, spine text centered and never stretched, a cros
   assertEquals(run("A-spine120.pdf", book({ pages: 120 })).warn, []);
 });
 
-Deno.test("text positions: baseline kept for the placeholder font; panel-centered text centered; rotation about the box center", () => {
+Deno.test("text positions: baseline kept for the matched font; panel-centered text centered; rotation about the box center", () => {
   const r = run("A.pdf"), A = FIX["A.pdf"];
   for (const j of r.jobs.text) {
     const l = r.layers.find((x) => x.id === j.id), p = A.parts[j.part];
-    assertEquals(l.font, M.PLACEHOLDER_FONT);
-    assertEquals([l.size, l.color, l.text, l.src, l.rot], [p.size, p.color, p.str, null, 0]);
+    assertEquals(l.font, A.fonts[p.font].family === "Lora" ? "Lora" : "Playfair Display", `${p.str}: the matched font (no measure: the first candidate), never the placeholder`);
+    assertEquals([l.size, l.color, l.text, l.src, l.rot], [p.size, p.color, p.str, null, 0], "no measure: the size is the PDF's; no book words: no mark");
     assert(near(l.w, p.w * PT, 0.001));
     // the baseline: the box top + half-leading + ascender of the layer's font
     const m = K.textlayout.metricsOf(l.font, l.weight), px = l.size * PT, lh = px * 1.15;
@@ -287,4 +289,117 @@ Deno.test("sizeCheck: cut and spine in pt", () => {
   assertEquals(m.cut, [27, 27]);
   assert(near(m.spine, 9.08, 1e-6));
   assert(near(M.sizeCheck(FIX["A-spine120.pdf"].page, BOOK.fmt, []).spine, 19.457, 1e-6));
+});
+
+/* ── E21 Part 4: text (font match, size fit, swap list, marks) ── */
+// Fixed widths: every character W em of its family (+5 % in Bold), so the tests know each run's width.
+const WIDE = (W, dflt = 0.5) => (font, weight, sizePx, t) => Array.from(String(t)).length * sizePx * (W[font] ?? dflt) * (weight >= 700 ? 1.05 : 1);
+const NARROW = WIDE({ "Lora": 0.45, "Playfair Display": 0.56, "Roboto Slab": 0.58, "Merriweather": 0.6, "Cormorant Garamond": 0.4, "Noto Serif": 0.55 });
+const ALL_WIDE = WIDE({}, 0.8);
+const SERIF5 = ["Playfair Display", "Roboto Slab", "Merriweather", "Lora", "Cormorant Garamond"];   // the first 5 Serif rows (popularity)
+const textOf = (r, s) => r.layers.find((l) => l.type === "text" && l.text === s);
+/** The run's measured width (pt) without its trailing spaces, at size pt. */
+const widthPt = (m, l, size) => m(l.font, l.weight, size * PT, l.text.replace(/ +$/, "")) / PT;
+const fontsPage = (fonts, parts) => Object.assign(page(parts), { fonts });
+const F = (family, sub = "Regular", o) => Object.assign({ key: "f", type: "TrueType", family, sub, full: family + (sub === "Regular" ? "" : " " + sub), ps: String(family).replace(/ /g, "") + "-" + sub, bold: false, italic: false }, o);
+
+Deno.test("font match: the exact family is kept; Splittest Serif Condensed → the serif of 5 closest to the PDF widths, named in the swap list", () => {
+  const r = run("A.pdf", BOOK, { measure: NARROW }), A = FIX["A.pdf"];
+  assert(r.ok);
+  for (const j of r.jobs.text) {
+    const l = r.layers.find((x) => x.id === j.id), p = A.parts[j.part], f = A.fonts[p.font];
+    if (f.family === "Lora") assertEquals([l.font, l.weight, l.size, j.match], ["Lora", 400, p.size, "exact"], p.str);
+    // the sum of |measured − PDF width| over its 3 runs: Merriweather (0.63 em in Bold) is closest to the PDF's 0.609, 0.631
+    // and 0.638 em; it is 3.4 % wider on "SMALL STEPS, EVERY DAY", so that run gets smaller (18 → 17.3 pt)
+    else assertEquals([l.font, l.weight, l.size, j.match], ["Merriweather", 700, p.str === "SMALL STEPS, EVERY DAY" ? 17.3 : p.size, "group"], `${p.str}: Bold from the name, the closest serif`);
+    assertEquals(j.size0, p.size);
+  }
+  assertEquals(r.summary.swaps, ["Splittest Serif Condensed Bold → Merriweather Bold (smaller size to keep the width)."]);
+  // the narrowest (Cormorant Garamond, 0.42 em) is not picked: it is the farthest from the PDF widths
+  const sumOf = (fam) => r.jobs.text.filter((j) => A.fonts[A.parts[j.part].font].family !== "Lora").reduce((n, j) => { const p = A.parts[j.part]; return n + Math.abs(NARROW(fam, 700, p.size * PT, p.str) / PT - p.w); }, 0);
+  assert(SERIF5.every((f) => sumOf("Merriweather") <= sumOf(f)), "Merriweather has the smallest sum of the 5");
+  // the fonts to load before measuring: Lora once, the 5 serif candidates in Bold
+  const key = (x) => x.family + " " + x.weight;
+  assertEquals(M.fontsNeeded(A).map(key).sort(), [{ family: "Lora", weight: 400 }, ...SERIF5.map((family) => ({ family, weight: 700 }))].map(key).sort());
+  // the baseline stays the PDF's with the matched font's metrics
+  for (const j of r.jobs.text) {
+    const l = r.layers.find((x) => x.id === j.id), p = A.parts[j.part];
+    const m = K.textlayout.metricsOf(l.font, l.weight), px = l.size * PT, lh = px * 1.15;
+    assert(near(l.y + (lh - (m.asc + m.desc) * px) / 2 + m.asc * px, p.y * PT, 0.002), `${p.str}: baseline at the PDF's after the swap`);
+  }
+});
+
+Deno.test("font match: name stem (Condensed, Ethiopic, Pro…), then the group from the name, Sans when the name says nothing", () => {
+  const t = (font, str = "Hello there") => text(100, 300, 80, { font, str, size: 12 });
+  const fonts = {
+    a: F("Noto Serif Ethiopic Condensed"), b: F("Merriweather Pro", "Bold"), c: F("Zzyzx Grotesk", "SemiBold"),
+    d: F("Zzyzx"), e: F(null, "Bold", { full: null, ps: "NotoSerif-Bold" }), g: F("Fira Sans Condensed", "Medium"),
+  };
+  const r = M.map(fontsPage(fonts, [t("a"), t("b"), t("c"), t("d"), t("e"), t("g")]), BOOK, { measure: WIDE({}, 0.3) });
+  assert(r.ok);
+  const got = r.jobs.text.map((j) => { const l = r.layers.find((x) => x.id === j.id); return [l.font, l.weight, j.match]; });
+  const sans = K.fontCatalog.filter((x) => x[1] === "Sans").slice(0, 5).map((x) => x[0]);
+  assertEquals(got, [
+    ["Noto Serif", 400, "stem"], ["Merriweather", 700, "stem"], [sans[0], 600, "group"], [sans[0], 400, "group"],
+    ["Noto Serif", 700, "exact"], ["Fira Sans Condensed", 600, "exact"],
+  ], "stems; equal widths: the first of the group; a PostScript name only: split at capitals; Medium snaps up to Semibold");
+  assertEquals(r.summary.swaps, [
+    "Noto Serif Ethiopic Condensed → Noto Serif.", "Merriweather Pro Bold → Merriweather Bold.",
+    `Zzyzx Grotesk SemiBold → ${sans[0]} Semibold.`, `Zzyzx → ${sans[0]}.`,
+  ], "one line per PDF font; an exact family is no swap");
+});
+
+Deno.test("size fit: lowered (never raised) so the measured run fits the PDF width; 7 pt floor widens the box; bracket only when smaller", () => {
+  const A = FIX["A.pdf"];
+  const wide = run("A.pdf", BOOK, { measure: ALL_WIDE });
+  for (const j of wide.jobs.text) {
+    const l = wide.layers.find((x) => x.id === j.id), p = A.parts[j.part], target = p.w - (p.trail || 0);
+    assert(l.size < p.size, `${p.str}: smaller (${p.size} → ${l.size})`);
+    assert(Math.round(l.size * 10) === l.size * 10, `${p.str}: 0.1 pt steps`);
+    if (l.size > 7) {
+      assert(widthPt(ALL_WIDE, l, l.size) <= target + 1e-6, `${p.str}: fits ${target} pt`);
+      assert(widthPt(ALL_WIDE, l, l.size + 0.1) > target, `${p.str}: the largest 0.1 pt step that fits`);
+      assert(near(l.w, p.w * PT, 0.001), `${p.str}: the box keeps the PDF width`);
+    } else {
+      assertEquals(l.size, 7, `${p.str}: never under 7 pt (KDP)`);
+      assert(l.w >= widthPt(ALL_WIDE, l, 7) * PT - 1e-6, `${p.str}: the box widens so the run stays on one line`);
+    }
+  }
+  assertEquals(textOf(wide, "MICRO STUDY HABITS").font, "Playfair Display", "equal widths: the first serif");
+  assertEquals(textOf(wide, "MICRO STUDY HABITS").size, 22.5);
+  assertEquals(wide.summary.swaps, ["Splittest Serif Condensed Bold → Playfair Display Bold (smaller size to keep the width)."], "Lora got smaller too, but kept its family: no swap line");
+  // never raised: a narrow font keeps the PDF size
+  const narrow = run("A.pdf", BOOK, { measure: WIDE({}, 0.2) });
+  for (const j of narrow.jobs.text) assertEquals(narrow.layers.find((x) => x.id === j.id).size, A.parts[j.part].size);
+  // within 0.5 %: the size stays, the box widens to the measured run (centered text keeps its center)
+  const p = text(300, 300, 100, { str: "ABCDEFGHIJ", size: 10 }), m = (f, w, s, t) => t.length * s * 1.004;
+  const one = M.map(fontsPage({ f1: F("Lora") }, [p]), BOOK, { measure: m }).layers[0];
+  assertEquals(one.size, 10);
+  assert(one.w >= 100.4 * PT - 1e-6 && one.w <= 100.4 * PT + 0.002, `the box is the measured width (${one.w})`);
+});
+
+Deno.test("marks: title, title + titlerest (2 adjacent runs), subtitle, pen; case and spaces folded as C1b; none when the words differ", () => {
+  const words = { title: "Micro Study Habits for Busy Adult Learners", subtitle: "How to keep up with your course after work,  even on low-energy days", pen: "  adnan   HAROUN " };
+  const W = (o) => Object.assign({}, BOOK, words, o);
+  const srcOf = (r) => Object.fromEntries(r.layers.filter((l) => l.type === "text" && l.src).map((l) => [l.text, l.src]));
+  const r = run("A.pdf", W(), { measure: NARROW });
+  assertEquals(srcOf(r), { "MICRO STUDY HABITS": "title", "FOR BUSY ADULT LEARNERS": "titlerest", "How to Keep Up With Your Course After Work, Even on Low-Energy Days": "subtitle", "Adnan Haroun": "pen" });
+  assertEquals(r.summary.src, ["title", "titlerest", "subtitle", "pen"]);
+  assertEquals(r.layers.filter((l) => l.type === "text" && !l.src).length, 5, "the other 5 text layers: src null");
+  // the C1b check passes on the marked layers (the same fold)
+  assertEquals(K.checks.fold("  adnan   HAROUN "), K.checks.fold("Adnan Haroun"));
+  // one run is the whole title
+  assertEquals(srcOf(run("A.pdf", W({ title: "micro   STUDY habits" }), { measure: NARROW })), { "MICRO STUDY HABITS": "title", "How to Keep Up With Your Course After Work, Even on Low-Energy Days": "subtitle", "Adnan Haroun": "pen" });
+  // the words differ: no mark
+  assertEquals(srcOf(run("A.pdf", W({ title: "Micro Study Habits for Busy Adult Learner", subtitle: "How to Keep Up", pen: "Adnan Harun" }), { measure: NARROW })), {});
+  assertEquals(run("A.pdf", W({ title: "", subtitle: "", pen: "" }), { measure: NARROW }).summary.src, []);
+  // 2 runs join only when adjacent, same font and same color
+  const two = (o2, between) => M.map(fontsPage({ f1: F("Lora"), f2: F("Noto Serif") }, [text(100, 200, 80, { str: "BIG" }), ...(between ? [text(100, 260, 80, { str: "OTHER" })] : []), text(100, 230, 80, Object.assign({ str: "WORDS" }, o2))]), W({ title: "Big Words" }), { measure: NARROW });
+  assertEquals(srcOf(two({})), { BIG: "title", WORDS: "titlerest" });
+  assertEquals(srcOf(two({ color: "#FF0000" })), {});
+  assertEquals(srcOf(two({ font: "f2" })), {});
+  assertEquals(srcOf(two({}, true)), {});
+  // two runs with the pen name: the larger one gets it
+  const pens = M.map(fontsPage({ f1: F("Lora") }, [text(100, 200, 80, { str: "Adnan Haroun", size: 9 }), text(500, 500, 80, { str: "ADNAN HAROUN", size: 16 })]), W(), { measure: NARROW });
+  assertEquals(pens.layers.map((l) => l.src), [null, "pen"]);
 });
