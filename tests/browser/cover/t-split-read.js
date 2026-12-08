@@ -10,6 +10,7 @@ const test = async page => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await CV.open(page, { design: 'band' });
   await page.addScriptTag({ url: 'http://127.0.0.1:5500/js/cover/import-pdf.js' });
+  await page.addScriptTag({ url: 'http://127.0.0.1:5500/js/cover/import-map.js' });
   await page.evaluate(() => {
     window.__split = async (bytes, cancel) => {
       const lib = await window.kdpTypstRun.loadPdfjs();
@@ -25,16 +26,8 @@ const test = async page => {
   const out = {};
   const near = (a, b, t = 0.05) => Math.abs(a - b) <= t;
 
-  /** Shadow rasters, find-out §4: RGBA, alpha ≤ 50 %, about 96 ppi, no clip, under 5 % of the page, covering > 50 % of the run painted next. */
-  const shadows = (r) => r.parts.filter((p, i) => {
-    if (p.kind !== 'image' || !p.rgba || p.alphaMax > 128 || Math.abs(p.ppi - 96) > 12 || p.clip.length) return false;
-    const area = (b) => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
-    if (area(p.box) >= 0.05 * r.page.w * r.page.h) return false;
-    const t = r.parts[i + 1];
-    if (!t || t.kind !== 'text') return false;
-    const o = [Math.max(p.box[0], t.box[0]), Math.max(p.box[1], t.box[1]), Math.min(p.box[2], t.box[2]), Math.min(p.box[3], t.box[3])];
-    return area(o) > 0.5 * area(t.box);
-  });
+  /** Shadow rasters, find-out §4: the mapper's rule (kdpCover.importMap.shadows, E21 Part 3). */
+  const shadows = async (r) => (await page.evaluate((x) => window.kdpCover.importMap.shadows(x), r)).map((i) => r.parts[i]);
   const fontOf = (r, key) => r.fonts[key] || {};
 
   for (const name of ['A.pdf', 'A-marks.pdf', 'B.pdf', 'A-spine120.pdf', 'neg-5.5x8.5.pdf', 'neg-trim-6.3x9.3.pdf', 'neg-no-bleed.pdf', 'neg-unequal-margins.pdf']) {
@@ -43,7 +36,7 @@ const test = async page => {
     if (!r || !r.ok) { ok(false, `${name}: read (${r && r.error})`); continue; }
     const texts = r.parts.filter((p) => p.kind === 'text'), pics = r.parts.filter((p) => p.kind === 'image'), paths = r.parts.filter((p) => p.kind === 'path');
     const kept = new Set(r.parts.flatMap((p) => p.clip));
-    const sh = shadows(r).length;
+    const sh = (await shadows(r)).length;
     ok(near(r.page.w, e.page.w, 0.01) && near(r.page.h, e.page.h, 0.01), `${name}: page ${r.page.w} × ${r.page.h} pt (builder ${e.page.w} × ${e.page.h})`);
     ok(texts.length === e.text.runs && r.stats.showText === e.text.showText, `${name}: ${texts.length} text runs from ${r.stats.showText} showText ops (builder ${e.text.runs} from ${e.text.showText})`);
     ok(pics.length === e.pictures.total && sh === e.pictures.shadows, `${name}: ${pics.length} pictures, ${sh} of them shadow rasters (builder ${e.pictures.total}, ${e.pictures.shadows})`);
@@ -87,7 +80,7 @@ const test = async page => {
     const logo = paths.find((p) => p.subs === 3);
     ok(logo && logo.rule === 'eo' && logo.fill === '#FFFFFF' && logo.clip.length === 0, 'the logo: 1 path, 3 subpaths, even-odd, its page-size clip dropped');
     ok(r.parts[0].kind === 'path' && r.parts[0].fill === '#FBF6EE' && near(r.parts[0].box[2] - r.parts[0].box[0], e.page.w - (e.marks ? e.marks.margin.l + e.marks.margin.r : 0), 0.01), 'the flat background is painted first and covers the bleed box');
-    const shd = shadows(r);
+    const shd = await shadows(r);
     ok(shd.every((p) => p.alphaMax <= 64 && !p.clip.length), `shadow rasters: alpha at most ${Math.max(...shd.map((p) => p.alphaMax))} (25 %), ppi ${shd.map((p) => p.ppi).join(', ')}`);
     if (e.marks) {
       const bb = e.marks.bleedBox, outside = r.parts.filter((p) => p.box[2] <= bb[0] + 0.01 || p.box[0] >= bb[2] - 0.01 || p.box[3] <= bb[1] + 0.01 || p.box[1] >= bb[3] - 0.01);
