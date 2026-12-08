@@ -63,6 +63,7 @@
   const SW_MAX = 20;             // pt, the 09 border range
   const SIZE = [6, 160];         // pt, the 09 text size range
   const BAKE_PPI = 300;
+  const HEX = /^#[0-9A-F]{6}$/;   // a text layer's color (model.js normalize)
   const PLACEHOLDER_FONT = 'IBM Plex Sans';   // only when the font catalog is not loaded
   const MIN_PT = 7;              // KDP: no text under 7 pt (a run already smaller keeps its size)
   const FIT_TOL = 0.005;         // within 0.5 % the size stays; the box takes the measured width
@@ -356,7 +357,8 @@
 
     // items in paint order, in pt with the cut taken off (spine map and board px come after)
     const items = [];
-    const bake = (parts, box) => items.push({ t: 'bake', parts, box });
+    // E21 Part 8b L2: a baked part is drawn only inside the bleed box (outside it adds no ink)
+    const bake = (parts, box) => items.push({ t: 'bake', parts, box: meet(box, bb) });
     const gkey = (p) => (p.mcid != null ? 'm' + p.mcid : p.form != null ? 'f' + p.form : null);
     const style = (p) => [p.fill, p.stroke, p.stroke ? p.lw : 0, p.rule, p.alpha, p.smask, p.pat].join('|');
     const plain = (p) => p.kind === 'path' && !p.pat && !p.smask && !p.clip.length && !(p.stroke && p.lw > SW_MAX);
@@ -366,7 +368,8 @@
       if (p.kind === 'shade') { bake([i], p.box); continue; }
       if (p.kind === 'text') {
         const f = read.fonts[p.font] || {};
-        const can = !p.skew && !p.mirror && !p.type3 && !f.type3 && !f.vertical && !p.pat && p.mode === 0 && !p.clip.length && !p.smask
+        // E21 Part 8b L3: a color that is not #RRGGBB (null after setFillTransparent) is baked
+        const can = HEX.test(p.color) && !p.skew && !p.mirror && !p.type3 && !f.type3 && !f.vertical && !p.pat && p.mode === 0 && !p.clip.length && !p.smask
           && Math.abs((p.hs || 1) - 1) <= 0.01 && p.size >= SIZE[0] && p.size <= SIZE[1];
         if (can) items.push({ t: 'text', i, p }); else bake([i], p.box);
         continue;
@@ -430,9 +433,13 @@
     for (const it of items) {
       if (it.t === 'bake') {
         const b = moveBox(cutBox(it.box), false), wIn = (b[2] - b[0]) / 72, hIn = (b[3] - b[1]) / 72;
-        const k = Math.min(1, C.model.CAPS.natPx / Math.max(1, wIn * BAKE_PPI, hIn * BAKE_PPI));
-        const f = px(b);
-        layers.push(Object.assign({ id, type: 'image', name: 'Picture', asset: null, natW: Math.max(1, Math.round(wIn * BAKE_PPI * k)), natH: Math.max(1, Math.round(hIn * BAKE_PPI * k)),
+        // the long side at most natPx, and the area at most E16.pdfMaxArea as image-prep.js caps a PDF page (L2)
+        const k = Math.min(1, C.model.CAPS.natPx / Math.max(1, wIn * BAKE_PPI, hIn * BAKE_PPI),
+          Math.sqrt(C.imagePrep.E16.pdfMaxArea / Math.max(1, wIn * BAKE_PPI * hIn * BAKE_PPI)));
+        const f = px(b), AREA = C.imagePrep.E16.pdfMaxArea;
+        let natW = Math.max(1, Math.round(wIn * BAKE_PPI * k)), natH = Math.max(1, Math.round(hIn * BAKE_PPI * k));
+        if (natW * natH > AREA) { natW = Math.max(1, Math.floor(wIn * BAKE_PPI * k)); natH = Math.max(1, Math.floor(hIn * BAKE_PPI * k)); }   // rounding never passes the cap
+        layers.push(Object.assign({ id, type: 'image', name: 'Picture', asset: null, natW, natH,
           transparent: true }, f, { px: 0, py: 0, pw: f.w, ph: f.h, flipH: false, flipV: false, bri: 100, con: 100, sat: 100, blur: 0, dark: 0, look: 'none', bw: 0, bcolor: '#1C1C1A', mask: 'none' }, C.model.common()));
         jobs.bake.push({ id, parts: it.parts.slice(), box: it.box.map(r3) });
         sum.baked++; id++;

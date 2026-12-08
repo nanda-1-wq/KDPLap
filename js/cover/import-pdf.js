@@ -47,7 +47,9 @@
   const C = (root.kdpCover = root.kdpCover || {});
 
   const CAPS = { bytes: 25 * 1024 * 1024, ops: 100000, parts: 2000, side: 12000 };
-  const OPTIONS = { verbosity: 0, isEvalSupported: false, fontExtraProperties: true, isOffscreenCanvasSupported: false, disableFontFace: true };
+  // E21 Part 8b L1: pdf.js never decodes a picture over 12,000² (CAPS.side²); all the pictures read hold at most CAPS_PIXELS
+  const OPTIONS = { verbosity: 0, isEvalSupported: false, fontExtraProperties: true, isOffscreenCanvasSupported: false, disableFontFace: true, maxImageSize: 144000000 };
+  const CAPS_PIXELS = 150000000;
   const DRAW = { move: 0, line: 1, curve: 2, quad: 3, close: 4 };   // pdf.js 6 DrawOPS in constructPath data
 
   /* ── Pure helpers ── */
@@ -280,7 +282,11 @@
     const M = () => mul(gs.ctm, VP);
     const clipBox = () => gs.clips.reduce((b, id) => { const c = clips[id].box; return [Math.max(b[0], c[0]), Math.max(b[1], c[1]), Math.min(b[2], c[2]), Math.min(b[3], c[3])]; }, pageBox);
     const keep = (box) => gs.clips.filter((id) => !(clips[id].rect && inside(box, clips[id].box)));
+    // E21 Part 8b L3: a part whose box or matrix is not finite (Infinity from nested cm) is dropped and counted
+    const finite = (p) => p.box.every(Number.isFinite) && (!p.m || p.m.every(Number.isFinite))
+      && (p.kind !== 'text' || [p.x, p.y, p.x2, p.y2, p.size, p.w].every(Number.isFinite));
     const push = (p) => {
+      if (!p.box || !finite(p)) { stats.skipped.nonFinite = (stats.skipped.nonFinite || 0) + 1; return; }
       if (parts.length >= CAPS.parts) throw Object.assign(new Error('parts'), { cap: 'parts' });
       const hidden = gs.clips.some((id) => !meets(p.box, clips[id].box));
       parts.push({ ...p, mcid: mcid(), form: gs.form, clip: keep(p.box), alpha: r3(p.kind === 'path' && p.stroke && !p.fill ? gs.CA : gs.ca), smask: gs.smask, group: gs.group > 0, ...(hidden ? { hidden: true } : {}), oi: [cur] });
@@ -329,7 +335,10 @@
       });
     }
 
-    async function image(img, stencil) {
+    // E21 Part 8b L1: one RGBA copy per picture id (a repeat paint costs no new pixels); new pixels count to CAPS_PIXELS
+    const byId = new Map();
+    let pixels = 0;
+    async function image(img, stencil, id) {
       stats.images++;
       const m = M(), a = axes(m);
       const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => ap(m, x, y));
@@ -338,13 +347,20 @@
       if (!(w > 0 && h > 0)) return;
       if (w > CAPS.side || h > CAPS.side) throw Object.assign(new Error('side'), { cap: 'side' });
       let pix = null, aMin = 255, aMax = 255;
-      if (!stencil) {
-        const px = rgbaOf(img);
-        if (px) {
-          aMin = 255; aMax = 0;
-          for (let i = 3; i < px.length; i += 4) { const v = px[i]; if (v < aMin) aMin = v; if (v > aMax) aMax = v; }
-          pix = images.length; images.push(px);
+      const seen = id != null && byId.get(id);
+      if (seen) ({ pix, aMin, aMax } = seen);
+      else {
+        pixels += w * h;
+        if (pixels > CAPS_PIXELS) throw Object.assign(new Error('side'), { cap: 'side' });
+        if (!stencil) {
+          const px = rgbaOf(img);
+          if (px) {
+            aMin = 255; aMax = 0;
+            for (let i = 3; i < px.length; i += 4) { const v = px[i]; if (v < aMin) aMin = v; if (v > aMax) aMax = v; }
+            pix = images.length; images.push(px);
+          }
         }
+        if (id != null) byId.set(id, { pix, aMin, aMax });
       }
       push({ kind: 'image', z: parts.length, w, h, m: m.map(r3), rot: a.rot, skew: a.skew, mirror: a.mirror, ppi: r2(w / (a.sx / 72)),
         rgba: aMin < 255, alphaMin: aMin, alphaMax: aMax, pix, ...(stencil ? { stencil: true, color: gs.fill } : {}), box });
@@ -419,7 +435,7 @@
           case 'paintImageXObject': case 'paintImageXObjectRepeat': {
             const id = a[0];
             const img = await getObj(String(id).startsWith('g_') ? page.commonObjs : page.objs, id);
-            await image(img, false);
+            await image(img, false, id);
             break;
           }
           case 'paintInlineImageXObject': await image(a[0], false); break;
@@ -469,5 +485,5 @@
     return { ...rest, parts: rest.parts.map(({ oi, ...p }) => p), images: images.map((px) => ({ bytes: px.length, fnv: pixHash(px) })) };
   }
 
-  C.importPdf = { CAPS, OPTIONS, read, fontNames, toJSON, _pure: { mul, ap, pathOf, isRect, axes, joinRuns, cubicRange, rgbaOf } };
+  C.importPdf = { CAPS, CAPS_PIXELS, OPTIONS, read, fontNames, toJSON, _pure: { mul, ap, pathOf, isRect, axes, joinRuns, cubicRange, rgbaOf } };
 })(globalThis);

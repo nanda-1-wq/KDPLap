@@ -44,6 +44,7 @@ const test = async page => {
     window.kdp.uploadCoverAsset = async (a) => {
       window.__up.calls.push({ source: a.source, rightsTicked: a.rightsTicked, mime: a.mime, w: a.width, h: a.height, transparent: a.transparent, name: a.name, origin: a.originBookId });
       if (window.__up.failAt && window.__up.calls.length === window.__up.failAt) return { data: null, error: new Error('mock: failed upload') };
+      if (window.__up.holdAt && window.__up.calls.length === window.__up.holdAt) await new Promise((r) => { window.__up.release = r; });   // Part 8b: held until released
       return real(a);
     };
     window.__upSpy = true;
@@ -313,6 +314,66 @@ const test = async page => {
   await run('A.pdf');
   await page.click('[data-split-another]');
   ok((await D()).st === 'idle' && (await focusK()) === 'split-choose', 'Choose another: back to the drop area, the focus on Choose a PDF');
+
+  /* ── E21 Part 8b: I1 (no make without the tick), L2 (Cancel while making), L3 (every imported layer normalized) ── */
+  await CV.open(page, { design: 'band' });
+  await spyUploads();
+  await page.click('[data-tool="split"]');
+  const c8 = await cover(), w8 = () => st.writes.filter((w) => w.table === 'cover_designs' || w.table === 'cover_design_history').length, w80 = w8();
+  await run('A.pdf');
+  await page.click('[data-split-rights]');
+  await E(() => { window.__up.calls = []; window.__up.failAt = 1; });
+  await page.click('[data-split-import]');
+  await page.click('[data-split-ask] button:text("Replace cover")');
+  await settle();
+  ok((await D()).st === 'error' && (await cover()) === c8, '8b: error 11 on the 1st picture, the cover unchanged');
+  // I1: the tick gone (state only), Try again does nothing
+  await E(() => { window.__up.failAt = 0; window.kdpBookSteps[9]._debug().split.rights = false; });
+  await E(() => document.querySelector('[data-split-retry]').click());
+  await page.waitForTimeout(300);
+  ok((await E(() => window.__up.calls.length)) === 1 && (await D()).st === 'error' && (await cover()) === c8, `I1: make() without the rights tick uploads nothing, the cover unchanged (calls ${await E(() => window.__up.calls.length)}, st ${(await D()).st})`);
+  // L2: Try again with the tick; the 2nd upload is held; Cancel while making
+  await E(() => { window.kdpBookSteps[9]._debug().split.rights = true; window.__up.holdAt = 3; });
+  await E(() => document.querySelector('[data-split-retry]').click());
+  await page.waitForFunction(() => window.__up.calls.length === 3 && typeof window.__up.release === 'function', null, { timeout: 40000 });
+  const mk = await E(() => {
+    const p = document.querySelector('[data-panel]'), c = p.querySelector('[data-split-cancel]');
+    return { st: window.kdpBookSteps[9]._debug().split.st, busy: !!p.querySelector('[data-split-busy]'), text: c && c.textContent.trim(), cls: c && c.className, tag: c && c.tagName, k: c && c.getAttribute('data-k'), h: c && c.getBoundingClientRect().height };
+  });
+  ok(mk.st === 'making' && mk.busy && mk.text === 'Cancel' && mk.cls === 'cv-sp-link' && mk.tag === 'BUTTON' && mk.k === 'split-cancel' && mk.h >= 44, `L2: "Making your layers…" has Cancel, as Reading does (${JSON.stringify(mk)})`);
+  ok((await focusK()) === 'split-cancel', 'L2: while making, the focus is on Cancel');
+  await page.click('[data-split-cancel]');
+  const sc = await E(() => { const Ed = window.kdpBookSteps[9]._debug(), S = Ed.split; const ups = Array.isArray(Ed.uploads) ? Ed.uploads : (Ed.data && Ed.data.assets) || []; return { st: S.st, rights: S.rights, saved: S.saved.size, ups: ups.filter((r) => r.source === 'pdf').length }; });
+  ok(sc.st === 'summary' && sc.rights === true && (await cover()) === c8 && w8() === w80, `L2: Cancel stops the making: back to the summary (tick kept), the cover unchanged, no design write (${JSON.stringify(sc)})`);
+  ok(sc.saved === 1 && sc.ups === 1, `L2: the picture already stored stays in Uploads (${sc.ups}) and is reused (${sc.saved} kept)`);
+  ok((await focusK()) === 'split-import', 'L2: after Cancel, the focus is on Import');
+  await E(() => { window.__up.holdAt = 0; window.__up.release(); });
+  await page.waitForTimeout(300);
+  const late = await E(() => { const Ed = window.kdpBookSteps[9]._debug(), S = Ed.split; const ups = Array.isArray(Ed.uploads) ? Ed.uploads : (Ed.data && Ed.data.assets) || []; return { st: S.st, saved: S.saved.size, ups: ups.filter((r) => r.source === 'pdf').length }; });
+  ok(late.st === 'summary' && (await cover()) === c8 && w8() === w80 && late.ups === 2 && late.saved === 2, `L2: the upload that was under way when Cancel came ends in Uploads, the cover still unchanged (${JSON.stringify(late)})`);
+  // L3: a bad layer in the result (null color, Infinity numbers; a path with bad data) never reaches the cover
+  await E(() => {
+    const S = window.kdpBookSteps[9]._debug().split, n = 9000;
+    S.res.layers.push({ id: n, type: 'text', text: 'BAD', font: 'IBM Plex Sans', size: Infinity, weight: 400, color: null, align: 'left', caps: false, ls: 0, rot: NaN, op: 100, x: Infinity, y: -Infinity, w: NaN },
+      { id: n + 1, type: 'shape', kind: 'path', paths: ['M 0 0 L Infinity 1 Z'], rule: 'nz', x: 0, y: 0, w: 10, h: 10 });
+  });
+  const callsB = await E(() => window.__up.calls.length);
+  await page.click('[data-split-import]');
+  await page.click('[data-split-ask] button:text("Replace cover")');
+  await settle();
+  const l3 = await E(() => {
+    const Ed = window.kdpBookSteps[9]._debug(), ls = Ed.cover.layers, bad = [];
+    const walk = (v, path) => { if (typeof v === 'number' && !Number.isFinite(v)) bad.push(path); else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], path + '.' + k); };
+    ls.forEach((l, i) => walk(l, String(l.id)));
+    const colors = ls.flatMap((l) => [l.color, l.fill, l.fill2, l.scolor, l.bcolor].filter((c) => c !== undefined)).filter((c) => !/^#[0-9A-F]{6}$/.test(c));
+    return { st: Ed.split.st, dropped: Ed.split.dropped, n: ls.length, bad, colors, has9000: ls.some((l) => l.id === 9000), has9001: ls.some((l) => l.id === 9001), t: ls.find((l) => l.id === 9000) };
+  });
+  ok(l3.st === 'done' && l3.bad.length === 0 && l3.colors.length === 0, `L3: no layer with a null color or a number that is not finite reaches the cover (bad ${l3.bad.join(',')}; colors ${JSON.stringify(l3.colors)})`);
+  ok(l3.has9000 && !l3.has9001 && l3.dropped === 1 && l3.t.color === '#1C1C1A' && l3.t.x === 0 && l3.t.size === 12, `L3: normalized: the text gets the default color and x 0; the bad free shape is dropped and counted (${l3.dropped})`);
+  ok((await E(() => window.__up.calls.length)) === callsB + (want.pics + want.bake - 2), `L3: Import after Cancel uploaded only the missing pictures (${(await E(() => window.__up.calls.length)) - callsB})`);
+  await page.click('[data-toast-undo]');
+  await page.waitForTimeout(100);
+  ok((await cover()) === c8, '8b: one Undo brings the cover back');
 
   /* ── Singular forms and every word ── */
   const sing = await E(() => {

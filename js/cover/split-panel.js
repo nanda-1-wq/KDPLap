@@ -6,7 +6,8 @@
    (import-map.js), replaces the cover in one Undo step. No AI, no usage.
    States (E.split.st): idle (the drop area) · reading (Reading your PDF… + Cancel: the pdf.js loading
    task is destroyed) · summary (counts, shadows, baked parts, marks, font swaps, the amber spine line,
-   the rights tick, Import) · making (the pictures drawn and stored) · error (errors 3-8, 09's own
+   the rights tick, Import) · making (the pictures drawn and stored; Cancel goes back to the summary, the cover
+   unchanged, the pictures already stored kept in Uploads and reused, E21 Part 8b) · error (errors 3-8, 09's own
    sentences for 25 MB, pdf.js, the fonts, the caps; error 11 with Try again) · done (the green line).
    Order on Import: the question when the cover has any layer (N = all layers, owner Q1), then every
    picture and baked part is drawn and stored through kdp.uploadCoverAsset (source pdf, rights ticked)
@@ -89,7 +90,7 @@
   }
 
   function fresh() {
-    return { st: 'idle', seq: 0, name: '', bytes: null, task: null, read: null, res: null, rights: false, err: '', retry: false, done: '', saved: new Map(), ask: null };
+    return { st: 'idle', seq: 0, name: '', bytes: null, task: null, mtask: null, read: null, res: null, rights: false, err: '', retry: false, done: '', saved: new Map(), ask: null };
   }
   /** Forget the file (a new one, Choose another, Cancel, after Import). */
   function clear(S) { S.name = ''; S.bytes = null; S.read = null; S.res = null; S.rights = false; S.err = ''; S.retry = false; S.saved = new Map(); }
@@ -105,12 +106,13 @@
     const file = (meta) => `<div class="cv-sp-file">${I.pdf}<span class="cv-sp-file-t"><b>${esc(S.name)}</b>${meta ? `<span class="cv-sp-small">${esc(`1 page · ${g.tw} × ${g.th} with bleed`)}</span>` : ''}</span></div>
       <button type="button" class="cv-sp-link" data-k="split-another" data-split-another>Choose another</button>`;
     const busy = (t) => `<p class="cv-sp-busy" role="status" data-split-busy><span class="cv-sp-spin" aria-hidden="true"></span>${esc(t)}</p>`;
+    const stop = `<button type="button" class="cv-sp-link" data-k="split-cancel" data-split-cancel>Cancel</button>`;
     const box = (kind, icon, t, attr) => `<p class="cv-sp-box is-${kind}" ${attr}>${icon}<span>${esc(t)}</span></p>`;
     switch (S.st) {
       case 'reading':
-        return head + file(false) + busy(TEXT.reading) + `<button type="button" class="cv-sp-link" data-k="split-cancel" data-split-cancel>Cancel</button>`;
-      case 'making':
-        return head + busy(TEXT.making);
+        return head + file(false) + busy(TEXT.reading) + stop;
+      case 'making':   // E21 Part 8b L2: Cancel here too (stopMake)
+        return head + busy(TEXT.making) + stop;
       case 'error':
         return head + box('err', I.err, S.err, 'role="alert" data-split-err')
           + (S.retry ? `<button type="button" class="cv-sp-ink" data-k="split-retry" data-split-retry>Try again</button>` : drop);
@@ -173,6 +175,17 @@
     if (t) t.destroy().catch(() => {});
     clear(S); S.st = 'idle'; S.done = '';
     render(E, 'choose');
+  }
+  /** E21 Part 8b L2: Cancel while making. The drawing stops (pdf.js task destroyed, make() goes stale), the cover
+   *  is unchanged, and the pictures already stored stay in Uploads (and are reused by the next Import). */
+  function stopMake(E) {
+    const S = E.split, t = S.mtask;
+    if (S.st !== 'making') return;
+    S.seq++; S.mtask = null;
+    if (t) t.destroy().catch(() => {});
+    for (const s of S.saved.values()) C.images.keep(E, s.row, s.screen);
+    S.st = 'summary';
+    render(E, 'import');
   }
 
   /* ── Import ── */
@@ -260,10 +273,12 @@
   /** Draw and store every picture and baked part, then replace the cover (one Undo step). */
   async function make(E) {
     const S = E.split;
+    if (!S.rights) return;   // E21 Part 8b I1: never without the rights tick (ask() checks it too)
     if (!S.res || S.st === 'making') return;
     const me = E, seq = ++S.seq, res = S.res, read = S.read;
     S.st = 'making'; S.err = ''; S.retry = false;
-    render(E);
+    render(E, 'cancel');
+    const saved = S.saved;   // the map of this try: an upload that ends after Cancel still lands in it
     const stale = () => !me.live() || S.seq !== seq;
     const byId = new Map(res.layers.map((l) => [l.id, l]));
     const jobs = res.jobs.pics.map((j, i) => ({ key: 'p' + j.id, id: j.id, pic: j, name: `${S.name} picture ${i + 1}` }))
@@ -279,6 +294,8 @@
           if (!page) {
             lib = await root.kdpTypstRun.loadPdfjs();
             task = lib.getDocument({ data: S.bytes.slice(), ...C.importPdf.OPTIONS });
+            if (stale()) return;
+            S.mtask = task;
             page = await (await task.promise).getPage(1);
           }
           c = await bakeOf(lib, page, read, j.bake, L);
@@ -292,21 +309,26 @@
           up = await root.kdp.uploadCoverAsset({ bytes: f.bytes, mime: f.mime, width: f.w, height: f.h, transparent: f.transparent, source: 'pdf', rightsTicked: true,
             originBookId: E.bookId, name: [...j.name].slice(0, C.model.CAPS.name).join('') });
         } catch (e) { up = { error: e }; }
-        if (stale()) return;
-        if (up.error || !up.data) { ok = false; break; }
-        S.saved.set(j.key, { row: up.data, screen: f.screen });
+        const stored = !up.error && up.data;
+        if (stored) saved.set(j.key, { row: up.data, screen: f.screen });
+        if (stale()) { if (stored && me.live()) C.images.keep(me, up.data, f.screen); return; }   // stored before Cancel: in Uploads
+        if (!stored) { ok = false; break; }
       }
     } catch (e) {
       ok = false;
     } finally {
       if (task) task.destroy().catch(() => {});
+      if (S.mtask === task) S.mtask = null;
     }
     if (stale()) return;
     if (!ok) { S.st = 'error'; S.err = TEXT.picture; S.retry = true; render(E, 'retry'); return; }
-    const layers = res.layers.map((l) => {
+    const built = res.layers.map((l) => {
       const s = S.saved.get('p' + l.id) || S.saved.get('b' + l.id);
       return s ? Object.assign({}, l, { asset: s.row.id, name: s.row.name || l.name, natW: s.row.width, natH: s.row.height, transparent: !!s.row.transparent }) : l;
     });
+    // E21 Part 8b L3: every layer goes through normalize, as a loaded cover does (numbers clamped, #RRGGBB colors);
+    // one it refuses (a bad free shape) is dropped and counted
+    const layers = built.map(C.model.normalizeLayer).filter(Boolean), dropped = built.length - layers.length;
     const fit = C.model.fits({ layers });
     if (!fit.ok) { S.st = 'error'; S.err = errorText({ error: 'caps', reason: fit.reason }, E); S.retry = false; render(E, 'choose'); return; }
     for (const s of S.saved.values()) C.images.keep(E, s.row, s.screen);
@@ -314,7 +336,7 @@
     const made = (t) => layers.filter((l) => l.type === t).length;
     const text = words.imported({ text: made('text'), pictures: made('image'), shapes: made('shape') });
     clear(S);
-    S.st = 'done'; S.done = `${text} See them in Layers.`;
+    S.st = 'done'; S.done = `${text} See them in Layers.`; S.dropped = dropped;
     E.replaceAll({ layers, bg: res.bg }, null, text);
     render(E, 'choose');
   }
@@ -327,6 +349,7 @@
       if (!on()) return;
       const t = e.target;
       if (t.closest('[data-split-choose]')) { const i = panel.querySelector('[data-split-file]'); if (i) i.click(); return; }
+      if (t.closest('[data-split-cancel]') && E.split.st === 'making') { stopMake(E); return; }
       if (t.closest('[data-split-cancel]') || t.closest('[data-split-another]')) { cancel(E); return; }
       if (t.closest('[data-split-import]')) { if (t.closest('[data-split-import]').getAttribute('aria-disabled') !== 'true') ask(E); return; }
       if (t.closest('[data-split-retry]')) make(E);

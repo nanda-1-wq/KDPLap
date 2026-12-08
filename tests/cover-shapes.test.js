@@ -4,6 +4,7 @@
 // every point (arcs become cubics that stay on the ellipse) and closes straight.
 import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { K, GOLDEN, near, fk } from "./lib/cover-load.js";
+import "../js/cover/shapes-ui.js";
 
 const S = () => K.shapes;
 
@@ -212,4 +213,18 @@ Deno.test("pathSplit: a piece too long even at 2 decimals, or over 2,000 subpath
   const many = Array.from({ length: 2001 }, (_, i) => sq((i % 40) * 0.6, Math.floor(i / 40) * 0.45, 0.2)).join(" ");
   assertEquals(S().pathSplit([many]), { bake: true });
   assertEquals(S().pathSplit(["M0 0 X"]), { bake: true });
+});
+
+// E21 Part 8b I3: the free-shape thumbnail escapes its fill and stroke (normalize allows only #RRGGBB; this holds anyway)
+Deno.test("I3: free-shape thumbnail: fill and stroke are escaped", () => {
+  const base = Object.assign(K.model.shapeLayer(3, { x: 0, y: 0, w: 10, h: 10 }), { kind: "path", paths: ["M 0 0 L 1 0 L 1 1 Z"], rule: "nz" });
+  const evil = '"><b data-x="1">x</b>';
+  const filled = K.shapesUi.layerSvg(Object.assign({}, base, { fill: evil }));
+  const stroked = K.shapesUi.layerSvg(Object.assign({}, base, { fillMode: "none", scolor: evil }));
+  for (const svg of [filled, stroked]) {
+    assert(!svg.includes("<b"), svg);
+    assert(svg.includes("&quot;&gt;&lt;b data-x=&quot;1&quot;&gt;x&lt;/b&gt;"), svg);
+  }
+  // a normal color is unchanged
+  assert(K.shapesUi.layerSvg(Object.assign({}, base, { fill: "#1F3A5F" })).includes('fill="#1F3A5F"'));
 });

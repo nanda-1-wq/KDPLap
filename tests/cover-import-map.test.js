@@ -7,6 +7,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { K } from "./lib/cover-load.js";
 import "../js/cover/font-catalog.js";
+import "../js/cover/image-prep.js";
 import "../js/cover/import-map.js";
 
 const M = K.importMap, PT = 70 / 72;
@@ -402,4 +403,39 @@ Deno.test("marks: title, title + titlerest (2 adjacent runs), subtitle, pen; cas
   // two runs with the pen name: the larger one gets it
   const pens = M.map(fontsPage({ f1: F("Lora") }, [text(100, 200, 80, { str: "Adnan Haroun", size: 9 }), text(500, 500, 80, { str: "ADNAN HAROUN", size: 16 })]), W(), { measure: NARROW });
   assertEquals(pens.layers.map((l) => l.src), [null, "pen"]);
+});
+
+/* ── E21 Part 8b: L3 (a text color that is not #RRGGBB is baked), L2 (the bake box in the bleed box, its area capped) ── */
+Deno.test("L3: text with no #RRGGBB color (setFillTransparent gives null) is baked, never a text layer", () => {
+  for (const color of [null, "#12345", "red", "#abcdef"]) {
+    const r = M.map(page([text(100, 200, 80, { color })]), BOOK);
+    assert(r.ok);
+    assertEquals({ text: r.summary.text, baked: r.summary.baked }, { text: 0, baked: 1 }, `color ${color}`);
+    assertEquals(r.layers.filter((l) => l.type === "text").length, 0);
+  }
+  const ok = M.map(page([text(100, 200, 80, { color: "#ABCDEF" })]), BOOK);
+  assertEquals({ text: ok.summary.text, baked: ok.summary.baked, color: ok.layers[0].color }, { text: 1, baked: 0, color: "#ABCDEF" });
+});
+
+Deno.test("L2: a 50,000 pt wide part is baked inside the bleed box, its canvas under E16.pdfMaxArea", () => {
+  const AREA = K.imagePrep.E16.pdfMaxArea;
+  assertEquals(AREA, 16000000);
+  const huge = rect(-25000, -25000, 25000, 25000, { pat: "pattern" });   // a pattern fill: not plain, so baked
+  const r = M.map(page([rect(100, 100, 200, 200, { fill: "#FF0000" }), huge]), BOOK);
+  assert(r.ok);
+  const job = r.jobs.bake[0], L = r.layers.find((l) => l.id === job.id);
+  assertEquals(r.summary.baked, 1);
+  assertEquals(job.box, [0, 0, W6, H6], "the bake box is met with the bleed box");
+  assert(L.natW * L.natH <= AREA, `area ${L.natW} × ${L.natH}`);
+  assertEquals([L.x, L.y], [0, 0]);
+  assert(Math.abs(L.w - W6 * PT) < 0.01 && Math.abs(L.h - H6 * PT) < 0.01, "the layer is the bleed box");
+  // a big book: the bleed box alone is over 16 Mpx at 300 ppi, so the canvas scales down and keeps the box
+  const big = { fmt: { trim: "8.5x11", pages: 800, paper: "white" } }, G = K.geo.geo(big.fmt), g = { W: G.W / G.I * 72, H: G.H / G.I * 72 };   // geo is in board px
+  const rb = M.map(page([rect(100, 100, 200, 200, { fill: "#FF0000" }), huge], g.W, g.H), big);
+  assert(rb.ok, JSON.stringify(rb.error));
+  const jb = rb.jobs.bake[0], Lb = rb.layers.find((l) => l.id === jb.id);
+  assert((g.W / 72 * 300) * (g.H / 72 * 300) > AREA, "the big book's bleed box is over the cap at 300 ppi");
+  assert(Lb.natW * Lb.natH <= AREA && Lb.natW * Lb.natH > AREA * 0.99, `capped area ${Lb.natW} × ${Lb.natH}`);
+  assert(Math.abs(Lb.natW / Lb.natH - g.W / g.H) < 0.001, "the aspect is kept");
+  assert(Math.abs(Lb.w - g.W * PT) < 0.01 && Math.abs(Lb.h - g.H * PT) < 0.01, "the box is kept");
 });

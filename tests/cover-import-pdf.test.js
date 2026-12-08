@@ -26,7 +26,9 @@ const mac = (id, s) => [1, 0, 0, id, [...s].map((c) => c.charCodeAt(0))];
 
 Deno.test("plan §2: caps and getDocument options", () => {
   assertEquals(R.CAPS, { bytes: 25 * 1024 * 1024, ops: 100000, parts: 2000, side: 12000 });
-  assertEquals(R.OPTIONS, { verbosity: 0, isEvalSupported: false, fontExtraProperties: true, isOffscreenCanvasSupported: false, disableFontFace: true });
+  // E21 Part 8b L1: pdf.js never decodes a picture over the side cap (12,000²)
+  assertEquals(R.OPTIONS, { verbosity: 0, isEvalSupported: false, fontExtraProperties: true, isOffscreenCanvasSupported: false, disableFontFace: true, maxImageSize: 144000000 });
+  assertEquals(R.CAPS_PIXELS, 150000000);
 });
 
 Deno.test("fontNames: Windows names first, then Mac; IDs 1, 2, 4, 6, 16, 17", () => {
@@ -142,4 +144,68 @@ Deno.test("fixtures: every file matches tests/fixtures/split/fixtures.sha256", a
     const got = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await Deno.readFile(file)))].map((b) => b.toString(16).padStart(2, "0")).join("");
     assertEquals(got, want, file);
   }
+});
+
+/* ── E21 Part 8b: a hand-made operator list through read() (a fake pdf.js: 1 page, no fonts) ── */
+const OPS = { save: 10, restore: 11, transform: 12, constructPath: 91, fill: 22, endPath: 28, setFillRGBColor: 59, setFillTransparent: 95,
+  paintImageXObject: 85, paintImageXObjectRepeat: 88, paintInlineImageXObject: 86, beginText: 31, endText: 32, setFont: 37, setTextMatrix: 42, showText: 44 };
+const PW = 612, PH = 792;
+function fakeLib(ops, objs = {}) {
+  const fn = ops.map((o) => OPS[o[0]]), args = ops.map((o) => o.slice(1));
+  const store = { get: (id, cb) => cb(objs[id] || {}) };
+  const page = { view: [0, 0, PW, PH], rotate: 0, objs: store, commonObjs: store,
+    getViewport: () => ({ transform: [1, 0, 0, -1, 0, PH], width: PW, height: PH }),
+    getOperatorList: async () => ({ fnArray: fn, argsArray: args }) };
+  return { OPS, getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => page }), destroy: () => Promise.resolve() }) };
+}
+const PDF = new TextEncoder().encode("%PDF-1.7\n");
+const box = (x0, y0, x1, y1) => ["constructPath", OPS.fill, [new Float32Array([0, x0, y0, 1, x1, y0, 1, x1, y1, 1, x0, y1, 4])]];
+const pic = (w, h, data) => ({ width: w, height: h, kind: 3, data });
+
+Deno.test("L3: a part whose box or matrix is not finite is dropped and counted (2 nested 1e200 cm)", async () => {
+  const r = await R.read(fakeLib([
+    box(10, 10, 50, 50),
+    ["save"], ["transform", 1e200, 0, 0, 1e200, 0, 0], ["transform", 1e200, 0, 0, 1e200, 0, 0], box(0, 0, 1, 1), ["restore"],
+    ["save"], ["transform", 1e200, 0, 0, 1e200, 0, 0], ["transform", 1e200, 0, 0, 1e200, 0, 0], ["paintImageXObject", "img_inf"], ["restore"],
+    ["save"], ["transform", 1e200, 1, 1, 1e200, 0, 0], ["transform", 1e200, 1, 1, 1e200, 0, 0], ["paintImageXObject", "img_inf"], ["restore"],
+  ], { img_inf: pic(2, 2, new Uint8ClampedArray(16).fill(255)) }), PDF);
+  assert(r.ok, JSON.stringify(r));
+  assertEquals(r.parts.length, 1, "only the finite rectangle is kept");
+  assertEquals(r.stats.skipped.nonFinite, 3);
+  for (const p of r.parts) for (const v of [...p.box, ...(p.m || [])]) assert(Number.isFinite(v));
+  // a clean page has no nonFinite count (parts.json stays as recorded)
+  const c = await R.read(fakeLib([box(10, 10, 50, 50)]), PDF);
+  assertEquals(c.stats.skipped, {});
+});
+
+Deno.test("L3: a text run after setFillTransparent keeps color null (the mapper then bakes it)", async () => {
+  const run = [["beginText"], ["setFont", "g_f1", 12], ["setTextMatrix", 1, 0, 0, 1, 100, 100], ["showText", [{ unicode: "A", width: 600 }]], ["endText"]];
+  const r = await R.read(fakeLib([["setFillRGBColor", 255, 0, 0], ...run, ["setFillTransparent"], ...run]), PDF);
+  assert(r.ok, JSON.stringify(r));
+  assertEquals(r.parts.filter((p) => p.kind === "text").map((p) => p.color), ["#FF0000", null]);
+});
+
+Deno.test("L1: a picture painted 50 times keeps 1 RGBA copy; every part points at it", async () => {
+  const ops = [];
+  for (let i = 0; i < 50; i++) ops.push(["save"], ["transform", 20, 0, 0, 20, 10 + i * 10, 10], [i % 2 ? "paintImageXObjectRepeat" : "paintImageXObject", "img_1"], ["restore"]);
+  const r = await R.read(fakeLib(ops, { img_1: pic(2, 2, new Uint8ClampedArray(16).fill(200)) }), PDF);
+  assert(r.ok, JSON.stringify(r));
+  assertEquals(r.parts.length, 50);
+  assertEquals(r.images.length, 1);
+  assert(r.parts.every((p) => p.pix === 0));
+});
+
+Deno.test("L1: more than 150,000,000 picture pixels in all → 'side'; repeats cost nothing", async () => {
+  const big = (w, h) => ({ width: w, height: h, kind: 3, data: null });   // no pixels needed: the budget is checked first
+  const paint = (id) => [["save"], ["transform", 100, 0, 0, 100, 10, 10], ["paintImageXObject", id], ["restore"]];
+  const objs = { a: big(12000, 12000), b: big(1000, 6000), c: big(1, 1) };
+  // 144,000,000 + 6,000,000 = the budget exactly: ok, even with a painted 40 times
+  const fits = await R.read(fakeLib([...Array(40).fill(0).flatMap(() => paint("a")), ...paint("b")], objs), PDF);
+  assert(fits.ok, JSON.stringify(fits));
+  // 1 pixel more: refused
+  assertEquals(await R.read(fakeLib([...paint("a"), ...paint("b"), ...paint("c")], objs), PDF), { ok: false, error: "side" });
+  // inline pictures have no id: each one counts
+  const inl = [];
+  for (let i = 0; i < 2; i++) inl.push(["save"], ["transform", 100, 0, 0, 100, 10, 10], ["paintInlineImageXObject", big(9000, 9000)], ["restore"]);
+  assertEquals(await R.read(fakeLib(inl), PDF), { ok: false, error: "side" });
 });
