@@ -181,11 +181,31 @@ const test = async page => {
     }
   }
 
+  // E21.1 Part 1: the 6 one-page "any size" fixtures, read with the builder's counts; recorded in parts-fit.json
+  // (parts.json keeps its 12 fixtures byte-equal). fit-3pages.pdf is read in Part 2, when the reader takes page 1.
+  const outFit = {};
+  for (const name of ['fit-near-926.pdf', 'fit-near.pdf', 'fit-front.pdf', 'fit-no-bleed.pdf', 'fit-5.5x8.5.pdf', 'fit-8.5x11.pdf']) {
+    const e = exp.fixtures[name], r = await read(name);
+    outFit[name] = r;
+    if (!r || !r.ok) { ok(false, `${name}: read (${r && r.error})`); continue; }
+    const texts = r.parts.filter((p) => p.kind === 'text'), pics = r.parts.filter((p) => p.kind === 'image');
+    ok(near(r.page.w, e.page.w, 0.01) && near(r.page.h, e.page.h, 0.01) && texts.length === e.text.runs && r.stats.showText === e.text.showText
+      && pics.length === e.pictures.total && r.stats.painted === e.paths.painted && r.stats.clipOps === e.clips.made && r.parts.filter((p) => p.kind === 'shade').length === e.shades,
+      `${name}: page ${r.page.w} × ${r.page.h} pt, ${texts.length} text runs, ${pics.length} pictures, ${r.stats.painted} painted paths, ${r.stats.clipOps} clips (builder ${e.page.w} × ${e.page.h}, ${e.text.runs}, ${e.pictures.total}, ${e.paths.painted}, ${e.clips.made})`);
+    const dx = e.view ? e.view.l : 0;
+    const tbad = e.text.items.filter((it) => !texts.some((t) => t.str === it.str && near(t.size, it.size, 0.01) && t.color === it.color && near(t.x, it.x + dx, it.rot ? 0.6 : 0.05) && near(t.w, it.w, 0.3)));
+    ok(tbad.length === 0, `${name}: every text run read with its words, size, color, start and width${tbad.length ? ' MISSING ' + tbad.map((x) => x.str).join(' / ') : ''}`);
+  }
+
   // parts.json: saved through a download (run-code has no file access)
-  const json = JSON.stringify({ note: 'E21 P2: kdpCover.importPdf.read on the real pdf.js 6.4.299 per fixture (tests/browser/cover/t-split-read.js); pixels as a hash.', fixtures: out }, null, 1) + '\n';
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate((t) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = 'parts.json'; document.body.appendChild(a); a.click(); a.remove(); }, json)]);
-  await dl.saveAs(`${REPO}/tests/fixtures/split/parts.json`);
-  ok(true, `parts.json recorded (${json.length} bytes)`);
+  const save = async (file, data, note) => {
+    const json = JSON.stringify({ note, fixtures: data }, null, 1) + '\n';
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate(([t, f]) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = f; document.body.appendChild(a); a.click(); a.remove(); }, [json, file])]);
+    await dl.saveAs(`${REPO}/tests/fixtures/split/${file}`);
+    ok(true, `${file} recorded (${json.length} bytes)`);
+  };
+  await save('parts.json', out, 'E21 P2: kdpCover.importPdf.read on the real pdf.js 6.4.299 per fixture (tests/browser/cover/t-split-read.js); pixels as a hash.');
+  await save('parts-fit.json', outFit, 'E21.1 P1: the "any size" fixtures, read as parts.json is (tests/browser/cover/t-split-read.js).');
   ok(CV.mockErrors().length === 0, 'no mock errors');
   return log.join('\n');
 };

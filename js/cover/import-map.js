@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════
-   NicheInk · 09 Cover: Split cover, the mapper (E21 Part 3: geometry; Part 4: text)
+   NicheInk · 09 Cover: Split cover, the mapper (E21 Part 3: geometry; Part 4: text; E21.1 Part 1: any size)
    /js/cover/import-map.js   (pure, no DOM; tested by tests/cover-import-map.test.js)
 
    Turns the reader's parts (import-pdf.js) and the book's size into 09 layers.
@@ -7,7 +7,13 @@
    - crop marks: a page larger than trim + bleed with the same margin on all 4 sides
      (±1 pt, judged by the page size) is cut; every part fully outside the bleed box is
      dropped, so crop-mark lines never become shapes;
-   - size: wrong trim (both trims named; 2 decimals for a non-KDP trim), no bleed;
+   - E21.1 any size (plan docs/reviews/2026-12-09-e21-1-plan.md §2): fitOf picks exact (the book's size ±1 pt, or the
+     crop marks above; both kept as they were, but the marks must agree when they can be read), else crop marks of any size (marksCut: the
+     trim from the marks, + 9 pt bleed), else a fit: front or full by the page's shape, one scale s = cover height /
+     page height. Full: the PDF's spine after scaling clamped to 0 to bSp + 18 pt, each half anchored at its fold,
+     the spine stretched; extra width goes past the outer edges. Front: centered on the front panel with bleed.
+     In a fit, circles, rings, text, pictures and baked parts move by their center and scale by s; rects and free
+     shapes crossing the spine stretch. Notes (warn), in order: pages, size, front, bleed, spine;
    - spine: when the PDF's spine differs, an own x map: the back stays, the front moves by
      the difference, only shapes that cross into the spine stretch, text centered on the
      spine stays centered and is never stretched, pictures keep their crop; an amber
@@ -45,12 +51,16 @@
 
    kdpCover.importMap.map(read, book, opts) →
      { ok: true, layers, bg, summary, warn, jobs } or { ok: false, error, … }
-     error: a reader error (passed on), 'trim' (pdf, book), 'bleed', 'empty', 'caps' (reason, n | bytes)
+     error: a reader error (passed on), 'broken' (a page side 0 or not a number), 'empty', 'caps' (reason, n | bytes)
+     warn: { code: 'pages', n } | { code: 'size', pdf: { w, h }, cover: { w, h } } (in) | { code: 'front' } | { code: 'bleed' }
+       | { code: 'spine', pdfPages, bookPages }; summary.page: { pages, w, h (in, after the cut), bleed }
      book: { fmt: { trim, pages, paper }, title, subtitle, pen }; opts.firstId: the first layer id (default 1),
      opts.measure (above)
    kdpCover.importMap.fontsNeeded(read)    → [{ family, weight }]: every face the text may get (load before measuring)
-   kdpCover.importMap.sizeCheck(page, fmt, parts) → { cut: [x, y], spine } (pt) or { error, … }
-   kdpCover.importMap.shadows(read)        → the reader indices of the shadow rasters
+   kdpCover.importMap.fitOf(page, fmt, parts) → { cut: [x0, y0, x1, y1], mode: 'exact' | 'wrap' | 'front', s, fL, fR, pSp, notes }
+                                             (pt; fL, fR, pSp: the PDF's spine after the cut and the scale; null for front) or { error: 'broken' }
+   kdpCover.importMap.inches(pt)           → inches, 2 decimals (String() drops a trailing zero)
+   kdpCover.importMap.shadows(read, ref)   → the reader indices of the shadow rasters (ref: the area "5 %" is of; default the page)
    kdpCover.importMap.placeText(l, base)   → l with x, y set so its baseline starts at base
    ═══════════════════════════════════════════════════ */
 (function (root) {
@@ -76,42 +86,105 @@
   const near = (a, b, t) => Math.abs(a - b) <= t;
   const area = (b) => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
   const meet = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
-  const trimName = (t) => t.replace('x', ' × ');
   const perPagePt = (paper) => root.kdpFormatRules.SPINE_PER_PAGE[paper === 'cream' ? 'cream' : 'white'] * 72;
 
-  /* ── Size checks ── */
-  function sizeCheck(page, fmt, parts) {
+  const inches = (pt) => Math.round(pt / 72 * 100) / 100;   // the inch words: 2 decimals, String() drops a trailing zero
+  const kdpH = (h) => KDP_TRIMS.some((t) => near(h, Number(t.split('x')[1]) * 72, TOL));
+
+  /* ── E21.1 crop marks of any size (plan §2.2, R1): thin straight lines (width ≤ 2 pt, length ≤ 72 pt, level or
+     upright) fully outside the box of every other part; at least 4 of them in 2 or more of its corners (within 72 pt
+     of a corner both ways). Their positions are the trim: x from the upright ones, y from the level ones, the same on
+     each side within 1 pt. The cut is the trim plus KDP's 9 pt bleed when the other parts reach past the trim on all
+     4 sides, else the trim; every mark must lie fully outside it. → { cut: [x0, y0, x1, y1], n } or null ── */
+  function marksCut(page, parts) {
+    const NUM = '(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)', LINE = new RegExp(`^M ${NUM} ${NUM} L ${NUM} ${NUM}$`);
+    const cand = [], other = [];
+    for (const p of parts) {
+      const m = p.kind === 'path' && p.stroke && !p.fill && !p.pat && p.lw <= 2 ? LINE.exec(String(p.d).trim()) : null;
+      const [x0, y0, x1, y1] = m ? m.slice(1).map(Number) : [];
+      const up = m && x0 === x1, level = m && y0 === y1;
+      if (m && (up !== level) && Math.hypot(x1 - x0, y1 - y0) <= 72) cand.push({ up, at: up ? x0 : y0, box: p.box });
+      else other.push(p);
+    }
+    if (cand.length < 4 || !other.length) return null;
+    const O = other.reduce((b, p) => [Math.min(b[0], p.box[0]), Math.min(b[1], p.box[1]), Math.max(b[2], p.box[2]), Math.max(b[3], p.box[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+    const out = (b, x) => b[2] <= x[0] + 0.01 || b[0] >= x[2] - 0.01 || b[3] <= x[1] + 0.01 || b[1] >= x[3] - 0.01;
+    const marks = cand.filter((c) => out(c.box, O));
+    const side = { l: [], r: [], t: [], b: [] }, corners = new Set();
+    for (const c of marks) {
+      const cx = (c.box[0] + c.box[2]) / 2, cy = (c.box[1] + c.box[3]) / 2;
+      const k = [[0, 1, 'tl'], [2, 1, 'tr'], [0, 3, 'bl'], [2, 3, 'br']].find(([i, j]) => Math.abs(cx - O[i]) <= 72 && Math.abs(cy - O[j]) <= 72);
+      if (!k) continue;
+      corners.add(k[2]);
+      side[c.up ? k[2][1] : k[2][0]].push(c.at);
+    }
+    const n = side.l.length + side.r.length + side.t.length + side.b.length;
+    const one = (v) => (v.length && Math.max(...v) - Math.min(...v) <= TOL ? v[0] : null);
+    const T = [one(side.l), one(side.t), one(side.r), one(side.b)];
+    if (n < 4 || corners.size < 2 || T.some((v) => v == null) || T[0] >= T[2] || T[1] >= T[3]) return null;
+    const b = O[0] < T[0] - TOL && O[1] < T[1] - TOL && O[2] > T[2] + TOL && O[3] > T[3] + TOL ? BLEED : 0;
+    const cut = [Math.max(0, T[0] - b), Math.max(0, T[1] - b), Math.min(page.w, T[2] + b), Math.min(page.h, T[3] + b)];
+    return marks.every((c) => out(c.box, cut)) ? { cut, n: marks.length } : null;
+  }
+
+  /* ── E21.1 the fit (plan §2): exact (today's two branches, kept), then crop marks of any size, then the fit ── */
+  function fitOf(page, fmt, parts) {
     const f = C.geo.normalizeFmt(fmt);
     const [tw, th] = f.trim.split('x').map(Number);
-    const TW = tw * 72, TH = th * 72, sp = f.pages * perPagePt(f.paper), spMax = C.geo.PAGES_MAX * perPagePt(f.paper);
-    const W = page.w, H = page.h;
+    const TW = tw * 72, TH = th * 72, per = perPagePt(f.paper), sp = f.pages * per, spMax = C.geo.PAGES_MAX * per;
+    const W = page && page.w, H = page && page.h;
+    if (!(Number.isFinite(W) && Number.isFinite(H) && W > 0 && H > 0)) return { error: 'broken' };
+    const Hb = TH + 2 * BLEED, Wb = 2 * TW + 2 * BLEED + sp, foldL = BLEED + TW;
     const spineOk = (s) => s >= -TOL && s <= spMax + TOL;
+    const ps = parts || [], mc = marksCut(page, ps);
+    const exact = (cut, s) => {
+      const pSp = Math.max(0, s), notes = [];
+      if (Math.abs(sp - pSp) > 0.01) {   // the spine note (93b), as the E21 map gave it
+        const pages = Math.round(pSp / per);
+        if (pages !== f.pages) notes.push({ code: 'spine', pdfPages: pages, bookPages: f.pages });
+      }
+      return { cut, mode: 'exact', s: 1, fL: foldL, fR: foldL + pSp, pSp, notes };
+    };
+    // 1. exact: today's code. The equal-margin crop marks now also need the marks, when they can be read, to agree.
     if (near(H, TH + 2 * BLEED, TOL)) {
       const s = W - 2 * TW - 2 * BLEED;
-      if (spineOk(s)) return { cut: [0, 0], spine: Math.max(0, s) };
+      if (spineOk(s)) return exact([0, 0, W, H], s);
     } else if (H > TH + 2 * BLEED + TOL) {
       // crop marks: the same margin on all 4 sides; the height gives it, the spine must still fit.
       // The size alone can't tell a margin from a bigger trim, so the page must also show marks:
       // at least 1 part fully outside the bleed box, and no part reaching more than half the margin past it.
       const m = (H - TH - 2 * BLEED) / 2, s = W - 2 * m - 2 * TW - 2 * BLEED, bb = [m, m, W - m, H - m];
       const out = (b) => b[2] <= bb[0] + 0.01 || b[0] >= bb[2] - 0.01 || b[3] <= bb[1] + 0.01 || b[1] >= bb[3] - 0.01;
-      const ps = parts || [], within = (b) => b[0] >= bb[0] - m / 2 && b[1] >= bb[1] - m / 2 && b[2] <= bb[2] + m / 2 && b[3] <= bb[3] + m / 2;
-      if (spineOk(s) && ps.some((p) => out(p.box)) && ps.every((p) => out(p.box) || within(p.box))) return { cut: [m, m], spine: Math.max(0, s) };
+      const within = (b) => b[0] >= bb[0] - m / 2 && b[1] >= bb[1] - m / 2 && b[2] <= bb[2] + m / 2 && b[3] <= bb[3] + m / 2;
+      const agree = !mc || mc.cut.every((v, i) => near(v, bb[i], TOL));
+      if (spineOk(s) && agree && ps.some((p) => out(p.box)) && ps.every((p) => out(p.box) || within(p.box))) return exact([m, m, W - m, H - m], s);
     }
-    const kdpH = (h) => KDP_TRIMS.some((t) => near(h, Number(t.split('x')[1]) * 72, TOL));
-    if (near(H, TH, TOL) || (!kdpH(H - 2 * BLEED) && kdpH(H))) return { error: 'bleed' };
-    const pw = (W - 2 * BLEED - sp) / 2 / 72, ph = (H - 2 * BLEED) / 72;
-    const k = KDP_TRIMS.find((t) => { const [a, b] = t.split('x').map(Number); return near(a, pw, TOL / 72) && near(b, ph, TOL / 72); });
-    return { error: 'trim', pdf: k ? trimName(k) : pw.toFixed(2) + ' × ' + ph.toFixed(2), book: trimName(f.trim) };
+    // 2. crop marks of any size: the cut page goes through 1, then 3
+    const cut = mc ? mc.cut : [0, 0, W, H], Wp = cut[2] - cut[0], Hp = cut[3] - cut[1];
+    if (mc && near(Hp, Hb, TOL) && spineOk(Wp - 2 * TW - 2 * BLEED)) return exact(cut, Wp - 2 * TW - 2 * BLEED);
+    // 3. the fit: front or full by the shape; one scale from the height (a page without bleed is fitted to the bleed edge)
+    const r = Wp / Hp, s = Hb / Hp, notes = [];
+    const front = Math.abs(r - (TW + BLEED) / Hb) < Math.abs(r - Wb / Hb);
+    let fL = null, fR = null, pSp = null;
+    if (front) notes.push({ code: 'front' });
+    else {
+      const raw = Wp * s - 2 * (TW + BLEED);
+      pSp = Math.min(Math.max(raw, 0), sp + 2 * BLEED);   // F1: the extra width goes past the outer edges, never into the spine
+      fL = (Wp * s - pSp) / 2; fR = fL + pSp;
+      // the size note, unless the page is the book's trim without bleed and its spine needs no clamp
+      if (!(near(Hp, TH, TOL) && raw >= -TOL && raw <= sp + 2 * BLEED + TOL)) notes.push({ code: 'size', pdf: { w: inches(Wp), h: inches(Hp) }, cover: { w: inches(Wb), h: inches(Hb) } });
+    }
+    if (near(Hp, TH, TOL) || (!kdpH(Hp - 2 * BLEED) && kdpH(Hp))) notes.push({ code: 'bleed' });   // today's no-bleed rule
+    return { cut, mode: front ? 'front' : 'wrap', s, fL, fR, pSp, notes };
   }
 
   /* ── Shadow rasters (find-out §4): RGBA, alpha ≤ 50 %, about 96 ppi, no clip, under 5 % of the
      page, covering > 50 % of the text run painted right after it. ── */
-  function shadows(read) {
+  function shadows(read, ref) {
     const P = read.parts, out = [];
     P.forEach((p, i) => {
       if (p.kind !== 'image' || !p.rgba || p.alphaMax > 128 || Math.abs(p.ppi - 96) > 12 || p.clip.length) return;
-      if (area(p.box) >= 0.05 * read.page.w * read.page.h) return;
+      if (area(p.box) >= (ref ? 0.05 * ref : 0.05 * read.page.w * read.page.h)) return;   // E21.1: ref = the cover's area in PDF pt (a fit)
       const t = P[i + 1];
       if (!t || t.kind !== 'text') return;
       if (area(meet(p.box, t.box)) > 0.5 * area(t.box)) out.push(i);
@@ -325,25 +398,33 @@
     if (!read || !read.ok) return Object.assign({ ok: false, error: (read && read.error) || 'broken' }, read && read.pages ? { pages: read.pages } : {});
     const o = opts || {};
     const fmt = C.geo.normalizeFmt(book && book.fmt);
-    const sz = sizeCheck(read.page, fmt, read.parts);
+    const sz = fitOf(read.page, fmt, read.parts);
     if (sz.error) return Object.assign({ ok: false }, sz);
-    const [ox, oy] = sz.cut, bb = [ox, oy, read.page.w - ox, read.page.h - oy];
+    const ex = sz.mode === 'exact', wrap = sz.mode === 'wrap', s = sz.s;
+    const [ox, oy] = sz.cut, bb = sz.cut;
     const g = C.geo.geo(fmt);
     const [tw] = fmt.trim.split('x').map(Number);
-    const foldL = BLEED + tw * 72, pSp = sz.spine, bSp = fmt.pages * perPagePt(fmt.paper);
-    const foldR = foldL + pSp, dSp = bSp - pSp, mapSpine = Math.abs(dSp) > 0.01;
-    const spineCX = foldL + pSp / 2;
-    const mapX = (x) => (!mapSpine || x <= foldL ? x : x >= foldR ? x + dSp : foldL + (pSp > 0 ? (x - foldL) * bSp / pSp : bSp / 2));
+    const foldL = BLEED + tw * 72, pSp = ex ? sz.pSp : 0, bSp = fmt.pages * perPagePt(fmt.paper);
+    // exact: today's spine map, kept literally (plan §2.1: (x − fL) + foldL is not always bit-equal to x)
+    const foldR = foldL + pSp, dSp = bSp - pSp, mapSpine = ex && Math.abs(dSp) > 0.01;
+    const spineCX = ex ? foldL + pSp / 2 : wrap ? (sz.fL + sz.fR) / 2 : null;
+    const bookR = foldL + bSp, Ws = (bb[2] - bb[0]) * s;   // the book's right fold; the PDF's width after the cut and the scale
+    const mapX = ex ? (x) => (!mapSpine || x <= foldL ? x : x >= foldR ? x + dSp : foldL + (pSp > 0 ? (x - foldL) * bSp / pSp : bSp / 2))
+      // E21.1 wrap: each half anchored at its fold, the PDF's spine (fL to fR) stretched onto the book's (pSp 0: its center)
+      : wrap ? (x) => (x <= sz.fL ? x - sz.fL + foldL : x >= sz.fR ? x - sz.fR + bookR : foldL + (sz.pSp > 0 ? (x - sz.fL) * bSp / sz.pSp : bSp / 2))
+      // E21.1 front: the page centered on the front panel with bleed
+      : ((d) => (x) => x + d)(bookR + (tw * 72 + BLEED) / 2 - Ws / 2);
+    const xL = ex ? foldL : wrap ? sz.fL : null, xR = ex ? foldR : wrap ? sz.fR : null;   // the PDF's spine, for crossing shapes
     const P = read.parts, clipOf = (id) => read.clips[id];
-    const cutBox = (b) => [b[0] - ox, b[1] - oy, b[2] - ox, b[3] - oy];
+    const cutBox = (b) => [(b[0] - ox) * s, (b[1] - oy) * s, (b[2] - ox) * s, (b[3] - oy) * s];   // pt after the cut, × s (1 when exact)
 
     // dropped: fully outside the bleed box (crop marks), clipped away, invisible text, shadows
     const outside = (b) => b[2] <= bb[0] + 0.01 || b[0] >= bb[2] - 0.01 || b[3] <= bb[1] + 0.01 || b[1] >= bb[3] - 0.01;
-    const shadowSet = new Set(shadows(read));
-    const drop = new Set();
+    const shadowSet = new Set(ex ? shadows(read) : shadows(read, (2 * tw * 72 + 2 * BLEED + bSp) * (g.H / PT) / (s * s)));
+    const drop = new Set(), cutting = bb[0] > 0 || bb[1] > 0 || bb[2] < read.page.w || bb[3] < read.page.h;
     let marks = 0;
     P.forEach((p, i) => {
-      if (outside(p.box)) { drop.add(i); if (ox > 0) marks++; }
+      if (outside(p.box)) { drop.add(i); if (cutting) marks++; }
       else if (p.hidden || (p.kind === 'text' && p.mode === 3) || shadowSet.has(i)) drop.add(i);
     });
 
@@ -361,7 +442,7 @@
     const bake = (parts, box) => items.push({ t: 'bake', parts, box: meet(box, bb) });
     const gkey = (p) => (p.mcid != null ? 'm' + p.mcid : p.form != null ? 'f' + p.form : null);
     const style = (p) => [p.fill, p.stroke, p.stroke ? p.lw : 0, p.rule, p.alpha, p.smask, p.pat].join('|');
-    const plain = (p) => p.kind === 'path' && !p.pat && !p.smask && !p.clip.length && !(p.stroke && p.lw > SW_MAX);
+    const plain = (p) => p.kind === 'path' && !p.pat && !p.smask && !p.clip.length && !(p.stroke && p.lw * s > SW_MAX);
     for (let i = 0; i < P.length; i++) {
       if (drop.has(i)) continue;
       const p = P[i];
@@ -370,7 +451,7 @@
         const f = read.fonts[p.font] || {};
         // E21 Part 8b L3: a color that is not #RRGGBB (null after setFillTransparent) is baked
         const can = HEX.test(p.color) && !p.skew && !p.mirror && !p.type3 && !f.type3 && !f.vertical && !p.pat && p.mode === 0 && !p.clip.length && !p.smask
-          && Math.abs((p.hs || 1) - 1) <= 0.01 && p.size >= SIZE[0] && p.size <= SIZE[1];
+          && Math.abs((p.hs || 1) - 1) <= 0.01 && p.size * s >= SIZE[0] && p.size * s <= SIZE[1];   // E21.1: the size after the fit
         if (can) items.push({ t: 'text', i, p }); else bake([i], p.box);
         continue;
       }
@@ -393,7 +474,7 @@
       // a ring: a stroke clipped to its own circle (an inside stroke)
       if (p.stroke && !p.fill && !p.pat && !p.smask && p.clip.length === 1) {
         const c = clipOf(p.clip[0]), pb = circleOf(p.d), cb = c && circleOf(c.d);
-        if (pb && cb && [0, 1, 2, 3].every((k) => near(pb[k], cb[k], 0.5)) && p.lw / 2 <= SW_MAX) { items.push({ t: 'ring', parts: [i], p, box: pb }); continue; }
+        if (pb && cb && [0, 1, 2, 3].every((k) => near(pb[k], cb[k], 0.5)) && p.lw * s / 2 <= SW_MAX) { items.push({ t: 'ring', parts: [i], p, box: pb }); continue; }
       }
       if (!plain(p)) { bake([i], p.clip.reduce((b, id) => meet(b, clipOf(id).box), p.box)); continue; }
       const parts = [i], k = gkey(p);
@@ -418,14 +499,14 @@
     const srcOf = marksFor(texts, book);
     const swaps = new Map();
     // the spine map, then board px
-    const panelCX = [BLEED + tw * 36, spineCX, foldR + tw * 36];
+    const panelCX = ex ? [BLEED + tw * 36, spineCX, foldR + tw * 36] : wrap ? [sz.fL - tw * 36, spineCX, sz.fR + tw * 36] : [Ws / 2];
     const layers = [], jobs = { pics: [], bake: [], text: [] };
     const sum = { text: 0, pictures: 0, shapes: 0, rect: 0, circle: 0, ring: 0, path: 0, baked: 0, shadows: shadowSet.size, marks, bg: bg || null,
       swaps: [], src: ['title', 'titlerest', 'subtitle', 'pen'].filter((k) => [...srcOf.values()].includes(k)) };
     let id = Number.isInteger(o.firstId) ? o.firstId : 1;
     const px = (b) => ({ x: r3(b[0] * PT), y: r3(b[1] * PT), w: r3((b[2] - b[0]) * PT), h: r3((b[3] - b[1]) * PT) });
     const moveBox = (b, stretch) => {
-      if (stretch && b[0] < foldR - 0.01 && b[2] > foldL + 0.01) return [mapX(b[0]), b[1], mapX(b[2]), b[3]];
+      if (stretch && xL != null && b[0] < xR - 0.01 && b[2] > xL + 0.01) return [mapX(b[0]), b[1], mapX(b[2]), b[3]];
       const cx = (b[0] + b[2]) / 2, dx = mapX(cx) - cx;
       return [b[0] + dx, b[1], b[2] + dx, b[3]];
     };
@@ -447,11 +528,13 @@
       }
       if (it.t === 'text') {
         const p = it.p, b = cutBox(p.box), cx = (b[0] + b[2]) / 2, rot = rotN(p.rot);
-        const onSpine = Math.abs(Math.abs(rot) - 90) < 0.5 && near(cx, spineCX, TOL);
+        const onSpine = spineCX != null && Math.abs(Math.abs(rot) - 90) < 0.5 && near(cx, spineCX, TOL);
         const align = panelCX.some((c) => near(cx, c, TOL)) ? 'center' : 'left';
         const dx = onSpine ? 0 : mapX(cx) - cx;
-        const fo = fontOf.get(p.font), fit = fitSize(p, fo.family, fo.weight, meas);
-        let w = r3(p.w * PT), bx = (p.x - ox + dx) * PT, by = (p.y - oy) * PT;
+        // E21.1: the size fit and the box on the scaled run (Q5: under 7 pt after the fit it keeps its size)
+        const ps = s === 1 ? p : Object.assign({}, p, { size: p.size * s, w: p.w * s, trail: (p.trail || 0) * s });
+        const fo = fontOf.get(p.font), fit = fitSize(ps, fo.family, fo.weight, meas);
+        let w = r3(ps.w * PT), bx = ((p.x - ox) * s + dx) * PT, by = (p.y - oy) * s * PT;
         if (fit.need > w) {   // the run stays on one line: the box widens (a centered run keeps its center)
           if (align === 'center') { const h = (fit.need - w) / 2, a = rot * Math.PI / 180; bx -= h * Math.cos(a); by -= h * Math.sin(a); }
           w = fit.need;
@@ -464,13 +547,13 @@
         jobs.text.push({ id, part: it.i, font: p.font, base, w: L.w, rot, match: fo.match, size0: p.size });
         if (fo.match !== 'exact' && fo.match !== 'none') {
           const k = fo.pdf + ' → ' + fo.family + WEIGHT_WORD[fo.weight], was = swaps.get(k);
-          swaps.set(k, !!was || fit.size < p.size);
+          swaps.set(k, !!was || fit.size < ps.size);
         }
         sum.text++; id++;
         continue;
       }
       if (it.t === 'pic') {
-        const p = it.p, iw = Math.hypot(p.m[0], p.m[1]), ih = Math.hypot(p.m[2], p.m[3]);
+        const p = it.p, iw = Math.hypot(p.m[0], p.m[1]) * s, ih = Math.hypot(p.m[2], p.m[3]) * s;
         let fb, pic;
         if (it.frame === 'self') {
           const b = cutBox(p.box), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
@@ -489,22 +572,22 @@
         continue;
       }
       // shapes
-      const p = it.p, b = moveBox(cutBox(it.box), true);
+      // E21.1: in a fit, circles and rings move by their center and stay round; rects and free shapes stretch across the spine
+      const p = it.p, b = moveBox(cutBox(it.box), ex || it.t === 'rect' || it.t === 'path');
       const kind = it.t === 'rect' ? 'rect' : it.t === 'path' ? 'path' : 'ellipse';
-      const o2 = { kind, name: kind, fillMode: p.fill ? 'solid' : 'none', fill: p.fill || '#1F3A5F', sw: p.stroke ? p.lw : 0, scolor: p.stroke || '#1C1C1A', op: op(p) };
+      const o2 = { kind, name: kind, fillMode: p.fill ? 'solid' : 'none', fill: p.fill || '#1F3A5F', sw: p.stroke ? p.lw * s : 0, scolor: p.stroke || '#1C1C1A', op: op(p) };
       let bx = b;
-      if (it.t === 'ring') { const q = p.lw / 4; bx = [b[0] + q, b[1] + q, b[2] - q, b[3] - q]; Object.assign(o2, { fillMode: 'none', sw: p.lw / 2 }); }
+      if (it.t === 'ring') { const q = p.lw * s / 4; bx = [b[0] + q, b[1] + q, b[2] - q, b[3] - q]; Object.assign(o2, { fillMode: 'none', sw: p.lw * s / 2 }); }
       if (it.t === 'path') Object.assign(o2, { paths: it.paths.slice(), rule: p.rule === 'eo' ? 'eo' : 'nz' });
       layers.push(C.model.shapeLayer(id, Object.assign(o2, px(bx))));
       sum[it.t]++; sum.shapes++; id++;
     }
 
     sum.swaps = [...swaps].map(([k, smaller]) => k + (smaller ? ' (smaller size to keep the width).' : '.'));
-    const warn = [];
-    if (mapSpine) {
-      const pages = Math.round(pSp / perPagePt(fmt.paper));
-      if (pages !== fmt.pages) warn.push({ code: 'spine', pdfPages: pages, bookPages: fmt.pages });
-    }
+    // E21.1 notes, in this order: pages, size, front, bleed, spine (fitOf gives all but pages)
+    const pages = Number.isInteger(read.pages) && read.pages > 1 ? read.pages : 1;
+    const warn = (pages > 1 ? [{ code: 'pages', n: pages }] : []).concat(sz.notes);
+    sum.page = { pages, w: inches(bb[2] - bb[0]), h: inches(bb[3] - bb[1]), bleed: !sz.notes.some((x) => x.code === 'bleed') };
     if (!layers.length && !bg) return { ok: false, error: 'empty' };
     if (layers.length > C.model.CAPS.layers) return { ok: false, error: 'caps', reason: 'layers', n: layers.length };
     const fit = C.model.fits({ layers });
@@ -512,6 +595,6 @@
     return { ok: true, layers, bg: bg || '#FFFFFF', summary: sum, warn, jobs };
   }
 
-  C.importMap = { KDP_TRIMS, PLACEHOLDER_FONT, map, sizeCheck, shadows, placeText, fontsNeeded,
+  C.importMap = { KDP_TRIMS, PLACEHOLDER_FONT, map, fitOf, inches, shadows, placeText, fontsNeeded,
     _pure: { segs, rectOf, circleOf, toUnits, rotN, pdfFamily, pdfName, pdfWeight, groupOf, candidates, fitSize } };
 })(globalThis);

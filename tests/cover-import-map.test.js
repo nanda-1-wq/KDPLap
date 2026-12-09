@@ -37,23 +37,25 @@ const rect = (x0, y0, x1, y1, o) => Object.assign({ kind: "path", d: `M ${x0} ${
 const text = (x, y, w, o) => Object.assign({ kind: "text", str: "HELLO", font: "f1", size: 12, hs: 1, color: "#000000", pat: null, mode: 0, x, y, x2: x + w, y2: y, w, trail: 0, rot: 0, skew: false, mirror: false, ops: 1, type3: false, box: [x, y - 10, x + w, y + 3] }, base, o);
 const img = (x0, y0, x1, y1, o) => Object.assign({ kind: "image", w: Math.round((x1 - x0) * 96 / 72), h: Math.round((y1 - y0) * 96 / 72), m: [x1 - x0, 0, 0, -(y1 - y0), x0, y1], rot: 0, skew: false, mirror: false, ppi: 96, rgba: true, alphaMin: 0, alphaMax: 64, pix: 0, box: [x0, y0, x1, y1] }, base, o);
 
-Deno.test("refusals: the reader's errors pass on; wrong trim names both trims; no bleed; empty", () => {
-  assertEquals(run("neg-2pages.pdf"), { ok: false, error: "pages", pages: 2 });
+Deno.test("refusals: the reader's errors pass on; a page with no size; empty (E21.1: every size is fitted)", () => {
   assertEquals(run("neg-broken.pdf"), { ok: false, error: "broken" });
   assertEquals(run("neg-not-pdf.pdf"), { ok: false, error: "notPdf" });
   assertEquals(M.map(null, BOOK), { ok: false, error: "broken" });
   for (const e of ["bytes", "ops", "parts", "side", "cancel"]) assertEquals(M.map({ ok: false, error: e }, BOOK), { ok: false, error: e });
-  assertEquals(run("neg-5.5x8.5.pdf"), { ok: false, error: "trim", pdf: "5.5 × 8.5", book: "6 × 9" }, "a KDP trim by its name");
-  assertEquals(run("neg-trim-6.3x9.3.pdf"), { ok: false, error: "trim", pdf: "6.30 × 9.30", book: "6 × 9" }, "not a KDP trim: 2 decimals (and its bigger page is not taken for crop marks)");
-  assertEquals(run("neg-no-bleed.pdf"), { ok: false, error: "bleed" });
-  assertEquals(run("neg-unequal-margins.pdf").error, "trim", "unequal margins: no cut, the normal size checks");
   assertEquals(run("neg-empty.pdf"), { ok: false, error: "empty" });
-  assertEquals(run("A.pdf", book({ trim: "5.5x8.5" })), { ok: false, error: "trim", pdf: "6 × 9", book: "5.5 × 8.5" }, "the book's trim differs");
-  assertEquals(run("neg-5.5x8.5.pdf", book({ trim: "5.5x8.5" })).ok, true, "the same PDF on a 5.5 × 8.5 book");
-  assertEquals(M.map(page([rect(0, 0, 10, 10)], 612 + 432 + 9.08, 648), BOOK), { ok: false, error: "bleed" }, "a 6 × 9 height without bleed, any width");
-  assertEquals(M.map(page([rect(0, 0, 10, 10)], 432 * 2 + 18 + 2000, H6), BOOK).error, "trim", "a spine wider than 828 pages");
-  assertEquals(M.map(page([rect(0, 0, 10, 10)], 432 * 2 + 18 - 5, H6), BOOK).error, "trim", "a negative spine");
   assertEquals(M.map(page([text(10, 10, 20, { mode: 3 })]), BOOK), { ok: false, error: "empty" }, "only invisible text: nothing to import");
+  // E21.1: a page with a side that is 0 or not a number has no size to fit: the "broken" words
+  for (const [w, h] of [[0, H6], [W6, 0], [NaN, H6], [W6, Infinity], [-W6, H6]]) assertEquals(M.map(page([rect(0, 0, 10, 10)], w, h), BOOK), { ok: false, error: "broken" }, `page ${w} × ${h}`);
+  // E21.1: what was refused is now fitted, with its notes (plan §2.4, §5 "tests that flip")
+  const codes = (r) => (r.ok ? r.warn.map((x) => x.code) : r.error);
+  assertEquals(codes(run("neg-5.5x8.5.pdf")), ["size"], "5.5 × 8.5 (mini scene): fitted, size note");
+  assertEquals(codes(run("neg-trim-6.3x9.3.pdf")), ["size"], "6.3 × 9.3: fitted, size note");
+  assertEquals(codes(run("neg-no-bleed.pdf")), ["bleed"], "the book's trim without bleed: the bleed note only");
+  assertEquals(codes(run("A.pdf", book({ trim: "5.5x8.5" }))), ["size"], "the book's trim differs: fitted");
+  assertEquals(codes(run("neg-5.5x8.5.pdf", book({ trim: "5.5x8.5" }))), [], "the same PDF on a 5.5 × 8.5 book: exact");
+  assertEquals(codes(M.map(page([rect(0, 0, 10, 10)], 612 + 432 + 9.08, 648), BOOK)), ["size", "bleed"], "a 6 × 9 height without bleed, a wider page: size and bleed");
+  assertEquals(codes(M.map(page([rect(0, 0, 10, 10)], 432 * 2 + 18 + 2000, H6), BOOK)), ["size"], "a spine wider than 828 pages: fitted");
+  assertEquals(codes(M.map(page([rect(0, 0, 10, 10)], 432 * 2 + 18 - 5, H6), BOOK)), ["size"], "a negative spine: fitted");
 });
 
 Deno.test("the caps: 201 parts → 201 layers refused; 200 pass; model.fits 512 KB", () => {
@@ -75,7 +77,7 @@ Deno.test("fixture A: layer counts by kind, bg, shadows, baked, z-order", () => 
   const count = (k) => r.layers.filter((l) => kindOf(l) === k).length;
   assertEquals({ text: count("text"), image: count("image"), rect: count("rect"), ellipse: count("ellipse"), path: count("path") }, { text: 9, image: 4, rect: 2, ellipse: 6, path: 2 });
   assertEquals(r.summary, { text: 9, pictures: 1, shapes: 10, rect: 2, circle: 5, ring: 1, path: 2, baked: 3, shadows: 3, marks: 0, bg: "#FBF6EE",
-    swaps: ["Splittest Serif Condensed Bold → Playfair Display Bold."], src: [] }, "Part 4: the swap list (no measure: the first serif); no book words, no marks");
+    swaps: ["Splittest Serif Condensed Bold → Playfair Display Bold."], src: [], page: { pages: 1, w: 12.38, h: 9.25, bleed: true } }, "Part 4: the swap list (no measure: the first serif); no book words, no marks");
   assertEquals(r.bg, "#FBF6EE", "the full-page flat fill painted first is the Background color, not a layer");
   assertEquals(r.warn, []);
   assertEquals(r.layers.map((l) => l.id), r.layers.map((_, i) => i + 1), "ids from 1, in paint order");
@@ -167,9 +169,10 @@ Deno.test("crop marks: A-marks = A with no mark-line shape; the 12 marks dropped
   m.layers.forEach((l, i) => same(shape(l), shape(a.layers[i]), `layer ${i + 1}`));
   assertEquals(m.jobs.bake.map((b) => b.box), a.jobs.bake.map((b) => b.box.map((v) => Math.round((v + 27) * 1000) / 1000)), "bake boxes stay in the PDF's own page (the 27 pt margin)");
   assert(!m.layers.some((l) => l.type === "shape" && (l.h < 1 || l.w < 1)), "no hairline shape");
-  // a page 40 pt bigger each way (706 pt high: no KDP height) with no marks outside its bleed box is not cut
+  // a page 40 pt bigger each way (706 pt high: no KDP height) with no marks outside its bleed box is not cut (E21.1: fitted)
   const bigBg = page([rect(0, 0, W6 + 40, H6 + 40, { fill: "#FFFFFF" }), rect(100, 100, 200, 200)], W6 + 40, H6 + 40);
-  assertEquals(M.map(bigBg, BOOK).error, "trim");
+  const rb = M.map(bigBg, BOOK);
+  assertEquals([rb.ok, rb.summary.marks, rb.warn.map((x) => x.code)], [true, 0, ["size"]]);
 });
 
 Deno.test("B (no MCIDs): form XObject fallback, else one layer per path: same layers as A", () => {
@@ -284,12 +287,15 @@ Deno.test("shape grouping: only parts painted one after the other join; a free s
   assertEquals([nb.bg, nb.summary.bg, nb.layers.length], ["#FFFFFF", null, 1]);
 });
 
-Deno.test("sizeCheck: cut and spine in pt", () => {
-  assertEquals(M.sizeCheck(FIX["A.pdf"].page, BOOK.fmt, FIX["A.pdf"].parts), { cut: [0, 0], spine: W6 - 864 - 18 });
-  const m = M.sizeCheck(FIX["A-marks.pdf"].page, BOOK.fmt, FIX["A-marks.pdf"].parts);
-  assertEquals(m.cut, [27, 27]);
-  assert(near(m.spine, 9.08, 1e-6));
-  assert(near(M.sizeCheck(FIX["A-spine120.pdf"].page, BOOK.fmt, []).spine, 19.457, 1e-6));
+Deno.test("fitOf (was sizeCheck): exact cases keep today's cut and spine, in pt", () => {
+  const a = M.fitOf(FIX["A.pdf"].page, BOOK.fmt, FIX["A.pdf"].parts);
+  assertEquals([a.mode, a.s, a.cut, a.pSp, a.fL, a.notes], ["exact", 1, [0, 0, W6, H6], W6 - 864 - 18, 441, []]);
+  const m = M.fitOf(FIX["A-marks.pdf"].page, BOOK.fmt, FIX["A-marks.pdf"].parts);
+  assertEquals([m.mode, m.cut], ["exact", [27, 27, 945.08 - 27, 720 - 27]]);
+  assert(near(m.pSp, 9.08, 1e-6));
+  const s120 = M.fitOf(FIX["A-spine120.pdf"].page, BOOK.fmt, []);
+  assert(near(s120.pSp, 19.457, 1e-6));
+  assertEquals(s120.notes, [{ code: "spine", pdfPages: 120, bookPages: 56 }]);
 });
 
 /* ── E21 Part 4: text (font match, size fit, swap list, marks) ── */
@@ -438,4 +444,212 @@ Deno.test("L2: a 50,000 pt wide part is baked inside the bleed box, its canvas u
   assert(Lb.natW * Lb.natH <= AREA && Lb.natW * Lb.natH > AREA * 0.99, `capped area ${Lb.natW} × ${Lb.natH}`);
   assert(Math.abs(Lb.natW / Lb.natH - g.W / g.H) < 0.001, "the aspect is kept");
   assert(Math.abs(Lb.w - g.W * PT) < 0.01 && Math.abs(Lb.h - g.H * PT) < 0.01, "the box is kept");
+});
+
+/* ── E21.1 Part 1: every size is fitted (plan §2, review F1, F2, F3, R1, N1) ── */
+const FIT = JSON.parse(Deno.readTextFileSync(new URL("./fixtures/split/parts-fit.json", import.meta.url))).fixtures;
+const runF = (name, b = BOOK, o) => M.map(FIT[name], b, o);
+const SP56 = 56 * 0.002252 * 72, WB = 864 + 18 + SP56, FOLDL = 441, FOLDR = FOLDL + SP56;   // the book: 6x9/56 white, pt
+const codesOf = (r) => r.warn.map((x) => x.code);
+const countsOf = (r) => { const s = r.summary; return [r.layers.length, s.text, s.pictures, s.shapes, s.rect, s.circle, s.ring, s.path, s.baked, s.shadows]; };
+const sha256 = async (o) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(o))))].map((b) => b.toString(16).padStart(2, "0")).join("");
+/** A read scaled by k about the page origin: every pt number (page, boxes, paths, runs, picture matrices, line widths, clips). */
+function scaled(read, k) {
+  const n = (v) => v * k, d = (s) => s.replace(/-?\d+(\.\d+)?/g, (x) => String(+x * k));
+  const parts = read.parts.map((p) => {
+    const q = Object.assign({}, p, { box: p.box.map(n) });
+    if (q.d) q.d = d(q.d);
+    if (q.lw) q.lw = n(q.lw);
+    if (q.kind === "text") Object.assign(q, { x: n(q.x), y: n(q.y), x2: n(q.x2), y2: n(q.y2), w: n(q.w), size: n(q.size), trail: n(q.trail || 0) });
+    if (q.kind === "image") q.m = q.m.map(n);
+    return q;
+  });
+  const clips = Object.fromEntries(Object.entries(read.clips).map(([id, c]) => [id, Object.assign({}, c, { box: c.box.map(n), d: d(c.d) })]));
+  return Object.assign({}, read, { page: Object.assign({}, read.page, { w: n(read.page.w), h: n(read.page.h), view: read.page.view.map(n) }), parts, clips });
+}
+
+Deno.test("E21.1 hash lock: map() output for A, A-marks, B, A-spine120 and A on 200 pages is the one taken before the change", async () => {
+  // taken on f326a49 (= 3756f08's mapper) before any E21.1 code; summary.page is new in E21.1 and left out
+  const want = [["A.pdf", 56, "0e668c4f4fd208728a77c19934cb5e60fc37c3bc1f775e80ce78c35c2476c435"], ["A-marks.pdf", 56, "b231861dab56d3b1a0c5093bd7022323ac13a7894812cca44939c01af09d33e7"],
+    ["B.pdf", 56, "c570bb0e9bff93e7df552e499b08b408b6bd3f4b2c303d64ac33131781d08b3b"], ["A-spine120.pdf", 56, "bda9bd07043c6abc8d35343557e74db1717fec861b491c7844dc7a9a2e911923"],
+    ["A.pdf", 200, "457cb3169c2ff632b95b43e466d1a4dd609abf9509346098cf47374d51f13bcc"]];
+  for (const [name, pages, h] of want) {
+    const r = run(name, book({ pages }));
+    const lock = Object.assign({}, r, { summary: Object.assign({}, r.summary) });
+    delete lock.summary.page;
+    assertEquals(await sha256(lock), h, `${name} on ${pages} pages`);
+  }
+});
+
+Deno.test("E21.1 fitOf: mode, s, fL, fR per fixture (hand numbers, pt)", () => {
+  const f = (name) => M.fitOf(FIT[name].page, BOOK.fmt, FIT[name].parts);
+  const n926 = f("fit-near-926.pdf");
+  assertEquals([n926.mode, n926.s, n926.cut], ["exact", 1, [0, 0, 891.08, 666.72]], "N1: 9.26 in is inside ±1 pt");
+  const ne = f("fit-near.pdf");   // 12.38 × 9.3: s = 666 / 669.6
+  assertEquals(ne.mode, "wrap");
+  assert(near(ne.s, 0.994624, 1e-6) && near(ne.fL, 441, 1e-6) && near(ne.fR, 445.2892, 1e-4) && near(ne.pSp, 4.2892, 1e-4), JSON.stringify(ne));
+  const nb = f("fit-no-bleed.pdf");   // 12.13 × 9: s = 666 / 648, the spine 15.33 pt after scaling
+  assert(nb.mode === "wrap" && near(nb.s, 1.027778, 1e-6) && near(nb.fL, 441, 1e-6) && near(nb.fR, 456.3322, 1e-4), JSON.stringify(nb));
+  const lo = f("fit-5.5x8.5.pdf");   // 11.38 × 8.75: s = 666 / 630, narrower: pSp clamped to 0
+  assert(lo.mode === "wrap" && near(lo.s, 1.057143, 1e-6) && lo.pSp === 0 && near(lo.fL, 432.9423, 1e-4) && lo.fR === lo.fL, JSON.stringify(lo));
+  const hi = f("fit-8.5x11.pdf");   // 17.38 × 11.25: s = 666 / 810, wider: pSp clamped to bSp + 18 (F1)
+  assert(hi.mode === "wrap" && near(hi.s, 0.822222, 1e-6) && near(hi.pSp, SP56 + 18, 1e-9) && near(hi.fL, 500.7929, 1e-4) && near(hi.fR, 527.8729, 1e-4), JSON.stringify(hi));
+  const fr = f("fit-front.pdf");   // 6.25 × 9.25: the front panel
+  assertEquals([fr.mode, fr.s, fr.notes.map((x) => x.code)], ["front", 1, ["front"]]);
+  assertEquals(M.fitOf({ w: 0, h: 666 }, BOOK.fmt, []), { error: "broken" });
+});
+
+Deno.test("E21.1 the x map by hand: fit-near, fit-no-bleed, fit-5.5x8.5 (outer gaps), fit-8.5x11 (past the outer edges)", () => {
+  const stripe = (r) => r.layers.find((l) => l.kind === "rect" && l.fill === "#1F2A44");   // the band across the whole page (x 0 to W)
+  const ends = (l) => [l.x / PT, (l.x + l.w) / PT];
+  // in range: the outer edges meet the book's exactly, only the spine stretches
+  for (const name of ["fit-near.pdf", "fit-no-bleed.pdf"]) {
+    const [a, b] = ends(stripe(runF(name)));
+    assert(near(a, 0, 1e-3) && near(b, WB, 2e-3), `${name}: the band runs 0 to ${WB.toFixed(3)} pt (${a}, ${b})`);
+  }
+  // narrower (pSp 0): each half anchored at its fold, the outer gap 8.0577 pt each side shows the Background color
+  const [a5, b5] = ends(stripe(runF("fit-5.5x8.5.pdf")));
+  assert(near(a5, 8.0577, 1e-3) && near(b5, WB - 8.0577, 1e-3), `5.5 × 8.5: ${a5}, ${b5}`);
+  // wider (pSp = bSp + 18): the extra 59.79 pt each side goes past the outer edges
+  const [a8, b8] = ends(stripe(runF("fit-8.5x11.pdf")));
+  assert(near(a8, -59.7929, 1e-3) && near(b8, WB + 59.7929, 1e-3), `8.5 × 11: ${a8}, ${b8}`);
+  // a few X: the front title's center = (its PDF center × s) − fR + foldR
+  const P = FIT["fit-near.pdf"], t = P.parts.find((p) => p.kind === "text" && p.str === "FOR BUSY ADULT LEARNERS");
+  const L = runF("fit-near.pdf").layers.find((l) => l.text === "FOR BUSY ADULT LEARNERS");
+  const want = ((t.box[0] + t.box[2]) / 2) * (666 / 669.6) - 445.2892 + FOLDR;
+  assert(near(center(L) / PT, want, 0.01), `title line 2 center ${center(L) / PT} vs ${want}`);
+});
+
+Deno.test("E21.1 notes, their order, and the inch words", () => {
+  const ne = runF("fit-near.pdf");
+  assertEquals(ne.warn, [{ code: "size", pdf: { w: 12.38, h: 9.3 }, cover: { w: 12.38, h: 9.25 } }]);
+  assertEquals(ne.summary.page, { pages: 1, w: 12.38, h: 9.3, bleed: true });
+  assertEquals(codesOf(runF("fit-near-926.pdf")), [], "N1: inside ±1 pt, no note");
+  assertEquals(codesOf(runF("fit-no-bleed.pdf")), ["bleed"], "the book's trim without bleed: bleed only (93d 4, 6)");
+  assertEquals(runF("fit-no-bleed.pdf").summary.page, { pages: 1, w: 12.13, h: 9, bleed: false });
+  assertEquals(codesOf(runF("fit-front.pdf")), ["front"]);
+  assertEquals(codesOf(runF("fit-5.5x8.5.pdf")), ["size"]);
+  assertEquals(codesOf(runF("fit-8.5x11.pdf")), ["size"]);
+  assertEquals(runF("fit-8.5x11.pdf").warn[0], { code: "size", pdf: { w: 17.38, h: 11.25 }, cover: { w: 12.38, h: 9.25 } });
+  // pages (Q4): the reader gives pages (Part 2); page 1 is mapped
+  const a3 = M.map(Object.assign({}, FIX["A.pdf"], { pages: 3 }), BOOK);
+  assertEquals(a3.warn, [{ code: "pages", n: 3 }]);
+  assertEquals(a3.summary.page, { pages: 3, w: 12.38, h: 9.25, bleed: true });
+  // order: pages, size, front, bleed, spine
+  assertEquals(codesOf(M.map(Object.assign({}, FIT["fit-5.5x8.5.pdf"], { pages: 2 }), BOOK)), ["pages", "size"]);
+  assertEquals(codesOf(M.map(Object.assign({}, FIX["A-spine120.pdf"], { pages: 2 }), BOOK)), ["pages", "spine"]);
+  // F3: the front only, without bleed (the 6 × 9 trim page): front, s = 666 / 648, notes front then bleed
+  const f3 = page([rect(0, 0, 432, 648, { fill: "#FFFFFF" }), rect(100, 100, 200, 200)], 432, 648);
+  const ff = M.fitOf(f3.page, BOOK.fmt, f3.parts);
+  assertEquals([ff.mode, ff.s, ff.notes.map((x) => x.code)], ["front", 666 / 648, ["front", "bleed"]]);
+  assertEquals(codesOf(M.map(f3, BOOK)), ["front", "bleed"]);
+  // the inch words: 2 decimals, a trailing zero dropped
+  assertEquals([891.08, 666, 432, 873.08, 669.6, 890.756].map((v) => String(M.inches(v))), ["12.38", "9.25", "6", "12.13", "9.3", "12.37"]);
+});
+
+Deno.test("E21.1 counts: fit-near, fit-no-bleed, fit-5.5x8.5, fit-8.5x11 and A on 3 pages map to A's layers; fit-near-926 = A (N1)", () => {
+  const a = run("A.pdf");
+  for (const name of ["fit-near.pdf", "fit-no-bleed.pdf", "fit-5.5x8.5.pdf", "fit-8.5x11.pdf"]) {
+    const r = runF(name);
+    assert(r.ok, name);
+    assertEquals(countsOf(r), countsOf(a), name);
+    assertEquals(r.bg, a.bg, name);
+    assertEquals(r.layers.map(kindOf), a.layers.map(kindOf), `${name}: the same kinds in the same order`);
+  }
+  const a3 = M.map(Object.assign({}, FIX["A.pdf"], { pages: 3 }), BOOK);
+  assertEquals(a3.layers, a.layers, "page 1 of 3: A's layers");
+  // N1: 9.26 in is read as exact; only the back panel (drawn to the page height + 3 pt) is 0.72 pt taller
+  const n = runF("fit-near-926.pdf");
+  assertEquals(n.layers.length, a.layers.length);
+  n.layers.forEach((l, i) => same(shape(l), Object.assign(shape(a.layers[i]), i === 0 ? { h: Math.round((a.layers[0].h + 0.72 * PT) * 1000) / 1000 } : {}), `fit-near-926 layer ${i + 1}`));
+});
+
+Deno.test("E21.1 front: fit-front is A's scene moved by one dx (4.5 pt), the back's parts outside the page dropped", () => {
+  const a = run("A.pdf"), r = runF("fit-front.pdf");
+  assert(r.ok);
+  assertEquals([r.bg, codesOf(r)], [a.bg, ["front"]]);
+  const dx = 4.5 * PT;   // foldR + 441 / 2 + (x − 450 / 2) − (x + 441.08) = 4.5 pt (Canva's 6.25 in page, plan §2.3)
+  // every layer of fit-front is a layer of A moved by dx (same kind, size, fields)
+  const moved = (l) => Object.assign(shape(l), { x: Math.round((l.x - dx) * 1000) / 1000 });
+  const front = r.layers.map((l) => { const m = moved(l), i = a.layers.findIndex((b) => { try { same(m, shape(b), ""); return true; } catch { return false; } }); return i; });
+  assert(front.every((i) => i >= 0), `every layer matches one of A's moved by 4.5 pt (${front.join(" ")})`);
+  for (const w of ["MICRO STUDY HABITS", "FOR BUSY ADULT LEARNERS", "Adnan Haroun"]) {
+    const L = r.layers.find((l) => l.text === w), A = a.layers.find((l) => l.text === w);
+    assert(near(L.x - A.x, dx, 0.002), `${w}: dx ${(L.x - A.x) / PT} pt`);
+  }
+  assert(!r.layers.some((l) => l.text === "SMALL STEPS, EVERY DAY"), "the back heading (off the page) is not imported");
+});
+
+Deno.test("E21.1 F2 8.5 × 11: the front title and pen name stay on the front; no layer that was on a panel lands on the spine", () => {
+  const r = runF("fit-8.5x11.pdf"), R = FIT["fit-8.5x11.pdf"], s = 666 / 810;
+  const pFoldL = 9 + 612, pFoldR = pFoldL + SP56;   // the PDF's own folds (8.5 × 11, 56 pages)
+  for (const w of ["MICRO STUDY HABITS", "FOR BUSY ADULT LEARNERS", "Adnan Haroun"]) {
+    const L = r.layers.find((l) => l.text === w);
+    assert(L.x / PT > FOLDR && (L.x + L.w) / PT < WB - 9, `${w}: ${(L.x / PT).toFixed(2)} to ${((L.x + L.w) / PT).toFixed(2)} pt, inside the front trim ${FOLDR.toFixed(2)} to ${(WB - 9).toFixed(2)}`);
+  }
+  // each layer from a part that sits on one panel of the PDF: its center stays on that side of the book's spine
+  const of = (l) => { const t = r.jobs.text.find((j) => j.id === l.id), p = r.jobs.pics.find((j) => j.id === l.id), b = r.jobs.bake.find((j) => j.id === l.id);
+    return t ? R.parts[t.part].box : p ? R.parts.find((q) => q.pix === p.pix).box : b ? b.box : null; };
+  let checked = 0;
+  for (const l of r.layers) {
+    const box = of(l);
+    if (!box || (box[0] < pFoldR && box[2] > pFoldL)) continue;   // crossing the PDF's spine
+    const c = (l.rot && Math.abs(l.rot) === 90 ? l.x + l.w / 2 : l.x + l.w / 2) / PT, back = box[2] <= pFoldL;
+    assert(back ? c < FOLDL : c > FOLDR, `${l.type} ${l.text || l.id}: center ${c.toFixed(2)} pt on the ${back ? "back" : "front"}`);
+    checked++;
+  }
+  assert(checked >= 12, `${checked} layers checked`);
+  assert(near(s, r.layers.find((l) => l.text === "MICRO STUDY HABITS").size / 30, 1e-6), "text size × s");
+});
+
+Deno.test("E21.1 per item: circles stay round, a crossing rect stretches, spine text is centered, text under 7 pt keeps its size (Q5)", () => {
+  // a wrap page 700 pt high whose spine is 20 pt after scaling: s = 666 / 700, fL = 441, fR = 461
+  const s = 666 / 700, W = (882 + 20) / s, H = 700, at = (v) => v / s;
+  const P = page([
+    rect(0, 0, W, H, { fill: "#FFFFFF" }),
+    rect(at(431), at(100), at(471), at(140), { mcid: 1 }),   // crosses the spine: X of both edges
+    Object.assign(rect(0, 0, 1, 1), { d: `M ${at(471)} ${at(300)} C ${at(471)} ${at(311.04)} ${at(462.04)} ${at(320)} ${at(451)} ${at(320)} C ${at(439.96)} ${at(320)} ${at(431)} ${at(311.04)} ${at(431)} ${at(300)} C ${at(431)} ${at(288.96)} ${at(439.96)} ${at(280)} ${at(451)} ${at(280)} C ${at(462.04)} ${at(280)} ${at(471)} ${at(288.96)} ${at(471)} ${at(300)} Z`, box: [at(431), at(280), at(471), at(320)], mcid: 2 }),   // a circle r 20 on the spine center
+    text(at(451) - 2, at(400) - 40, 80, { rot: 90, box: [at(451) - 5, at(400) - 40, at(451) + 5, at(400) + 40], str: "SPINE", mcid: 3 }),   // rotated, centered on the spine
+    text(at(600), at(500), 60, { size: 8, mcid: 4 }),   // 8 pt × 0.951 = 7.61 pt
+    text(at(600), at(540), 60, { size: 7.2, mcid: 5 }),   // 6.85 pt: under 7 pt, kept
+    text(at(600), at(580), 60, { size: 6.2, mcid: 6 }),   // 5.9 pt: under 6, baked (09's range)
+  ], W, H);
+  const f = M.fitOf(P.page, BOOK.fmt, P.parts);
+  assert(f.mode === "wrap" && near(f.fL, 441, 1e-6) && near(f.fR, 461, 1e-6), JSON.stringify(f));
+  const WIDE9 = (font, weight, sizePx, t) => String(t).length * sizePx * 2;   // every run too wide: the size fit would lower it
+  const r = M.map(P, BOOK, { measure: WIDE9 });
+  assert(r.ok, r.error);
+  const R = r.layers.find((l) => l.kind === "rect");
+  assert(near(R.x / PT, 431, 1e-3) && near((R.x + R.w) / PT, 471 - 20 + SP56, 1e-3), `crossing rect: ${R.x / PT} to ${(R.x + R.w) / PT} (X(431) = 431, X(471) = 451 + 9.08)`);
+  const C = r.layers.find((l) => l.kind === "ellipse");
+  assert(near(C.w, C.h, 1e-3) && near(C.w / PT, 40, 1e-3), `circle stays round: ${C.w} × ${C.h}`);
+  assert(near(center(C) / PT, FOLDL + SP56 / 2, 1e-3), "moved by its center (the spine center → the book's spine center)");
+  const T = r.layers.find((l) => l.text === "SPINE");
+  assert(near(center(T), K.geo.geo(BOOK.fmt).spineCX, 0.001), `spine text centered on the book's spine (${center(T)})`);
+  const sizes = r.layers.filter((l) => l.type === "text" && l.text === "HELLO").map((l) => l.size);
+  assertEquals(sizes.length, 2, "the 5.9 pt run is baked");
+  assert(sizes[0] < 8 * s && sizes[0] >= 7, `8 pt × s = 7.61 is lowered by the size fit, never under 7 (${sizes[0]})`);
+  assert(near(sizes[1], 7.2 * s, 1e-9), `7.2 pt × s = 6.85 keeps its size (${sizes[1]})`);
+  assertEquals(r.summary.baked, 1);
+});
+
+Deno.test("E21.1 crop marks any size: A-marks × 1.02 is cut at its marks and fitted; unequal margins = A exactly (R1)", () => {
+  const a = run("A.pdf");
+  // R1: neg-unequal-margins (27/18/27/36) is cut at its marks: exact, no note, A's layers
+  const u = run("neg-unequal-margins.pdf");
+  assert(u.ok);
+  assertEquals([u.warn, u.summary.marks], [[], 12]);
+  assertEquals(u.layers.length, a.layers.length);
+  u.layers.forEach((l, i) => same(shape(l), shape(a.layers[i]), `unequal margins layer ${i + 1}`));
+  // A-marks × 1.02: the equal-margin rule alone would read a 34.2 pt margin (its marks say 27.54): the marks win
+  const k = 1.02, big = scaled(FIX["A-marks.pdf"], k), f = M.fitOf(big.page, BOOK.fmt, big.parts);
+  assertEquals(f.mode, "wrap");
+  const c = 27 * k + 9 * k - 9;   // trim at the marks (36.72 pt in), then KDP's 9 pt bleed
+  assert(f.cut.every((v, i) => near(v, [c, c, big.page.w - c, big.page.h - c][i], 1e-6)), `cut ${f.cut}`);
+  assert(near(f.s, 666 / (big.page.h - 2 * c), 1e-9), `s ${f.s}`);
+  const r = M.map(big, BOOK);
+  assertEquals([r.summary.marks, codesOf(r)], [12, ["size"]]);
+  assertEquals(r.layers.map(kindOf), a.layers.map(kindOf));
+  // A × 1.02 × 666 / 678.96 = A × 1.00053, less the 0.18 pt of bleed cut: within 0.6 px of A
+  r.layers.forEach((l, i) => { const b = a.layers[i]; for (const key of ["x", "y", "w", "h"].filter((k) => typeof b[k] === "number")) assert(Math.abs(l[key] - b[key]) < 0.6, `layer ${i + 1} ${key}: ${l[key]} vs ${b[key]}`); });
 });

@@ -15,6 +15,8 @@
 //   A-spine120          A for 120 pages (the front moves, crossing shapes stretch) + spine text
 //   neg-*               2 pages, 5.5 × 8.5, a non-KDP trim (6.3 × 9.3), no bleed, unequal margins, broken bytes,
 //                       not a PDF, an empty page
+//   fit-*               E21.1 (plan §5), every one for a 6x9/56 book: 12.38 × 9.26 (inside ±1 pt: exact), 12.38 × 9.3,
+//                       the front panel only (6.25 × 9.25, A shifted), no bleed, 3 pages, 5.5 × 8.5, 8.5 × 11
 // Also writes expected.json (the builder's own list per fixture) and fixtures.sha256.
 // Fonts: tests/browser/.cache/cover-fonts (fetched from jsdelivr when missing), checked against font-catalog.js.
 import crypto from 'node:crypto';
@@ -274,8 +276,8 @@ const flate = (b) => new Uint8Array(zlib.deflateSync(Buffer.from(b), { level: 9 
 
 /* ── One cover page: content + resources, and the builder's own list ── */
 function cover(F, g, opt) {
-  const { mcid = true, marks = null, spineText = false, mini = false } = opt;
-  const m = marks || { l: 0, r: 0, t: 0, b: 0 };
+  const { mcid = true, marks = null, spineText = false, mini = false, view = null } = opt;
+  const m = marks || view || { l: 0, r: 0, t: 0, b: 0 };   // view (E21.1): a page window on the scene, no marks drawn
   const PW = g.W + m.l + m.r, PH = g.H + m.t + m.b;
   const X = (x) => n3(m.l + x), Y = (y) => n3(m.b + g.H - y), P = (x, y) => `${X(x)} ${Y(y)}`;
   const c = [], E = { texts: [], ops: 0, pictures: [], paths: [], clips: [], shades: 0, mcids: 0, colors: new Set(), marks: [] };
@@ -416,7 +418,7 @@ function cover(F, g, opt) {
     for (const [x0, y0, x1, y1] of L) { c.push(`${P(x0, y0)} m ${P(x1, y1)} l S`); E.marks.push([x0 + m.l, y0 + m.t, x1 + m.l, y1 + m.t].map((v) => Math.round(v * 1000) / 1000)); }
     c.push('EMC');
   }
-  return { content: c.join('\n'), res, PW, PH, E, m };
+  return { content: c.join('\n'), res, PW, PH, E, m, view: !!view };
 }
 
 /* ── A whole PDF from cover pages ── */
@@ -484,6 +486,7 @@ function listOf(pg, F, g) {
     shades: E.shades, mcids: E.mcids,
     fonts: fontsUsed.map((k) => ({ lora: { pdf: 'AAAAAA+Lora-Regular', family: 'Lora', full: 'Lora Regular', ps: 'Lora-Regular' }, split: { pdf: 'BBBBBB+SplittestSerifCondensed-Bold', family: 'Splittest Serif Condensed', full: 'Splittest Serif Condensed Bold', ps: 'SplittestSerifCondensed-Bold' } })[k]),
     colors: [...E.colors].sort(),
+    ...(pg.view ? { view: pg.m } : {}),
     ...(E.marks.length ? { marks: { margin: pg.m, bleedBox: [pg.m.l, pg.m.t, pg.m.l + g.W, pg.m.t + g.H].map((v) => Math.round(v * 1000) / 1000), lines: E.marks.length, items: E.marks } } : {})
   };
 }
@@ -517,10 +520,21 @@ async function main() {
   expected['neg-not-pdf.pdf'] = { notPdf: true };
   { const pg = { ...a, content: '', res: { images: [], forms: [], shading: null } };
     files['neg-empty.pdf'] = build(F, [pg]); expected['neg-empty.pdf'] = { page: expected['A.pdf'].page, empty: true }; }
+  // E21.1 Part 1 (plan §5): any size, all for a 6x9/56 book; listed first in expected.json, so its old lines stay as they are
+  const fit = {};
+  const oneFit = (name, g, opt, want) => { const pg = cover(F, g, opt); files[name] = build(F, [pg]); fit[name] = Object.assign(listOf(pg, F, g), { want }); };
+  oneFit('fit-near-926.pdf', geo('6x9.01', 56), {}, { book: '6x9/56', mode: 'exact', notes: [] });
+  oneFit('fit-near.pdf', geo('6x9.05', 56), {}, { book: '6x9/56', mode: 'wrap', notes: ['size'] });
+  oneFit('fit-front.pdf', g56, { view: { l: -(g56.foldR - B), r: 0, t: 0, b: 0 } }, { book: '6x9/56', mode: 'front', notes: ['front'] });
+  oneFit('fit-no-bleed.pdf', geo('6x9', 56, false), {}, { book: '6x9/56', mode: 'wrap', notes: ['bleed'] });
+  { const empty = { ...a, content: '', res: { images: [], forms: [], shading: null } };
+    files['fit-3pages.pdf'] = build(F, [a, empty, empty]); fit['fit-3pages.pdf'] = { pages: 3, want: { book: '6x9/56', mode: 'exact', notes: ['pages'] } }; }
+  oneFit('fit-5.5x8.5.pdf', geo('5.5x8.5', 56), {}, { book: '6x9/56', mode: 'wrap', notes: ['size'] });
+  oneFit('fit-8.5x11.pdf', geo('8.5x11', 56), {}, { book: '6x9/56', mode: 'wrap', notes: ['size'] });
   files['expected.json'] = new TextEncoder().encode(JSON.stringify({
     note: 'E21 P2: the builder\'s own list per fixture (tools/make-split-fixtures.mjs). Scene pt: top-left of the bleed box, y down.',
     fonts: { lora: { glyphs: F.lora.n, bytes: F.lora.bytes.length }, split: { glyphs: F.split.n, bytes: F.split.bytes.length } },
-    fixtures: expected
+    fixtures: { ...fit, ...expected }
   }, null, 1) + '\n');
   const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   const names = Object.keys(files).sort();
