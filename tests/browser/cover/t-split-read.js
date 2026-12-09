@@ -2,8 +2,9 @@
 // fixture of tools/make-split-fixtures.mjs. Each fixture's counts against the builder's own list (expected.json): text
 // runs and showText ops, pictures and shadow rasters (find-out §4 rule), painted paths, clips made and kept, gradients,
 // MCIDs, font names from the rebuilt fonts' name tables, colors, and for A-marks the marks area. Then the refusals:
-// not a PDF, broken, 2 pages, over 25 MB, 100,000 ops, 2,000 parts, a 12,001 px picture side, Cancel. Records
+// not a PDF, broken, over 25 MB, 100,000 ops, 2,000 parts, a 12,001 px picture side, Cancel. Records
 // tests/fixtures/split/parts.json (the reader's output without pixels: a hash per picture).
+// E21.1 Part 2: a PDF of 2 or 3 pages is read (page 1, pages: N); those reads go to parts-fit.json.
 const test = async page => {
   const { log, ok } = CV.log();
   const REPO = CACHE.replace(/\/tests\/browser\/\.cache$/, '');
@@ -97,8 +98,19 @@ const test = async page => {
 
   /* Refusals and the empty page. */
   const neg = async (name) => { const r = await read(name); out[name] = r; return r; };
-  let r = await neg('neg-2pages.pdf'); ok(r && !r.ok && r.error === 'pages' && r.pages === 2, `2 pages: error "pages", pages ${r && r.pages}`);
-  r = await neg('neg-broken.pdf'); ok(r && !r.ok && r.error === 'broken' && !r.locked, 'broken bytes: error "broken"');
+  // E21.1 Part 2: more than 1 page is read, not refused: page 1, and pages: N (toJSON leaves pages out when 1).
+  // The 2 multi-page reads go first in parts-fit.json. pdf.js numbers its documents (font keys g_d<N>_f<k>): neg-2pages
+  // stays read here, as before, and the others after the fit files, so every recorded font key keeps its number.
+  const outFit = { 'neg-2pages.pdf': null, 'fit-3pages.pdf': null };
+  const page1 = (x) => JSON.stringify({ page: x.page, fonts: x.fonts, parts: x.parts, clips: x.clips, images: x.images }).replace(/g_d\d+_f/g, 'g_d_f');
+  const multi = async (name, n) => {
+    const x = await read(name); outFit[name] = x;
+    ok(x && x.ok && x.pages === n, `${name}: read, pages ${x && x.pages} (${n}), error ${x && x.error}`);
+    ok(x && x.ok && page1(x) === page1(out['A.pdf']), `${name}: page 1 is A (page, fonts, parts, clips, pictures equal to A.pdf's read, pdf.js's document number aside)`);
+  };
+  ok(out['A.pdf'] && out['A.pdf'].ok && !('pages' in out['A.pdf']), `1 page: toJSON has no "pages" (keys ${out['A.pdf'] && Object.keys(out['A.pdf']).join(', ')})`);
+  await multi('neg-2pages.pdf', 2);
+  let r = await neg('neg-broken.pdf'); ok(r && !r.ok && r.error === 'broken' && !r.locked, 'broken bytes: error "broken"');
   r = await neg('neg-not-pdf.pdf'); ok(r && !r.ok && r.error === 'notPdf', 'not a PDF: error "notPdf"');
   r = await neg('neg-empty.pdf'); ok(r && r.ok && r.parts.length === 0 && r.stats.ops === 0, `an empty page: read, 0 parts (${r && r.stats && r.stats.ops} ops)`);
   r = await page.evaluate(async () => { const b = new Uint8Array(25 * 1024 * 1024 + 1); b.set([37, 80, 68, 70, 45]); return window.__split(b); });
@@ -182,8 +194,7 @@ const test = async page => {
   }
 
   // E21.1 Part 1: the 6 one-page "any size" fixtures, read with the builder's counts; recorded in parts-fit.json
-  // (parts.json keeps its 12 fixtures byte-equal). fit-3pages.pdf is read in Part 2, when the reader takes page 1.
-  const outFit = {};
+  // (parts.json keeps its fixtures byte-equal). Part 2: the 2 multi-page reads above are recorded there first.
   for (const name of ['fit-near-926.pdf', 'fit-near.pdf', 'fit-front.pdf', 'fit-no-bleed.pdf', 'fit-5.5x8.5.pdf', 'fit-8.5x11.pdf']) {
     const e = exp.fixtures[name], r = await read(name);
     outFit[name] = r;
@@ -196,6 +207,10 @@ const test = async page => {
     const tbad = e.text.items.filter((it) => !texts.some((t) => t.str === it.str && near(t.size, it.size, 0.01) && t.color === it.color && near(t.x, it.x + dx, it.rot ? 0.6 : 0.05) && near(t.w, it.w, 0.3)));
     ok(tbad.length === 0, `${name}: every text run read with its words, size, color, start and width${tbad.length ? ' MISSING ' + tbad.map((x) => x.str).join(' / ') : ''}`);
   }
+
+  await multi('fit-3pages.pdf', 3);
+  const raw = await page.evaluate(async () => { const lib = await window.kdpTypstRun.loadPdfjs(); const r = await window.kdpCover.importPdf.read(lib, await window.__file('A.pdf')); return { ok: r.ok, pages: r.pages }; });
+  ok(raw.ok && raw.pages === 1, `read() itself gives pages ${raw.pages} for a 1-page PDF (only toJSON leaves it out)`);
 
   // parts.json: saved through a download (run-code has no file access)
   const save = async (file, data, note) => {

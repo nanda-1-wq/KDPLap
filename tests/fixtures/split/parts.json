@@ -6641,11 +6641,6 @@
     }
    ]
   },
-  "neg-2pages.pdf": {
-   "ok": false,
-   "error": "pages",
-   "pages": 2
-  },
   "neg-broken.pdf": {
    "ok": false,
    "error": "broken",

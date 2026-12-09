@@ -1,13 +1,13 @@
 /* ═══════════════════════════════════════════════════
-   NicheInk · 09 Cover: Split cover, the panel (E21 Part 5; designs 93, 93b, 93c)
+   NicheInk · 09 Cover: Split cover, the panel (E21 Part 5; designs 93, 93b, 93c; E21.1 93d)
    /js/cover/split-panel.js   (tested by tests/browser/cover/t-split.js)
 
-   The 7th tool. A 1-page cover PDF, read on this computer (import-pdf.js) and mapped to 09 layers
+   The 7th tool. A cover PDF of any size (page 1; E21.1 fits it), read on this computer (import-pdf.js) and mapped to 09 layers
    (import-map.js), replaces the cover in one Undo step. No AI, no usage.
    States (E.split.st): idle (the drop area) · reading (Reading your PDF… + Cancel: the pdf.js loading
-   task is destroyed) · summary (counts, shadows, baked parts, marks, font swaps, the amber spine line,
-   the rights tick, Import) · making (the pictures drawn and stored; Cancel goes back to the summary, the cover
-   unchanged, the pictures already stored kept in Uploads and reused, E21 Part 8b) · error (errors 3-8, 09's own
+   task is destroyed) · summary (the file line, counts, shadows, baked parts, marks, font swaps, the amber
+   notes: pages, size, front, bleed, spine; the rights tick, Import) · making (the pictures drawn and stored; Cancel goes back to the summary, the cover
+   unchanged, the pictures already stored kept in Uploads and reused, E21 Part 8b) · error (errors 3, 7, 8, 09's own
    sentences for 25 MB, pdf.js, the fonts, the caps; error 11 with Try again) · done (the green line).
    Order on Import: the question when the cover has any layer (N = all layers, owner Q1), then every
    picture and baked part is drawn and stored through kdp.uploadCoverAsset (source pdf, rights ticked)
@@ -43,12 +43,13 @@
   const TEXT = {
     intro: 'Bring in a cover you made in Canva or another tool. Each part becomes its own layer: text, pictures and shapes.',
     drop: 'Drop your cover PDF here', choose: 'Choose a PDF',
-    hint: 'One page, with bleed. In Canva: Download, PDF Print, tick Crop marks and bleed.',
+    hint: 'Best: one page with bleed. In Canva: Download, PDF Print, tick Crop marks and bleed. Other sizes are fitted to your cover.',   // 93d
     local: 'Runs on your computer. Not counted in your usage.',
     reading: 'Reading your PDF…', making: 'Making your layers…',
     rights: 'I have the rights to use this cover and its pictures.', importNote: 'Import replaces your cover. Undo brings it back.',
     notPdf: 'Choose a PDF file.',
-    bleed: 'This PDF has no bleed. In Canva, download as PDF Print with Crop marks and bleed.',
+    front: 'This PDF has the front cover only. We put it on the front. The back and the spine are empty.',   // 93d notes
+    noBleed: 'This PDF has no bleed. We stretched it to the bleed edge. Keep words and faces away from the edges.',
     broken: 'We couldn’t read this PDF. Download it again from your tool.',
     empty: 'We found nothing to import in this PDF.',
     picture: 'We couldn’t save the picture. Your cover is unchanged.',
@@ -66,18 +67,22 @@
       return m.length ? `${m.join(', ').replace(/^./, (c) => c.toUpperCase())}: matched to your book.` : '';
     },
     spine: (w) => `Your PDF was made for ${count(w.pdfPages, 'page', 'pages')}. Your book has ${w.bookPages}. We fit the back and front and adjust the spine. Check the spine before export.`,
+    // E21.1 (design 93d): the file line of a fitted PDF, and the amber notes (inches as the mapper gives them)
+    file: (p) => `${count(p.pages, 'page', 'pages')} · ${p.w} × ${p.h} in${p.bleed ? '' : ', no bleed'}`,
+    pages: (w) => `We used page 1 of ${w.n}.`,
+    size: (w) => `This PDF is ${w.pdf.w} × ${w.pdf.h} in. Your cover is ${w.cover.w} × ${w.cover.h} in. We fitted it. Check the edges and the spine.`,
+    front: () => TEXT.front,
+    bleed: () => TEXT.noBleed,
     imported: (s) => `Cover imported: ${count(s.text, 'text layer', 'text layers')}, ${count(s.pictures, 'picture', 'pictures')}, ${count(s.shapes, 'shape', 'shapes')}.`,
     replaceBody: (k) => (k === 1 ? 'Your 1 layer leaves the cover. Undo brings it back.' : `Your ${k} layers leave the cover. Undo brings them back.`)
   };
+  const NOTES = ['pages', 'size', 'front', 'bleed', 'spine'], FIT = ['size', 'front', 'bleed'];   // a fit always gives 1 of FIT
   let last = null;   // the open editor (errorText's caps words come from it)
-  /** A reader or mapper error in words: errors 3-8 of design 93c, else 09's own sentences. */
+  /** A reader or mapper error in words: errors 3, 7, 8 of design 93c (4, 5, 6 are notes since 93d), else 09's own sentences. */
   function errorText(r, E) {
     const T = P().E16_TEXT, ed = E || last, cap = (reason) => (ed && ed.capText ? ed.capText(reason) : '');
     switch (r && r.error) {
       case 'notPdf': return TEXT.notPdf;
-      case 'pages': return `This PDF has ${r.pages} pages. Export only the cover page.`;
-      case 'trim': return `This cover is for ${r.pdf}. Your book is ${r.book}. Change the trim in 08, or use a cover made for ${r.book}.`;
-      case 'bleed': return TEXT.bleed;
       case 'empty': return TEXT.empty;
       case 'bytes': return T.pdfBytes;
       case 'side': return T.side;
@@ -103,14 +108,14 @@
     const drop = `<div class="cv-sp-drop" data-split-drop>${I.pdf}<b class="cv-sp-drop-t">${esc(TEXT.drop)}</b>
       <button type="button" class="cv-sp-ink" data-k="split-choose" data-split-choose>${esc(TEXT.choose)}</button></div>`;
     const hints = `<p class="cv-sp-small">${esc(TEXT.hint)}</p><p class="cv-sp-small">${esc(`Your book: ${L.trim}, ${L.pages}, ${L.paper}.`)}</p><p class="cv-sp-small">${esc(TEXT.local)}</p>`;
-    const file = (meta) => `<div class="cv-sp-file">${I.pdf}<span class="cv-sp-file-t"><b>${esc(S.name)}</b>${meta ? `<span class="cv-sp-small">${esc(`1 page · ${g.tw} × ${g.th} with bleed`)}</span>` : ''}</span></div>
+    const file = (meta) => `<div class="cv-sp-file">${I.pdf}<span class="cv-sp-file-t"><b>${esc(S.name)}</b>${meta ? `<span class="cv-sp-small">${esc(meta)}</span>` : ''}</span></div>
       <button type="button" class="cv-sp-link" data-k="split-another" data-split-another>Choose another</button>`;
     const busy = (t) => `<p class="cv-sp-busy" role="status" data-split-busy><span class="cv-sp-spin" aria-hidden="true"></span>${esc(t)}</p>`;
     const stop = `<button type="button" class="cv-sp-link" data-k="split-cancel" data-split-cancel>Cancel</button>`;
     const box = (kind, icon, t, attr) => `<p class="cv-sp-box is-${kind}" ${attr}>${icon}<span>${esc(t)}</span></p>`;
     switch (S.st) {
       case 'reading':
-        return head + file(false) + busy(TEXT.reading) + stop;
+        return head + file('') + busy(TEXT.reading) + stop;
       case 'making':   // E21 Part 8b L2: Cancel here too (stopMake)
         return head + busy(TEXT.making) + stop;
       case 'error':
@@ -119,8 +124,11 @@
       case 'summary': {
         const s = S.res.summary, ln = (ok, t) => (t ? `<p class="cv-sp-ln${ok ? ' is-ok' : ''}">${ok ? I.ok : I.info}<span>${esc(t)}</span></p>` : '');
         const sum = `<div class="cv-sp-sum" data-split-sum>${ln(true, words.found(s))}${ln(true, words.shadows(s.shadows))}${ln(true, words.baked(s.baked))}${ln(true, words.marks(s.src))}${s.swaps.map((t) => ln(false, t)).join('')}</div>`;
-        const warn = S.res.warn.filter((w) => w.code === 'spine').map((w) => box('warn', I.warn, words.spine(w), 'data-split-warn')).join('');
-        return head + file(true) + sum + warn
+        // E21.1 (93d): every note, in the mapper's order (pages, size, front, bleed, spine); an unknown code is not shown
+        const warn = S.res.warn.filter((w) => NOTES.includes(w.code)).map((w) => box('warn', I.warn, words[w.code](w), 'data-split-warn')).join('');
+        // the file line: an exact 1-page PDF says the book's trim (93b); a fitted or longer one its own size (93d)
+        const exact = !S.res.warn.some((w) => FIT.includes(w.code)), pg = s.page || { pages: 1 };
+        return head + file(exact && pg.pages === 1 ? `1 page · ${g.tw} × ${g.th} with bleed` : words.file(pg)) + sum + warn
           + `<label class="cv-sp-tick"><input type="checkbox" data-k="split-rights" data-split-rights${S.rights ? ' checked' : ''}><span>${esc(TEXT.rights)}</span></label>
             <button type="button" class="cv-sp-ink" data-k="split-import" data-split-import${S.rights ? '' : ' aria-disabled="true"'}>Import</button>
             <p class="cv-sp-small">${esc(TEXT.importNote)}</p>`;

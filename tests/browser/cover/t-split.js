@@ -1,11 +1,12 @@
 // E21 Part 5: the Split cover tool (js/cover/split-panel.js) with the mock, the real pdf.js 6.4.299 and the real fonts.
 // The 7th tool and its panel (designs 93, 93b, 93c): idle words and hints, Choose a PDF (.pdf) and drop, Reading +
-// Cancel (the loading task destroyed), errors 3-8 and the reused 09 sentences (25 MB, pdf.js down, fonts down, the
+// Cancel (the loading task destroyed), errors 3, 7, 8 and the reused 09 sentences (25 MB, pdf.js down, fonts down, the
 // caps), the summary (counts, shadows, baked, marks, swaps, the amber spine line), the rights tick, the confirm (N =
 // all layers), pictures and baked parts drawn and uploaded through kdp.uploadCoverAsset only (source pdf, rights
 // ticked), error 11 + Try again (saved pictures reused), one Undo (layers, bg, layout key), the Layers names, the
 // singular forms, keyboard and focus, a11y, and one screen at 1287 × 728 (7 tools without scroll). Nothing is saved
-// on any error.
+// on any error. E21.1 Part 2 (design 93d): errors 4, 5 and 6 are gone; every size is fitted: the new hint, the file
+// line, every amber note with its words and in its order (2 notes together), escaped, Import and one Undo.
 const test = async page => {
   const { log, ok } = CV.log();
   const st = globalThis.__store;
@@ -67,8 +68,8 @@ const test = async page => {
   // pdf.js down (before it ever loads in this page): the reused 09 sentence, nothing saved
   await page.click('[data-tool="split"]');
   const idle = await panel();
-  const wantIdle = 'SPLIT COVER Bring in a cover you made in Canva or another tool. Each part becomes its own layer: text, pictures and shapes. Drop your cover PDF here Choose a PDF One page, with bleed. In Canva: Download, PDF Print, tick Crop marks and bleed. Your book: 6 × 9 in, 54 pages, white paper. Runs on your computer. Not counted in your usage.';
-  ok(idle === wantIdle, `idle panel words (design 93): "${idle}"`);
+  const wantIdle = 'SPLIT COVER Bring in a cover you made in Canva or another tool. Each part becomes its own layer: text, pictures and shapes. Drop your cover PDF here Choose a PDF Best: one page with bleed. In Canva: Download, PDF Print, tick Crop marks and bleed. Other sizes are fitted to your cover. Your book: 6 × 9 in, 54 pages, white paper. Runs on your computer. Not counted in your usage.';
+  ok(idle === wantIdle, `idle panel words (design 93, hint 93d): "${idle}"`);
   const a11y = await E(() => {
     const p = document.querySelector('[data-panel]'), t = document.querySelector('[data-tool="split"]'), i = document.querySelector('[data-split-file]');
     const ch = document.querySelector('[data-split-choose]');
@@ -93,13 +94,10 @@ const test = async page => {
   ok((await D()).err === 'We couldn’t load the fonts of your cover. Check your connection, then try again.', `fonts down: "${(await D()).err}" (09's sentence, the editor's font load)`);
   globalThis.__modes.fontsDown = false;
 
-  /* ── Errors 3-8 and the reused sentences: the red box, the drop area again, nothing saved ── */
+  /* ── Errors 3, 7, 8 and the reused sentences: the red box, the drop area again, nothing saved ──
+     (E21.1 Part 2: errors 4 pages, 5 trim and 6 bleed are gone; those files are fitted, with notes, below) */
   const errs = [
     ['neg-not-pdf.pdf', 'Choose a PDF file.'],
-    ['neg-2pages.pdf', 'This PDF has 2 pages. Export only the cover page.'],
-    ['neg-5.5x8.5.pdf', 'This cover is for 5.5 × 8.5. Your book is 6 × 9. Change the trim in 08, or use a cover made for 6 × 9.'],
-    ['neg-trim-6.3x9.3.pdf', 'This cover is for 6.30 × 9.30. Your book is 6 × 9. Change the trim in 08, or use a cover made for 6 × 9.'],
-    ['neg-no-bleed.pdf', 'This PDF has no bleed. In Canva, download as PDF Print with Crop marks and bleed.'],
     ['neg-broken.pdf', 'We couldn’t read this PDF. Download it again from your tool.'],
     ['neg-empty.pdf', 'We found nothing to import in this PDF.']
   ];
@@ -120,6 +118,8 @@ const test = async page => {
   ok(capW[0] === 'The cover is full: it holds 200 layers at most. Delete a layer, then add again.' && capW[1] === 'The cover is full: its layers hold 512 KB of drawing at most. Delete a layer, then add again.', `caps: 09's two "cover is full" sentences (${capW[0]} / ${capW[1]})`);
   ok(capW[2] === capW[0] && capW[3] === capW[0], 'the reader caps (2,000 parts, 100,000 ops) say the layers cap sentence');
   ok(capW[4] === 'This picture is over 12,000 px on one side. Save it smaller and try again.' && capW[5] === 'We couldn’t read this PDF. Download it again from your tool.' && capW[6] === 'This PDF is over 25 MB.', 'a 12,000 px side, a locked PDF and 25 MB: 09\'s sentences and error 7');
+  const gone = await E(() => { const W = window.kdpCover.splitPanel.errorText; return [W({ error: 'pages', pages: 2 }), W({ error: 'trim', pdf: '5.5 × 8.5', book: '6 × 9' }), W({ error: 'bleed' })]; });
+  ok(gone.every((t) => t === 'We couldn’t read this PDF. Download it again from your tool.'), `E21.1: the old words for pages, trim and bleed are gone (${gone.join(' / ')})`);
   ok(writes() === w0 && st.uploads.length === 0 && (await E(() => window.__up.calls.length)) === 0 && (await cover()) === c0, 'no error saved anything: no design, history or picture write, no upload, the cover unchanged');
 
   /* ── Reading + Cancel: the loading task is destroyed ── */
@@ -252,7 +252,7 @@ const test = async page => {
   const toastEl = await E(() => { const t = document.querySelector('[data-toast-host]'); return { text: t.innerText.replace(/\s+/g, ' ').trim(), undo: !!t.querySelector('[data-toast-undo]') }; });
   ok(toastEl.undo && toastEl.text.startsWith(toastWant), `the toast has Undo (${toastEl.text})`);
   const doneText = await panel();
-  ok(doneText === `SPLIT COVER Bring in a cover you made in Canva or another tool. Each part becomes its own layer: text, pictures and shapes. ${toastWant} See them in Layers. Drop your cover PDF here Choose a PDF One page, with bleed. In Canva: Download, PDF Print, tick Crop marks and bleed. Your book: 6 × 9 in, 54 pages, white paper. Runs on your computer. Not counted in your usage.`, `the panel after Import (93b D): "${doneText}"`);
+  ok(doneText === `SPLIT COVER Bring in a cover you made in Canva or another tool. Each part becomes its own layer: text, pictures and shapes. ${toastWant} See them in Layers. Drop your cover PDF here Choose a PDF Best: one page with bleed. In Canva: Download, PDF Print, tick Crop marks and bleed. Other sizes are fitted to your cover. Your book: 6 × 9 in, 54 pages, white paper. Runs on your computer. Not counted in your usage.`, `the panel after Import (93b D): "${doneText}"`);
   const green = await E(() => { const b = document.querySelector('[data-panel] [data-split-done]'); return b ? { cls: b.className, svg: !!b.querySelector('svg'), role: b.getAttribute('role') } : null; });
   ok(green && /is-ok/.test(green.cls) && green.svg && green.role === 'status', 'the green line with its check icon (role status)');
   await CV.settled(page, 'saved');
@@ -375,17 +375,97 @@ const test = async page => {
   await page.waitForTimeout(100);
   ok((await cover()) === c8, '8b: one Undo brings the cover back');
 
+  /* ── E21.1 Part 2 (design 93d): every size is fitted. The file line, the amber notes in their order, under the
+     summary and above the rights tick; the 4 old error files (4 pages, 5 trim, 6 bleed) now fitted. Book 6x9/54. ── */
+  await CV.open(page, { design: 'band' });
+  await spyUploads();
+  await page.click('[data-tool="split"]');
+  const c21 = await cover(), w21 = writes(), up21 = st.uploads.length;
+  const SPINE = 'Your PDF was made for 56 pages. Your book has 54. We fit the back and front and adjust the spine. Check the spine before export.';
+  const SIZE = (w, h) => `This PDF is ${w} × ${h} in. Your cover is 12.37 × 9.25 in. We fitted it. Check the edges and the spine.`;
+  const FRONT = 'This PDF has the front cover only. We put it on the front. The back and the spine are empty.';
+  const BLEED = 'This PDF has no bleed. We stretched it to the bleed edge. Keep words and faces away from the edges.';
+  const fitRows = [
+    ['neg-2pages.pdf', '2 pages · 12.38 × 9.25 in', ['We used page 1 of 2.', SPINE]],
+    ['neg-5.5x8.5.pdf', '1 page · 11.38 × 8.75 in', [SIZE(11.38, 8.75)]],
+    ['neg-trim-6.3x9.3.pdf', '1 page · 12.98 × 9.55 in', [SIZE(12.98, 9.55)]],
+    ['neg-no-bleed.pdf', '1 page · 12.13 × 9 in, no bleed', [BLEED]],
+    ['fit-near-926.pdf', '1 page · 6 × 9 with bleed', [SPINE]],
+    ['fit-near.pdf', '1 page · 12.38 × 9.3 in', [SIZE(12.38, 9.3)]],
+    ['fit-front.pdf', '1 page · 6.25 × 9.25 in', [FRONT]],
+    ['fit-no-bleed.pdf', '1 page · 12.13 × 9 in, no bleed', [BLEED]],
+    ['fit-3pages.pdf', '3 pages · 12.38 × 9.25 in', ['We used page 1 of 3.', SPINE]],
+    ['fit-5.5x8.5.pdf', '1 page · 11.38 × 8.75 in', [SIZE(11.38, 8.75)]],
+    ['fit-8.5x11.pdf', '1 page · 17.38 × 11.25 in', [SIZE(17.38, 11.25)]]
+  ];
+  const view = () => E(() => {
+    const p = document.querySelector('[data-panel]'), sum = p.querySelector('[data-split-sum]'), tick = p.querySelector('[data-split-rights]');
+    const fl = p.querySelector('.cv-sp-file .cv-sp-small');
+    return { file: fl ? fl.textContent : null, err: !!p.querySelector('[data-split-err]'),
+      notes: [...p.querySelectorAll('[data-split-warn]')].map((b) => ({ t: b.textContent.trim(), warn: /is-warn/.test(b.className), svg: !!b.querySelector('svg[aria-hidden="true"]'),
+        under: !!(sum && sum.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING), above: !!(tick && b.compareDocumentPosition(tick) & Node.DOCUMENT_POSITION_FOLLOWING) })) };
+  });
+  for (const [i, [name, fileWant, notesWant]] of fitRows.entries()) {
+    if ((await D()).st === 'summary') await page.click('[data-split-another]');   // the drop area is back
+    await run(name, i % 2 ? 'drop' : 'input');
+    const s = await D(), v = await view();
+    ok(s.st === 'summary' && !v.err, `${name}: the summary, no error (st ${s.st}${s.err ? ', ' + s.err : ''})`);
+    ok(v.file === fileWant, `${name}: file line "${v.file}" (want "${fileWant}")`);
+    const got = v.notes.map((n) => n.t);
+    ok(got.join(' | ') === notesWant.join(' | '), `${name}: ${got.length} note(s) in order: ${got.map((t) => '"' + t + '"').join(', ')}`);
+    ok(v.notes.every((n) => n.warn && n.svg && n.under && n.above), `${name}: every note an amber box with its icon, under the summary, above the rights tick`);
+  }
+  // 2 notes together (93d 6: pages and no bleed): the mapper's notes for page 1 of 3 of fit-no-bleed, in the panel
+  await E(() => { const C = window.kdpCover, real = C.importPdf.read; window.__realRead = real; C.importPdf.read = async (...a) => { const r = await real(...a); return r && r.ok ? Object.assign(r, { pages: 3 }) : r; }; });
+  await run('fit-no-bleed.pdf');
+  const v6 = await view();
+  await E(() => { window.kdpCover.importPdf.read = window.__realRead; });
+  ok(v6.file === '3 pages · 12.13 × 9 in, no bleed' && v6.notes.map((n) => n.t).join(' | ') === ['We used page 1 of 3.', BLEED].join(' | '), `93d 6 (pages 3 given to the mapper): "${v6.file}", ${v6.notes.map((n) => '"' + n.t + '"').join(', ')}`);
+  // the note words go through esc
+  await run('fit-3pages.pdf');
+  await E(() => { const S = window.kdpBookSteps[9]._debug().split; S.res.warn = [{ code: 'pages', n: '<b data-x>3</b>' }, { code: 'size', pdf: { w: '<i>', h: 9 }, cover: { w: 1, h: 2 } }]; });
+  await page.click('[data-split-rights]');
+  const escd = await E(() => { const p = document.querySelector('[data-panel]'); return { tags: p.querySelectorAll('[data-split-warn] b, [data-split-warn] i').length, t: [...p.querySelectorAll('[data-split-warn]')].map((b) => b.textContent.trim()) }; });
+  ok(escd.tags === 0 && escd.t[0] === 'We used page 1 of <b data-x>3</b>.' && escd.t[1].startsWith('This PDF is <i> × 9 in.'), `note words are escaped (${escd.t.join(' / ')})`);
+  await page.click('[data-split-rights]');
+  ok(writes() === w21 && st.uploads.length === up21 && (await cover()) === c21, 'the notes saved nothing: the cover unchanged, no write, no upload');
+  // Import a fitted file: the confirm, one step, the toast; one Undo brings the cover back
+  await run('fit-near.pdf');
+  const wantFit = await E(async () => {
+    const lib = await window.kdpTypstRun.loadPdfjs(), K = window.kdpCover, Ed = window.kdpBookSteps[9]._debug();
+    const r = await K.importPdf.read(lib, new Uint8Array(await (await fetch('/tests/fixtures/split/fit-near.pdf', { cache: 'no-store' })).arrayBuffer()));
+    const m = K.importMap.map(r, { fmt: Ed.cover.fmt, ...Ed.layoutBook() }, { firstId: 1, measure: K.fonts.measure });
+    return { n: m.layers.length, warn: m.warn.map((w) => w.code) };
+  });
+  await page.click('[data-split-rights]');
+  await page.click('[data-split-import]');
+  ok(await CV.has(page, '[data-split-ask]'), 'fit-near: Import asks first (the cover has layers)');
+  await page.click('[data-split-ask] button:text("Replace cover")');
+  await settle();
+  const fitDone = await E(() => { const Ed = window.kdpBookSteps[9]._debug(); return { st: Ed.split.st, n: Ed.cover.layers.length, layout: Ed.cover.layout, toast: Ed.toast && Ed.toast.text }; });
+  ok(fitDone.st === 'done' && fitDone.n === wantFit.n && fitDone.layout === null && /^Cover imported: /.test(fitDone.toast || ''), `fit-near imported with its size note (${wantFit.warn.join()}): ${fitDone.n} layers, layout key null, "${fitDone.toast}"`);
+  ok(/Best: one page with bleed\. In Canva: Download, PDF Print, tick Crop marks and bleed\. Other sizes are fitted to your cover\./.test(await panel()), 'after Import the drop area shows the 93d hint');
+  await page.click('[data-toast-undo]');
+  await page.waitForTimeout(100);
+  ok((await cover()) === c21, 'one Undo brings the cover back (layers, bg, layout key)');
+
   /* ── Singular forms and every word ── */
   const sing = await E(() => {
     const W = window.kdpCover.splitPanel.words;
     return [W.found({ text: 1, pictures: 1, shapes: 1 }), W.found({ text: 0, pictures: 0, shapes: 2 }), W.shadows(1), W.baked(1), W.baked(2), W.imported({ text: 1, pictures: 1, shapes: 1 }),
-      W.imported({ text: 2, pictures: 0, shapes: 0 }), W.replaceBody(1), W.replaceBody(14), W.spine({ pdfPages: 1, bookPages: 54 }), W.marks(['pen']), W.marks(['title', 'titlerest', 'subtitle', 'pen']), W.marks([]), W.shadows(0), W.baked(0)];
+      W.imported({ text: 2, pictures: 0, shapes: 0 }), W.replaceBody(1), W.replaceBody(14), W.spine({ pdfPages: 1, bookPages: 54 }), W.marks(['pen']), W.marks(['title', 'titlerest', 'subtitle', 'pen']), W.marks([]), W.shadows(0), W.baked(0),
+      W.file({ pages: 1, w: 12.38, h: 9.3, bleed: true }), W.file({ pages: 1, w: 12.2, h: 9, bleed: false }), W.file({ pages: 3, w: 12.45, h: 9.25, bleed: true }),
+      W.pages({ n: 2 }), W.size({ pdf: { w: 12.38, h: 9.26 }, cover: { w: 12.45, h: 9.25 } }), W.front(), W.bleed()];
   });
   const singWant = ['Found 1 text piece, 1 picture and 1 shape.', 'Found 0 text pieces, 0 pictures and 2 shapes.', '1 Canva shadow will be removed.',
     '1 part was kept as a picture because 09 can’t edit it.', '2 parts were kept as pictures because 09 can’t edit them.', 'Cover imported: 1 text layer, 1 picture, 1 shape.',
     'Cover imported: 2 text layers, 0 pictures, 0 shapes.', 'Your 1 layer leaves the cover. Undo brings it back.', 'Your 14 layers leave the cover. Undo brings them back.',
     'Your PDF was made for 1 page. Your book has 54. We fit the back and front and adjust the spine. Check the spine before export.',
-    'Pen name: matched to your book.', 'Title, subtitle, pen name: matched to your book.', '', '', ''];
+    'Pen name: matched to your book.', 'Title, subtitle, pen name: matched to your book.', '', '', '',
+    '1 page · 12.38 × 9.3 in', '1 page · 12.2 × 9 in, no bleed', '3 pages · 12.45 × 9.25 in', 'We used page 1 of 2.',
+    'This PDF is 12.38 × 9.26 in. Your cover is 12.45 × 9.25 in. We fitted it. Check the edges and the spine.',
+    'This PDF has the front cover only. We put it on the front. The back and the spine are empty.',
+    'This PDF has no bleed. We stretched it to the bleed edge. Keep words and faces away from the edges.'];
   sing.forEach((s, i) => ok(s === singWant[i], `word ${i + 1}: "${s}"`));
 
   /* ── 900 px: the tool and the panel over the cover ── */

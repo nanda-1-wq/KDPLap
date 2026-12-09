@@ -1,6 +1,6 @@
 // E21 STOP 5 compare shots (designs 93, 93b, 93c): the Split cover panel at 1287 × 728 and at 900 × 728: A idle,
 // C the summary (ticked), D imported (the green line and the toast), and each 93c state: 1 reading, 2 before the tick,
-// 3-8 the errors, 9 making, 10 the confirm, 11 picture not saved. Each shot checks that the step is one screen high
+// 3, 7, 8 the errors (4-6 gone in E21.1), 9 making, 10 the confirm, 11 picture not saved. Each shot checks that the step is one screen high
 // (no page scroll, no sideways scroll). Files go to docs/reviews/e21-stop5/. Never in a sweep: it writes images.
 globalThis.__withFonts = true;
 const test = async page => {
@@ -84,9 +84,9 @@ const test = async page => {
     await settle();
     await shot(`93c-11-picture-${tag}`);
     globalThis.__modes.uploadFail = 0;
-    // 3-8 · errors (at 1287 only every one; at 900 the wrong trim)
-    const errs = tag === '1287' ? [['3-not-pdf', 'neg-not-pdf.pdf'], ['4-pages', 'neg-2pages.pdf'], ['5-trim', 'neg-5.5x8.5.pdf'], ['6-bleed', 'neg-no-bleed.pdf'], ['7-broken', 'neg-broken.pdf'], ['8-empty', 'neg-empty.pdf']]
-      : [['5-trim', 'neg-5.5x8.5.pdf']];
+    // 3, 7, 8 · errors (at 1287 only; E21.1 Part 2: errors 4 pages, 5 trim and 6 bleed are notes now, design 93d,
+    // shot by t-shots-e21-1.js; their old PNGs stay in e21-stop5 as history)
+    const errs = tag === '1287' ? [['3-not-pdf', 'neg-not-pdf.pdf'], ['7-broken', 'neg-broken.pdf'], ['8-empty', 'neg-empty.pdf']] : [];
     await open('band');
     for (const [k, f] of errs) { await give(f); await settle(); await shot(`93c-${k}-${tag}`); }
   }

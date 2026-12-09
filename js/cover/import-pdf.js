@@ -19,9 +19,10 @@
    Page coordinates: pt, top-left of the page (MediaBox), y down (pdf.js viewport at scale 1).
 
    kdpCover.importPdf.read(lib, bytes, { onTask }) → Promise of
-     { ok: false, error: 'notPdf' | 'bytes' | 'broken' | 'pages' | 'ops' | 'parts' | 'side' | 'cancel', pages?, locked? }
+     { ok: false, error: 'notPdf' | 'bytes' | 'broken' | 'ops' | 'parts' | 'side' | 'cancel', locked? }
      { ok: true, page: { w, h, view, rotate }, fonts: { key: font }, parts: [part], clips: [clip],
-       images: [Uint8ClampedArray RGBA], stats }
+       images: [Uint8ClampedArray RGBA], stats, pages }
+     E21.1: only page 1 is read; pages is the PDF's page count (the mapper's "We used page 1 of N" note).
      onTask(task) gets the pdf.js loading task once: task.destroy() cancels (→ 'cancel').
    part (every kind): kind, z, mcid (null if none), form (form XObject number or null),
      clip (kept clip ids), alpha (0..1), smask (a soft mask was set), group (inside a
@@ -40,7 +41,8 @@
    font: { key, pdf (BaseFont), type, bold, italic, type3, missing, vertical, ascent, descent,
            family, sub, full, ps, tfamily, tsub }
    kdpCover.importPdf.fontNames(bytes)  → { family, sub, full, ps, tfamily, tsub } or null
-   kdpCover.importPdf.toJSON(result)    → the result without pixels (a hash per picture), for parts.json
+   kdpCover.importPdf.toJSON(result)    → the result without pixels (a hash per picture), for parts.json; pages
+                                           only when over 1 (parts.json stays as E21 recorded it)
    ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -243,13 +245,14 @@
         if (cancelled) return { ok: false, error: 'cancel' };
         return { ok: false, error: 'broken', locked: !!(e && e.name === 'PasswordException') };
       }
-      if (doc.numPages !== 1) return { ok: false, error: 'pages', pages: doc.numPages };
+      const pages = doc.numPages;   // E21.1: more than 1 page is no longer refused: page 1 is read
       const page = await doc.getPage(1);
       const list = await page.getOperatorList({ annotationMode: lib.AnnotationMode ? lib.AnnotationMode.DISABLE : 0 });
       if (cancelled) return { ok: false, error: 'cancel' };
       if (list.fnArray.length > CAPS.ops) return { ok: false, error: 'ops' };
       const r = await walk(lib, page, list, () => cancelled);
       if (cancelled) return { ok: false, error: 'cancel' };
+      if (r && r.ok) r.pages = pages;
       return r;
     } catch (e) {
       return { ok: false, error: cancelled ? 'cancel' : 'broken' };
@@ -480,9 +483,9 @@
   function pixHash(px) { let h = 0x811c9dc5; for (let i = 0; i < px.length; i++) { h ^= px[i]; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); }
   function toJSON(r) {
     if (!r || !r.ok) return r;
-    const { images, ...rest } = r;
+    const { images, pages, ...rest } = r;
     // oi (the paint ops' indices, for baking in the panel) is left out, parts in its place: parts.json stays as Part 2 recorded it
-    return { ...rest, parts: rest.parts.map(({ oi, ...p }) => p), images: images.map((px) => ({ bytes: px.length, fnv: pixHash(px) })) };
+    return { ...rest, parts: rest.parts.map(({ oi, ...p }) => p), images: images.map((px) => ({ bytes: px.length, fnv: pixHash(px) })), ...(pages > 1 ? { pages } : {}) };
   }
 
   C.importPdf = { CAPS, CAPS_PIXELS, OPTIONS, read, fontNames, toJSON, _pure: { mul, ap, pathOf, isRect, axes, joinRuns, cubicRange, rgbaOf } };
