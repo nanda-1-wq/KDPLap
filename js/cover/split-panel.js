@@ -48,7 +48,7 @@
     reading: 'Reading your PDF…', making: 'Making your layers…',
     rights: 'I have the rights to use this cover and its pictures.', importNote: 'Import replaces your cover. Undo brings it back.',
     notPdf: 'Choose a PDF file.',
-    front: 'This PDF has the front cover only. We put it on the front. The back and the spine are empty.',   // 93d notes
+    front: 'This PDF has the front cover only. We put it on the front. Check the back and the spine.',   // 93d notes
     noBleed: 'This PDF has no bleed. We stretched it to the bleed edge. Keep words and faces away from the edges.',
     broken: 'We couldn’t read this PDF. Download it again from your tool.',
     empty: 'We found nothing to import in this PDF.',

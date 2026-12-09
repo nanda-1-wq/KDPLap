@@ -383,7 +383,7 @@ const test = async page => {
   const c21 = await cover(), w21 = writes(), up21 = st.uploads.length;
   const SPINE = 'Your PDF was made for 56 pages. Your book has 54. We fit the back and front and adjust the spine. Check the spine before export.';
   const SIZE = (w, h) => `This PDF is ${w} × ${h} in. Your cover is 12.37 × 9.25 in. We fitted it. Check the edges and the spine.`;
-  const FRONT = 'This PDF has the front cover only. We put it on the front. The back and the spine are empty.';
+  const FRONT = 'This PDF has the front cover only. We put it on the front. Check the back and the spine.';
   const BLEED = 'This PDF has no bleed. We stretched it to the bleed edge. Keep words and faces away from the edges.';
   const fitRows = [
     ['neg-2pages.pdf', '2 pages · 12.38 × 9.25 in', ['We used page 1 of 2.', SPINE]],
@@ -464,7 +464,7 @@ const test = async page => {
     'Pen name: matched to your book.', 'Title, subtitle, pen name: matched to your book.', '', '', '',
     '1 page · 12.38 × 9.3 in', '1 page · 12.2 × 9 in, no bleed', '3 pages · 12.45 × 9.25 in', 'We used page 1 of 2.',
     'This PDF is 12.38 × 9.26 in. Your cover is 12.45 × 9.25 in. We fitted it. Check the edges and the spine.',
-    'This PDF has the front cover only. We put it on the front. The back and the spine are empty.',
+    'This PDF has the front cover only. We put it on the front. Check the back and the spine.',
     'This PDF has no bleed. We stretched it to the bleed edge. Keep words and faces away from the edges.'];
   sing.forEach((s, i) => ok(s === singWant[i], `word ${i + 1}: "${s}"`));
 

@@ -653,3 +653,41 @@ Deno.test("E21.1 crop marks any size: A-marks × 1.02 is cut at its marks and fi
   // A × 1.02 × 666 / 678.96 = A × 1.00053, less the 0.18 pt of bleed cut: within 0.6 px of A
   r.layers.forEach((l, i) => { const b = a.layers[i]; for (const key of ["x", "y", "w", "h"].filter((k) => typeof b[k] === "number")) assert(Math.abs(l[key] - b[key]) < 0.6, `layer ${i + 1} ${key}: ${l[key]} vs ${b[key]}`); });
 });
+
+/* ── E21.1 Part 3b (S1): crop marks count only when their trim box is inside the page; a cut that is not a real box is refused ── */
+const mline = (x0, y0, x1, y1) => Object.assign({ kind: "path", d: `M ${x0} ${y0} L ${x1} ${y1}`, subs: 1, rule: "nz", fill: null, stroke: "#000000", pat: null, lw: 0.5, box: [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)] }, base);
+/** 8 crop marks, 2 per corner: up lines at x l and r (above y top0, below y b), level lines at y top and b (left of l, right of r). */
+const marks8 = (l, top, r, b, top0 = top) => [mline(l, top0 - 80, l, top0 - 10), mline(40, top, 80, top), mline(r, top0 - 80, r, top0 - 10), mline(r + 20, top, r + 60, top),
+  mline(l, b + 20, l, b + 60), mline(40, b, 80, b), mline(r, b + 20, r, b + 60), mline(r + 20, b, r + 60, b)];
+const S1 = { w: 600, h: 400 };   // the page; book 6x9/56: a whole-page fit is wrap, s = 666 / 400
+const wholePage = (f, why) => {
+  assert(!f.error && Number.isFinite(f.s) && f.s > 0, `${why}: s ${f.s} (${f.error || f.mode})`);
+  assertEquals([f.cut, f.mode, f.s], [[0, 0, 600, 400], "wrap", 666 / 400], why);
+};
+
+Deno.test("E21.1 3b S1: the inverted cut (top marks past the page bottom) is not a cut: the whole page is fitted, its parts kept", () => {
+  const parts = [rect(100, 350, 300, 700), ...marks8(100, 410, 300, 700, 350)];
+  wholePage(M.fitOf(S1, BOOK.fmt, parts), "inverted cut");
+  const r = M.map(page(parts, 600, 400), BOOK);
+  assert(r.ok && r.layers.length > 0, `map: ${r.ok ? r.layers.length + " layers" : r.error}`);
+  assert(r.layers.every((l) => [l.x, l.y, l.w, l.h].every(Number.isFinite) && l.w > 0 && (l.h == null || l.h > 0)), "every layer box finite, sides > 0");
+});
+
+Deno.test("E21.1 3b S1: marks at the page edge (top marks on the bottom edge, a 0 pt cut) are not a cut", () => {
+  const parts = [rect(100, 380, 300, 700), ...marks8(100, 400, 300, 700, 380)];
+  wholePage(M.fitOf(S1, BOOK.fmt, parts), "marks at the edge");
+});
+
+Deno.test("E21.1 3b S1: marks and content past the page edge are not a cut; map says error 8 (empty)", () => {
+  const parts = [rect(100, 500, 300, 700), ...marks8(100, 500, 300, 700)];
+  wholePage(M.fitOf(S1, BOOK.fmt, parts), "marks past the edge");
+  const r = M.map(page(parts, 600, 400), BOOK);
+  assertEquals([r.ok, r.error], [false, "empty"]);
+});
+
+Deno.test("E21.1 3b S1 control: a trim box inside the page, touching its right edge, is still cut at its marks", () => {
+  const parts = [rect(100, 100, 600, 300), ...marks8(100, 100, 600, 300)];
+  const f = M.fitOf(S1, BOOK.fmt, parts);
+  assertEquals(f.cut, [100, 100, 600, 300]);
+  assert(Number.isFinite(f.s) && near(f.s, 666 / 200, 1e-9), `s ${f.s}`);
+});

@@ -95,7 +95,8 @@
      upright) fully outside the box of every other part; at least 4 of them in 2 or more of its corners (within 72 pt
      of a corner both ways). Their positions are the trim: x from the upright ones, y from the level ones, the same on
      each side within 1 pt. The cut is the trim plus KDP's 9 pt bleed when the other parts reach past the trim on all
-     4 sides, else the trim; every mark must lie fully outside it. → { cut: [x0, y0, x1, y1], n } or null ── */
+     4 sides, else the trim; every mark must lie fully outside it. E21.1 3b (S1): the trim must lie inside the page
+     (0 ≤ x0 < x1 ≤ page w, 0 ≤ y0 < y1 ≤ page h), so the cut is always a real box. → { cut: [x0, y0, x1, y1], n } or null ── */
   function marksCut(page, parts) {
     const NUM = '(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)', LINE = new RegExp(`^M ${NUM} ${NUM} L ${NUM} ${NUM}$`);
     const cand = [], other = [];
@@ -122,6 +123,7 @@
     const one = (v) => (v.length && Math.max(...v) - Math.min(...v) <= TOL ? v[0] : null);
     const T = [one(side.l), one(side.t), one(side.r), one(side.b)];
     if (n < 4 || corners.size < 2 || T.some((v) => v == null) || T[0] >= T[2] || T[1] >= T[3]) return null;
+    if (!(T.every(Number.isFinite) && T[0] >= 0 && T[1] >= 0 && T[2] <= page.w && T[3] <= page.h)) return null;   // 3b S1: a trim outside the page is no trim
     const b = O[0] < T[0] - TOL && O[1] < T[1] - TOL && O[2] > T[2] + TOL && O[3] > T[3] + TOL ? BLEED : 0;
     const cut = [Math.max(0, T[0] - b), Math.max(0, T[1] - b), Math.min(page.w, T[2] + b), Math.min(page.h, T[3] + b)];
     return marks.every((c) => out(c.box, cut)) ? { cut, n: marks.length } : null;
@@ -161,9 +163,11 @@
     }
     // 2. crop marks of any size: the cut page goes through 1, then 3
     const cut = mc ? mc.cut : [0, 0, W, H], Wp = cut[2] - cut[0], Hp = cut[3] - cut[1];
+    if (!(cut.every(Number.isFinite) && Wp > 0 && Hp > 0)) return { error: 'broken' };   // 3b S1: never a cut that is not a real box
     if (mc && near(Hp, Hb, TOL) && spineOk(Wp - 2 * TW - 2 * BLEED)) return exact(cut, Wp - 2 * TW - 2 * BLEED);
     // 3. the fit: front or full by the shape; one scale from the height (a page without bleed is fitted to the bleed edge)
     const r = Wp / Hp, s = Hb / Hp, notes = [];
+    if (!(Number.isFinite(s) && s > 0)) return { error: 'broken' };   // 3b S1: one scale, finite and above 0
     const front = Math.abs(r - (TW + BLEED) / Hb) < Math.abs(r - Wb / Hb);
     let fL = null, fR = null, pSp = null;
     if (front) notes.push({ code: 'front' });
