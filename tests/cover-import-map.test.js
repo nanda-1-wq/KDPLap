@@ -58,9 +58,11 @@ Deno.test("refusals: the reader's errors pass on; a page with no size; empty (E2
   assertEquals(codes(M.map(page([rect(0, 0, 10, 10)], 432 * 2 + 18 - 5, H6), BOOK)), ["size"], "a negative spine: fitted");
 });
 
-Deno.test("the caps: 201 parts → 201 layers refused; 200 pass; model.fits 512 KB", () => {
+Deno.test("the caps: 201 small parts → the net (E21.2: was refused); 200 pass; model.fits 512 KB", () => {
   const many = (n) => page(Array.from({ length: n }, (_, i) => rect(20 + (i % 20) * 20, 20 + Math.floor(i / 20) * 20, 30 + (i % 20) * 20, 30 + Math.floor(i / 20) * 20, { mcid: i })));
-  assertEquals(M.map(many(201), BOOK), { ok: false, error: "caps", reason: "layers", n: 201 });
+  // E21.2 (plan §4 "flips"): one MCID each, so no keyed run: the no-MCID fallback joins the 201 small parts into 1 picture
+  const n201 = M.map(many(201), BOOK);
+  assertEquals([n201.ok, n201.layers.length, n201.warn], [true, 1, [{ code: "net", n: 201, m: 1 }]]);
   const r = M.map(many(200), BOOK);
   assert(r.ok && r.layers.length === 200, "200 layers fit");
   // 120 free shapes of 2 long paths each (about 5,000 characters a layer): under 200 layers, over 512 KB
@@ -690,4 +692,201 @@ Deno.test("E21.1 3b S1 control: a trim box inside the page, touching its right e
   const f = M.fitOf(S1, BOOK.fmt, parts);
   assertEquals(f.cut, [100, 100, 600, 300]);
   assert(Number.isFinite(f.s) && near(f.s, 666 / 200, 1e-9), `s ${f.s}`);
+});
+
+/* ── E21.2 Part 1: text lines, spaces, hidden parts, the safety net (plan docs/reviews/2026-12-09-e21-2-plan.md §2 to §4) ── */
+const LN = JSON.parse(Deno.readTextFileSync(new URL("./fixtures/split/parts-lines.json", import.meta.url))).fixtures;
+const LEXP = JSON.parse(Deno.readTextFileSync(new URL("./fixtures/split/expected.json", import.meta.url))).fixtures;
+const B176 = { fmt: { trim: "8.5x11", pages: 176, paper: "white" } };
+const fonts2 = { f1: { key: "f1", type: "TrueType", family: "Lora" }, f2: { key: "f2", type: "TrueType", family: "Lora" } };
+const page2 = (parts, w, h) => Object.assign(page(parts, w, h), { fonts: fonts2 });
+/** Words on one line at size 12 (y 100): [str, x, w] each; a space run is [" ", x, w] in font f2. */
+const word = (str, x, w, o) => text(x, 100, w, Object.assign({ str, font: str.trim() ? "f1" : "f2" }, o));
+const texts = (r) => r.layers.filter((l) => l.type === "text").map((l) => l.text);
+const netOf = (r) => r.warn.find((x) => x.code === "net") || null;
+/** n small 4 × 4 rects in a row from (x, y), 6 pt apart, alternating colors (so shape grouping keeps them apart). */
+const dots = (n, x, y, o = {}, perRow = 60) => Array.from({ length: n }, (_, i) => rect(x + (i % perRow) * 6, y + Math.floor(i / perRow) * 6, x + (i % perRow) * 6 + 4, y + Math.floor(i / perRow) * 6 + 4, Object.assign({ fill: i % 2 ? "#123456" : "#654321" }, o)));
+
+Deno.test("E21.2 hash lock: the whole map() output for every locked input is the one taken before the change (plain and measured)", async () => {
+  // taken on 5bef5c1 (= 0e4033b's mapper) before any E21.2 code: the whole output JSON, no key left out
+  const plain = [["A.pdf", FIX, 56, "591bf314d606e48b4098f3bed85033697b0bcac77b2688c1509114eb250d8f9b"], ["A-marks.pdf", FIX, 56, "f798ff1beefbd477d8b9afda14c11d1d1e68414b3163e723c0a14e1bdaad51dd"],
+    ["B.pdf", FIX, 56, "f1e08948f2feba7f111cd374f16a45839e7a4aa1dba26f2e72985b72bd6e0939"], ["A-spine120.pdf", FIX, 56, "c0fc043dbd6402b343ec505fd24da6f56897ed64a89fccb3ebc0e0dd1e9b8646"],
+    ["A.pdf", FIX, 200, "74a3e54079954277a6d7bbaa7d6e114473d0082aabf59dfd11d783576fd75f7c"], ["fit-near-926.pdf", FIT, 56, "9432f64a0fb80f19e7c07662e6a7669230be197c2c65e5a1431a84ceb721620a"],
+    ["fit-near.pdf", FIT, 56, "4cc51ff4adbc33c875352f3a09b4884fca453cfa2f6738c2122b11c5cb40abe0"], ["fit-front.pdf", FIT, 56, "6b6e80510a5dbd9d044f1cd26d1df93e447deaeffe5f8b990d9c224e9e9857f4"],
+    ["fit-no-bleed.pdf", FIT, 56, "d4b484c269c91083b6e7a244f32ac35c7ae4344a97c9331f946456502afba869"], ["fit-3pages.pdf", FIT, 56, "7c5069dd49897730d4ffa4b519594d9487d39d03eb1a4754595d26aea1c6a477"],
+    ["fit-5.5x8.5.pdf", FIT, 56, "035b10651a0ca7a49fa91f249cd8906579e7990d720039ae23f9e57c43d83d70"], ["fit-8.5x11.pdf", FIT, 56, "e8b570c18527835bdcc170a43d2828a7a8e8b9bc86418c469b21aa531fd725ab"]];
+  for (const [name, S, pages, h] of plain) assertEquals(await sha256(M.map(S[name], book({ pages }))), h, `${name} on ${pages} pages`);
+  const measured = ["160deb41f8d38d6e17758c067af65d446720c31c845f5c3120310b105bc5afc4", "39c67000a4e26cb66b112da961592cd3646d4b1b401930a7d116036ab5e8ecd4", "b38e4dcf25f0cfc6875a7531a0c3ceae9fb0394ec03b2a09853a9180e75e1f51",
+    "3dbac321c3640286284a85cb632d1a2d02c69b676db4b6436ca3b109aece1715", "d24c3e1e9c3ee531cdc571bdeac53e1d4a38003c3d6e620ac53509c67490899c", "d90057c426cd074a7f7c206561baacc4a3de7aece4acf84da13e428f2133a550",
+    "a6855fd972ce3fcf191b0475beaa299b200457065b93bde34baa02e7fed955c3", "1c24cd8e058622031c63bb26d1dc6218d1d36046b22f1476b6ebeedd4a8d8ced", "1564eced8b4fe85e7bcb73dad268b3a58d3c1e2e44f906e538ee44ce2a541daa",
+    "cbeab31e056004da3ca77dc6351cbbfc61fc8e50ed65fdb2e69c5bb6cb9666b9", "b85f3cdeef4f7ed0559011dcf7546ab443db7c2c26e4b73255fb21779b612645", "3c07bafc5f78498d1b21b8a91d4bb6f4b7de75024e12ab6f46bd2ca787315666"];
+  const words = { title: "Micro Study Habits", subtitle: "Learn in ten-minute blocks", pen: "Split Press" };
+  for (const [k, [name, S, pages]] of plain.entries()) {
+    const r = M.map(S[name], Object.assign(book({ pages }), words), { firstId: 7, measure: NARROW });
+    assertEquals(await sha256(r), measured[k], `${name} on ${pages} pages, measured, with the book's words`);
+  }
+});
+
+Deno.test("E21.2 lines.pdf: word runs join into lines; spaces go; 36 digits apart; 2 hidden; no net", () => {
+  const r = M.map(LN["lines.pdf"], B176), e = LEXP["lines.pdf"];
+  assert(r.ok, JSON.stringify(r.error));
+  assertEquals(texts(r).slice().sort(), e.text.lines.map((l) => l.text).sort(), "one text layer per builder line, its words joined with one space");
+  assertEquals([r.layers.length, r.summary.text, r.summary.hidden, r.bg], [e.want.layers, e.want.text, e.want.hidden, "#FFFFFF"]);
+  assertEquals(texts(r).filter((s) => /^\d$/.test(s)).length, 36, "the 6 × 6 digits stay apart (gaps ≥ 1 em, no space runs)");
+  assertEquals(texts(r).filter((s) => !s.trim()).length, 0, "no space-only layer");
+  assertEquals(texts(r).filter((s) => /^(Brin|Tarn|Lumi|Nore) /.test(s)).length, 4, "the back paragraph: 4 text layers");
+  assertEquals(texts(r).filter((s) => /^(Kesta|Unta|Pemo) /.test(s)).length, 3, "the justified paragraph (gaps 2.5 × the space run): 1 layer per line");
+  assert(texts(r).includes("•") && texts(r).includes("Calm grids nightly"), "the list row: the bullet (its own font) apart, the words joined");
+  assertEquals([netOf(r), r.warn], [null, []], "under 200 layers: no net note");
+  const j = r.jobs.text.find((x) => r.layers.find((l) => l.id === x.id).text === "Brin talo mesk vorun deli paske");
+  assertEquals(j.parts.length, 6, "the line's members: its 6 word runs");
+  assertEquals(j.part, j.parts[0], "the line lives at its first member");
+  assert(j.parts.every((i) => LN["lines.pdf"].parts[i].str.trim()), "members are word runs, never space runs");
+  assertEquals(r.jobs.text.filter((x) => x.parts).length, 2 + 4 + 3 + 1, "only joined lines carry parts");
+});
+
+Deno.test("E21.2 lines-net.pdf: the 160-dot MCID becomes 1 picture (F2: text-free first); the back paragraph stays text", () => {
+  const r = M.map(LN["lines-net.pdf"], B176), e = LEXP["lines-net.pdf"];
+  assert(r.ok, JSON.stringify(r.error));
+  assertEquals(netOf(r), { code: "net", n: 160, m: 1 });
+  assertEquals(r.warn[r.warn.length - 1].code, "net", "the net note is last");
+  assert(r.layers.length <= 180 && r.layers.length === e.want.layers, `${r.layers.length} layers`);
+  assertEquals([r.summary.text, r.summary.baked, r.summary.hidden, r.summary.shapes], [47, 0, 2, 30], "net pictures are not in summary.baked (R5); the 30 dots stay shapes");
+  assertEquals(texts(r).filter((s) => /^(Brin|Tarn|Lumi|Nore) /.test(s)).length, 4, "the back paragraph stays text");
+  assertEquals(r.jobs.bake.length, 1);
+  assertEquals(r.jobs.bake[0].parts.length, 160);
+  const img = r.layers.find((l) => l.id === r.jobs.bake[0].id);
+  assert(img.type === "image" && img.natW * img.natH <= 16000000, `${img.natW} × ${img.natH}`);
+});
+
+Deno.test("E21.2 gap rule at the edges: 0.375 em default; 1.5 × a read space; 3 × the space run between", () => {
+  const join = (parts, n) => { const r = M.map(page2(parts), BOOK); assert(r.ok); return texts(r).length === n; };
+  // default (no space run anywhere on the line): 1.5 × 0.25 em = 4.5 pt at 12 pt
+  assert(join([word("AB", 100, 20), word("CD", 120 + 0.374 * 12, 20)], 1), "0.374 em: joined");
+  assert(join([word("AB", 100, 20), word("CD", 120 + 0.376 * 12, 20)], 2), "0.376 em: apart");
+  // a space run read on the line (w 4 pt): with no space run between, < 1.5 × 4 = 6 pt
+  assert(join([word("AB", 100, 20), word(" ", 120, 4), word("CD", 124, 20), word("EF", 144 + 5.99, 20)], 1), "1.5 × the read space − 0.01: joined");
+  assert(join([word("AB", 100, 20), word(" ", 120, 4), word("CD", 124, 20), word("EF", 144 + 6.01, 20)], 2), "1.5 × the read space + 0.01: apart");
+  // a space run between (w 3 pt): < 3 × 3 = 9 pt
+  assert(join([word("AB", 100, 20), word(" ", 120, 3), word("CD", 120 + 8.99, 20)], 1), "3 × sw − 0.01: joined");
+  assert(join([word("AB", 100, 20), word(" ", 120, 3), word("CD", 120 + 9.01, 20)], 2), "3 × sw + 0.01: apart");
+  // justified: 2.5 × sw with a space run between joins; a space run of another size gives the 0.25 em default
+  assert(join([word("AB", 100, 20), word(" ", 120, 3), word("CD", 127.5, 20)], 1), "2.5 × sw: joined");
+  assert(join([word("AB", 100, 20), word(" ", 120, 3, { size: 20 }), word("CD", 120 + 3 * 3 - 0.01, 20)], 1), "space run of another size: sw = 0.25 em (3 pt), 3 × 3 − 0.01: joined");
+  assert(join([word("AB", 100, 20), word(" ", 120, 3, { size: 20 }), word("CD", 120 + 3 * 3 + 0.01, 20)], 2), "… + 0.01: apart");
+  assert(join([word("AB", 100, 20), word("CD", 120 - 0.15 * 12, 20)], 1) && join([word("AB", 100, 20), word("CD", 120 - 0.16 * 12, 20)], 2), "overlap: −0.15 em joins, −0.16 em does not");
+  assert(join([word("AB", 100, 20), word("CD", 122, 20, { y: 100.5, y2: 100.5 })], 1) && join([word("AB", 100, 20), word("CD", 122, 20, { y: 100.6, y2: 100.6 })], 2), "baseline: 0.5 pt across joins, 0.6 does not");
+});
+
+Deno.test("E21.2 what stops a join: a kept part between, size, color, font, clip, mode, angle; the 2,000-character cap", () => {
+  const n = (parts, clips) => { const r = M.map(Object.assign(page2(parts), clips ? { clips } : {}), BOOK); assert(r.ok); return r.layers.length; };
+  assertEquals(n([word("AB", 100, 20), rect(400, 400, 410, 410), word("CD", 122, 20)]), 3, "a path painted between two words");
+  assertEquals(n([word("AB", 100, 20), word("CD", 122, 20, { size: 12.02 })]), 2, "size");
+  assertEquals(n([word("AB", 100, 20), word("CD", 122, 20, { size: 12.01 })]), 1, "size within ±0.01");
+  assertEquals(n([word("AB", 100, 20), word("CD", 122, 20, { color: "#000001" })]), 2, "color");
+  assertEquals(n([word("AB", 100, 20), word("CD", 122, 20, { font: "f2" })]), 2, "font");
+  assertEquals(n([word("AB", 100, 20), word("CD", 122, 20, { alpha: 0.5 })]), 2, "alpha");
+  assertEquals(n([word("AB", 100, 20), word("CD", 122, 20, { rot: 0.2 })]), 2, "angle over 0.1°");
+  const clips = [{ id: 0, d: "M 0 0 L 500 0 L 500 500 L 0 500 Z", rule: "nz", box: [0, 0, 500, 500], rect: true }];
+  assertEquals(n([word("AB", 100, 20), word("CD", 122, 20, { clip: [0] })], clips), 2, "clip list");
+  // the joined text stays ≤ 2,000 characters (model CAPS.text)
+  const long = "X".repeat(300), ws = Array.from({ length: 7 }, (_, i) => word(long, 100 + i * 22, 20));
+  const r = M.map(page2(ws), BOOK);
+  assertEquals(texts(r).map((s) => s.length), [6 * 300 + 5, 300], "6 words (1,805 characters), then a new line");
+});
+
+Deno.test("E21.2 the joined string: one space, never doubled; a rotated (90°) spine line joins; marks see whole lines", () => {
+  const one = (parts, b = BOOK) => texts(M.map(page2(parts), b));
+  assertEquals(one([word("AB", 100, 20), word(" ", 120, 3), word("CD", 123, 20)]), ["AB CD"], "a space run between: one space");
+  assertEquals(one([word("AB ", 100, 20, { trail: 3 }), word(" ", 120, 3), word("CD", 123, 20)]), ["AB CD"], "the word ends with a space: not doubled");
+  assertEquals(one([word("AB", 100, 20), word(" CD", 121, 20)]), ["AB CD"], "the word starts with a space: not doubled");
+  assertEquals(one([word("AB", 100, 20), word("CD", 120 + 0.05 * 12, 20)]), ["ABCD"], "touching (≤ 0.1 em, no space run): no space");
+  assertEquals(one([word("AB", 100, 20), word("CD", 120 + 0.2 * 12, 20)]), ["AB CD"], "over 0.1 em: a space");
+  // spine: rot 90 reads top to bottom (x stays, y grows)
+  const sp = (str, y, w) => text(445.54, y, w, { str, rot: 90, x2: 445.54, y2: y + w, box: [441.54, y, 449.54, y + w] });
+  const r = M.map(page2([sp("TOSKA", 250, 40), sp(" ", 290, 3), sp("FELD", 293, 30)]), BOOK);
+  assertEquals(texts(r), ["TOSKA FELD"], "the spine words join along their own direction");
+  assertEquals(r.layers[0].rot, 90);
+  const m = M.map(page2([word("CALM", 600, 40), word(" ", 640, 3), word("GRIDS", 643, 50)]), Object.assign({}, BOOK, { title: "Calm Grids" }));
+  assertEquals([m.layers[0].text, m.layers[0].src, m.summary.src], ["CALM GRIDS", "title", ["title"]], "the title mark sees the whole line");
+});
+
+Deno.test("E21.2 members: jobs.text.parts only for a joined line; a joined line 09 cannot hold is baked whole", () => {
+  const r = M.map(page2([word("AB", 100, 20), word(" ", 120, 3), word("CD", 123, 20), word("SOLO", 100, 30, { y: 300, y2: 300 })]), BOOK);
+  assertEquals(r.jobs.text.map((j) => [j.part, j.parts]), [[0, [0, 2]], [3, undefined]]);
+  assert(!("parts" in r.jobs.text[1]), "an unjoined run: no parts key (jobs as before)");
+  const b = M.map(page2([word("AB", 100, 20, { hs: 0.8 }), word(" ", 120, 3), word("CD", 123, 20, { hs: 0.8 })]), BOOK);
+  assertEquals([b.layers.length, b.summary.baked, b.jobs.bake[0].parts], [1, 1, [0, 2]], "horizontal scale 0.8: one baked picture with both words");
+  assertEquals(b.jobs.bake[0].box, [100, 90, 143, 103], "its box: the union of the words");
+});
+
+Deno.test("E21.2 hidden: only alpha 0 is counted; earlier drops stay silent; spaces are not hidden; an alphaMax-0 picture is not hidden (R4)", () => {
+  const parts = [
+    word("AB", 100, 20, { alpha: 0 }),                                   // hidden
+    rect(300, 300, 340, 340, { alpha: 0 }),                              // hidden
+    rect(300, 400, 340, 440, { fill: null, stroke: "#000000", lw: 2, alpha: 0 }),   // a stroke-only path with CA 0: hidden
+    rect(300, 500, 340, 540, { alpha: 0.001 }),                          // not hidden: a layer with opacity 0
+    word("CD", 100, 20, { mode: 3, alpha: 0, y: 200, y2: 200 }),        // invisible text: silent, as before
+    rect(200, 200, 240, 240, { hidden: true, alpha: 0 }),                // clipped away: silent
+    rect(-50, -50, -10, -10, { alpha: 0 }),                              // outside the bleed box: silent
+    word(" ", 100, 3, { y: 400, y2: 400 }),                              // a lone space run: dropped, not hidden
+    img(500, 100, 600, 200, { rgba: true, alphaMin: 0, alphaMax: 0, ppi: 300 })   // all transparent pixels: kept as a picture
+  ];
+  const r = M.map(page2(parts), BOOK);
+  assertEquals([r.summary.hidden, r.summary.pictures, r.summary.shapes, r.summary.text, r.layers.length], [3, 1, 1, 0, 2]);
+  const none = M.map(page2([rect(300, 300, 340, 340)]), BOOK);
+  assert(!("hidden" in none.summary), "no hidden part: no hidden key (the summary as before)");
+});
+
+Deno.test("E21.2 net order (F2): a text-free run first; a run with text only when none is left and still over 180; plural note", () => {
+  // 60 small text items (MCID 1, apart: gaps 15 pt) and 150 small dots (MCID 2): 210 → the dots go, 61 left
+  const t60 = Array.from({ length: 60 }, (_, i) => text(20 + (i % 19) * 22, 40 + Math.floor(i / 19) * 16, 7, { str: String(i % 10), mcid: 1 }));
+  const r = M.map(page2([...t60, ...dots(150, 20, 300, { mcid: 2 })]), BOOK);
+  assert(r.ok, r.error);
+  assertEquals([netOf(r), r.layers.length, r.summary.text], [{ code: "net", n: 150, m: 1 }, 61, 60]);
+  // 190 small text items (MCID 1) and 15 dots (MCID 2): 205 → the dots (191, still over 180) → then the text run
+  const t190 = Array.from({ length: 190 }, (_, i) => text(20 + (i % 19) * 22, 40 + Math.floor(i / 19) * 16, 7, { str: String(i % 10), mcid: 1 }));
+  const r2 = M.map(page2([...t190, ...dots(15, 20, 400, { mcid: 2 })]), BOOK);
+  assert(r2.ok, r2.error);
+  assertEquals([netOf(r2), r2.layers.length, r2.summary.text, r2.summary.baked], [{ code: "net", n: 205, m: 2 }, 2, 0, 0], "2 pictures: the plural note (m 2)");
+  assertEquals(r2.jobs.bake.map((b) => b.parts.length), [190, 15], "paint order kept: the text picture first");
+});
+
+Deno.test("E21.2 net: a fold cuts a run; the no-MCID fallback (a big part cuts it); title and pictures never joined", () => {
+  // MCID 1: 120 dots on the back, then 100 on the front (folds at 441 and 450.08): 2 runs; the back one goes
+  const r = M.map(page2([...dots(120, 20, 40, { mcid: 1 }, 60), ...dots(100, 470, 40, { mcid: 1 }, 60)]), BOOK);
+  assertEquals([netOf(r), r.layers.length], [{ code: "net", n: 120, m: 1 }, 101]);
+  assert(r.jobs.bake[0].box[2] <= 441, `the picture stays on the back: ${r.jobs.bake[0].box}`);
+  // no MCID, no form: runs of consecutive small parts; a big rect (over 1 % of the bleed box) cuts them
+  const f = M.map(page2([...dots(100, 20, 40), rect(20, 400, 300, 600), ...dots(50, 20, 200), ...dots(60, 470, 40)]), BOOK);
+  assertEquals([netOf(f), f.layers.length], [{ code: "net", n: 100, m: 1 }, 112]);
+  // a picture and the title in the same MCID cut the run; they stay as they are
+  const parts = [...dots(100, 20, 40, { mcid: 1 }), img(200, 300, 230, 330, { mcid: 1, rgba: false, alphaMin: 255, alphaMax: 255, ppi: 300 }), ...dots(100, 20, 400, { mcid: 1 }),
+    text(500, 300, 60, { str: "CALM GRIDS", mcid: 1 })];
+  const t = M.map(page2(parts), Object.assign({}, BOOK, { title: "Calm Grids" }));
+  assertEquals([netOf(t), t.layers.length, t.summary.pictures, t.summary.src], [{ code: "net", n: 100, m: 1 }, 103, 1, ["title"]], "ties: the first painted run");
+  assertEquals(t.jobs.bake[0].parts[0], 0);
+});
+
+Deno.test("E21.2 net limits: 201 pictures still refused; a net picture stays under 16 MP; the old 201-part case is now joined", () => {
+  const pics = Array.from({ length: 201 }, (_, i) => img(20 + (i % 20) * 20, 20 + Math.floor(i / 20) * 20, 30 + (i % 20) * 20, 30 + Math.floor(i / 20) * 20, { rgba: false, alphaMin: 255, alphaMax: 255, ppi: 300, pix: i }));
+  assertEquals(M.map(page2(pics), BOOK), { ok: false, error: "caps", reason: "layers", n: 201 });
+  // 205 thin full-width lines (1 pt tall, small) on an 8.5 × 11 / 176 cover: one run across both folds → one picture
+  const G = K.geo.geo(B176.fmt), W = G.W / PT, H = G.H / PT;
+  const lines = Array.from({ length: 205 }, (_, i) => rect(0, 2 + i * 3.9, W, 3 + i * 3.9, { mcid: 1, fill: i % 2 ? "#123456" : "#654321" }));
+  const r = M.map(page2(lines, W, H), B176);
+  assert(r.ok, r.error);
+  const img0 = r.layers.find((l) => l.id === r.jobs.bake[0].id);
+  assertEquals(netOf(r), { code: "net", n: 205, m: 1 });
+  assert(img0.natW * img0.natH <= 16000000 && img0.natW <= 12000 && img0.natH <= 12000, `${img0.natW} × ${img0.natH} = ${img0.natW * img0.natH}`);
+});
+
+Deno.test("E21.2 net: a path's split groups stay together and their reader parts are listed once in the bake job", () => {
+  // 20 curves of one style in MCID 5 → 2 free shapes (pathSplit) sharing parts 0..19; then 199 dots in MCID 5: 201 items
+  const curves = Array.from({ length: 20 }, (_, i) => Object.assign(rect(0, 0, 1, 1), { d: `M ${20 + i * 10} 20 C ${22 + i * 10} 18 ${24 + i * 10} 22 ${26 + i * 10} 20 Z`, mcid: 5, box: [20 + i * 10, 18, 26 + i * 10, 22] }));
+  const r = M.map(page([...curves, ...dots(199, 20, 40, { mcid: 5 })]), BOOK);
+  assert(r.ok, r.error);
+  assertEquals([netOf(r), r.layers.length], [{ code: "net", n: 201, m: 1 }, 1]);
+  const ps = r.jobs.bake[0].parts;
+  assertEquals([ps.length, new Set(ps).size, ps[0], ps[ps.length - 1]], [219, 219, 0, 218], "each reader part once, in paint order");
 });

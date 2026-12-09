@@ -27,6 +27,16 @@
    - parts 09 can't hold (gradients, patterns, skewed text…) → baked, counted;
    - a full-page flat fill painted first → the Background color; z-order = paint order;
    - caps: 200 layers, model.fits (512 KB).
+   E21.2 (plan docs/reviews/2026-12-09-e21-2-plan.md §2, §3; review F1, F2, R1 to R5), after the drops above:
+   - hidden: a part with alpha 0 (the reader's ca, or CA for a stroke-only path) is dropped and counted (summary.hidden,
+     only when > 0); an all-transparent picture (alphaMax 0) is not;
+   - spaces: a text run of only white space is dropped (Canva paints each space as its own run, in another font);
+   - lines (`lines`): word runs on one line join in paint order (rules at `lines`); a joined line is one text item at its
+     first member, `jobs.text.parts` = its members; a line 09 cannot hold is baked whole; marks see whole lines;
+   - the net (`net`): over 200 items, runs of small items (≤ 1 % of the bleed box, same MCID or form, one side of
+     the folds) become baked pictures until 180 or fewer; text-free runs first; never pictures, baked parts or marked
+     text. Note `{ code: 'net', n, m }` last in warn; net pictures are not in summary.baked. Still over 200: the caps
+     error. The 512 KB cap stays an error.
    Text (Part 4) keeps its baseline. Its font: the same family when it is one of our 300
    (font-catalog.js); else the name stem (Condensed, Ethiopic, Display, Text, Pro… dropped);
    else, of the first 5 families of the same group (Serif, Sans…, from the name; Sans when
@@ -53,7 +63,7 @@
      { ok: true, layers, bg, summary, warn, jobs } or { ok: false, error, … }
      error: a reader error (passed on), 'broken' (a page side 0 or not a number), 'empty', 'caps' (reason, n | bytes)
      warn: { code: 'pages', n } | { code: 'size', pdf: { w, h }, cover: { w, h } } (in) | { code: 'front' } | { code: 'bleed' }
-       | { code: 'spine', pdfPages, bookPages }; summary.page: { pages, w, h (in, after the cut), bleed }
+       | { code: 'spine', pdfPages, bookPages } | { code: 'net', n, m } (E21.2); summary.page: { pages, w, h (in, after the cut), bleed }
      book: { fmt: { trim, pages, paper }, title, subtitle, pen }; opts.firstId: the first layer id (default 1),
      opts.measure (above)
    kdpCover.importMap.fontsNeeded(read)    → [{ family, weight }]: every face the text may get (load before measuring)
@@ -397,6 +407,110 @@
   }
   const rotN = (r) => { let x = ((Number(r) || 0) % 360 + 360) % 360; if (x > 180) x -= 360; return r3(x); };
 
+  /* ── E21.2 text lines (plan docs/reviews/2026-12-09-e21-2-plan.md §2) ── */
+  const isSpace = (p) => p.kind === 'text' && /^\s+$/.test(String(p.str));
+  const dirOf = (p) => { const a = (Number(p.rot) || 0) * Math.PI / 180; return [Math.cos(a), Math.sin(a)]; };
+  /** From the end of line q to the start of run p, on q's direction (pt): [along, across]. */
+  function gapOf(q, p) {
+    const [ux, uy] = dirOf(q), dx = p.x - q.x2, dy = p.y - q.y2;
+    return [dx * ux + dy * uy, Math.abs(dx * uy - dy * ux)];
+  }
+  /** One space's width from a space-only run, or null (no width). */
+  const spaceW = (s) => { const v = s.w / String(s.str).length; return Number.isFinite(v) && v > 0 ? v : null; };
+  /**
+   * Drops the space-only runs (into drop) and joins word runs on one line, in paint order: run p joins line q when q is
+   * the kept part just before it, with the same font, size (±0.01), color, mode, skew, alpha, clips, hs, mirror and
+   * angle (±0.1°), its start within 0.5 pt of q's baseline, and its gap along the line ≥ −0.15 em and under 3 × sw when
+   * a space run lay between them, else under 1.5 × sw. sw: the space run's width when it has p's size (±0.01), else
+   * the line's last space run of its size (review P1-a), else 0.25 em. The text stays ≤ CAPS.text characters.
+   * Returns Map(first member's index → the line: the reader's run with str, x2, y2, w, trail, box, ops, oi and
+   * members joined); only lines of 2 or more members; the other members go into drop.
+   */
+  function lines(P, drop) {
+    const out = new Map(), MAX = C.model.CAPS.text;
+    let q = null, sp = null;   // the current line; the space run painted after it (on its line)
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i];
+      if (drop.has(i)) continue;
+      if (isSpace(p)) {
+        drop.add(i);
+        if (q && Math.abs(q.rot - p.rot) <= 0.1) {
+          const [along, across] = gapOf(q, p);
+          if (across <= 0.5 && along >= -0.15 * q.size) { sp = p; if (Math.abs(p.size - q.size) <= 0.01 && spaceW(p)) q.sw = spaceW(p); }
+        }
+        continue;
+      }
+      if (q && p.kind === 'text' && p.font === q.font && Math.abs(p.size - q.size) <= 0.01 && p.color === q.color && p.mode === q.mode
+        && p.skew === q.skew && p.alpha === q.alpha && p.clip.join() === q.clip.join() && Math.abs((p.hs || 1) - (q.hs || 1)) <= 0.001
+        && !!p.mirror === !!q.mirror && Math.abs(p.rot - q.rot) <= 0.1) {
+        const [along, across] = gapOf(q, p);
+        const sw = (sp && Math.abs(sp.size - p.size) <= 0.01 && spaceW(sp)) || q.sw || 0.25 * p.size;
+        const gap = (sp || along > 0.1 * p.size) && !/\s$/.test(q.str) && !/^\s/.test(p.str) ? ' ' : '';
+        const str = q.str + gap + p.str;
+        if (across <= 0.5 && along >= -0.15 * p.size && along < (sp ? 3 : 1.5) * sw && str.length <= MAX) {
+          Object.assign(q, { str, x2: p.x2, y2: p.y2, w: Math.round((q.w + along + p.w) * 100) / 100, trail: p.trail, ops: q.ops + p.ops,
+            box: [Math.min(q.box[0], p.box[0]), Math.min(q.box[1], p.box[1]), Math.max(q.box[2], p.box[2]), Math.max(q.box[3], p.box[3])].map(r3) });
+          if (q.oi) q.oi = q.oi.concat(p.oi || []);
+          q.members.push(i); drop.add(i); sp = null;
+          continue;
+        }
+      }
+      q = p.kind === 'text' ? Object.assign({}, p, { members: [i], sw: null }) : null;
+      sp = null;
+      if (q) out.set(i, q);
+    }
+    for (const [i, l] of [...out]) { if (l.members.length < 2) out.delete(i); else delete l.sw; }
+    return out;
+  }
+
+  /* ── E21.2 the safety net (plan §3, review F2) ── */
+  const NET_TO = 180;
+  /**
+   * Over CAPS.layers items (each item is 1 layer): joins runs of small items into baked pictures until 180 or fewer,
+   * or no run is left. Never joined: pictures, baked parts, marked text (srcOf). Small: the box of its reader parts at
+   * most 1 % of the bleed box. A run: items painted one after the other with the same gkey (MCID, else form), on one
+   * side of the PDF's folds, cut at every never-joined item; picked when it holds 2 or more small items. Without one:
+   * runs of small items, whatever their key. Pick (F2): text-free runs first, the most small items (ties: the first
+   * painted); a run with text only when none is left. The run becomes one bake item at its place, marked net.
+   * Changes items in place; returns { n: items joined, m: pictures made }.
+   */
+  function net(items, srcOf, { P, bb, side, gkey }) {
+    const res = { n: 0, m: 0 };
+    if (items.length <= C.model.CAPS.layers) return res;
+    const smallMax = 0.01 * area(bb);
+    const partsOf = (it) => (it.t === 'text' ? (it.p.members || [it.i]) : it.t === 'pic' ? [it.i] : it.parts);
+    const infoOf = (it) => {
+      const ps = partsOf(it), b = ps.reduce((u, j) => [Math.min(u[0], P[j].box[0]), Math.min(u[1], P[j].box[1]), Math.max(u[2], P[j].box[2]), Math.max(u[3], P[j].box[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+      return { never: it.t === 'pic' || it.t === 'bake' || (it.t === 'text' && srcOf.has(it)), small: area(b) <= smallMax, key: gkey(P[ps[0]]), side: side(b), text: it.t === 'text', box: b, parts: ps };
+    };
+    const runs = (info, keyed) => {
+      const out = [];
+      for (let a = 0; a < info.length;) {
+        const x = info[a];
+        if (x.never || (keyed ? x.key == null : !x.small)) { a++; continue; }
+        let b = a;
+        while (b + 1 < info.length && !info[b + 1].never && info[b + 1].side === x.side && (keyed ? info[b + 1].key === x.key : info[b + 1].small)) b++;
+        const small = info.slice(a, b + 1).filter((y) => y.small).length;
+        if (small >= 2) out.push({ a, b, small, text: info.slice(a, b + 1).some((y) => y.text) });
+        a = b + 1;
+      }
+      return out;
+    };
+    while (items.length > NET_TO) {
+      const info = items.map(infoOf);
+      let cand = runs(info, true);
+      if (!cand.length) cand = runs(info, false);
+      const free = cand.filter((r) => !r.text), pool = free.length ? free : cand;
+      if (!pool.length) break;
+      const pick = pool.reduce((best, r) => (r.small > best.small ? r : best));
+      const span = info.slice(pick.a, pick.b + 1);
+      const box = span.reduce((u, y) => [Math.min(u[0], y.box[0]), Math.min(u[1], y.box[1]), Math.max(u[2], y.box[2]), Math.max(u[3], y.box[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+      items.splice(pick.a, pick.b - pick.a + 1, { t: 'bake', parts: [...new Set(span.flatMap((y) => y.parts))], box: meet(box, bb), net: true });
+      res.n += span.length; res.m++;
+    }
+    return res;
+  }
+
   /* ── The mapper ── */
   function map(read, book, opts) {
     if (!read || !read.ok) return Object.assign({ ok: false, error: (read && read.error) || 'broken' }, read && read.pages ? { pages: read.pages } : {});
@@ -431,6 +545,10 @@
       if (outside(p.box)) { drop.add(i); if (cutting) marks++; }
       else if (p.hidden || (p.kind === 'text' && p.mode === 3) || shadowSet.has(i)) drop.add(i);
     });
+    // E21.2 (plan §2): fully transparent parts (alpha 0) after the drops above, counted; then the space-only runs and the lines
+    let hidden = 0;
+    P.forEach((p, i) => { if (!drop.has(i) && p.alpha === 0) { drop.add(i); hidden++; } });
+    const lineOf = lines(P, drop);
 
     // the Background color: a full-page flat fill painted first
     let bg = null;
@@ -452,11 +570,11 @@
       const p = P[i];
       if (p.kind === 'shade') { bake([i], p.box); continue; }
       if (p.kind === 'text') {
-        const f = read.fonts[p.font] || {};
+        const ln = lineOf.get(i), t = ln || p, f = read.fonts[t.font] || {};
         // E21 Part 8b L3: a color that is not #RRGGBB (null after setFillTransparent) is baked
-        const can = HEX.test(p.color) && !p.skew && !p.mirror && !p.type3 && !f.type3 && !f.vertical && !p.pat && p.mode === 0 && !p.clip.length && !p.smask
-          && Math.abs((p.hs || 1) - 1) <= 0.01 && p.size * s >= SIZE[0] && p.size * s <= SIZE[1];   // E21.1: the size after the fit
-        if (can) items.push({ t: 'text', i, p }); else bake([i], p.box);
+        const can = HEX.test(t.color) && !t.skew && !t.mirror && !t.type3 && !f.type3 && !f.vertical && !t.pat && t.mode === 0 && !t.clip.length && !t.smask
+          && Math.abs((t.hs || 1) - 1) <= 0.01 && t.size * s >= SIZE[0] && t.size * s <= SIZE[1];   // E21.1: the size after the fit
+        if (can) items.push({ t: 'text', i, p: t }); else bake(ln ? ln.members.slice() : [i], t.box);   // E21.2: a line is baked whole
         continue;
       }
       if (p.kind === 'image') {
@@ -496,17 +614,19 @@
       else for (const paths of split.groups) items.push({ t: 'path', parts, p, box, paths });
     }
 
-    // text: one font per PDF font, the marks
+    // text: the marks (E21.2: before the net, which never joins them), the net, then one font per PDF font
     const meas = typeof o.measure === 'function' ? o.measure : null;
+    const srcOf = marksFor(items.filter((x) => x.t === 'text'), book);
+    const netted = net(items, srcOf, { P, bb, side: (b) => { if (xL == null) return 0; const c = cutBox(b); return c[2] <= xL + 0.01 ? -1 : c[0] >= xR - 0.01 ? 1 : 0; }, gkey });
     const texts = items.filter((x) => x.t === 'text');
     const fontOf = chooseFonts(read, texts.map((x) => x.p), meas);
-    const srcOf = marksFor(texts, book);
     const swaps = new Map();
     // the spine map, then board px
     const panelCX = ex ? [BLEED + tw * 36, spineCX, foldR + tw * 36] : wrap ? [sz.fL - tw * 36, spineCX, sz.fR + tw * 36] : [Ws / 2];
     const layers = [], jobs = { pics: [], bake: [], text: [] };
     const sum = { text: 0, pictures: 0, shapes: 0, rect: 0, circle: 0, ring: 0, path: 0, baked: 0, shadows: shadowSet.size, marks, bg: bg || null,
       swaps: [], src: ['title', 'titlerest', 'subtitle', 'pen'].filter((k) => [...srcOf.values()].includes(k)) };
+    if (hidden) sum.hidden = hidden;   // E21.2: only when > 0, so the summary of a clean PDF is as before
     let id = Number.isInteger(o.firstId) ? o.firstId : 1;
     const px = (b) => ({ x: r3(b[0] * PT), y: r3(b[1] * PT), w: r3((b[2] - b[0]) * PT), h: r3((b[3] - b[1]) * PT) });
     const moveBox = (b, stretch) => {
@@ -527,7 +647,8 @@
         layers.push(Object.assign({ id, type: 'image', name: 'Picture', asset: null, natW, natH,
           transparent: true }, f, { px: 0, py: 0, pw: f.w, ph: f.h, flipH: false, flipV: false, bri: 100, con: 100, sat: 100, blur: 0, dark: 0, look: 'none', bw: 0, bcolor: '#1C1C1A', mask: 'none' }, C.model.common()));
         jobs.bake.push({ id, parts: it.parts.slice(), box: it.box.map(r3) });
-        sum.baked++; id++;
+        if (!it.net) sum.baked++;   // E21.2 R5: net pictures have their own note
+        id++;
         continue;
       }
       if (it.t === 'text') {
@@ -548,7 +669,7 @@
         placeText(L, base);
         if (onSpine) L.x = r3(g.spineCX - L.w / 2);   // centered on the new spine, never stretched (F4)
         layers.push(L);
-        jobs.text.push({ id, part: it.i, font: p.font, base, w: L.w, rot, match: fo.match, size0: p.size });
+        jobs.text.push(Object.assign({ id, part: it.i }, p.members ? { parts: p.members.slice() } : {}, { font: p.font, base, w: L.w, rot, match: fo.match, size0: p.size }));
         if (fo.match !== 'exact' && fo.match !== 'none') {
           const k = fo.pdf + ' → ' + fo.family + WEIGHT_WORD[fo.weight], was = swaps.get(k);
           swaps.set(k, !!was || fit.size < ps.size);
@@ -591,6 +712,7 @@
     // E21.1 notes, in this order: pages, size, front, bleed, spine (fitOf gives all but pages)
     const pages = Number.isInteger(read.pages) && read.pages > 1 ? read.pages : 1;
     const warn = (pages > 1 ? [{ code: 'pages', n: pages }] : []).concat(sz.notes);
+    if (netted.m) warn.push({ code: 'net', n: netted.n, m: netted.m });   // E21.2: last
     sum.page = { pages, w: inches(bb[2] - bb[0]), h: inches(bb[3] - bb[1]), bleed: !sz.notes.some((x) => x.code === 'bleed') };
     if (!layers.length && !bg) return { ok: false, error: 'empty' };
     if (layers.length > C.model.CAPS.layers) return { ok: false, error: 'caps', reason: 'layers', n: layers.length };

@@ -17,6 +17,13 @@
 //                       not a PDF, an empty page
 //   fit-*               E21.1 (plan §5), every one for a 6x9/56 book: 12.38 × 9.26 (inside ±1 pt: exact), 12.38 × 9.3,
 //                       the front panel only (6.25 × 9.25, A shifted), no bleed, 3 pages, 5.5 × 8.5, 8.5 × 11
+//   lines, lines-net    E21.2 (plan docs/reviews/2026-12-09-e21-2-plan.md §4), for an 8.5x11/176 white book, made-up
+//                       words, Canva-like: one run per word, a space run in the other font between every two words;
+//                       a 2-line front title over 2 alpha-0 copies (ExtGState /ca 0), a 4-line back paragraph, a
+//                       justified paragraph (word gaps 2.5 × the space), a 6 × 6 digit grid (no space runs, gaps
+//                       ≥ 1 em), a list row with a bullet in its own font. lines-net adds one MCID of 160 small dots
+//                       and one of 30 (2 alternating colors, so each dot is its own shape). Own font subsets
+//                       (WORDS_LINES), so the 21 files above stay byte-equal.
 // Also writes expected.json (the builder's own list per fixture) and fixtures.sha256.
 // Fonts: tests/browser/.cache/cover-fonts (fetched from jsdelivr when missing), checked against font-catalog.js.
 import crypto from 'node:crypto';
@@ -223,6 +230,20 @@ const WORDS = {
   lora: [BOOK.subtitle, BOOK.pen, 'Learn in ten-minute blocks', 'Practice on the train ', 'Review before sleep', 'NEW EDITION', 'SPLIT PRESS'],
   split: [BOOK.title1, BOOK.title2, 'SMALL STEPS, EVERY DAY']
 };
+// E21.2: the lines fixtures' made-up words, in their own font subsets (so the fonts of the 21 files above stay as they are)
+const LINES = {
+  title: [['VELLO', 'MARIN'], ['TOSKA', 'FELD', 'RUNE']],
+  back: [['Brin', 'talo', 'mesk', 'vorun', 'deli', 'paske'], ['Tarn', 'olvi', 'meru', 'sendo', 'kail', 'fosk'],
+    ['Lumi', 'garo', 'pell', 'vinta', 'rosk', 'ebel'], ['Nore', 'quil', 'dasp', 'mirel', 'tove']],
+  just: [['Kesta', 'lomi', 'varn', 'pido', 'resk'], ['Unta', 'belo', 'fimar', 'gosk', 'liva'], ['Pemo', 'sarn', 'tilo', 'vesk', 'odra']],
+  list: ['Calm', 'grids', 'nightly'],
+  digits: ['5', '3', '7', '1', '9', '4', '2', '8', '6', '4', '1', '5', '9', '7', '3', '6', '8', '2',
+    '3', '6', '9', '2', '8', '5', '7', '1', '4', '8', '2', '4', '6', '3', '1', '9', '5', '7']
+};
+const WORDS_LINES = {
+  lora: [...LINES.back.flat(), ...LINES.just.flat(), ...LINES.list, ...LINES.digits, ' '],
+  split: [...LINES.title.flat(), ' ', '•']
+};
 
 /* ── Pixels (made up, drawn here) ── */
 function photo(w, h) {   // sky, sun, two hills
@@ -421,6 +442,80 @@ function cover(F, g, opt) {
   return { content: c.join('\n'), res, PW, PH, E, m, view: !!view };
 }
 
+/* ── E21.2: the lines page (Canva-like word runs) and its own list ── */
+function linesCover(F, g, { net = false } = {}) {
+  const X = (x) => n3(x), Y = (y) => n3(g.H - y);
+  const c = [], E = { runs: 0, spaces: 0, hidden: 0, words: 0, lines: [], paths: 0, mcids: 0, colors: new Set() };
+  let id = 0;
+  const el = (fn) => { c.push(`/P <</MCID ${id}>> BDC`); E.mcids++; id++; fn(); c.push('EMC'); };
+  const width = (font, s, size) => [...s].reduce((a, ch) => a + F[font].advNew(F[font].gid(ch)), 0) * size / F[font].f.upm;
+  const encode = (font, s) => (font === 'lora'
+    ? `(${s.replace(/[()\\]/g, (k) => '\\' + k)})`
+    : `<${[...s].map((ch) => F.split.gid(ch).toString(16).padStart(4, '0').toUpperCase()).join('')}>`);
+  const run = (font, size, color, x, y, s) => {   // one BT per run, as Canva writes it
+    if (![...s].every((ch) => WORDS_LINES[font].join('').includes(ch))) throw new Error(`not in WORDS_LINES: ${s}`);
+    E.colors.add(color); E.runs++;
+    c.push(`${rg(color)} rg BT /${font === 'lora' ? 'F1' : 'F2'} ${size} Tf 1 0 0 1 ${X(x)} ${Y(y)} Tm ${encode(font, s)} Tj ET`);
+    return width(font, s, size);
+  };
+  const other = (font) => (font === 'lora' ? 'split' : 'lora');
+  /** One line of words: word, space run in the other font, word… (stretch: extra gap after each space, × the space width). */
+  const line = (font, size, color, x, y, words, stretch = 0) => {
+    const sw = width(other(font), ' ', size);
+    let at = x;
+    words.forEach((w, k) => {
+      if (k) { at += run(other(font), size, color, at, y, ' '); E.spaces++; at += stretch * sw; }
+      at += run(font, size, color, at, y, w); E.words++;
+    });
+    E.lines.push({ text: words.join(' '), font, size, x: Math.round(x * 100) / 100, y, words: words.length, gap: Math.round((1 + stretch) * sw / size * 1000) / 1000 });
+    return at - x;
+  };
+  const lineW = (font, size, words, stretch = 0) => words.reduce((a, w) => a + width(font, w, size), 0) + (words.length - 1) * (1 + stretch) * width(other(font), ' ', size);
+  const ink = '#1F2A44';
+  el(() => { E.colors.add('#FFFFFF'); c.push(`${rg('#FFFFFF')} rg ${X(0)} ${Y(g.H)} ${n3(g.W)} ${n3(g.H)} re f`); E.paths++; });
+  el(() => {   // the front title: 2 alpha-0 copies first (under), then the words
+    LINES.title.forEach((ws, k) => {
+      const s = ws.join(' '), x = g.frontCX - width('split', s, 36) / 2;
+      c.push('q /GS0 gs'); run('split', 36, ink, x, 150 + 50 * k, s); c.push('Q'); E.hidden++;
+    });
+    LINES.title.forEach((ws, k) => line('split', 36, ink, g.frontCX - lineW('split', 36, ws) / 2, 150 + 50 * k, ws));
+  });
+  el(() => LINES.back.forEach((ws, k) => line('lora', 11, ink, 54, 200 + 16 * k, ws)));
+  el(() => LINES.just.forEach((ws, k) => line('lora', 11, ink, 54, 300 + 16 * k, ws, 1.5)));   // gaps 2.5 × the space run
+  el(() => {   // a list row: the bullet in its own font, then the words
+    E.lines.push({ text: '•', font: 'split', size: 11, x: 54, y: 370, words: 1 });
+    run('split', 11, ink, 54, 370, '•'); E.words++;
+    line('lora', 11, ink, 66, 370, LINES.list);
+  });
+  el(() => LINES.digits.forEach((d, k) => {   // 6 × 6, 24 pt apart: gaps ≥ 1 em at 14 pt
+    const col = k % 6, row = Math.floor(k / 6), x = 60 + 24 * col, y = 440 + 24 * row;
+    run('lora', 14, ink, x, y, d); E.words++;
+    E.lines.push({ text: d, font: 'lora', size: 14, x, y, words: 1 });
+  }));
+  if (net) {
+    const K = 0.5523, P = (x, y) => `${X(x)} ${Y(y)}`;
+    const dot = (cx, cy, r, color) => {
+      E.colors.add(color); E.paths++;
+      c.push(`${rg(color)} rg ${P(cx + r, cy)} m ${P(cx + r, cy + K * r)} ${P(cx + K * r, cy + r)} ${P(cx, cy + r)} c ${P(cx - K * r, cy + r)} ${P(cx - r, cy + K * r)} ${P(cx - r, cy)} c ${P(cx - r, cy - K * r)} ${P(cx - K * r, cy - r)} ${P(cx, cy - r)} c ${P(cx + K * r, cy - r)} ${P(cx + r, cy - K * r)} ${P(cx + r, cy)} c h f`);
+    };
+    const cols = ['#1F2A44', '#9D0004'];
+    el(() => { for (let k = 0; k < 160; k++) dot(g.frontCX - 90 + 12 * (k % 16), 400 + 12 * Math.floor(k / 16), 2.5, cols[k % 2]); });
+    el(() => { for (let k = 0; k < 30; k++) dot(60 + 12 * (k % 10), 660 + 12 * Math.floor(k / 10), 2.5, cols[k % 2]); });
+  }
+  return { content: c.join('\n'), res: { images: [], forms: [], shading: null, gs: true }, PW: g.W, PH: g.H, E, m: { l: 0, r: 0, t: 0, b: 0 }, view: false };
+}
+function listLines(pg, F, g, want) {
+  const E = pg.E;
+  return {
+    page: { w: Math.round(pg.PW * 1000) / 1000, h: Math.round(pg.PH * 1000) / 1000 },
+    fmt: { trim: g.trim, pages: g.pages, bleed: true, spine: Math.round(g.spine * 1000) / 1000 },
+    text: { runs: E.runs, showText: E.runs, words: E.words, spaces: E.spaces, hidden: E.hidden, lines: E.lines },
+    paths: { painted: E.paths }, mcids: E.mcids, colors: [...E.colors].sort(),
+    subset: { lora: { glyphs: F.lora.n, bytes: F.lora.bytes.length }, split: { glyphs: F.split.n, bytes: F.split.bytes.length } },
+    want
+  };
+}
+
 /* ── A whole PDF from cover pages ── */
 function build(F, pages) {
   const objs = ['', ''];   // 1 catalog, 2 pages
@@ -464,6 +559,7 @@ function build(F, pages) {
       const o = add(`<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [${x0} 0 ${x1} 0] /Function << /FunctionType 2 /Domain [0 1] /C0 [${rg('#9D0004')}] /C1 [${rg('#F2B705')}] /N 1 >> /Extend [true true] >>`);
       sh = ` /Shading << /Sh0 ${o} 0 R >>`;
     }
+    if (pg.res.gs) sh += ' /ExtGState << /GS0 << /Type /ExtGState /ca 0 /CA 0 >> >>';   // E21.2: only the lines pages (alpha-0 copies)
     const content = add({ dict: '<< /Length LEN >>', data: Buffer.from(pg.content, 'latin1') });
     kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n3(pg.PW)} ${n3(pg.PH)}] /Resources << /Font << /F1 ${fontObj.F1} 0 R /F2 ${fontObj.F2} 0 R >>${xo.length ? ` /XObject << ${xo.join(' ')} >>` : ''}${sh} >> /Contents ${content} 0 R >>`));
   }
@@ -531,10 +627,19 @@ async function main() {
     files['fit-3pages.pdf'] = build(F, [a, empty, empty]); fit['fit-3pages.pdf'] = { pages: 3, want: { book: '6x9/56', mode: 'exact', notes: ['pages'] } }; }
   oneFit('fit-5.5x8.5.pdf', geo('5.5x8.5', 56), {}, { book: '6x9/56', mode: 'wrap', notes: ['size'] });
   oneFit('fit-8.5x11.pdf', geo('8.5x11', 56), {}, { book: '6x9/56', mode: 'wrap', notes: ['size'] });
+  // E21.2 (plan §4): the lines fixtures, own font subsets; listed first in expected.json, so every old line stays
+  const FL = {
+    lora: subset(lora, WORDS_LINES.lora.join('')),
+    split: subset(noto, WORDS_LINES.split.join(''), { 1: 'Splittest Serif Condensed', 2: 'Bold', 3: 'Splittest Serif Condensed Bold; E21 test fixture', 4: 'Splittest Serif Condensed Bold', 6: 'SplittestSerifCondensed-Bold' })
+  };
+  const g176 = geo('8.5x11', 176), lines = {};
+  const oneLines = (name, opt, want) => { const pg = linesCover(FL, g176, opt); files[name] = build(FL, [pg]); lines[name] = listLines(pg, FL, g176, want); };
+  oneLines('lines.pdf', {}, { book: '8.5x11/176', layers: 47, text: 47, digits: 36, hidden: 2, spaceLayers: 0, net: null });
+  oneLines('lines-net.pdf', { net: true }, { book: '8.5x11/176', layers: 78, text: 47, digits: 36, hidden: 2, spaceLayers: 0, net: { n: 160, m: 1 } });
   files['expected.json'] = new TextEncoder().encode(JSON.stringify({
     note: 'E21 P2: the builder\'s own list per fixture (tools/make-split-fixtures.mjs). Scene pt: top-left of the bleed box, y down.',
     fonts: { lora: { glyphs: F.lora.n, bytes: F.lora.bytes.length }, split: { glyphs: F.split.n, bytes: F.split.bytes.length } },
-    fixtures: { ...fit, ...expected }
+    fixtures: { ...lines, ...fit, ...expected }
   }, null, 1) + '\n');
   const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   const names = Object.keys(files).sort();

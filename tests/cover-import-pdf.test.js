@@ -138,7 +138,7 @@ Deno.test("read: a document pdf.js cannot open is 'broken', a password one is 'b
 
 Deno.test("fixtures: every file matches tests/fixtures/split/fixtures.sha256", async () => {
   const list = (await Deno.readTextFile("tests/fixtures/split/fixtures.sha256")).trim().split("\n");
-  assertEquals(list.length, 20, "E21 P2: 12 PDFs + expected.json; E21.1 P1: + 7 fit-* PDFs");
+  assertEquals(list.length, 22, "E21 P2: 12 PDFs + expected.json; E21.1 P1: + 7 fit-* PDFs; E21.2 P1: + 2 lines PDFs");
   for (const line of list) {
     const [want, file] = line.split("  ");
     const got = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await Deno.readFile(file)))].map((b) => b.toString(16).padStart(2, "0")).join("");

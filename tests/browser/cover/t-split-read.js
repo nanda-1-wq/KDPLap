@@ -5,6 +5,7 @@
 // not a PDF, broken, over 25 MB, 100,000 ops, 2,000 parts, a 12,001 px picture side, Cancel. Records
 // tests/fixtures/split/parts.json (the reader's output without pixels: a hash per picture).
 // E21.1 Part 2: a PDF of 2 or 3 pages is read (page 1, pages: N); those reads go to parts-fit.json.
+// E21.2 Part 1: the 2 lines fixtures (one run per word, space runs in the other font) are read last, into parts-lines.json.
 const test = async page => {
   const { log, ok } = CV.log();
   const REPO = CACHE.replace(/\/tests\/browser\/\.cache$/, '');
@@ -212,6 +213,34 @@ const test = async page => {
   const raw = await page.evaluate(async () => { const lib = await window.kdpTypstRun.loadPdfjs(); const r = await window.kdpCover.importPdf.read(lib, await window.__file('A.pdf')); return { ok: r.ok, pages: r.pages }; });
   ok(raw.ok && raw.pages === 1, `read() itself gives pages ${raw.pages} for a 1-page PDF (only toJSON leaves it out)`);
 
+  // E21.2 Part 1 (plan §4): the Canva-like word runs, read last (pdf.js font keys carry the document count, so every
+  // key recorded above keeps its number); recorded in parts-lines.json. The reader keeps each word as its own run.
+  const outLines = {};
+  for (const name of ['lines.pdf', 'lines-net.pdf']) {
+    const e = exp.fixtures[name], r = await read(name);
+    outLines[name] = r;
+    if (!r || !r.ok) { ok(false, `${name}: read (${r && r.error})`); continue; }
+    const texts = r.parts.filter((p) => p.kind === 'text'), sp = texts.filter((p) => /^\s+$/.test(p.str)), a0 = r.parts.filter((p) => p.alpha === 0);
+    ok(near(r.page.w, e.page.w, 0.01) && near(r.page.h, e.page.h, 0.01) && texts.length === e.text.runs && r.stats.showText === e.text.showText
+      && r.stats.painted === e.paths.painted && r.stats.mcids === e.mcids,
+      `${name}: page ${r.page.w} × ${r.page.h} pt, ${texts.length} text runs from ${r.stats.showText} showText ops, ${r.stats.painted} painted paths, ${r.stats.mcids} MCIDs (builder ${e.text.runs}, ${e.text.showText}, ${e.paths.painted}, ${e.mcids})`);
+    ok(sp.length === e.text.spaces && texts.length - sp.length - a0.length === e.text.words, `${name}: ${sp.length} space-only runs, ${texts.length - sp.length - a0.length} word runs (builder ${e.text.spaces}, ${e.text.words}): no run was joined by the reader`);
+    ok(a0.length === e.text.hidden && a0.every((p) => p.kind === 'text' && p.str.includes(' ') && !p.hidden), `${name}: ${a0.length} alpha-0 parts, both whole title lines (builder ${e.text.hidden})`);
+    // every space run sits between 2 words in the other font (Canva's pattern, find-out §1)
+    const zs = texts.filter((p) => p.alpha !== 0);
+    const other = sp.every((s) => { const k = zs.indexOf(s), a = zs[k - 1], b = zs[k + 1]; return a && b && a.font === b.font && a.font !== s.font && near(s.x, a.x2, 0.05); });
+    ok(other, `${name}: every space run is painted between 2 words of the other font, where the first word ends`);
+    const fams = Object.values(r.fonts).map((f) => `${f.type} ${f.ps}`).sort().join(', ');
+    ok(fams === 'CIDFontType2 SplittestSerifCondensed-Bold, TrueType Lora-Regular', `${name}: fonts ${fams}`);
+    // each builder line: its words read at its size, on its baseline, in order
+    const lbad = e.text.lines.filter((l) => {
+      const ws = zs.filter((t) => !/^\s+$/.test(t.str) && near(t.size, l.size, 0.01) && near(t.y, l.y, 0.05) && t.x >= l.x - 0.05 && t.x < l.x + 400);
+      const words = l.text.split(' ');
+      return !words.every((w, k) => ws[k] && ws[k].str === w) || !near(ws[0].x, l.x, 0.05);
+    });
+    ok(lbad.length === 0, `${name}: ${e.text.lines.length} lines, each read word by word at its place${lbad.length ? ' BAD ' + lbad.map((l) => l.text).join(' / ') : ''}`);
+  }
+
   // parts.json: saved through a download (run-code has no file access)
   const save = async (file, data, note) => {
     const json = JSON.stringify({ note, fixtures: data }, null, 1) + '\n';
@@ -221,6 +250,7 @@ const test = async page => {
   };
   await save('parts.json', out, 'E21 P2: kdpCover.importPdf.read on the real pdf.js 6.4.299 per fixture (tests/browser/cover/t-split-read.js); pixels as a hash.');
   await save('parts-fit.json', outFit, 'E21.1 P1: the "any size" fixtures, read as parts.json is (tests/browser/cover/t-split-read.js).');
+  await save('parts-lines.json', outLines, 'E21.2 P1: the Canva-like word-run fixtures, read last, as parts.json is (tests/browser/cover/t-split-read.js).');
   ok(CV.mockErrors().length === 0, 'no mock errors');
   return log.join('\n');
 };

@@ -11,6 +11,878 @@
   }
  },
  "fixtures": {
+  "lines.pdf": {
+   "page": {
+    "w": 1270.537,
+    "h": 810
+   },
+   "fmt": {
+    "trim": "8.5x11",
+    "pages": 176,
+    "bleed": true,
+    "spine": 28.537
+   },
+   "text": {
+    "runs": 121,
+    "showText": 121,
+    "words": 83,
+    "spaces": 36,
+    "hidden": 2,
+    "lines": [
+     {
+      "text": "VELLO MARIN",
+      "font": "split",
+      "size": 36,
+      "x": 823.87,
+      "y": 150,
+      "words": 2,
+      "gap": 0.263
+     },
+     {
+      "text": "TOSKA FELD RUNE",
+      "font": "split",
+      "size": 36,
+      "x": 782.25,
+      "y": 200,
+      "words": 3,
+      "gap": 0.263
+     },
+     {
+      "text": "Brin talo mesk vorun deli paske",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 200,
+      "words": 6,
+      "gap": 0.26
+     },
+     {
+      "text": "Tarn olvi meru sendo kail fosk",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 216,
+      "words": 6,
+      "gap": 0.26
+     },
+     {
+      "text": "Lumi garo pell vinta rosk ebel",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 232,
+      "words": 6,
+      "gap": 0.26
+     },
+     {
+      "text": "Nore quil dasp mirel tove",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 248,
+      "words": 5,
+      "gap": 0.26
+     },
+     {
+      "text": "Kesta lomi varn pido resk",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 300,
+      "words": 5,
+      "gap": 0.65
+     },
+     {
+      "text": "Unta belo fimar gosk liva",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 316,
+      "words": 5,
+      "gap": 0.65
+     },
+     {
+      "text": "Pemo sarn tilo vesk odra",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 332,
+      "words": 5,
+      "gap": 0.65
+     },
+     {
+      "text": "•",
+      "font": "split",
+      "size": 11,
+      "x": 54,
+      "y": 370,
+      "words": 1
+     },
+     {
+      "text": "Calm grids nightly",
+      "font": "lora",
+      "size": 11,
+      "x": 66,
+      "y": 370,
+      "words": 3,
+      "gap": 0.26
+     },
+     {
+      "text": "5",
+      "font": "lora",
+      "size": 14,
+      "x": 60,
+      "y": 440,
+      "words": 1
+     },
+     {
+      "text": "3",
+      "font": "lora",
+      "size": 14,
+      "x": 84,
+      "y": 440,
+      "words": 1
+     },
+     {
+      "text": "7",
+      "font": "lora",
+      "size": 14,
+      "x": 108,
+      "y": 440,
+      "words": 1
+     },
+     {
+      "text": "1",
+      "font": "lora",
+      "size": 14,
+      "x": 132,
+      "y": 440,
+      "words": 1
+     },
+     {
+      "text": "9",
+      "font": "lora",
+      "size": 14,
+      "x": 156,
+      "y": 440,
+      "words": 1
+     },
+     {
+      "text": "4",
+      "font": "lora",
+      "size": 14,
+      "x": 180,
+      "y": 440,
+      "words": 1
+     },
+     {
+      "text": "2",
+      "font": "lora",
+      "size": 14,
+      "x": 60,
+      "y": 464,
+      "words": 1
+     },
+     {
+      "text": "8",
+      "font": "lora",
+      "size": 14,
+      "x": 84,
+      "y": 464,
+      "words": 1
+     },
+     {
+      "text": "6",
+      "font": "lora",
+      "size": 14,
+      "x": 108,
+      "y": 464,
+      "words": 1
+     },
+     {
+      "text": "4",
+      "font": "lora",
+      "size": 14,
+      "x": 132,
+      "y": 464,
+      "words": 1
+     },
+     {
+      "text": "1",
+      "font": "lora",
+      "size": 14,
+      "x": 156,
+      "y": 464,
+      "words": 1
+     },
+     {
+      "text": "5",
+      "font": "lora",
+      "size": 14,
+      "x": 180,
+      "y": 464,
+      "words": 1
+     },
+     {
+      "text": "9",
+      "font": "lora",
+      "size": 14,
+      "x": 60,
+      "y": 488,
+      "words": 1
+     },
+     {
+      "text": "7",
+      "font": "lora",
+      "size": 14,
+      "x": 84,
+      "y": 488,
+      "words": 1
+     },
+     {
+      "text": "3",
+      "font": "lora",
+      "size": 14,
+      "x": 108,
+      "y": 488,
+      "words": 1
+     },
+     {
+      "text": "6",
+      "font": "lora",
+      "size": 14,
+      "x": 132,
+      "y": 488,
+      "words": 1
+     },
+     {
+      "text": "8",
+      "font": "lora",
+      "size": 14,
+      "x": 156,
+      "y": 488,
+      "words": 1
+     },
+     {
+      "text": "2",
+      "font": "lora",
+      "size": 14,
+      "x": 180,
+      "y": 488,
+      "words": 1
+     },
+     {
+      "text": "3",
+      "font": "lora",
+      "size": 14,
+      "x": 60,
+      "y": 512,
+      "words": 1
+     },
+     {
+      "text": "6",
+      "font": "lora",
+      "size": 14,
+      "x": 84,
+      "y": 512,
+      "words": 1
+     },
+     {
+      "text": "9",
+      "font": "lora",
+      "size": 14,
+      "x": 108,
+      "y": 512,
+      "words": 1
+     },
+     {
+      "text": "2",
+      "font": "lora",
+      "size": 14,
+      "x": 132,
+      "y": 512,
+      "words": 1
+     },
+     {
+      "text": "8",
+      "font": "lora",
+      "size": 14,
+      "x": 156,
+      "y": 512,
+      "words": 1
+     },
+     {
+      "text": "5",
+      "font": "lora",
+      "size": 14,
+      "x": 180,
+      "y": 512,
+      "words": 1
+     },
+     {
+      "text": "7",
+      "font": "lora",
+      "size": 14,
+      "x": 60,
+      "y": 536,
+      "words": 1
+     },
+     {
+      "text": "1",
+      "font": "lora",
+      "size": 14,
+      "x": 84,
+      "y": 536,
+      "words": 1
+     },
+     {
+      "text": "4",
+      "font": "lora",
+      "size": 14,
+      "x": 108,
+      "y": 536,
+      "words": 1
+     },
+     {
+      "text": "8",
+      "font": "lora",
+      "size": 14,
+      "x": 132,
+      "y": 536,
+      "words": 1
+     },
+     {
+      "text": "2",
+      "font": "lora",
+      "size": 14,
+      "x": 156,
+      "y": 536,
+      "words": 1
+     },
+     {
+      "text": "4",
+      "font": "lora",
+      "size": 14,
+      "x": 180,
+      "y": 536,
+      "words": 1
+     },
+     {
+      "text": "6",
+      "font": "lora",
+      "size": 14,
+      "x": 60,
+      "y": 560,
+      "words": 1
+     },
+     {
+      "text": "3",
+      "font": "lora",
+      "size": 14,
+      "x": 84,
+      "y": 560,
+      "words": 1
+     },
+     {
+      "text": "1",
+      "font": "lora",
+      "size": 14,
+      "x": 108,
+      "y": 560,
+      "words": 1
+     },
+     {
+      "text": "9",
+      "font": "lora",
+      "size": 14,
+      "x": 132,
+      "y": 560,
+      "words": 1
+     },
+     {
+      "text": "5",
+      "font": "lora",
+      "size": 14,
+      "x": 156,
+      "y": 560,
+      "words": 1
+     },
+     {
+      "text": "7",
+      "font": "lora",
+      "size": 14,
+      "x": 180,
+      "y": 560,
+      "words": 1
+     }
+    ]
+   },
+   "paths": {
+    "painted": 1
+   },
+   "mcids": 6,
+   "colors": [
+    "#1F2A44",
+    "#FFFFFF"
+   ],
+   "subset": {
+    "lora": {
+     "glyphs": 42,
+     "bytes": 8176
+    },
+    "split": {
+     "glyphs": 18,
+     "bytes": 4080
+    }
+   },
+   "want": {
+    "book": "8.5x11/176",
+    "layers": 47,
+    "text": 47,
+    "digits": 36,
+    "hidden": 2,
+    "spaceLayers": 0,
+    "net": null
+   }
+  },
+  "lines-net.pdf": {
+   "page": {
+    "w": 1270.537,
+    "h": 810
+   },
+   "fmt": {
+    "trim": "8.5x11",
+    "pages": 176,
+    "bleed": true,
+    "spine": 28.537
+   },
+   "text": {
+    "runs": 121,
+    "showText": 121,
+    "words": 83,
+    "spaces": 36,
+    "hidden": 2,
+    "lines": [
+     {
+      "text": "VELLO MARIN",
+      "font": "split",
+      "size": 36,
+      "x": 823.87,
+      "y": 150,
+      "words": 2,
+      "gap": 0.263
+     },
+     {
+      "text": "TOSKA FELD RUNE",
+      "font": "split",
+      "size": 36,
+      "x": 782.25,
+      "y": 200,
+      "words": 3,
+      "gap": 0.263
+     },
+     {
+      "text": "Brin talo mesk vorun deli paske",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 200,
+      "words": 6,
+      "gap": 0.26
+     },
+     {
+      "text": "Tarn olvi meru sendo kail fosk",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 216,
+      "words": 6,
+      "gap": 0.26
+     },
+     {
+      "text": "Lumi garo pell vinta rosk ebel",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 232,
+      "words": 6,
+      "gap": 0.26
+     },
+     {
+      "text": "Nore quil dasp mirel tove",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 248,
+      "words": 5,
+      "gap": 0.26
+     },
+     {
+      "text": "Kesta lomi varn pido resk",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 300,
+      "words": 5,
+      "gap": 0.65
+     },
+     {
+      "text": "Unta belo fimar gosk liva",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 316,
+      "words": 5,
+      "gap": 0.65
+     },
+     {
+      "text": "Pemo sarn tilo vesk odra",
+      "font": "lora",
+      "size": 11,
+      "x": 54,
+      "y": 332,
+      "words": 5,
+      "gap": 0.65
+     },
+     {
+      "text": "•",
+      "font": "split",
+      "size": 11,
+      "x": 54,
+      "y": 370,
+      "words": 1
+     },
+     {
+      "text": "Calm grids nightly",
+      "font": "lora",
+      "size": 11,
+      "x": 66,
+      "y": 370,
+      "words": 3,
+      "gap": 0.26
+     },
+     {
+      "text": "5",
+      "font": "lora",
+      "size": 14,
+      "x": 60,
+      "y": 440,
+      "words": 1
+     },
+     {
+      "text": "3",
+      "font": "lora",
+      "size": 14,
+      "x": 84,
+      "y": 440,
+      "words": 1
+     },
+     {
+      "text": "7",
+      "font": "lora",
+      "size": 14,
+      "x": 108,
+      "y": 440,
+      "words": 1
+     },
+     {
+      "text": "1",
+      "font": "lora",
+      "size": 14,
+      "x": 132,
+      "y": 440,
+      "words": 1
+     },
+     {
+      "text": "9",
+      "font": "lora",
+      "size": 14,
+      "x": 156,
+      "y": 440,
+      "words": 1
+     },
+     {
+      "text": "4",
+      "font": "lora",
+      "size": 14,
+      "x": 180,
+      "y": 440,
+      "words": 1
+     },
+     {
+      "text": "2",
+      "font": "lora",
+      "size": 14,
+      "x": 60,
+      "y": 464,
+      "words": 1
+     },
+     {
+      "text": "8",
+      "font": "lora",
+      "size": 14,
+      "x": 84,
+      "y": 464,
+      "words": 1
+     },
+     {
+      "text": "6",
+      "font": "lora",
+      "size": 14,
+      "x": 108,
+      "y": 464,
+      "words": 1
+     },
+     {
+      "text": "4",
+      "font": "lora",
+      "size": 14,
+      "x": 132,
+      "y": 464,
+      "words": 1
+     },
+     {
+      "text": "1",
+      "font": "lora",
+      "size": 14,
+      "x": 156,
+      "y": 464,
+      "words": 1
+     },
+     {
+      "text": "5",
+      "font": "lora",
+      "size": 14,
+      "x": 180,
+      "y": 464,
+      "words": 1
+     },
+     {
+      "text": "9",
+      "font": "lora",
+      "size": 14,
+      "x": 60,
+      "y": 488,
+      "words": 1
+     },
+     {
+      "text": "7",
+      "font": "lora",
+      "size": 14,
+      "x": 84,
+      "y": 488,
+      "words": 1
+     },
+     {
+      "text": "3",
+      "font": "lora",
+      "size": 14,
+      "x": 108,
+      "y": 488,
+      "words": 1
+     },
+     {
+      "text": "6",
+      "font": "lora",
+      "size": 14,
+      "x": 132,
+      "y": 488,
+      "words": 1
+     },
+     {
+      "text": "8",
+      "font": "lora",
+      "size": 14,
+      "x": 156,
+      "y": 488,
+      "words": 1
+     },
+     {
+      "text": "2",
+      "font": "lora",
+      "size": 14,
+      "x": 180,
+      "y": 488,
+      "words": 1
+     },
+     {
+      "text": "3",
+      "font": "lora",
+      "size": 14,
+      "x": 60,
+      "y": 512,
+      "words": 1
+     },
+     {
+      "text": "6",
+      "font": "lora",
+      "size": 14,
+      "x": 84,
+      "y": 512,
+      "words": 1
+     },
+     {
+      "text": "9",
+      "font": "lora",
+      "size": 14,
+      "x": 108,
+      "y": 512,
+      "words": 1
+     },
+     {
+      "text": "2",
+      "font": "lora",
+      "size": 14,
+      "x": 132,
+      "y": 512,
+      "words": 1
+     },
+     {
+      "text": "8",
+      "font": "lora",
+      "size": 14,
+      "x": 156,
+      "y": 512,
+      "words": 1
+     },
+     {
+      "text": "5",
+      "font": "lora",
+      "size": 14,
+      "x": 180,
+      "y": 512,
+      "words": 1
+     },
+     {
+      "text": "7",
+      "font": "lora",
+      "size": 14,
+      "x": 60,
+      "y": 536,
+      "words": 1
+     },
+     {
+      "text": "1",
+      "font": "lora",
+      "size": 14,
+      "x": 84,
+      "y": 536,
+      "words": 1
+     },
+     {
+      "text": "4",
+      "font": "lora",
+      "size": 14,
+      "x": 108,
+      "y": 536,
+      "words": 1
+     },
+     {
+      "text": "8",
+      "font": "lora",
+      "size": 14,
+      "x": 132,
+      "y": 536,
+      "words": 1
+     },
+     {
+      "text": "2",
+      "font": "lora",
+      "size": 14,
+      "x": 156,
+      "y": 536,
+      "words": 1
+     },
+     {
+      "text": "4",
+      "font": "lora",
+      "size": 14,
+      "x": 180,
+      "y": 536,
+      "words": 1
+     },
+     {
+      "text": "6",
+      "font": "lora",
+      "size": 14,
+      "x": 60,
+      "y": 560,
+      "words": 1
+     },
+     {
+      "text": "3",
+      "font": "lora",
+      "size": 14,
+      "x": 84,
+      "y": 560,
+      "words": 1
+     },
+     {
+      "text": "1",
+      "font": "lora",
+      "size": 14,
+      "x": 108,
+      "y": 560,
+      "words": 1
+     },
+     {
+      "text": "9",
+      "font": "lora",
+      "size": 14,
+      "x": 132,
+      "y": 560,
+      "words": 1
+     },
+     {
+      "text": "5",
+      "font": "lora",
+      "size": 14,
+      "x": 156,
+      "y": 560,
+      "words": 1
+     },
+     {
+      "text": "7",
+      "font": "lora",
+      "size": 14,
+      "x": 180,
+      "y": 560,
+      "words": 1
+     }
+    ]
+   },
+   "paths": {
+    "painted": 191
+   },
+   "mcids": 8,
+   "colors": [
+    "#1F2A44",
+    "#9D0004",
+    "#FFFFFF"
+   ],
+   "subset": {
+    "lora": {
+     "glyphs": 42,
+     "bytes": 8176
+    },
+    "split": {
+     "glyphs": 18,
+     "bytes": 4080
+    }
+   },
+   "want": {
+    "book": "8.5x11/176",
+    "layers": 78,
+    "text": 47,
+    "digits": 36,
+    "hidden": 2,
+    "spaceLayers": 0,
+    "net": {
+     "n": 160,
+     "m": 1
+    }
+   }
+  },
   "fit-near-926.pdf": {
    "page": {
     "w": 891.08,
