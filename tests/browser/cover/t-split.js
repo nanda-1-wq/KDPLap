@@ -7,6 +7,8 @@
 // singular forms, keyboard and focus, a11y, and one screen at 1287 × 728 (7 tools without scroll). Nothing is saved
 // on any error. E21.1 Part 2 (design 93d): errors 4, 5 and 6 are gone; every size is fitted: the new hint, the file
 // line, every amber note with its words and in its order (2 notes together), escaped, Import and one Undo.
+// E21.2 Part 2 (design 93e): the green hidden line (after the shadows line) and the amber net note (last, above the
+// rights tick), singular and plural, escaped; Import and one Undo for lines.pdf and lines-net.pdf.
 const test = async page => {
   const { log, ok } = CV.log();
   const st = globalThis.__store;
@@ -448,6 +450,71 @@ const test = async page => {
   await page.click('[data-toast-undo]');
   await page.waitForTimeout(100);
   ok((await cover()) === c21, 'one Undo brings the cover back (layers, bg, layout key)');
+
+  /* ── E21.2 Part 2 (design 93e): the hidden line and the net note, Import and one Undo for the 2 lines fixtures ── */
+  const NET = (n, m) => `We joined ${n} small parts into ${m === 1 ? '1 picture' : m + ' pictures'} to stay under 200 layers.`;
+  const sumLines = () => E(() => [...document.querySelectorAll('[data-panel] [data-split-sum] .cv-sp-ln')].map((l) => ({ t: l.textContent.trim(), ok: /is-ok/.test(l.className), svg: !!l.querySelector('svg') })));
+  const mapOf = (n) => E(async (n) => {
+    const lib = await window.kdpTypstRun.loadPdfjs(), K = window.kdpCover, Ed = window.kdpBookSteps[9]._debug();
+    const r = await K.importPdf.read(lib, new Uint8Array(await (await fetch(`/tests/fixtures/split/${n}`, { cache: 'no-store' })).arrayBuffer()));
+    const m = K.importMap.map(r, { fmt: Ed.cover.fmt, ...Ed.layoutBook() }, { firstId: 1, measure: K.fonts.measure });
+    return { n: m.layers.length, sum: m.summary, warn: m.warn };
+  }, n);
+  for (const name of ['lines.pdf', 'lines-net.pdf']) {
+    if ((await D()).st === 'summary') await page.click('[data-split-another]');
+    const want = await mapOf(name), net = want.warn.filter((w) => w.code === 'net');
+    log.push(`INFO ${name}: map ${want.n} layers, hidden ${want.sum.hidden}, baked ${want.sum.baked}, warn ${want.warn.map((w) => w.code + (w.code === 'net' ? ` n${w.n} m${w.m}` : '')).join(', ')}`);
+    await run(name);
+    const s = await D(), v = await view(), lns = await sumLines();
+    ok(s.st === 'summary' && !v.err, `${name}: the summary, no error (st ${s.st}${s.err ? ', ' + s.err : ''})`);
+    const hid = lns.findIndex((l) => l.t === `${want.sum.hidden} hidden parts removed.`);
+    ok(want.sum.hidden === 2 && hid === 1 && lns[hid].ok && lns[hid].svg, `${name}: the green hidden line "${hid >= 0 ? lns[hid].t : ''}" right after the found line (no shadows here): ${lns.map((l) => '"' + l.t + '"').join(', ')}`);
+    const got = v.notes.map((x) => x.t);
+    if (name === 'lines.pdf') ok(!net.length && !got.some((t) => /^We joined/.test(t)), `lines.pdf: no net note (${got.map((t) => '"' + t + '"').join(', ')})`);
+    else {
+      ok(net.length === 1 && want.warn[want.warn.length - 1].code === 'net' && got.length === want.warn.length && got[got.length - 1] === NET(net[0].n, net[0].m),
+        `lines-net.pdf: the net note last among ${got.length} notes: ${got.map((t) => '"' + t + '"').join(', ')}`);
+      ok(v.notes.every((x) => x.warn && x.svg && x.under && x.above), 'lines-net.pdf: every note an amber box with its icon, under the summary, above the rights tick');
+      ok(!lns.some((l) => /^We joined/.test(l.t)) && (want.sum.baked || 0) === 0 === !lns.some((l) => /kept as/.test(l.t)), `lines-net.pdf: the net pictures are not in the baked line (baked ${want.sum.baked || 0})`);
+    }
+    await page.click('[data-split-rights]');
+    await page.click('[data-split-import]');
+    ok(await CV.has(page, '[data-split-ask]'), `${name}: Import asks first (the cover has layers)`);
+    await page.click('[data-split-ask] button:text("Replace cover")');
+    await settle();
+    const done = await E(() => { const Ed = window.kdpBookSteps[9]._debug(); return { st: Ed.split.st, n: Ed.cover.layers.length, layout: Ed.cover.layout, toast: Ed.toast && Ed.toast.text }; });
+    ok(done.st === 'done' && done.n === want.n && done.layout === null && /^Cover imported: /.test(done.toast || ''), `${name} imported: ${done.n} layers (map ${want.n}), layout key null, "${done.toast}"`);
+    await page.click('[data-toast-undo]');
+    await page.waitForTimeout(100);
+    ok((await cover()) === c21, `${name}: one Undo brings the cover back (layers, bg, layout key)`);
+  }
+  // hand results: the hidden line after the shadows line (found, shadows, hidden, baked, marks), singular and plural;
+  // the net note singular and plural, last, above the tick; numbers escaped; nothing saved
+  const w22 = writes(), up22 = st.uploads.length;
+  await run('lines-net.pdf');
+  const hand = async (sum, warn) => {
+    await E(([sum, warn]) => { const S = window.kdpBookSteps[9]._debug().split; Object.assign(S.res.summary, sum); S.res.warn = warn; }, [sum, warn]);
+    await page.click('[data-split-rights]');
+    return { lns: await sumLines(), v: await view(), tags: await E(() => document.querySelectorAll('[data-panel] [data-split-sum] b, [data-panel] [data-split-warn] b').length) };
+  };
+  const SIZE1 = { code: 'size', pdf: { w: 17.65, h: 11.25 }, cover: { w: 12.37, h: 9.25 } };
+  const h1 = await hand({ shadows: 1, hidden: 1, baked: 2, src: ['title', 'pen'] }, [SIZE1, { code: 'net', n: 120, m: 1 }]);
+  const order1 = h1.lns.map((l) => l.t);
+  ok(order1.slice(1, 5).join(' | ') === ['1 Canva shadow will be removed.', '1 hidden part removed.', '2 parts were kept as pictures because 09 can’t edit them.', 'Title, pen name: matched to your book.'].join(' | ') && h1.lns[2].ok,
+    `hand 1: lines in order found, shadows, hidden (singular, green), baked, marks: ${order1.map((t) => '"' + t + '"').join(', ')}`);
+  ok(h1.v.notes.map((x) => x.t).join(' | ') === [SIZE(17.65, 11.25), NET(120, 1)].join(' | ') && h1.v.notes.every((x) => x.warn && x.svg && x.under && x.above),
+    `hand 1: the net note singular (93e 2), last, amber, above the tick: ${h1.v.notes.map((x) => '"' + x.t + '"').join(', ')}`);
+  const h2 = await hand({ shadows: 0, hidden: 23, baked: 0, src: [] }, [{ code: 'net', n: 7, m: 3 }]);
+  ok(h2.lns.filter((l) => l.ok).map((l) => l.t).slice(1).join(' | ') === '23 hidden parts removed.' && h2.v.notes.map((x) => x.t).join(' | ') === NET(7, 3),
+    `hand 2: plural hidden line (the only green line after found) and net note: ${h2.lns.map((l) => '"' + l.t + '"').join(', ')}; ${h2.v.notes.map((x) => '"' + x.t + '"').join(', ')}`);
+  const h3 = await hand({ hidden: '<b data-x>4</b>' }, [{ code: 'net', n: '<b data-x>9</b>', m: 2 }]);
+  ok(h3.tags === 0 && h3.lns.some((l) => l.t === '<b data-x>4</b> hidden parts removed.') && h3.v.notes[0].t === NET('<b data-x>9</b>', 2), `hidden and net numbers are escaped (${h3.lns[1] && h3.lns[1].t} / ${h3.v.notes[0] && h3.v.notes[0].t})`);
+  const h4 = await hand({ hidden: 0 }, []);
+  ok(!h4.lns.some((l) => /hidden/.test(l.t)) && !h4.v.notes.length, 'hidden 0: no hidden line; no net note');
+  ok(writes() === w22 && st.uploads.length === up22 && (await cover()) === c21, 'the hand results saved nothing: the cover unchanged, no write, no upload');
+  const w93e = await E(() => { const W = window.kdpCover.splitPanel.words; return [W.hidden(1), W.hidden(2), W.hidden(0), W.net({ n: 120, m: 1 }), W.net({ n: 5, m: 2 })]; });
+  const w93eWant = ['1 hidden part removed.', '2 hidden parts removed.', '', 'We joined 120 small parts into 1 picture to stay under 200 layers.', 'We joined 5 small parts into 2 pictures to stay under 200 layers.'];
+  w93e.forEach((s, i) => ok(s === w93eWant[i], `93e word ${i + 1}: "${s}"`));
 
   /* ── Singular forms and every word ── */
   const sing = await E(() => {

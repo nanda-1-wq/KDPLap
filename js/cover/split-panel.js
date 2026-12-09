@@ -1,12 +1,12 @@
 /* ═══════════════════════════════════════════════════
-   NicheInk · 09 Cover: Split cover, the panel (E21 Part 5; designs 93, 93b, 93c; E21.1 93d)
+   NicheInk · 09 Cover: Split cover, the panel (E21 Part 5; designs 93, 93b, 93c; E21.1 93d; E21.2 93e)
    /js/cover/split-panel.js   (tested by tests/browser/cover/t-split.js)
 
    The 7th tool. A cover PDF of any size (page 1; E21.1 fits it), read on this computer (import-pdf.js) and mapped to 09 layers
    (import-map.js), replaces the cover in one Undo step. No AI, no usage.
    States (E.split.st): idle (the drop area) · reading (Reading your PDF… + Cancel: the pdf.js loading
-   task is destroyed) · summary (the file line, counts, shadows, baked parts, marks, font swaps, the amber
-   notes: pages, size, front, bleed, spine; the rights tick, Import) · making (the pictures drawn and stored; Cancel goes back to the summary, the cover
+   task is destroyed) · summary (the file line, counts, shadows, hidden parts (93e), baked parts, marks, font swaps, the amber
+   notes: pages, size, front, bleed, spine, net (93e, last); the rights tick, Import) · making (the pictures drawn and stored; Cancel goes back to the summary, the cover
    unchanged, the pictures already stored kept in Uploads and reused, E21 Part 8b) · error (errors 3, 7, 8, 09's own
    sentences for 25 MB, pdf.js, the fonts, the caps; error 11 with Try again) · done (the green line).
    Order on Import: the question when the cover has any layer (N = all layers, owner Q1), then every
@@ -61,6 +61,7 @@
   const words = {
     found: (s) => `Found ${count(s.text, 'text piece', 'text pieces')}, ${count(s.pictures, 'picture', 'pictures')} and ${count(s.shapes, 'shape', 'shapes')}.`,
     shadows: (k) => (!k ? '' : k === 1 ? '1 Canva shadow will be removed.' : `${k} Canva shadows will be removed.`),
+    hidden: (k) => (!k ? '' : k === 1 ? '1 hidden part removed.' : `${k} hidden parts removed.`),   // E21.2 (93e)
     baked: (k) => (!k ? '' : k === 1 ? '1 part was kept as a picture because 09 can’t edit it.' : `${k} parts were kept as pictures because 09 can’t edit them.`),
     marks(src) {
       const m = [...new Set((src || []).map((k) => MARK[k]).filter(Boolean))];
@@ -73,10 +74,12 @@
     size: (w) => `This PDF is ${w.pdf.w} × ${w.pdf.h} in. Your cover is ${w.cover.w} × ${w.cover.h} in. We fitted it. Check the edges and the spine.`,
     front: () => TEXT.front,
     bleed: () => TEXT.noBleed,
+    // E21.2 (93e): the safety net (n parts joined, m pictures made)
+    net: (w) => `We joined ${count(w.n, 'small part', 'small parts')} into ${count(w.m, 'picture', 'pictures')} to stay under 200 layers.`,
     imported: (s) => `Cover imported: ${count(s.text, 'text layer', 'text layers')}, ${count(s.pictures, 'picture', 'pictures')}, ${count(s.shapes, 'shape', 'shapes')}.`,
     replaceBody: (k) => (k === 1 ? 'Your 1 layer leaves the cover. Undo brings it back.' : `Your ${k} layers leave the cover. Undo brings them back.`)
   };
-  const NOTES = ['pages', 'size', 'front', 'bleed', 'spine'], FIT = ['size', 'front', 'bleed'];   // a fit always gives 1 of FIT
+  const NOTES = ['pages', 'size', 'front', 'bleed', 'spine', 'net'], FIT = ['size', 'front', 'bleed'];   // a fit always gives 1 of FIT
   let last = null;   // the open editor (errorText's caps words come from it)
   /** A reader or mapper error in words: errors 3, 7, 8 of design 93c (4, 5, 6 are notes since 93d), else 09's own sentences. */
   function errorText(r, E) {
@@ -123,8 +126,8 @@
           + (S.retry ? `<button type="button" class="cv-sp-ink" data-k="split-retry" data-split-retry>Try again</button>` : drop);
       case 'summary': {
         const s = S.res.summary, ln = (ok, t) => (t ? `<p class="cv-sp-ln${ok ? ' is-ok' : ''}">${ok ? I.ok : I.info}<span>${esc(t)}</span></p>` : '');
-        const sum = `<div class="cv-sp-sum" data-split-sum>${ln(true, words.found(s))}${ln(true, words.shadows(s.shadows))}${ln(true, words.baked(s.baked))}${ln(true, words.marks(s.src))}${s.swaps.map((t) => ln(false, t)).join('')}</div>`;
-        // E21.1 (93d): every note, in the mapper's order (pages, size, front, bleed, spine); an unknown code is not shown
+        const sum = `<div class="cv-sp-sum" data-split-sum>${ln(true, words.found(s))}${ln(true, words.shadows(s.shadows))}${ln(true, words.hidden(s.hidden))}${ln(true, words.baked(s.baked))}${ln(true, words.marks(s.src))}${s.swaps.map((t) => ln(false, t)).join('')}</div>`;
+        // E21.1 (93d): every note, in the mapper's order (pages, size, front, bleed, spine; E21.2 net last); an unknown code is not shown
         const warn = S.res.warn.filter((w) => NOTES.includes(w.code)).map((w) => box('warn', I.warn, words[w.code](w), 'data-split-warn')).join('');
         // the file line: an exact 1-page PDF says the book's trim (93b); a fitted or longer one its own size (93d)
         const exact = !S.res.warn.some((w) => FIT.includes(w.code)), pg = s.page || { pages: 1 };
