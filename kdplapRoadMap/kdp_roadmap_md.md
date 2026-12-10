@@ -188,10 +188,19 @@ Status: ✅ done (E1 to E12, both review gates)
 ## E20 · 09 AI cover suggestion (idea B) · ✅ done (Dec 7; main 3769996; generate platform 41; no migration)
 - [x] Picks a layout, palette, title font and title break from ready parts; picture idea for Pixabay on photo layouts. Does not draw new art.
 
+## E21 · 09 Split cover · ✅ done (Dec 8; main 3756f08, live on nicheink.com; browser only, no migration, no deploy)
+- [x] A 7th 09 tool reads a finished 1-page cover PDF in the browser and makes each part its own layer (text, pictures, free shapes). No AI. Live check passed; security review 0 high, 0 medium, 3 low (level 3 stays parked, i30).
+
+## E21.1 · Split cover accepts any size · ✅ done (Dec 9; main 0e4033b, live on nicheink.com; browser only, no migration, no deploy)
+- [x] A cover PDF of another size is no longer refused: it is fitted to the book as a front or a full wrap, with an amber note. Live check passed.
+
+## E21.2 · Split cover text lines and the layer cap · ✅ done (Dec 9; main 07cc266, live on nicheink.com; browser only, no migration, no deploy)
+- [x] Words on one line join into one text layer; space-only and fully hidden parts are dropped. A safety net joins small parts into 1 picture, so no cover is refused for the 200-layer cap. Live check passed.
+
 ## Next
-Everything planned is live up to 0040, generate platform version 41 and stock platform version 5 (Dec 7). Next:
-- E22 09 AI cover images: AI draws the front picture from the picture idea (next).
-- E21 09 cover splitter: level 1 upload + fit, level 2 PDF text to text layers (after E22; level 3 parked, i30).
+Everything planned is live up to 0040, generate platform version 41 and stock platform version 5 (Dec 7). E21, E21.1 and E21.2 are done and live (Dec 9).
+- E22 09 AI cover images: cancelled by the owner (Dec 8).
+- Next: the owner's pick.
 
 The owner publishes the real book when he chooses.
 
