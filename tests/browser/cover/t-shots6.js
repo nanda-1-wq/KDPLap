@@ -101,7 +101,7 @@ const test = async page => {
   await page.evaluate(() => 0);
   const mk = (id, asset, x, y, natW, natH, name) => ({ id, type: 'image', name, asset, natW, natH, transparent: false, x, y, w: 150, h: 100, px: 0, py: 0, pw: 150, ph: 100, flipH: false, flipV: false, bri: 100, con: 100, sat: 100, blur: 0, dark: 0, look: 'none', bw: 0, bcolor: '#1C1C1A', mask: 'none', rot: 0, op: 100, lock: false, noExport: false });
   const A = (n) => `0000000${n}-0000-4000-8000-0000000000a${n}`;
-  st.files[`00000000-0000-4000-8000-000000000001/assets/${A(2)}.jpg`] = undefined;
+  // A(2): an asset row with no stored file (did not load). No st.files key: a storage list never names a missing file.
   st.assets.push({ id: A(2), source: 'upload', mime: 'image/jpeg', path: `00000000-0000-4000-8000-000000000001/assets/${A(2)}.jpg`, remote: null, width: 3000, height: 2000, bytes: 1000, transparent: false, rights_at: new Date().toISOString(), credit: null, origin_book_id: FIX.BOOK, created_at: new Date().toISOString() });
   b.layers = b.layers.concat([mk(90, A(1), 40, 80, 3000, 2000, 'old-photo.jpg'), mk(91, A(2), 210, 80, 3000, 2000, 'beach.jpg'), mk(92, null, 40, 200, 600, 400, 'Sample photo (replace it)'), mk(93, null, 210, 200, 300, 200, 'Sample photo (replace it)')]);
   setDesign(b, 'band');

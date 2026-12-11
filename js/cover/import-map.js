@@ -513,7 +513,7 @@
 
   /* ── The mapper ── */
   function map(read, book, opts) {
-    if (!read || !read.ok) return Object.assign({ ok: false, error: (read && read.error) || 'broken' }, read && read.pages ? { pages: read.pages } : {});
+    if (!read || !read.ok) return { ok: false, error: (read && read.error) || 'broken' };
     const o = opts || {};
     const fmt = C.geo.normalizeFmt(book && book.fmt);
     const sz = fitOf(read.page, fmt, read.parts);
