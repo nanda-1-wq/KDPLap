@@ -5,7 +5,7 @@
 
    What our code checks in the browser, live and free. Never the AI.
 
-   kdpTextChecks.check(md, { known, target, title, others, chapters }) → { rows, warnings }
+   kdpTextChecks.check(md, { known, target, title, others, othersIndex, chapters }) → { rows, warnings }
      chapters (E14.2, D6): the outline's count of kind "chapter". With it,
      "chapter N" is flagged only when N is 0 or above the count. Without it,
      every "chapter N" is flagged. "Section N", "chapter N.N" and previews
@@ -29,7 +29,8 @@
                 chapter", "in the previous section", "as mentioned earlier"…
                 (the writer checks it points to the right place)
        again    sentences of 8 or more words that another section also has
-                (opts.others; E12 fix batch 2, item 11 A); each sent has where
+                (opts.others; E12 fix batch 2, item 11 A); each sent has where;
+                opts.othersIndex: othersIndex(opts.others), kept by the caller (K9)
        repeat   phrases of 3 to 6 words used 3 or more times (at most 5 rows);
                 'info', never counted, and never the words of the section
                 title (opts.title) or its own subheadings (fix batch 2, item 7)
@@ -54,8 +55,13 @@
    kdpTextChecks.sentenceKeys(md) → [{ key, start, end, text }] for every
      sentence of 8 or more words in paragraphs and list items: key = its
      words in lower case (marks, labels and punctuation left out).
-   kdpTextChecks.bookRepeats(md, others) → [{ start, end, text, where }]: the
+   kdpTextChecks.bookRepeats(md, others, index) → [{ start, end, text, where }]: the
      sentences of md that a section in others ([{ label, text }]) also has.
+     index: othersIndex(others), when the caller keeps one; without it, built here.
+   kdpTextChecks.othersIndex(others) → Map sentence key → [labels]: the lookup
+     bookRepeats reads. check() takes it as opts.othersIndex (K9).
+   kdpTextChecks.othersMemo() → (seq, list) → othersIndex(list), rebuilt only when
+     seq differs from the last call (06 Checks: one per others.seq, K9).
    kdpTextChecks.textKey(t) → the words of t in lower case, marks and labels
      left out: the key of a sentence or a paragraph.
    kdpTextChecks.paragraphs(md) → [{ start, end, text }]: the runs of plain lines
@@ -383,8 +389,8 @@
     return out.map((p) => ({ ...p, text: text.slice(p.start, p.end) }));
   }
 
-  /** The sentences of md that another section also has: [{ start, end, text, where: [labels] }]. */
-  function bookRepeats(md, others) {
+  /** The others' sentences: Map key → [labels] of the sections that have it (what bookRepeats looks up). */
+  function othersIndex(others) {
     const seen = new Map();   // key → labels
     for (const o of others || []) {
       for (const k of sentenceKeys(o.text)) {
@@ -393,8 +399,23 @@
         seen.set(k.key, list);
       }
     }
+    return seen;
+  }
+
+  /** A memo of othersIndex (K9): (seq, list) → index, rebuilt only when seq differs from the last call. */
+  function othersMemo() {
+    let last = null;   // { seq, index }
+    return (seq, list) => {
+      if (!last || last.seq !== seq) last = { seq, index: othersIndex(list) };
+      return last.index;
+    };
+  }
+
+  /** The sentences of md that another section also has: [{ start, end, text, where: [labels] }]. index: othersIndex(others), or built here. */
+  function bookRepeats(md, others, index) {
+    const seen = index || othersIndex(others);
     if (!seen.size) return [];
-    return sentenceKeys(md).filter((k) => seen.has(k.key)).map((k) => ({ start: k.start, end: k.end, text: k.text, where: seen.get(k.key) }));
+    return sentenceKeys(md).filter((k) => seen.has(k.key)).map((k) => ({ start: k.start, end: k.end, text: k.text, where: [...seen.get(k.key)] }));
   }
 
   /* ── Same opener ── */
@@ -558,7 +579,7 @@
     if (back.length) rows.push(infoRow('backref', 'Points back to another part', 'Check that it points to the right place. Not counted.', back));
 
     // 6. The same sentence in another section (fix batch 2, item 11 A).
-    const again = bookRepeats(text, opts.others);
+    const again = bookRepeats(text, opts.others, opts.othersIndex);
     if (again.length) {
       rows.push({ code: 'again', kind: 'warn', text: again.length === 1 ? '1 sentence is also in another section' : `${fmt(again.length)} sentences are also in another section`,
         sub: 'Rewrite it here or cut it.', ranges: again.map((a) => ({ start: a.start, end: a.end })), sents: again });
@@ -580,5 +601,5 @@
     return { rows, warnings: rows.filter((r) => r.kind === 'warn').length, empty: false };
   }
 
-  root.kdpTextChecks = { check, mark, knownOf, ending, stripLabels, sentenceKeys, bookRepeats, textKey, paragraphs, forms, SOURCE_LABEL };
+  root.kdpTextChecks = { check, mark, knownOf, ending, stripLabels, sentenceKeys, bookRepeats, othersIndex, othersMemo, textKey, paragraphs, forms, SOURCE_LABEL };
 })(globalThis);

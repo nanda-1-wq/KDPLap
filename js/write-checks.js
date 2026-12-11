@@ -71,6 +71,7 @@
     let diffMemo = { key: null, n: 0 };
     let others = { seq: 0, id: null, list: [] };   // the other sections' saved texts [{ label, text }] for section id (fix batch 2, item 11 A)
     let othersToken = 0;
+    const othersIdx = T.othersMemo();   // others.list's sentence index, rebuilt only when others.seq changes (K9)
     let memo = { key: null, out: null };
     let timer = 0;
 
@@ -97,7 +98,9 @@
       const key = `${cur().text}\u0000${k}\u0000${target}\u0000${title}\u0000${others.seq}\u0000${chapters}`;
       // Only the list read for this section (never one that holds its own text).
       const list = others.id === cur().id ? others.list : [];
-      if (memo.key !== key) memo = { key, out: T.check(cur().text, { known: k, target, title, others: list, chapters }) };
+      // others is replaced only by loadOthers, with seq + 1, so seq is a safe key for its index (K9).
+      const othersIndex = list === others.list ? othersIdx(others.seq, others.list) : undefined;
+      if (memo.key !== key) memo = { key, out: T.check(cur().text, { known: k, target, title, others: list, othersIndex, chapters }) };
       return memo.out;
     }
 

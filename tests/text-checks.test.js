@@ -458,6 +458,54 @@ Deno.test("again row (fix batch 2, item 11 A): sentences of 8+ words that anothe
   assertEquals(T.check(`${s1} ${s2}`, { others: [{ label: "3.2", text: `${s2} ${s1}` }] }).rows.find((r) => r.code === "again").text, "2 sentences are also in another section");
 });
 
+// K9 (PRODUCE gate 2 G2): the others' index is built once per others list and passed in. The cases of the again row test.
+const AGAIN_S1 = "Starting is often the hardest part, and you can always do more than the minimum.";
+const AGAIN_S2 = "Write one flashcard before you open your phone each morning.";
+const AGAIN_MD = `Pick a time. ${AGAIN_S1}${M}\n\nKeep going with this small step every single day.\n\nShort lines are fine here.`;
+const AGAIN_OTHERS = [
+  { label: "2.3", text: `Intro. ${AGAIN_S1.replace(",", "").toUpperCase()}` },
+  { label: "4.1", text: `## Starting\n\n- ${AGAIN_S1} [S3]` },
+  { label: "1.1", text: "Short lines are fine here. Nothing else is the same in this one at all." },
+  { label: "Conclusion", text: "## Keep going with this small step every single day." },
+];
+const AGAIN_CASES = [
+  [AGAIN_MD, AGAIN_OTHERS],
+  [AGAIN_MD, []],
+  [`${AGAIN_S1} ${AGAIN_S1}`, [{ label: "2.1", text: "Nothing alike here at all in these many words." }]],
+  [`${AGAIN_S1} ${AGAIN_S2}`, [{ label: "3.2", text: `${AGAIN_S2} ${AGAIN_S1}` }]],
+];
+
+Deno.test("K9: check with a prebuilt othersIndex deep-equals check without it (the again row cases)", () => {
+  for (const [md, others] of AGAIN_CASES) {
+    assertEquals(T.check(md, { others, othersIndex: T.othersIndex(others) }), T.check(md, { others }), md);
+  }
+});
+
+Deno.test("K9: bookRepeats(md, o, othersIndex(o)) equals bookRepeats(md, o)", () => {
+  for (const [md, others] of AGAIN_CASES) {
+    assertEquals(T.bookRepeats(md, others, T.othersIndex(others)), T.bookRepeats(md, others), md);
+  }
+  assertEquals(T.bookRepeats(AGAIN_MD, AGAIN_OTHERS, T.othersIndex(AGAIN_OTHERS)).map((x) => x.where), [["2.3", "4.1"]]);
+});
+
+Deno.test("K9 (C2): othersMemo rebuilds when seq changes, and only then", () => {
+  const A = [{ label: "2.3", text: AGAIN_S1 }];
+  const B = [{ label: "5.1", text: AGAIN_S2 }];
+  const md = `${AGAIN_S1} ${AGAIN_S2}`;
+  const again = (out) => out.rows.find((r) => r.code === "again");
+  const m = T.othersMemo();
+  m(1, A);
+  const a = again(T.check(md, { others: A, othersIndex: m(1, A) }));
+  assertEquals(a.sents.map((x) => [x.text, x.where]), [[AGAIN_S1, ["2.3"]]]);
+  assertEquals(a.ranges.map((r) => md.slice(r.start, r.end)), [AGAIN_S1]);
+  // New list B, seq 2: B's repeat only, none of A's.
+  const b = again(T.check(md, { others: B, othersIndex: m(2, B) }));
+  assertEquals(b.sents.map((x) => [x.text, x.where]), [[AGAIN_S2, ["5.1"]]]);
+  assertEquals(b.ranges.map((r) => md.slice(r.start, r.end)), [AGAIN_S2]);
+  // The same seq twice: the same index, no rebuild.
+  assert(m(2, B) === m(2, B));
+});
+
 Deno.test("sentenceKeys: 8+ words in paragraphs and list items; marks, labels, ** and punctuation left out", () => {
   const md = "## A heading with many words in it today now\n\n- **Open** the book to the page you left, and read one line. [S3]\n\nToo short to count here." + M;
   const keys = T.sentenceKeys(md);
