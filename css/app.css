@@ -3079,7 +3079,7 @@ div.delete-text p { margin: 0; }
 .wr-head .wr-chap-line svg { flex-shrink: 0; margin-top: 1px; }
 .wr-chap { gap: var(--space-3); }
 .wr-chap .wr-q-list, .wr-chap .alert { align-self: stretch; }
-.wr-chap-list li { grid-template-columns: 32px minmax(0, 1fr) auto; }
+.wr-chap-list li { grid-template-columns: var(--space-8) minmax(0, 1fr) auto; }
 .wr-chap-list li.is-skip { color: var(--graphite); }
 .wr-q-st.is-bad { color: var(--danger); font-weight: 600; }
 .wr-pill.is-writing { border: 1px solid var(--ink); background: var(--mist); color: var(--ink); }
@@ -3328,7 +3328,7 @@ div.delete-text p { margin: 0; }
 /* A still valid check of changed text: "Fixed N of M" and the meter of your own edits (22e, 1 and 4). */
 .wr-chk-valid { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--surface-2); border-radius: var(--radius-md); }
 .wr-chk-valid .wr-crow { font-size: var(--text-sm); }
-.wr-chk-meter { display: flex; flex-direction: column; gap: 4px; }
+.wr-chk-meter { display: flex; flex-direction: column; gap: var(--space-1); }
 .wr-chk-bar { position: relative; display: block; height: 6px; border-radius: 3px; background: var(--mist); }
 .wr-chk-bar > span { position: absolute; left: 0; top: 0; height: 6px; border-radius: 3px; background: var(--ink); }
 .wr-chk-scale { display: flex; justify-content: space-between; font-family: var(--font-label); font-size: 11px; color: var(--graphite); }
