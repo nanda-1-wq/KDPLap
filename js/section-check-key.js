@@ -17,7 +17,8 @@
    ("<n> <title>", chapters only). The generate function
    saves the same key with each check (supabase/functions/generate/lib/
    section_check.ts sectionCheckKey); when the key of what is on screen
-   differs, the check is "Out of date". The hash is js/outline-key.js's.
+   differs, the check is "Out of date". keyHash is the one browser copy of
+   the hash: js/outline-key.js and js/book-research.js call it too (G2 K18).
 ═══════════════════════════════════════════════════ */
 
 (function (root) {

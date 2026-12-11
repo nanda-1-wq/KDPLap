@@ -5,6 +5,7 @@
 // "Out of date". This test fails if they ever give different keys.
 import { assertEquals, assertMatch, assertNotEquals } from "jsr:@std/assert@1";
 import { outlineKey } from "../supabase/functions/generate/lib/outline_check.ts";
+import "../js/section-check-key.js";
 import "../js/outline-key.js";
 
 const browserKey = globalThis.kdpOutlineKey;

@@ -103,21 +103,13 @@
    * A short fingerprint (16 hex, a plain hash, not a security feature) of what
    * Analyze reads: every competitor with pasted reviews, by id, with title,
    * author, contents and reviews. Same order whatever the list order is.
+   * The hash is js/section-check-key.js's, read at call time (G2 K18).
    */
   function inputsKey() {
     const text = data.competitors.filter(hasReviews)
       .map((c) => [c.id, c.title, c.author, c.toc, c.low_reviews, c.high_reviews].map(str).join('\u0001'))
       .sort().join('\u0002');
-    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-    for (let i = 0; i < text.length; i++) {
-      const ch = text.charCodeAt(i);
-      h1 = Math.imul(h1 ^ ch, 2654435761);
-      h2 = Math.imul(h2 ^ ch, 1597334677);
-    }
-    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-    const hex = (n) => (n >>> 0).toString(16).padStart(8, '0');
-    return hex(h1) + hex(h2);
+    return window.kdpSectionCheckKey.hash(text);
   }
 
   /** The saved analysis no longer matches the competitors (unknown before 0014: false). */
