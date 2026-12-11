@@ -20,3 +20,4 @@ b466315e70806c3eaf121c67b96dae0246d20841595b0389325ef3181e767781  tests/fixtures
 cdf838dad2b5ac0e82cb45ce2db78ee66353170a436bb7b1f04c37a8db1f61c5  tests/fixtures/split/neg-not-pdf.pdf
 a073afa9b7d07e86d9b9b171a7d42468cf2ebd5f918cabb2ed5e168cde1db985  tests/fixtures/split/neg-trim-6.3x9.3.pdf
 7726e43c7cc87e03f3f34b1d0aa7d3f1dc9b3b425bb2eca93c8d91a88ab1c09d  tests/fixtures/split/neg-unequal-margins.pdf
+d422f25194f8df50b7fe4adb003bbb487866593eb1ca0ab0dc1cfe63244c6826  tests/fixtures/split/smask.pdf

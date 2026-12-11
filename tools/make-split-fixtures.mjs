@@ -24,6 +24,9 @@
 //                       ≥ 1 em), a list row with a bullet in its own font. lines-net adds one MCID of 160 small dots
 //                       and one of 30 (2 alternating colors, so each dot is its own shape). Own font subsets
 //                       (WORDS_LINES), so the 21 files above stay byte-equal.
+//   smask               PRODUCE gate 2 G2 Part 5b (I2), for a 6x9/56 book: a gold rect on the back (plain) and a navy
+//                       rect on the front painted through an ExtGState luminosity soft mask (a gray axial shading, white
+//                       left to black right: a fade). No fonts, no MCIDs, no expected.json entry; the files above stay byte-equal.
 // Also writes expected.json (the builder's own list per fixture) and fixtures.sha256.
 // Fonts: tests/browser/.cache/cover-fonts (fetched from jsdelivr when missing), checked against font-catalog.js.
 import crypto from 'node:crypto';
@@ -587,6 +590,22 @@ function listOf(pg, F, g) {
   };
 }
 
+/* ── G2 Part 5b (I2): one page with a soft-mask fade, its own builder (no fonts) ── */
+function smaskFile(g) {
+  const x0 = g.frontCX - 144, x1 = g.frontCX + 144, y0 = 216, y1 = 432;   // the faded rect, PDF pt (y up)
+  const bx = g.backCX - 72, by = 288;                                     // the plain rect, 144 × 144
+  const box = [x0, y0, x1, y1].map(n3).join(' ');
+  const content = `q ${rg('#F2B705')} rg ${n3(bx)} ${by} 144 144 re f Q\nq /GS0 gs ${rg('#1B2A4A')} rg ${n3(x0)} ${y0} 288 ${y1 - y0} re f Q\n`;
+  return pdfFile([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n3(g.W)} ${n3(g.H)}] /Resources << /ExtGState << /GS0 << /Type /ExtGState /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >> >> >> /Contents 4 0 R >>`,
+    { dict: '<< /Length LEN >>', data: Buffer.from(content, 'latin1') },
+    { dict: `<< /Type /XObject /Subtype /Form /BBox [${box}] /Group << /S /Transparency /CS /DeviceGray >> /Resources << /Shading << /Sh0 6 0 R >> >> /Length LEN >>`, data: Buffer.from('/Sh0 sh\n', 'latin1') },
+    `<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [${n3(x0)} 0 ${n3(x1)} 0] /Function << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> /Extend [true true] >>`
+  ]);
+}
+
 /* ── Seeded bytes for the broken file ── */
 function noise(n, seed) { const b = new Uint8Array(n); let s = seed >>> 0; for (let i = 0; i < n; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; b[i] = s >>> 24; } return b; }
 
@@ -636,6 +655,8 @@ async function main() {
   const oneLines = (name, opt, want) => { const pg = linesCover(FL, g176, opt); files[name] = build(FL, [pg]); lines[name] = listLines(pg, FL, g176, want); };
   oneLines('lines.pdf', {}, { book: '8.5x11/176', layers: 47, text: 47, digits: 36, hidden: 2, spaceLayers: 0, net: null });
   oneLines('lines-net.pdf', { net: true }, { book: '8.5x11/176', layers: 78, text: 47, digits: 36, hidden: 2, spaceLayers: 0, net: { n: 160, m: 1 } });
+  // G2 Part 5b (I2): the soft-mask fade, own builder, no expected.json entry (so expected.json stays byte-equal)
+  files['smask.pdf'] = smaskFile(g56);
   files['expected.json'] = new TextEncoder().encode(JSON.stringify({
     note: 'E21 P2: the builder\'s own list per fixture (tools/make-split-fixtures.mjs). Scene pt: top-left of the bleed box, y down.',
     fonts: { lora: { glyphs: F.lora.n, bytes: F.lora.bytes.length }, split: { glyphs: F.split.n, bytes: F.split.bytes.length } },
