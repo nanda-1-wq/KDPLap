@@ -1,0 +1,22 @@
+js/format/md2typst.js: changed since the E17 baseline (now 1657ea002af1974015499865a8acc29312c2d33cea28e15769e5cbbe7bbd2b9c)
+js/format/book.typ: changed since the E17 baseline (now 42b71f5a4835d169c34c8b90f64da3193855591b8052afb125cd5e9fd1e80214)
+js/format/droplet.typ: changed since the E17 baseline (now 1283d179498d060379efee7e6126e4f0f14ab44434b30b27930c24cdc728967b)
+js/format/files.js: OK
+js/format/engine.js: changed since the E17 baseline (now 508d2e745a2aff921c23cb8d0235036966145ef8b846a7e125cf310429f9cbc0)
+js/format/engine-worker.js: OK
+js/format/typst-run.js: OK
+js/format/pdf-check.js: OK
+js/format/font-cmap.js: changed since the E17 baseline (now 1a858184dd26565ecb119482347d8ac9846568a80b84372a6ad22f85a81085a2)
+js/format-rules.js: changed since the E17 baseline (now f7af07a1e7b55b885d0ff341cfbdc1456e37b8373809f189ac47a16fd11b9481)
+js/export-rules.js: changed since the E17 baseline (now 44ea106134c08409d2ed7d310b855a0bbfbce5a3756e19d1f8c19ff4eadc20d6)
+js/export-build.js: changed since the E17 baseline (now 677883c7fb5268f0637cd4bf742cc964d6f1838cd355c86f19c84af27c98eed1)
+js/markdown-lite.js: OK
+js/cover/zip.js (now js/shared/zip.js): changed since the E17 baseline (now 27bac16c992990fac968808828542fd1906e7e40b6e8c3ca16ffb46647a7d5be)
+tests/browser/format/golden-group-a.json: OK
+tests/fixtures/typst-cases.js: changed since the E17 baseline (now affa0524870b25d422a05083e3e3c7ddfbf17756f614e949a5ea10da8f367eee)
+tools/print-fingerprint.mjs: changed since the E17 baseline (now 3b6c39db390f6548e50d7b8ab0417bbd4773d7fee1bcfca3affb9b2bc06d0842)
+files: 6/17 unchanged
+fingerprint: 6c329ff722167bd4fa4d89f9061a12c89b3e71360b6f160b950269e4a6044cdd (242300 chars) = baseline
+parts fingerprint: 5979bce35dd32a70bb104f201e62a8ab497cb22fb00038b52b2da1f07bd78d17 (2594448 chars, 9 part sets x 96 builds) = saved value
+references fingerprint: 818d16ad5316f60c5390dc1035db4033699a8b775d8a0f3222b947e5ce2e6008 (570816 chars, 96 builds) = saved value
+changed files: 11
