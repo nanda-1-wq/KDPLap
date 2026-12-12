@@ -178,7 +178,7 @@ const test = async page => {
   const sumText = await panel();
   const wantSum = ['SPLIT COVER Bring in a cover you made in Canva or another tool. Each part becomes its own layer: text, pictures and shapes.',
     'A.pdf 1 page · 6 × 9 with bleed Choose another',
-    'Found 9 text pieces, 1 picture and 10 shapes.', '3 Canva shadows will be removed.', '3 parts were kept as pictures because 09 can’t edit them.',
+    'Found 9 text pieces, 4 pictures and 10 shapes.', '3 Canva shadows will be removed.', '3 parts were kept as pictures because 09 can’t edit them.',
     marksLine, ...S.swaps,
     'Your PDF was made for 56 pages. Your book has 54. We fit the back and front and adjust the spine. Check the spine before export.',
     'I have the rights to use this cover and its pictures. Import Import replaces your cover. Undo brings it back.'].filter(Boolean).join(' ');
@@ -248,8 +248,8 @@ const test = async page => {
   const after = await E(() => { const Ed = window.kdpBookSteps[9]._debug(); return { n: Ed.cover.layers.length, bg: Ed.cover.bg, layout: Ed.cover.layout, assets: Ed.cover.layers.filter((l) => l.type === 'image').map((l) => l.asset), toast: Ed.toast && Ed.toast.text, sel: Ed.sel }; });
   ok(after.n === want.n && after.bg === S.bg && after.layout === null && after.assets.every(Boolean) && after.sel === null, `the cover: ${after.n} layers, bg ${after.bg}, layout key null, every picture has its asset`);
   // the layers made: the baked parts are picture layers too (owner, STOP 5 item 1): A = 9 text layers, 4 pictures, 10 shapes
-  const toastWant = `Cover imported: ${S.text} text layers, ${S.pictures + want.bake} pictures, ${S.shapes} shapes.`;
-  ok(toastWant === 'Cover imported: 9 text layers, 4 pictures, 10 shapes.', `A's import line: ${toastWant}`);
+  const toastWant = `Cover imported: ${S.text} text layers, ${S.pictures + want.bake} pictures and ${S.shapes} shapes.`;
+  ok(toastWant === 'Cover imported: 9 text layers, 4 pictures and 10 shapes.', `A's import line: ${toastWant}`);
   ok(after.toast === toastWant, `toast: "${after.toast}"`);
   const toastEl = await E(() => { const t = document.querySelector('[data-toast-host]'); return { text: t.innerText.replace(/\s+/g, ' ').trim(), undo: !!t.querySelector('[data-toast-undo]') }; });
   ok(toastEl.undo && toastEl.text.startsWith(toastWant), `the toast has Undo (${toastEl.text})`);
@@ -387,10 +387,23 @@ const test = async page => {
   const SIZE = (w, h) => `This PDF is ${w} × ${h} in. Your cover is 12.37 × 9.25 in. We fitted it. Check the edges and the spine.`;
   const FRONT = 'This PDF has the front cover only. We put it on the front. Check the back and the spine.';
   const BLEED = 'This PDF has no bleed. We stretched it to the bleed edge. Keep words and faces away from the edges.';
+  const MARGINS = 'Your PDF has crop marks with uneven margins. We cut it at the marks. Check the edges before export.';
+  // gate 2 G3: the found line counts the layers Import makes (a part kept as a picture and a net picture count); 0 is left out
+  const FOUND = { 'neg-no-bleed.pdf': 'Found 3 text pieces and 1 shape.', 'neg-unequal-margins.pdf': 'Found 9 text pieces, 4 pictures and 10 shapes.', 'fit-front.pdf': 'Found 4 text pieces, 3 pictures and 3 shapes.',
+    'lines.pdf': 'Found 47 text pieces.', 'lines-net.pdf': 'Found 47 text pieces, 1 picture and 30 shapes.' };
+  const foundLine = () => E(() => { const l = document.querySelector('[data-panel] [data-split-sum] .cv-sp-ln'); return l ? l.textContent.trim() : ''; });
+  const oneScreen = async (what) => {   // 09 stays one screen at the owner's size; back to 1440 after
+    await page.setViewportSize({ width: 1287, height: 728 });
+    const m = await E(() => ({ h: document.documentElement.scrollHeight, i: innerHeight, side: document.documentElement.scrollWidth <= document.documentElement.clientWidth }));
+    ok(m.h <= m.i && m.side, `1287 x 728, ${what}: one screen high (${m.h} of ${m.i}), no sideways scroll`);
+    await page.setViewportSize({ width: 1440, height: 900 });
+  };
   const fitRows = [
     ['neg-2pages.pdf', '2 pages · 12.38 × 9.25 in', ['We used page 1 of 2.', SPINE]],
     ['neg-5.5x8.5.pdf', '1 page · 11.38 × 8.75 in', [SIZE(11.38, 8.75)]],
     ['neg-trim-6.3x9.3.pdf', '1 page · 12.98 × 9.55 in', [SIZE(12.98, 9.55)]],
+    ['A-marks.pdf', '1 page · 6 × 9 with bleed', [SPINE]],   // gate 2 G3: even crop marks, no margins note
+    ['neg-unequal-margins.pdf', '1 page · 6 × 9 with bleed', [MARGINS, SPINE]],
     ['neg-no-bleed.pdf', '1 page · 12.13 × 9 in, no bleed', [BLEED]],
     ['fit-near-926.pdf', '1 page · 6 × 9 with bleed', [SPINE]],
     ['fit-near.pdf', '1 page · 12.38 × 9.3 in', [SIZE(12.38, 9.3)]],
@@ -416,6 +429,8 @@ const test = async page => {
     const got = v.notes.map((n) => n.t);
     ok(got.join(' | ') === notesWant.join(' | '), `${name}: ${got.length} note(s) in order: ${got.map((t) => '"' + t + '"').join(', ')}`);
     ok(v.notes.every((n) => n.warn && n.svg && n.under && n.above), `${name}: every note an amber box with its icon, under the summary, above the rights tick`);
+    if (FOUND[name]) { const f = await foundLine(); ok(f === FOUND[name], `${name}: "${f}" (want "${FOUND[name]}")`); }
+    if (name === 'neg-unequal-margins.pdf') await oneScreen('the summary with the uneven-margins note');
   }
   // 2 notes together (93d 6: pages and no bleed): the mapper's notes for page 1 of 3 of fit-no-bleed, in the panel
   await E(() => { const C = window.kdpCover, real = C.importPdf.read; window.__realRead = real; C.importPdf.read = async (...a) => { const r = await real(...a); return r && r.ok ? Object.assign(r, { pages: 3 }) : r; }; });
@@ -477,6 +492,8 @@ const test = async page => {
       ok(v.notes.every((x) => x.warn && x.svg && x.under && x.above), 'lines-net.pdf: every note an amber box with its icon, under the summary, above the rights tick');
       ok(!lns.some((l) => /^We joined/.test(l.t)) && (want.sum.baked || 0) === 0 === !lns.some((l) => /kept as/.test(l.t)), `lines-net.pdf: the net pictures are not in the baked line (baked ${want.sum.baked || 0})`);
     }
+    ok(lns[0].t === FOUND[name], `${name}: "${lns[0].t}" (want "${FOUND[name]}")`);
+    if (name === 'lines-net.pdf') await oneScreen('the summary');
     await page.click('[data-split-rights]');
     await page.click('[data-split-import]');
     ok(await CV.has(page, '[data-split-ask]'), `${name}: Import asks first (the cover has layers)`);
@@ -484,6 +501,9 @@ const test = async page => {
     await settle();
     const done = await E(() => { const Ed = window.kdpBookSteps[9]._debug(); return { st: Ed.split.st, n: Ed.cover.layers.length, layout: Ed.cover.layout, toast: Ed.toast && Ed.toast.text }; });
     ok(done.st === 'done' && done.n === want.n && done.layout === null && /^Cover imported: /.test(done.toast || ''), `${name} imported: ${done.n} layers (map ${want.n}), layout key null, "${done.toast}"`);
+    // the same counts before and after: the found line and the Import line
+    const nums = (t) => ['text', 'picture', 'shape'].map((k) => Number((t.match(new RegExp(`(\\d+) ${k}`)) || [0, 0])[1])).join('/');
+    ok(nums(lns[0].t) === nums(done.toast || ''), `${name}: the found line counts what Import made (${nums(lns[0].t)} and ${nums(done.toast || '')})`);
     await page.click('[data-toast-undo]');
     await page.waitForTimeout(100);
     ok((await cover()) === c21, `${name}: one Undo brings the cover back (layers, bg, layout key)`);
@@ -516,23 +536,60 @@ const test = async page => {
   const w93eWant = ['1 hidden part removed.', '2 hidden parts removed.', '', 'We joined 120 small parts into 1 picture to stay under 200 layers.', 'We joined 5 small parts into 2 pictures to stay under 200 layers.'];
   w93e.forEach((s, i) => ok(s === w93eWant[i], `93e word ${i + 1}: "${s}"`));
 
+  /* ── Gate 2 G3 Part 9b: the done line follows the found line's rule; a PDF with only a background color ── */
+  // one full-page flat fill, 6 × 9 with bleed for 54 pages of white paper (made here: no fixture file)
+  const giveBg = () => E(() => {
+    const ob = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 890.756 666] /Resources << >> /Contents 4 0 R >>'];
+    const c = '0.2 0.4 0.6 rg 0 0 890.756 666 re f'; ob.push(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
+    let t = '%PDF-1.4\n'; const at = ob.map((o, i) => { const k = t.length; t += `${i + 1} 0 obj\n${o}\nendobj\n`; return k; }), x = t.length;
+    t += `xref\n0 5\n0000000000 65535 f \n${at.map((k) => String(k).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+    const dt = new DataTransfer(); dt.items.add(new File([t], 'plain.pdf', { type: 'application/pdf' }));
+    const i = document.querySelector('[data-split-file]'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const importIt = async () => {
+    await page.click('[data-split-rights]');
+    await page.click('[data-split-import]');
+    await page.click('[data-split-ask] button:text("Replace cover")');
+    await settle();
+    return E(() => { const Ed = window.kdpBookSteps[9]._debug(), g = document.querySelector('[data-panel] [data-split-done]'); return { st: Ed.split.st, n: Ed.cover.layers.length, bg: Ed.cover.bg, toast: Ed.toast && Ed.toast.text, green: g ? g.textContent.trim() : '' }; });
+  };
+  const undoIt = async (name) => { await page.click('[data-toast-undo]'); await page.waitForTimeout(100); ok((await cover()) === c21, `${name}: one Undo brings the cover back`); };
+  if ((await D()).st === 'summary') await page.click('[data-split-another]');
+  await run('neg-no-bleed.pdf');
+  const d1 = await importIt(), w1 = 'Cover imported: 3 text layers and 1 shape.';
+  ok(d1.st === 'done' && d1.toast === w1 && d1.green === `${w1} See them in Layers.`, `neg-no-bleed.pdf: 0 pictures left out of the toast and the green line ("${d1.toast}", "${d1.green}")`);
+  await undoIt('neg-no-bleed.pdf');
+  await giveBg(); await settle();
+  const b1 = await E(() => { const p = document.querySelector('[data-panel]'), f = p.querySelector('.cv-sp-file .cv-sp-small'), i = p.querySelector('[data-split-import]'), S = window.kdpBookSteps[9]._debug().split;
+    return { st: S.st, n: S.res && S.res.layers.length, sum: p.querySelectorAll('.cv-sp-sum').length, file: f && f.textContent, imp: !!i && i.getBoundingClientRect().height >= 44, tick: !!p.querySelector('[data-split-rights]'), found: /Found/.test(p.textContent) }; });
+  ok(b1.st === 'summary' && b1.n === 0 && b1.sum === 0 && !b1.found, `only a background color: no count box, no found line (${JSON.stringify(b1)})`);
+  ok(b1.file === '1 page · 6 × 9 with bleed' && b1.imp && b1.tick, `only a background color: the file line "${b1.file}", the rights tick and Import are there`);
+  await oneScreen('the summary of a PDF with only a background color');
+  const d2 = await importIt();
+  ok(d2.st === 'done' && d2.n === 0 && d2.bg === '#336699' && d2.toast === 'Cover imported.' && d2.green === 'Cover imported.', `only a background color, imported: bg ${d2.bg}, "${d2.toast}", "${d2.green}"`);
+  await undoIt('only a background color');
+
   /* ── Singular forms and every word ── */
   const sing = await E(() => {
     const W = window.kdpCover.splitPanel.words;
     return [W.found({ text: 1, pictures: 1, shapes: 1 }), W.found({ text: 0, pictures: 0, shapes: 2 }), W.shadows(1), W.baked(1), W.baked(2), W.imported({ text: 1, pictures: 1, shapes: 1 }),
       W.imported({ text: 2, pictures: 0, shapes: 0 }), W.replaceBody(1), W.replaceBody(14), W.spine({ pdfPages: 1, bookPages: 54 }), W.marks(['pen']), W.marks(['title', 'titlerest', 'subtitle', 'pen']), W.marks([]), W.shadows(0), W.baked(0),
       W.file({ pages: 1, w: 12.38, h: 9.3, bleed: true }), W.file({ pages: 1, w: 12.2, h: 9, bleed: false }), W.file({ pages: 3, w: 12.45, h: 9.25, bleed: true }),
-      W.pages({ n: 2 }), W.size({ pdf: { w: 12.38, h: 9.26 }, cover: { w: 12.45, h: 9.25 } }), W.front(), W.bleed()];
+      W.pages({ n: 2 }), W.size({ pdf: { w: 12.38, h: 9.26 }, cover: { w: 12.45, h: 9.25 } }), W.front(), W.bleed(),
+      W.found({ text: 2, pictures: 1, shapes: 0 }), W.found({ text: 0, pictures: 3, shapes: 1 }), W.found({ text: 0, pictures: 0, shapes: 0 }), W.margins && W.margins(),
+      W.imported({ text: 3, pictures: 0, shapes: 1 }), W.imported({ text: 0, pictures: 1, shapes: 0 }), W.imported({ text: 0, pictures: 0, shapes: 0 })];
   });
-  const singWant = ['Found 1 text piece, 1 picture and 1 shape.', 'Found 0 text pieces, 0 pictures and 2 shapes.', '1 Canva shadow will be removed.',
-    '1 part was kept as a picture because 09 can’t edit it.', '2 parts were kept as pictures because 09 can’t edit them.', 'Cover imported: 1 text layer, 1 picture, 1 shape.',
-    'Cover imported: 2 text layers, 0 pictures, 0 shapes.', 'Your 1 layer leaves the cover. Undo brings it back.', 'Your 14 layers leave the cover. Undo brings them back.',
+  const singWant = ['Found 1 text piece, 1 picture and 1 shape.', 'Found 2 shapes.', '1 Canva shadow will be removed.',
+    '1 part was kept as a picture because 09 can’t edit it.', '2 parts were kept as pictures because 09 can’t edit them.', 'Cover imported: 1 text layer, 1 picture and 1 shape.',
+    'Cover imported: 2 text layers.', 'Your 1 layer leaves the cover. Undo brings it back.', 'Your 14 layers leave the cover. Undo brings them back.',
     'Your PDF was made for 1 page. Your book has 54. We fit the back and front and adjust the spine. Check the spine before export.',
     'Pen name: matched to your book.', 'Title, subtitle, pen name: matched to your book.', '', '', '',
     '1 page · 12.38 × 9.3 in', '1 page · 12.2 × 9 in, no bleed', '3 pages · 12.45 × 9.25 in', 'We used page 1 of 2.',
     'This PDF is 12.38 × 9.26 in. Your cover is 12.45 × 9.25 in. We fitted it. Check the edges and the spine.',
     'This PDF has the front cover only. We put it on the front. Check the back and the spine.',
-    'This PDF has no bleed. We stretched it to the bleed edge. Keep words and faces away from the edges.'];
+    'This PDF has no bleed. We stretched it to the bleed edge. Keep words and faces away from the edges.',
+    'Found 2 text pieces and 1 picture.', 'Found 3 pictures and 1 shape.', '', MARGINS,
+    'Cover imported: 3 text layers and 1 shape.', 'Cover imported: 1 picture.', 'Cover imported.'];
   sing.forEach((s, i) => ok(s === singWant[i], `word ${i + 1}: "${s}"`));
 
   /* ── 900 px: the tool and the panel over the cover ── */

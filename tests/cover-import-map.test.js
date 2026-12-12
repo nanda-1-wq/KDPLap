@@ -637,10 +637,10 @@ Deno.test("E21.1 per item: circles stay round, a crossing rect stretches, spine 
 
 Deno.test("E21.1 crop marks any size: A-marks × 1.02 is cut at its marks and fitted; unequal margins = A exactly (R1)", () => {
   const a = run("A.pdf");
-  // R1: neg-unequal-margins (27/18/27/36) is cut at its marks: exact, no note, A's layers
+  // R1: neg-unequal-margins (27/18/27/36) is cut at its marks: exact, A's layers; gate 2 G3: with the uneven-margins note
   const u = run("neg-unequal-margins.pdf");
   assert(u.ok);
-  assertEquals([u.warn, u.summary.marks], [[], 12]);
+  assertEquals([u.warn, u.summary.marks], [[{ code: "margins" }], 12]);
   assertEquals(u.layers.length, a.layers.length);
   u.layers.forEach((l, i) => same(shape(l), shape(a.layers[i]), `unequal margins layer ${i + 1}`));
   // A-marks × 1.02: the equal-margin rule alone would read a 34.2 pt margin (its marks say 27.54): the marks win
@@ -654,6 +654,19 @@ Deno.test("E21.1 crop marks any size: A-marks × 1.02 is cut at its marks and fi
   assertEquals(r.layers.map(kindOf), a.layers.map(kindOf));
   // A × 1.02 × 666 / 678.96 = A × 1.00053, less the 0.18 pt of bleed cut: within 0.6 px of A
   r.layers.forEach((l, i) => { const b = a.layers[i]; for (const key of ["x", "y", "w", "h"].filter((k) => typeof b[k] === "number")) assert(Math.abs(l[key] - b[key]) < 0.6, `layer ${i + 1} ${key}: ${l[key]} vs ${b[key]}`); });
+});
+
+Deno.test("gate 2 G3 the margins note: only on a marks cut with uneven margins; after pages, before size and spine", () => {
+  const u = FIX["neg-unequal-margins.pdf"], m = FIX["A-marks.pdf"];
+  assertEquals(codesOf(run("neg-unequal-margins.pdf")), ["margins"]);
+  assertEquals(codesOf(M.map(Object.assign({}, u, { pages: 2 }), book({ pages: 200 }))), ["pages", "margins", "spine"]);
+  assertEquals(codesOf(M.map(scaled(u, 1.02), BOOK)), ["margins", "size"], "uneven marks of another size: cut, then fitted");
+  // even margins and pages with no marks: no note
+  for (const name of ["A.pdf", "A-marks.pdf", "B.pdf", "A-spine120.pdf", "neg-no-bleed.pdf"]) assert(!codesOf(run(name)).includes("margins"), name);
+  assertEquals(codesOf(M.map(scaled(m, 1.02), BOOK)), ["size"], "even marks of another size");
+  // the tolerance is 1 pt, as for every margin rule: a page 0.9 pt wider is even, 4 pt wider is not
+  const wider = (d) => M.fitOf({ w: m.page.w + d, h: m.page.h }, BOOK.fmt, m.parts).notes.some((x) => x.code === "margins");
+  assertEquals([wider(0), wider(0.9), wider(4)], [false, false, true]);
 });
 
 /* ── E21.1 Part 3b (S1): crop marks count only when their trim box is inside the page; a cut that is not a real box is refused ── */

@@ -6,7 +6,7 @@
    (import-map.js), replaces the cover in one Undo step. No AI, no usage.
    States (E.split.st): idle (the drop area) · reading (Reading your PDF… + Cancel: the pdf.js loading
    task is destroyed) · summary (the file line, counts, shadows, hidden parts (93e), baked parts, marks, font swaps, the amber
-   notes: pages, size, front, bleed, spine, net (93e, last); the rights tick, Import) · making (the pictures drawn and stored; Cancel goes back to the summary, the cover
+   notes: pages, margins, size, front, bleed, spine, net (93e, last); the rights tick, Import) · making (the pictures drawn and stored; Cancel goes back to the summary, the cover
    unchanged, the pictures already stored kept in Uploads and reused, E21 Part 8b) · error (errors 3, 7, 8, 09's own
    sentences for 25 MB, pdf.js, the fonts, the caps; error 11 with Try again) · done (the green line).
    Order on Import: the question when the cover has any layer (N = all layers, owner Q1), then every
@@ -50,6 +50,7 @@
     notPdf: 'Choose a PDF file.',
     front: 'This PDF has the front cover only. We put it on the front. Check the back and the spine.',   // 93d notes
     noBleed: 'This PDF has no bleed. We stretched it to the bleed edge. Keep words and faces away from the edges.',
+    margins: 'Your PDF has crop marks with uneven margins. We cut it at the marks. Check the edges before export.',   // gate 2 G3
     broken: 'We couldn’t read this PDF. Download it again from your tool.',
     empty: 'We found nothing to import in this PDF.',
     picture: 'We couldn’t save the picture. Your cover is unchanged.',
@@ -58,8 +59,13 @@
   };
   const count = (k, one, many) => `${k} ${k === 1 ? one : many}`;
   const MARK = { title: 'title', titlerest: 'title', subtitle: 'subtitle', pen: 'pen name' };
+  /** layersMade() in words (gate 2 G3): a 0 is left out, 'and' before the last; '' when all are 0. */
+  const counted = (s, one, many) => {
+    const p = [[s.text, one, many], [s.pictures, 'picture', 'pictures'], [s.shapes, 'shape', 'shapes']].filter(([k]) => k).map((a) => count(...a));
+    return p.length > 1 ? `${p.slice(0, -1).join(', ')} and ${p[p.length - 1]}` : p.join('');
+  };
   const words = {
-    found: (s) => `Found ${count(s.text, 'text piece', 'text pieces')}, ${count(s.pictures, 'picture', 'pictures')} and ${count(s.shapes, 'shape', 'shapes')}.`,
+    found(s) { const t = counted(s, 'text piece', 'text pieces'); return t && `Found ${t}.`; },
     shadows: (k) => (!k ? '' : k === 1 ? '1 Canva shadow will be removed.' : `${k} Canva shadows will be removed.`),
     hidden: (k) => (!k ? '' : k === 1 ? '1 hidden part removed.' : `${k} hidden parts removed.`),   // E21.2 (93e)
     baked: (k) => (!k ? '' : k === 1 ? '1 part was kept as a picture because 09 can’t edit it.' : `${k} parts were kept as pictures because 09 can’t edit them.`),
@@ -72,14 +78,20 @@
     file: (p) => `${count(p.pages, 'page', 'pages')} · ${p.w} × ${p.h} in${p.bleed ? '' : ', no bleed'}`,
     pages: (w) => `We used page 1 of ${w.n}.`,
     size: (w) => `This PDF is ${w.pdf.w} × ${w.pdf.h} in. Your cover is ${w.cover.w} × ${w.cover.h} in. We fitted it. Check the edges and the spine.`,
+    margins: () => TEXT.margins,
     front: () => TEXT.front,
     bleed: () => TEXT.noBleed,
     // E21.2 (93e): the safety net (n parts joined, m pictures made)
     net: (w) => `We joined ${count(w.n, 'small part', 'small parts')} into ${count(w.m, 'picture', 'pictures')} to stay under 200 layers.`,
-    imported: (s) => `Cover imported: ${count(s.text, 'text layer', 'text layers')}, ${count(s.pictures, 'picture', 'pictures')}, ${count(s.shapes, 'shape', 'shapes')}.`,
+    imported(s) { const t = counted(s, 'text layer', 'text layers'); return t ? `Cover imported: ${t}.` : 'Cover imported.'; },   // no layers: only a Background color
     replaceBody: (k) => (k === 1 ? 'Your 1 layer leaves the cover. Undo brings it back.' : `Your ${k} layers leave the cover. Undo brings them back.`)
   };
-  const NOTES = ['pages', 'size', 'front', 'bleed', 'spine', 'net'], FIT = ['size', 'front', 'bleed'];   // a fit always gives 1 of FIT
+  /** The layers by kind, for the found line and the Import line: every picture layer, baked parts and net pictures included. */
+  const layersMade = (layers) => {
+    const n = (t) => layers.filter((l) => l.type === t).length;
+    return { text: n('text'), pictures: n('image'), shapes: n('shape') };
+  };
+  const NOTES = ['pages', 'margins', 'size', 'front', 'bleed', 'spine', 'net'], FIT = ['size', 'front', 'bleed'];   // a fit always gives 1 of FIT
   let last = null;   // the open editor (errorText's caps words come from it)
   /** A reader or mapper error in words: errors 3, 7, 8 of design 93c (4, 5, 6 are notes since 93d), else 09's own sentences. */
   function errorText(r, E) {
@@ -126,8 +138,9 @@
           + (S.retry ? `<button type="button" class="cv-sp-ink" data-k="split-retry" data-split-retry>Try again</button>` : drop);
       case 'summary': {
         const s = S.res.summary, ln = (ok, t) => (t ? `<p class="cv-sp-ln${ok ? ' is-ok' : ''}">${ok ? I.ok : I.info}<span>${esc(t)}</span></p>` : '');
-        const sum = `<div class="cv-sp-sum" data-split-sum>${ln(true, words.found(s))}${ln(true, words.shadows(s.shadows))}${ln(true, words.hidden(s.hidden))}${ln(true, words.baked(s.baked))}${ln(true, words.marks(s.src))}${s.swaps.map((t) => ln(false, t)).join('')}</div>`;
-        // E21.1 (93d): every note, in the mapper's order (pages, size, front, bleed, spine; E21.2 net last); an unknown code is not shown
+        const lines = `${ln(true, words.found(layersMade(S.res.layers)))}${ln(true, words.shadows(s.shadows))}${ln(true, words.hidden(s.hidden))}${ln(true, words.baked(s.baked))}${ln(true, words.marks(s.src))}${s.swaps.map((t) => ln(false, t)).join('')}`;
+        const sum = lines && `<div class="cv-sp-sum" data-split-sum>${lines}</div>`;   // only a Background color: no empty box
+        // E21.1 (93d): every note, in the mapper's order (pages, margins, size, front, bleed, spine; E21.2 net last); an unknown code is not shown
         const warn = S.res.warn.filter((w) => NOTES.includes(w.code)).map((w) => box('warn', I.warn, words[w.code](w), 'data-split-warn')).join('');
         // the file line: an exact 1-page PDF says the book's trim (93b); a fitted or longer one its own size (93d)
         const exact = !S.res.warn.some((w) => FIT.includes(w.code)), pg = s.page || { pages: 1 };
@@ -343,11 +356,9 @@
     const fit = C.model.fits({ layers });
     if (!fit.ok) { S.st = 'error'; S.err = errorText({ error: 'caps', reason: fit.reason }, E); S.retry = false; render(E, 'choose'); return; }
     for (const s of S.saved.values()) C.images.keep(E, s.row, s.screen);
-    // the toast and the green line count the layers made: every picture layer, the parts kept as pictures included
-    const made = (t) => layers.filter((l) => l.type === t).length;
-    const text = words.imported({ text: made('text'), pictures: made('image'), shapes: made('shape') });
+    const text = words.imported(layersMade(layers));   // the toast and the green line
     clear(S);
-    S.st = 'done'; S.done = `${text} See them in Layers.`; S.dropped = dropped;
+    S.st = 'done'; S.done = layers.length ? `${text} See them in Layers.` : text; S.dropped = dropped;
     E.replaceAll({ layers, bg: res.bg }, null, text);
     render(E, 'choose');
   }

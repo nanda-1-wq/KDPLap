@@ -13,7 +13,7 @@
      page height. Full: the PDF's spine after scaling clamped to 0 to bSp + 18 pt, each half anchored at its fold,
      the spine stretched; extra width goes past the outer edges. Front: centered on the front panel with bleed.
      In a fit, circles, rings, text, pictures and baked parts move by their center and scale by s; rects and free
-     shapes crossing the spine stretch. Notes (warn), in order: pages, size, front, bleed, spine;
+     shapes crossing the spine stretch. Notes (warn), in order: pages, margins, size, front, bleed, spine;
    - spine: when the PDF's spine differs, an own x map: the back stays, the front moves by
      the difference, only shapes that cross into the spine stretch, text centered on the
      spine stays centered and is never stretched, pictures keep their crop; an amber
@@ -62,7 +62,7 @@
    kdpCover.importMap.map(read, book, opts) →
      { ok: true, layers, bg, summary, warn, jobs } or { ok: false, error, … }
      error: a reader error (passed on), 'broken' (a page side 0 or not a number), 'empty', 'caps' (reason, n | bytes)
-     warn: { code: 'pages', n } | { code: 'size', pdf: { w, h }, cover: { w, h } } (in) | { code: 'front' } | { code: 'bleed' }
+     warn: { code: 'pages', n } | { code: 'margins' } (gate 2 G3) | { code: 'size', pdf: { w, h }, cover: { w, h } } (in) | { code: 'front' } | { code: 'bleed' }
        | { code: 'spine', pdfPages, bookPages } | { code: 'net', n, m } (E21.2); summary.page: { pages, w, h (in, after the cut), bleed }
      book: { fmt: { trim, pages, paper }, title, subtitle, pen }; opts.firstId: the first layer id (default 1),
      opts.measure (above)
@@ -149,8 +149,11 @@
     const Hb = TH + 2 * BLEED, Wb = 2 * TW + 2 * BLEED + sp, foldL = BLEED + TW;
     const spineOk = (s) => s >= -TOL && s <= spMax + TOL;
     const ps = parts || [], mc = marksCut(page, ps);
-    const exact = (cut, s) => {
-      const pSp = Math.max(0, s), notes = [];
+    // gate 2 G3: a cut at crop marks whose margins differ by more than 1 pt gets the margins note
+    const mg = mc ? [mc.cut[0], mc.cut[1], W - mc.cut[2], H - mc.cut[3]] : [0];
+    const uneven = Math.max(...mg) - Math.min(...mg) > TOL ? [{ code: 'margins' }] : [];
+    const exact = (cut, s, first) => {
+      const pSp = Math.max(0, s), notes = first || [];
       if (Math.abs(sp - pSp) > 0.01) {   // the spine note (93b), as the E21 map gave it
         const pages = Math.round(pSp / per);
         if (pages !== f.pages) notes.push({ code: 'spine', pdfPages: pages, bookPages: f.pages });
@@ -174,9 +177,9 @@
     // 2. crop marks of any size: the cut page goes through 1, then 3
     const cut = mc ? mc.cut : [0, 0, W, H], Wp = cut[2] - cut[0], Hp = cut[3] - cut[1];
     if (!(cut.every(Number.isFinite) && Wp > 0 && Hp > 0)) return { error: 'broken' };   // 3b S1: never a cut that is not a real box
-    if (mc && near(Hp, Hb, TOL) && spineOk(Wp - 2 * TW - 2 * BLEED)) return exact(cut, Wp - 2 * TW - 2 * BLEED);
+    if (mc && near(Hp, Hb, TOL) && spineOk(Wp - 2 * TW - 2 * BLEED)) return exact(cut, Wp - 2 * TW - 2 * BLEED, uneven);
     // 3. the fit: front or full by the shape; one scale from the height (a page without bleed is fitted to the bleed edge)
-    const r = Wp / Hp, s = Hb / Hp, notes = [];
+    const r = Wp / Hp, s = Hb / Hp, notes = uneven;
     if (!(Number.isFinite(s) && s > 0)) return { error: 'broken' };   // 3b S1: one scale, finite and above 0
     const front = Math.abs(r - (TW + BLEED) / Hb) < Math.abs(r - Wb / Hb);
     let fL = null, fR = null, pSp = null;
@@ -709,7 +712,7 @@
     }
 
     sum.swaps = [...swaps].map(([k, smaller]) => k + (smaller ? ' (smaller size to keep the width).' : '.'));
-    // E21.1 notes, in this order: pages, size, front, bleed, spine (fitOf gives all but pages)
+    // E21.1 notes, in this order: pages, margins, size, front, bleed, spine (fitOf gives all but pages)
     const pages = Number.isInteger(read.pages) && read.pages > 1 ? read.pages : 1;
     const warn = (pages > 1 ? [{ code: 'pages', n: pages }] : []).concat(sz.notes);
     if (netted.m) warn.push({ code: 'net', n: netted.n, m: netted.m });   // E21.2: last
