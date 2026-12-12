@@ -648,6 +648,10 @@
     justOk.delete(key);
     rowError.delete(key);
     const ref = refOf(key);
+    // G3 K16: Undo in the aside. The row's group may be closed: it opens, or the focus would fall to the page.
+    const x = card ? null : itemAt(ref);
+    const body = x && host.querySelector(`#qc-g${x.g}`);
+    if (body && body.hidden) chosen[x.g] = true;
     focusAfter = () => host.querySelector(card ? `[data-pr-ok="${ref.slice(2)}"]` : `[data-ok="${ref}"]`);
     paint();
   }

@@ -62,6 +62,19 @@ const test = async page => {
   await page.waitForFunction(() => !document.querySelector('[data-justok]'), null, { timeout: 3000 });
   ok(await page.evaluate(() => document.activeElement.hasAttribute('data-ok')), 'inline Undo: focus back on Mark as OK');
 
+  // G3 K16: Undo from the aside with the row's group closed: the group opens, the focus lands on the row.
+  const ref = await page.$eval('#qc-g1 .qc-it:first-child [data-ok]', (b) => b.dataset.ok);
+  await page.click('#qc-g1 .qc-it:first-child [data-ok]');
+  await page.waitForFunction(() => { const b = document.querySelector('[data-marked] [data-undo]'); return b && !b.disabled; }, null, { timeout: 3000 });
+  await page.click('[data-group="1"]');
+  await page.waitForSelector('[data-group="1"][aria-expanded="false"]', { timeout: 3000 });
+  await page.focus('[data-marked] [data-undo]');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.querySelector('[data-marked]'), null, { timeout: 3000 });
+  const at = await page.evaluate(() => ({ open: document.querySelector('[data-group="1"]').getAttribute('aria-expanded'), ok: document.activeElement.dataset.ok || document.activeElement.tagName }));
+  ok(at.open === 'true' && at.ok === ref, `aside Undo, group closed: it opens, focus on the row's Mark as OK: ${JSON.stringify(at)}`);
+  if (at.open !== 'true') await page.click('[data-group="1"]');
+
   // 23505: another tab marked it first. It counts as done, and Undo works.
   globalThis.__modes.okRace = true;
   await page.click('#qc-g1 .qc-it:first-child [data-ok]');

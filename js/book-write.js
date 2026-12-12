@@ -510,6 +510,13 @@
     }
     const from = (cur.versions || []).find((v) => v.id === versionId);
     await openTarget(type, id, { keepNote: false });
+    // G3 K8: the pressed button is gone (the list is drawn again, or Compare closed), so the focus goes to the
+    // restored text. It stays where it is if the writer has moved on.
+    const at = document.activeElement;
+    if (active() && cur && cur.id === id && (!at || at === document.body)) {
+      const ed = els.main.querySelector('[data-editor]');
+      if (ed) ed.focus();
+    }
     announce(`Restored ${from ? `v${from.version_no}` : 'the version'} as version ${res.data.version_no}.`);
   }
 

@@ -54,6 +54,8 @@ const test = async page => {
   ok(/^v4 · Restored from v1 Current/.test(top), `v4 current: "${top}"`);
   ok(ver(st.s42, 3).content.includes('five times') && ver(st.s42, 1).source === 'generate', 'old versions unchanged');
   ok(/Restored v1 as version 4\./.test(await txt('[data-live]')), 'announced');
+  const onEditor = () => page.evaluate(() => { const a = document.activeElement; return !!a && a.hasAttribute('data-editor') && a.getAttribute('contenteditable') === 'true'; });
+  ok(await onEditor(), 'Restore from the list: focus lands on the editor');   // G3 K8
 
   // 3. Restore with unsaved typing: the typing is saved as a version first, then the restore.
   await page.click('[data-editor]');
@@ -74,6 +76,8 @@ const test = async page => {
   await page.click('[data-cmp-restore]');
   await page.waitForFunction(() => /Saved as v7/.test(document.querySelector('[data-foot]') ? document.querySelector('[data-foot]').innerText : ''), null, { timeout: 5000 });
   ok(ver(st.s42, 7).content === ver(st.s42, 2).content, 'restore from the dialog');
+  await page.waitForFunction(() => /^v7/.test((document.querySelector('.wr-ver.is-current') || {}).innerText || ''), null, { timeout: 5000 });
+  ok(await onEditor(), 'Restore from Compare: focus lands on the editor');   // G3 K8
 
   // 5. Restore error: nothing changes, a message.
   modes.restoreError = true;
