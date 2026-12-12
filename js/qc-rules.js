@@ -32,6 +32,7 @@
    kdpQcRules.verdict(results, qcJson) → { open, marked, ready, title }
      open = items minus dismissals, plus the issues past the caps, plus the
      chapters that drift on a current promise check. Never "not ready".
+     marked = every place a Mark as OK hides, not the number of marks.
    kdpQcRules.driftKey(row) → the Mark as OK key of a book_checks row.
 ═══════════════════════════════════════════════════ */
 
@@ -721,11 +722,10 @@
     const r = obj(res);
     const off = new Set((Array.isArray(q.dismissed) ? q.dismissed : []).map((d) => `${d.rule}\u0000${d.issue_key}`));
     const items = Array.isArray(r.items) ? r.items : [];
-    const marked = new Set();
-    let open = 0;
+    // G3 K14: both count places. One mark hides every place with the same key.
+    let open = 0, marked = 0;
     for (const x of items) {
-      const k = `${x.rule}\u0000${x.key}`;
-      if (off.has(k)) marked.add(k);
+      if (off.has(`${x.rule}\u0000${x.key}`)) marked++;
       else open++;
     }
     for (const n of Object.values(obj(r.more))) open += n;
@@ -734,12 +734,11 @@
     for (const row of Array.isArray(q.promise) ? q.promise : []) {
       const c = chapters.get(row.chapter_id);
       if (row.verdict !== 'drifts' || !c || root.kdpQcPromiseKey.ofChapter(c, q.positioning) !== row.inputs_key) continue;
-      const k = `promise_drift\u0000${driftKey(row)}`;
-      if (off.has(k)) marked.add(k);
+      if (off.has(`promise_drift\u0000${driftKey(row)}`)) marked++;
       else open++;
     }
     return {
-      open, marked: marked.size, ready: open === 0,
+      open, marked, ready: open === 0,
       title: open === 0 ? 'Ready for Format' : `Ready for Format, with ${fmt(open)} ${open === 1 ? 'warning' : 'warnings'}`
     };
   }

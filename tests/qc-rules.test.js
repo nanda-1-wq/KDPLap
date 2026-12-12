@@ -718,10 +718,10 @@ Deno.test("verdict: 0 is Ready for Format; else with N warnings; 1 warning", () 
   assertEquals(v, { open: 1, marked: 1, ready: false, title: "Ready for Format, with 1 warning" });
   // All marked as OK: ready, with the count for the line under it.
   assertEquals(Q.verdict(r, { dismissed: r.items.map((y) => ({ rule: y.rule, issue_key: y.key })) }), { open: 0, marked: 2, ready: true, title: "Ready for Format" });
-  // One key in two places is one mark.
+  // One key in two places is one mark. It counts both places it hides (G3 K14).
   const twice = run(one(section(`${LONG}. Rest.`), section(`Go. ${LONG}.`)));
   const same = { items: hits(twice, "same_sentence"), more: {} };
-  assertEquals(Q.verdict(same, { dismissed: [{ rule: "same_sentence", issue_key: same.items[0].key }] }), { open: 0, marked: 1, ready: true, title: "Ready for Format" });
+  assertEquals(Q.verdict(same, { dismissed: [{ rule: "same_sentence", issue_key: same.items[0].key }] }), { open: 0, marked: 2, ready: true, title: "Ready for Format" });
   // A dismissal of the same key under another rule does not match.
   assertEquals(Q.verdict(r, { dismissed: [{ rule: "needs_review", issue_key: x.key }] }).open, 2);
 });

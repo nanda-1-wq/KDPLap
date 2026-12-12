@@ -242,12 +242,13 @@
       </li>`;
   }
 
-  /** 55 F: the row hides, this line stands in its place while the page is open. */
-  function okRow(x, i, row, labels) {
+  /** 55 F: the row hides, this line stands in its place while the page is open. n: the places one mark hides (G3 K14). */
+  function okRow(x, i, row, labels, n) {
     const err = rowError.get(idOf(x));
+    const said = n > 1 ? `Marked as OK in ${n === 2 ? 'both' : `all ${n.toLocaleString('en-US')}`} places. They stay hidden while this text stays the same.` : 'Marked as OK. It stays hidden while this text stays the same.';
     return `<li class="qc-okrow" data-justok="${i}" tabindex="-1">
         <span class="qc-ok-was">${esc(`${whereOf(x, labels)} · ${x.message}`)}</span>
-        <div class="qc-ok-line">${CHECK(16)}<span>Marked as OK. It stays hidden while this text stays the same.</span>
+        <div class="qc-ok-line">${CHECK(16)}<span>${said}</span>
           <button type="button" class="qc-undo" data-undo="${esc(row.id || '')}"${row.id && !run.on ? '' : ' disabled'}>Undo</button></div>
         ${err ? `<p class="qc-row-err" role="alert">${ICON.warn(14)}<span>${esc(err)}</span></p>` : ''}
       </li>`;
@@ -272,7 +273,7 @@
       if (!off.has(idOf(x))) return [rowOf(x, i, labels)];
       if (!justOk.has(idOf(x)) || seen.has(idOf(x))) return [];
       seen.add(idOf(x));
-      return [okRow(x, i, rows.get(idOf(x)), labels)];
+      return [okRow(x, i, rows.get(idOf(x)), labels, all.filter(([y]) => idOf(y) === idOf(x)).length)];
     });
     const body = lines.length || more
       ? `<ul class="qc-items">${lines.join('')}${more ? `<li class="qc-more">and ${more.toLocaleString('en-US')} more</li>` : ''}</ul>`
@@ -406,12 +407,19 @@
 
   function resultsSide(r) {
     const rows = new Map((qc.dismissed || []).map((d) => [idOfRow(d), d]));
-    const marked = [...new Set([...itemsOf(r), ...P.items()].map(idOf))].map((k) => rows.get(k)).filter(Boolean);
-    const list = marked.map((d) => `<div class="qc-it is-side"><span class="qc-tx">${esc(d.label)}</span><button type="button" class="qc-lk2" data-undo="${esc(d.id || '')}"${d.id && !run.on ? '' : ' disabled'}>Undo</button></div>`).join('');
+    // G3 K14: one mark hides every place with the same key. One row per mark; the counts are places, as in the verdict.
+    const places = new Map();
+    for (const k of [...itemsOf(r), ...P.items()].map(idOf)) if (rows.has(k)) places.set(k, (places.get(k) || 0) + 1);
+    const hidden = [...places.values()].reduce((a, n) => a + n, 0);
+    const list = [...places].map(([k, n]) => {
+      const d = rows.get(k);
+      const more = n > 1 ? `${n.toLocaleString('en-US')} places` : '';
+      return `<div class="qc-it is-side"><span class="qc-tx">${esc(d.label)}${more ? ` · ${more}` : ''}</span><button type="button" class="qc-lk2" data-undo="${esc(d.id || '')}"${more ? ` aria-label="Undo, ${more}"` : ''}${d.id && !run.on ? '' : ' disabled'}>Undo</button></div>`;
+    }).join('');
     return `<aside class="qc-side">
         ${P.card(false)}
-        ${marked.length ? `<section class="qc-card qc-side-card" data-marked>
-          <p class="chip-label">MARKED AS OK · ${marked.length.toLocaleString('en-US')}</p>
+        ${hidden ? `<section class="qc-card qc-side-card" data-marked>
+          <p class="chip-label">MARKED AS OK · ${hidden.toLocaleString('en-US')}</p>
           <p class="qc-note">These stay hidden on the next run. You can bring them back.</p>
           ${list}
         </section>` : ''}

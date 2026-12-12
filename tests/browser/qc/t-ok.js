@@ -5,6 +5,35 @@ const test = async page => {
   const COPY = 'Marked as OK. It stays hidden while this text stays the same.';
   const fresh = () => page.$$eval('#qc-g1 .qc-it', (r) => r.length);
   await page.setViewportSize({ width: 1440, height: 1200 });
+
+  // G3 K14: 3 copies of one link in one section share one mark. The words count the places it hides.
+  const s32 = st.section('3.2');
+  const before = s32.version;
+  const LINK = 'https://example.com/study-tips';
+  st.edit(s32, `${before.content}\n\nRead more at ${LINK} today.\n\nThe list is on ${LINK} now.\n\nPrint ${LINK} for later.`);
+  await QC.open7(page);
+  await QC.run(page);
+  const warned = await QC.txt(page, '.qc-verdict strong');
+  await page.click('#qc-g7 .qc-it:first-child [data-ok]');
+  await page.waitForFunction(() => { const b = document.querySelector('[data-justok] [data-undo]'); return b && !b.disabled; }, null, { timeout: 3000 });
+  const line3 = await QC.txt(page, '[data-justok] .qc-ok-line');
+  ok(line3 === 'Marked as OK in all 3 places. They stay hidden while this text stays the same. Undo' && st.dismissed.length === 1 && !(await page.$('#qc-g7 .qc-it')), `3 places, the line: ${line3}`);
+  const verdict3 = await QC.txt(page, '.qc-box.is-success .qc-sub');
+  ok(warned === 'Ready for Format, with 3 warnings' && verdict3 === 'No problems found in 30 sections. 3 issues are marked as OK.', `3 places, the verdict: ${warned} -> ${verdict3}`);
+  const side3 = await page.$eval('[data-marked]', (c) => ({ label: c.querySelector('.chip-label').textContent, rows: [...c.querySelectorAll('.qc-tx')].map((x) => x.textContent), undo: c.querySelector('[data-undo]').getAttribute('aria-label') }));
+  ok(side3.label === 'MARKED AS OK · 3' && side3.rows.length === 1 && side3.rows[0].endsWith('Paperback readers cannot click it. · 3 places') && side3.undo === 'Undo, 3 places', `3 places, the aside: ${JSON.stringify(side3)}`);
+  // Two places read "both" (owner, STOP 7).
+  st.runs = []; st.dismissed = []; st.writes = [];
+  st.edit(s32, `${before.content}\n\nRead more at ${LINK} today.\n\nThe list is on ${LINK} now.`);
+  await QC.open7(page);
+  await QC.run(page);
+  await page.click('#qc-g7 .qc-it:first-child [data-ok]');
+  await page.waitForFunction(() => { const b = document.querySelector('[data-justok] [data-undo]'); return b && !b.disabled; }, null, { timeout: 3000 });
+  const line2 = await QC.txt(page, '[data-justok] .qc-ok-line');
+  ok(line2 === 'Marked as OK in both places. They stay hidden while this text stays the same. Undo', `2 places, the line: ${line2}`);
+  s32.version = before;
+  st.runs = []; st.dismissed = []; st.writes = [];
+
   st.sample();
   await QC.open7(page);
   await QC.run(page);
@@ -37,7 +66,7 @@ const test = async page => {
   ok(new RegExp(`^1 Complete ${n1 - 1} to check$`).test(await QC.txt(page, '[data-group="1"]')), 'the chip counts one less');
   ok((await QC.txt(page, '[data-marked] .chip-label')) === 'MARKED AS OK · 1', 'aside: MARKED AS OK · 1');
   ok((await QC.txt(page, '[data-marked] .qc-note')) === 'These stay hidden on the next run. You can bring them back.', 'aside note');
-  ok((await QC.txt(page, '[data-marked] .qc-it')).endsWith('Undo'), 'aside row has Undo');
+  ok((await QC.txt(page, '[data-marked] .qc-it')) === `${label} · ${first.message} Undo` && !(await page.$('[data-marked] [data-undo][aria-label]')), 'aside row has Undo (one place: no count)');
 
   // A Mark as OK never makes the run out of date, and stays hidden on the next run.
   await page.reload({ waitUntil: 'domcontentloaded' });
