@@ -36,7 +36,7 @@
             null), pat (fill pattern kind or null), lw (pt)
      shade: type (pdf.js shading kind); its box is its clip's
    oi: the indices of the part's paint ops in the operator list (E21 Part 5: the panel bakes a part by drawing
-     only these; toJSON leaves them out)
+     only these; toJSON leaves them out). A masked part's oi also has the ops of its soft mask (gate 2 G3, I2)
    clip: { id, d, rule, box, rect (an axis-aligned rectangle) }
    font: { key, pdf (BaseFont), type, bold, italic, type3, missing, vertical, ascent, descent,
            family, sub, full, ps, tfamily, tsub }
@@ -52,6 +52,7 @@
   // E21 Part 8b L1: pdf.js never decodes a picture over 12,000² (CAPS.side²); all the pictures read hold at most CAPS_PIXELS
   const OPTIONS = { verbosity: 0, isEvalSupported: false, fontExtraProperties: true, isOffscreenCanvasSupported: false, disableFontFace: true, maxImageSize: 144000000 };
   const CAPS_PIXELS = 150000000;
+  const CAPS_MASK = 1000000;   // I2: the soft-mask op indices handed to all the parts together (over it: 'ops')
   const DRAW = { move: 0, line: 1, curve: 2, quad: 3, close: 4 };   // pdf.js 6 DrawOPS in constructPath data
 
   /* ── Pure helpers ── */
@@ -269,10 +270,11 @@
     const pageBox = [0, 0, vp.width, vp.height];
     const parts = [], clips = [], images = [], fontKeys = new Set(), mcidSeen = new Set();
     const stats = { ops: list.fnArray.length, showText: 0, painted: 0, clipOps: 0, images: 0, forms: 0, mcids: 0, artifacts: 0, skipped: {} };
-    let gs = { ctm: [1, 0, 0, 1, 0, 0], fill: '#000000', stroke: '#000000', pat: null, lw: 1, ca: 1, CA: 1, smask: false, clips: [], form: null, group: 0,
+    let gs = { ctm: [1, 0, 0, 1, 0, 0], fill: '#000000', stroke: '#000000', pat: null, lw: 1, ca: 1, CA: 1, smask: false, moi: null, clips: [], form: null, group: 0,
       font: null, size: 0, cs: 0, ws: 0, hs: 1, lead: 0, rise: 0, mode: 0 };
     const stack = [], marked = [];
     let tm = [1, 0, 0, 1, 0, 0], tlm = tm, pendingClip = null, forms = 0, cur = 0;
+    let mask = null, handed = 0;   // I2: the ops of the soft-mask group just read, for the next SMask state (pdf.js tempSMask)
     const fonts = {};
     const fontOf = async (key) => {
       if (!(key in fonts)) {
@@ -291,8 +293,11 @@
     const push = (p) => {
       if (!p.box || !finite(p)) { stats.skipped.nonFinite = (stats.skipped.nonFinite || 0) + 1; return; }
       if (parts.length >= CAPS.parts) throw Object.assign(new Error('parts'), { cap: 'parts' });
+      const moi = gs.moi || [];
+      handed += moi.length;
+      if (handed > CAPS_MASK) throw Object.assign(new Error('ops'), { cap: 'ops' });
       const hidden = gs.clips.some((id) => !meets(p.box, clips[id].box));
-      parts.push({ ...p, mcid: mcid(), form: gs.form, clip: keep(p.box), alpha: r3(p.kind === 'path' && p.stroke && !p.fill ? gs.CA : gs.ca), smask: gs.smask, group: gs.group > 0, ...(hidden ? { hidden: true } : {}), oi: [cur] });
+      parts.push({ ...p, mcid: mcid(), form: gs.form, clip: keep(p.box), alpha: r3(p.kind === 'path' && p.stroke && !p.fill ? gs.CA : gs.ca), smask: gs.smask, group: gs.group > 0, ...(hidden ? { hidden: true } : {}), oi: [cur].concat(moi) });
     };
     const addClip = (data, rule) => {
       const pth = pathOf(data, M());
@@ -389,7 +394,7 @@
           case 'setGState':
             for (const [k, v] of a[0] || []) {
               if (k === 'ca') gs.ca = v; else if (k === 'CA') gs.CA = v; else if (k === 'LW') gs.lw = v;
-              else if (k === 'SMask') gs.smask = !!v; else if (k === 'Font') { gs.font = v[0]; gs.size = v[1]; }
+              else if (k === 'SMask') { gs.smask = !!v; gs.moi = v ? mask : null; mask = null; } else if (k === 'Font') { gs.font = v[0]; gs.size = v[1]; }
             }
             break;
           case 'setFont': gs.font = a[0]; gs.size = a[1]; break;
@@ -433,7 +438,18 @@
             break;
           }
           case 'paintFormXObjectEnd': if (stack.length) gs = stack.pop(); break;
-          case 'beginGroup': stack.push(gs); gs = { ...gs, group: gs.group + 1 }; break;
+          case 'beginGroup':
+            // I2: a soft mask's own group (pdf.js handleSMask writes it just before the SMask state) is no part of the
+            // page: skip to its endGroup and keep its ops for the parts it masks
+            if (a[0] && a[0].smask) {
+              mask = [i];
+              for (let depth = 1; depth > 0 && i + 1 < fn.length;) {
+                mask.push(++i);
+                if (fn[i] === OPS.beginGroup) depth++; else if (fn[i] === OPS.endGroup) depth--;
+              }
+              break;
+            }
+            stack.push(gs); gs = { ...gs, group: gs.group + 1 }; break;
           case 'endGroup': if (stack.length) gs = stack.pop(); break;
           case 'paintImageXObject': case 'paintImageXObjectRepeat': {
             const id = a[0];

@@ -148,7 +148,8 @@ Deno.test("fixtures: every file matches tests/fixtures/split/fixtures.sha256", a
 
 /* ── E21 Part 8b: a hand-made operator list through read() (a fake pdf.js: 1 page, no fonts) ── */
 const OPS = { save: 10, restore: 11, transform: 12, constructPath: 91, fill: 22, endPath: 28, setFillRGBColor: 59, setFillTransparent: 95,
-  paintImageXObject: 85, paintImageXObjectRepeat: 88, paintInlineImageXObject: 86, beginText: 31, endText: 32, setFont: 37, setTextMatrix: 42, showText: 44 };
+  paintImageXObject: 85, paintImageXObjectRepeat: 88, paintInlineImageXObject: 86, beginText: 31, endText: 32, setFont: 37, setTextMatrix: 42, showText: 44,
+  setGState: 9, shadingFill: 62, beginGroup: 76, endGroup: 77 };
 const PW = 612, PH = 792;
 function fakeLib(ops, objs = {}) {
   const fn = ops.map((o) => OPS[o[0]]), args = ops.map((o) => o.slice(1));
@@ -208,4 +209,38 @@ Deno.test("L1: more than 150,000,000 picture pixels in all → 'side'; repeats c
   const inl = [];
   for (let i = 0; i < 2; i++) inl.push(["save"], ["transform", 100, 0, 0, 100, 10, 10], ["paintInlineImageXObject", big(9000, 9000)], ["restore"]);
   assertEquals(await R.read(fakeLib(inl), PDF), { ok: false, error: "side" });
+});
+
+/* ── PRODUCE gate 2 G3 Part 9a (I2): a soft mask's group is no part; its ops go to the parts it masks ── */
+const maskOn = ["setGState", [["SMask", true]]], maskOff = ["setGState", [["SMask", false]]];
+const maskGroup = (...inner) => [["beginGroup", { smask: { subtype: "Luminosity" } }], ...inner, ["endGroup", { smask: { subtype: "Luminosity" } }]];
+
+Deno.test("I2: the soft-mask group's ops are no part; only the parts under the mask get them in oi", async () => {
+  const r = await R.read(fakeLib([
+    box(10, 10, 50, 50),                                                   // 0: plain
+    ["save"], ...maskGroup(["shadingFill", "sh"]), maskOn,                 // 1, 2 to 4, 5
+    box(60, 10, 90, 50), box(100, 10, 140, 50),                            // 6, 7: both masked
+    maskOff, box(150, 10, 190, 50), maskOn, box(200, 10, 240, 50),         // 8, 9: plain; 10, 11: a mask with no group
+    ["restore"], box(250, 10, 290, 50),                                    // 12, 13: plain again
+    ["save"], ...maskGroup(box(0, 0, 9, 9), ...maskGroup(["shadingFill", "sh"]), maskOn, box(0, 0, 5, 5)), maskOn, box(300, 10, 340, 50), ["restore"], // 14, 15 to 22, 23, 24: a mask in the mask
+    ["beginGroup", {}], box(350, 10, 390, 50), ["endGroup", {}],           // 26, 27, 28: a plain group stays as before
+  ]), PDF);
+  assert(r.ok, JSON.stringify(r));
+  assertEquals(r.parts.map((p) => [p.kind, p.smask, p.group, p.oi]), [
+    ["path", false, false, [0]],
+    ["path", true, false, [6, 2, 3, 4]], ["path", true, false, [7, 2, 3, 4]],
+    ["path", false, false, [9]], ["path", true, false, [11]],
+    ["path", false, false, [13]],
+    ["path", true, false, [24, 15, 16, 17, 18, 19, 20, 21, 22]],
+    ["path", false, true, [27]],
+  ]);
+});
+
+Deno.test("I2: at most 1,000,000 mask op indices are handed out; over it 'ops'", async () => {
+  // a mask of 1,000 ops (998 paints and its 2 group ops) over n parts
+  const page = (n) => fakeLib([...maskGroup(...Array(998).fill(box(0, 0, 9, 9))), maskOn, ...Array(n).fill(box(10, 10, 50, 50))]);
+  const fits = await R.read(page(1000), PDF);
+  assert(fits.ok, JSON.stringify(fits).slice(0, 200));
+  assertEquals(fits.parts.length, 1000);
+  assertEquals(await R.read(page(1001), PDF), { ok: false, error: "ops" });
 });
