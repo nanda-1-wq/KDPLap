@@ -311,7 +311,7 @@ export const ERROR_STATUS = {
   selection_not_in_text: 409,
   part_no_improve: 422,
   part_no_draft: 422,      // part_draft (E18): not the preface, dedication or acknowledgments
-  part_off: 422,           // part_draft (E18): the part is turned off
+  part_off: 422,           // part_draft (E18), part_improve (G3 K7): the part is turned off
   part_not_empty: 409,     // part_draft (E18): the part has text (current version or draft)
   check_too_short: 422,
   check_too_long: 422,
@@ -322,7 +322,7 @@ export const ERROR_STATUS = {
   ai_stopped: 502,
   ai_declined: 502,
   ai_new_facts: 502,       // part_improve: About the author added a fact (E17 Part 6), or a blank changed (E18 C4); part_draft: a name or number (E18)
-  ai_bad_shape: 502,       // part_draft: the reply has the wrong form (N3)
+  ai_bad_shape: 502,       // part_draft, cover_suggest, promise_check (G3 K6): the reply has the wrong form (N3)
 } as const;
 export type ErrorCode = keyof typeof ERROR_STATUS;
 

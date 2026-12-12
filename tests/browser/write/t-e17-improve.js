@@ -152,6 +152,15 @@ const test = async page => {
   await page.click('[data-imp-close]');
   await until(() => !document.querySelector('[data-imp-card]'));
 
+  /* ══ G3 K7: part_off (another tab turned the part off) ══ */
+  await ask('improve');
+  await reply(422, { error: 'part_off' });
+  await waitCard('error');
+  ok(/This part is off\. Turn it on in Book parts to use Improve\. ?Your text is safe\. This attempt was not counted in your usage\./.test(await cardText())
+    && !(await page.$('[data-imp-retry]')) && !/did not respond/.test(await cardText()), `part_off: the line, not counted, no Try again (${(await cardText()).slice(0, 170)})`);
+  await page.click('[data-imp-close]');
+  await until(() => !document.querySelector('[data-imp-card]'));
+
   /* ══ The save fails at Accept: the error with Try again; Try again saves ══ */
   const req7 = await ask('improve');
   const s7 = await suggest(req7, (await edText()).replace('She lives in Ohio.', 'She lives and teaches in Ohio.'));

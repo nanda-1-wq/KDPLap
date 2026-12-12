@@ -235,7 +235,7 @@
         case 'positioning_not_locked': return shortLine('Lock 03 Positioning to check the promise.');
         case 'run_in_progress': return shortLine(`Chapter ${n} is being written in 06. Wait for it to finish.`);
         case 'unauthorized': return shortLine('Your session ended. Sign in again, then try again.');
-        default: return { title: `The AI did not answer for chapter ${n}.`, sub: `${saved ? `${saved} ` : ''}This attempt was not counted in your usage.`, button: `Try chapter ${n} again` };
+        default: return { title: f.code === 'ai_bad_shape' ? `The check for chapter ${n} came back in the wrong form.` : `The AI did not answer for chapter ${n}.`, sub: `${saved ? `${saved} ` : ''}This attempt was not counted in your usage.`, button: `Try chapter ${n} again` };
       }
     }
 

@@ -70,9 +70,9 @@ Deno.test("promise_check AI errors: not counted, nothing saved, one usage row", 
     ["timeout", () => Promise.reject(new DOMException("timed out", "TimeoutError")), 502, "ai_unavailable"],
     ["max_tokens", () => Promise.resolve(anthropic("max_tokens", '{"verdict":"dri')), 502, "ai_stopped"],
     ["refusal", () => Promise.resolve(anthropic("refusal", "")), 502, "ai_declined"],
-    ["bad verdict", promiseReply({ ...PROMISE_OUT, verdict: "maybe" }), 502, "ai_unavailable"],
-    ["blank reason", promiseReply({ ...PROMISE_OUT, reason: "  " }), 502, "ai_unavailable"],
-    ["not our JSON", promiseReply({ findings: [] }), 502, "ai_unavailable"],
+    ["bad verdict", promiseReply({ ...PROMISE_OUT, verdict: "maybe" }), 502, "ai_bad_shape"],
+    ["blank reason", promiseReply({ ...PROMISE_OUT, reason: "  " }), 502, "ai_bad_shape"],
+    ["not our JSON", promiseReply({ findings: [] }), 502, "ai_bad_shape"],
   ];
   for (const [name, provider, status, code] of cases) {
     const t = setup({ provider });

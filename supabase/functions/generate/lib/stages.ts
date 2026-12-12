@@ -397,11 +397,12 @@ const sectionImprove: StageDef<"section_improve", WriteContext> = {
  *   1. the part is in the caller's book (read through RLS; checked again here),
  *   2. the part is a text kind: not the review request page or Also by,
  *   3. the part is not the epigraph (a quote: Improve is off),
- *   4. the positioning is locked (the prompt sends it as locked),
- *   5. the base the browser started from is the part's current version
+ *   4. the part is on (part_off, as part_draft; G3 K7),
+ *   5. the positioning is locked (the prompt sends it as locked),
+ *   6. the base the browser started from is the part's current version
  *      (version_conflict, as section_improve),
- *   6. the selection has 3 to 1,500 words (Expand 1,000),
- *   7. the selection and its before and after are in the draft or the current version.
+ *   7. the selection has 3 to 1,500 words (Expand 1,000),
+ *   8. the selection and its before and after are in the draft or the current version.
  * The request carries no limit or budget: max_tokens, the reserve and the
  * monthly limit are the server's (MAX_TOKENS.part_improve, limitError).
  * Context: the Brief and the locked Positioning only (no chapter text).
@@ -416,9 +417,11 @@ const partImprove: StageDef<"part_improve", PartContext> = {
     if (part.kind === "review_request" || part.kind === "also_by") return { fail: "part_no_improve" };
     // 3. Not the epigraph. Any kind not in PART_IMPROVE_KINDS is refused too.
     if (part.kind === "epigraph" || !partCanImprove(part.kind)) return { fail: "part_no_improve" };
-    // 4. The positioning is locked.
+    // 4. The part is on.
+    if (!part.enabled) return { fail: "part_off" };
+    // 5. The positioning is locked.
     if (!ctx.positioning?.locked_at) return { fail: "positioning_not_locked" };
-    // 5. A stale base: the same error section_improve gives.
+    // 6. A stale base: the same error section_improve gives.
     if ((part.current_version_id ?? null) !== input.baseVersionId || (ctx.current?.id ?? null) !== input.baseVersionId) return { fail: "version_conflict" };
     const words = mdWords(input.selection);
     if (words < IMPROVE.minWords) return { fail: "selection_too_short", extra: { words } };
@@ -610,7 +613,8 @@ const sectionCheck: StageDef<"section_check", WriteContext> = {
  * limits, with the reserve from callReserve. Unsaved drafts do not block: QC
  * checks saved text. The server reads the text itself and saves the result
  * (service role); when that save fails the author gets nothing, so the call
- * is not counted. A call the browser leaves still finishes, saves and counts.
+ * is not counted. A reply with the wrong shape (ai_bad_shape, G3 K6) is failed
+ * and not counted. A call the browser leaves still finishes, saves and counts.
  */
 const promiseCheck: StageDef<"promise_check", PromiseContext> = {
   read: (store, input) => store.getPromiseContext(input.bookId, input.chapterId),
@@ -626,12 +630,18 @@ const promiseCheck: StageDef<"promise_check", PromiseContext> = {
     if (words > PROMISE.maxWords) return { fail: "check_too_long", extra: { words } };
     const key = promiseKey({
       versionIds: sections.map((s) => s.versionId), chapterTitle: at.chapter.title, objective: at.chapter.objective, lockedAt: ctx.positioning.locked_at,
+      sectionTitles: sections.map((s) => s.title),
     });
     return { stage: "promise_check", ctx, bookId: input.bookId, chapterId: input.chapterId, ...at, sections, words, key };
   },
   prompt: (job) => [PROMISE_SYSTEM, PROMISE_SCHEMA, promiseUserMessage(job)],
-  interpret: (job, httpOk, body) =>
-    interpretPromiseCheck(httpOk, body, job.sections, promiseKnown(job.ctx.positioning, job.chapter, job.sections), sectionRefs(job.ctx.outline)),
+  interpret: (job, httpOk, body) => {
+    const out = interpretPromiseCheck(httpOk, body, job.sections, promiseKnown(job.ctx.positioning, job.chapter, job.sections), sectionRefs(job.ctx.outline));
+    // A refused shape is logged with a fixed word only (never the text), as part_draft (N3).
+    if (out.refused) console.warn(`generate: promise_check refused a reply shape: ${out.refused.reason}`);
+    const { refused: _r, ...rest } = out;
+    return rest;
+  },
   save: async (store, job, out, run) => {
     let saved: { checked_at: string; inputs_key: string } | null = null;
     try {

@@ -80,13 +80,16 @@ export function promiseSections(chapter: WriteChapterRow, number: number, versio
 /**
  * A short fingerprint (16 hex, keyHash, not a security feature) of what the
  * check reads: the version ids of the sections with text, in order, the
- * chapter title, the objective and the positioning lock time. When the key of
- * what is on screen differs from the saved one, the chapter is "Out of date".
+ * chapter title, the objective, the positioning lock time, and the titles of
+ * those sections (G3 K5: the prompt shows them). When the key of what is on
+ * screen differs from the saved one, the chapter is "Out of date".
  * js/qc-promise-key.js has the same function; tests/qc-promise-key.test.js runs
  * both on tests/fixtures/qc-promise-key.json.
  */
-export function promiseKey(p: { versionIds?: string[]; chapterTitle?: string | null; objective?: string | null; lockedAt?: string | null }): string {
-  return keyHash([(p.versionIds ?? []).join("\u0002"), str(p.chapterTitle), str(p.objective), str(p.lockedAt)].join("\u0001"));
+export function promiseKey(p: {
+  versionIds?: string[]; chapterTitle?: string | null; objective?: string | null; lockedAt?: string | null; sectionTitles?: (string | null | undefined)[];
+}): string {
+  return keyHash([(p.versionIds ?? []).join("\u0002"), str(p.chapterTitle), str(p.objective), str(p.lockedAt), ...(p.sectionTitles ?? []).map(str)].join("\u0001"));
 }
 
 /** The sources for the number rule on the reason: the positioning, the objective, the chapter's text, and the chapter and section titles (owner, STOP 5). */
@@ -168,25 +171,29 @@ function placeQuote(raw: unknown, sections: PromiseSection[]): { quote: string; 
   return { quote: "", sectionId: null };
 }
 
+/** Why a reply's shape was refused (ai_bad_shape, G3 K6), for the log line: fixed words, never the model's text. */
+export type PromiseRefused = { reason: "verdict" | "reason" };
+
 /**
  * Map a promise_check reply. Our code, not the model, decides what is kept:
- * - the verdict is one of the two, else failed and not counted;
+ * - the verdict is one of the two, else ai_bad_shape, failed and not counted;
  * - the reason is one line, no em dashes, cut at a word to 300 characters;
- *   with no letter or digit left it is blank: failed and not counted;
+ *   with no letter or digit left it is blank: ai_bad_shape, not counted;
  * - a drift's quote is found exactly in one section's text, which gives
  *   section_id; not found, the verdict stays with no spot; keeps has no quote;
  * - a number in the reason that known (promiseKnown) does not have is listed
  *   in unsourced; a reference to one of the book's own chapters or sections
  *   is not a number.
  */
-export function interpretPromiseCheck(httpOk: boolean, body: unknown, sections: PromiseSection[], known: string, refs: SectionRefs): Outcome {
+export function interpretPromiseCheck(httpOk: boolean, body: unknown, sections: PromiseSection[], known: string, refs: SectionRefs): Outcome & { refused?: PromiseRefused } {
   const { base, out, fail } = readReply(httpOk, body);
   if (fail || !out) return fail!;
-  const failed: Outcome = { ...base, status: "failed", counted: false, code: "ai_unavailable" };
+  const badShape = (reason: PromiseRefused["reason"]): Outcome & { refused: PromiseRefused } =>
+    ({ ...base, status: "failed", counted: false, code: "ai_bad_shape", refused: { reason } });
   const verdict = out.verdict as PromiseVerdict;
-  if (!(PROMISE_VERDICTS as readonly unknown[]).includes(verdict)) return failed;
+  if (!(PROMISE_VERDICTS as readonly unknown[]).includes(verdict)) return badShape("verdict");
   const reason = cutWords(cleanLine(out.reason), PROMISE.reasonChars);
-  if (!/[\p{L}\p{N}]/u.test(reason)) return failed;
+  if (!/[\p{L}\p{N}]/u.test(reason)) return badShape("reason");
   const place = verdict === "drifts" ? placeQuote(out.quote, sections) : { quote: "", sectionId: null };
   const promise: PromiseResult = { verdict, reason, ...place, unsourced: unsourcedList(withoutSectionRefs(reason, refs), known) };
   return { ...base, status: "ok", counted: true, code: null, promise };

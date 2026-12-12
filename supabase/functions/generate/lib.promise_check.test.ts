@@ -95,7 +95,25 @@ Deno.test("check: the job holds the chapter, its number, the sections in order, 
     [SECTION_ID, "4.2", "Shoulder rolls, both ways", V_ID],
   ]);
   assertEquals(j.words, L.mdWords(`${PREV_TEXT}\n\n${CHECK_TEXT}`));
-  assertEquals(j.key, L.promiseKey({ versionIds: [V0_ID, V_ID], chapterTitle: j.chapter.title, objective: j.chapter.objective, lockedAt: LOCKED.locked_at }));
+  assertEquals(j.key, L.promiseKey({ versionIds: [V0_ID, V_ID], chapterTitle: j.chapter.title, objective: j.chapter.objective, lockedAt: LOCKED.locked_at,
+    sectionTitles: ["Neck turns and tilts", "Shoulder rolls, both ways"] }));
+});
+
+Deno.test("check: a rename of a section the AI reads changes the key; of a section with no text it does not (G3 K5)", () => {
+  const renamed = (id: string) => {
+    const ctx = promiseCtx();
+    const s = ctx.outline.flatMap((c) => c.sections).find((x) => x.id === id)!;
+    s.title = `${s.title}, renamed`;
+    return job(ctx);
+  };
+  const before = job();
+  const after = renamed(SECTION_ID);
+  // The prompt shows the title, so the saved check no longer fits what is on screen.
+  assertNotEquals(L.promiseUserMessage(after), L.promiseUserMessage(before));
+  assertNotEquals(after.key, before.key);
+  const noText = before.chapter.sections.find((s) => !before.sections.some((x) => x.id === s.id))!;
+  assertEquals(L.promiseUserMessage(renamed(noText.id)), L.promiseUserMessage(before));
+  assertEquals(renamed(noText.id).key, before.key);
 });
 
 /* ── Prompt ── */
@@ -171,6 +189,17 @@ Deno.test("promiseKey: 16 hex; each part moves it; spaces around text do not", (
   assertEquals(L.promiseKey({ ...base, chapterTitle: "  Upper Body\n" }), k);
 });
 
+Deno.test("promiseKey: each section title moves it, in order; spaces do not; no titles gives the E14.5 key (G3 K5)", () => {
+  const base = { versionIds: [V0_ID, V_ID], chapterTitle: "Upper Body", objective: "Reader can do 6 moves", lockedAt: "2026-10-01T09:00:00.123456+00:00" };
+  const k = L.promiseKey({ ...base, sectionTitles: ["Neck turns", "Shoulder rolls"] });
+  assertMatch(k, /^[0-9a-f]{16}$/);
+  for (const sectionTitles of [["Neck tilts", "Shoulder rolls"], ["Neck turns", "Arm circles"], ["Shoulder rolls", "Neck turns"], ["Neck turns", null], []]) {
+    assertNotEquals(L.promiseKey({ ...base, sectionTitles }), k, String(sectionTitles));
+  }
+  assertEquals(L.promiseKey({ ...base, sectionTitles: [" Neck turns\n", "Shoulder rolls "] }), k);
+  assertEquals(L.promiseKey({ ...base, sectionTitles: [] }), L.promiseKey(base));
+});
+
 /* ── Reply: our code decides what is kept (plan 4.5) ── */
 
 Deno.test("reply: a drift with a quote keeps the quote and gives its section; counted", async () => {
@@ -213,15 +242,48 @@ Deno.test("reply: keeps never has a quote, whatever the model sends", async () =
 Deno.test("reply: a verdict that is not one of the two fails, not counted", async () => {
   for (const verdict of ["maybe", "Keeps", "", null, 1, undefined]) {
     const r = await read({ ...PROMISE_OUT, verdict });
-    assertEquals([r.status, r.counted, r.code, r.promise], ["failed", false, "ai_unavailable", undefined], String(verdict));
+    assertEquals([r.status, r.counted, r.code, r.promise], ["failed", false, "ai_bad_shape", undefined], String(verdict));
   }
 });
 
 Deno.test("reply: a blank reason fails, not counted", async () => {
   for (const reason of ["", "   ", "\n", null, 7, "—", " — ", "..."]) {
     const r = await read({ ...PROMISE_OUT, reason });
-    assertEquals([r.status, r.counted, r.code], ["failed", false, "ai_unavailable"], String(reason));
+    assertEquals([r.status, r.counted, r.code], ["failed", false, "ai_bad_shape"], String(reason));
   }
+});
+
+Deno.test("reply: the wrong shape gives a fixed reason word, verdict first; a call that failed has none (G3 K6)", async () => {
+  const j = job();
+  const run = async (ok: boolean, out: unknown) =>
+    L.interpretPromiseCheck(ok, await body(out), j.sections, L.promiseKnown(j.ctx.positioning, j.chapter, j.sections), sectionRefs(j.ctx.outline));
+  for (const [out, reason] of [[{ ...PROMISE_OUT, verdict: "maybe" }, "verdict"], [{ ...PROMISE_OUT, reason: " " }, "reason"], [{ ...PROMISE_OUT, verdict: "maybe", reason: "" }, "verdict"], [{ findings: [] }, "verdict"]] as const) {
+    const r = await run(true, out);
+    assertEquals([r.code, r.counted, r.refused, r.inputTokens > 0], ["ai_bad_shape", false, { reason }, true], JSON.stringify(out));
+  }
+  for (const [ok, out] of [[false, null], [true, "not json"], [true, PROMISE_OUT]] as const) assert(!("refused" in await run(ok, out)), String(ok));
+  assertEquals((await run(true, "not json")).code, "ai_unavailable");
+});
+
+Deno.test("promise_check interpret: a refused shape logs one fixed line, never the text, and the reason never leaves the stage (G3 K6)", async () => {
+  const Z = "Zanzibar";   // a marker word in every text the model sends
+  const d = L.stageDef("promise_check");
+  const run = async (out: unknown) => {
+    const b = await body(out);
+    const lines: string[] = [];
+    const orig = [console.log, console.warn, console.error];
+    console.log = console.warn = console.error = (...a: unknown[]) => { lines.push(a.join(" ")); };
+    try { return { o: d.interpret(job() as never, true, b) as L.Outcome, lines }; } finally { [console.log, console.warn, console.error] = orig; }
+  };
+  const v = await run({ verdict: `keeps ${Z}`, reason: `${Z} serves the promise.`, quote: Z });
+  const r = await run({ verdict: "drifts", reason: " — ", quote: Z });
+  assertEquals([v.lines, r.lines], [["generate: promise_check refused a reply shape: verdict"], ["generate: promise_check refused a reply shape: reason"]]);
+  for (const x of [v, r]) {
+    assertEquals([x.o.code, x.o.counted, "refused" in x.o, "promise" in x.o], ["ai_bad_shape", false, false, false]);
+    assert(!JSON.stringify([x.o, x.lines]).includes(Z));
+  }
+  const ok = await run(PROMISE_OUT);
+  assertEquals([ok.o.code, "refused" in ok.o, ok.lines], [null, false, []]);
 });
 
 Deno.test("reply: the reason is one line, with no em dashes, cut at a word to 300 characters", async () => {

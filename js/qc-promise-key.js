@@ -4,7 +4,8 @@
                             and js/export-rules.js; tested by
                             tests/qc-promise-key.test.js)
 
-   kdpQcPromiseKey({ versionIds, chapterTitle, objective, lockedAt }) → 16 hex
+   kdpQcPromiseKey({ versionIds, chapterTitle, objective, lockedAt, sectionTitles })
+     → 16 hex. sectionTitles: of the same sections, in the same order (G3 K5).
    kdpQcPromiseKey.versionIds(chapter) → the version ids of its sections with
      text, in order. chapter is a chapter of export_json.
    kdpQcPromiseKey.ofChapter(chapter, positioning) → the key of a chapter today.
@@ -24,19 +25,23 @@
 
   function promiseKey(p) {
     return root.kdpSectionCheckKey.hash([
-      (p.versionIds || []).join('\u0002'), text(p.chapterTitle), text(p.objective), text(p.lockedAt)
+      (p.versionIds || []).join('\u0002'), text(p.chapterTitle), text(p.objective), text(p.lockedAt),
+      ...(p.sectionTitles || []).map(text)
     ].join('\u0001'));
   }
 
-  promiseKey.versionIds = (chapter) => ((chapter && chapter.sections) || [])
-    .filter((s) => s.version && !root.kdpExportRules.isBlank(s.version.content))
-    .map((s) => s.version.id);
+  /** The sections the AI reads: those with text. */
+  const withText = (chapter) => ((chapter && chapter.sections) || [])
+    .filter((s) => s.version && !root.kdpExportRules.isBlank(s.version.content));
+
+  promiseKey.versionIds = (chapter) => withText(chapter).map((s) => s.version.id);
 
   promiseKey.ofChapter = (chapter, positioning) => promiseKey({
     versionIds: promiseKey.versionIds(chapter),
     chapterTitle: chapter && chapter.title,
     objective: chapter && chapter.objective,
-    lockedAt: positioning && positioning.locked_at
+    lockedAt: positioning && positioning.locked_at,
+    sectionTitles: withText(chapter).map((s) => s.title)
   });
 
   promiseKey.LIMITS = LIMITS;

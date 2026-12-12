@@ -1,5 +1,5 @@
 {
-  "about": "E14.2. Fixed promiseKey values (plan 4.9). js/qc-promise-key.js and lib/promise_check.ts (E14.5) must both give these keys. Made with the server's keyHash and the plan's order: version ids joined by U+0002, then chapter title, objective, lock time, all joined by U+0001, each text trimmed.",
+  "about": "E14.2. Fixed promiseKey values (plan 4.9). js/qc-promise-key.js and lib/promise_check.ts (E14.5) must both give these keys. Made with the server's keyHash and the plan's order: version ids joined by U+0002, then chapter title, objective, lock time, and from G3 K5 the titles of the same sections in order, all joined by U+0001, each text trimmed. A case with no sectionTitles keeps its E14.2 value.",
   "cases": [
     {
       "name": "three sections",
@@ -106,6 +106,44 @@
         "lockedAt": "2026-10-01T09:00:00.123456+00:00"
       },
       "key": "a27c85c7bef918af"
+    },
+    {
+      "name": "section titles, after the lock time (G3 K5)",
+      "input": {
+        "versionIds": [
+          "70000001-0000-4000-8000-000000000000",
+          "70000002-0000-4000-8000-000000000000",
+          "70000003-0000-4000-8000-000000000000"
+        ],
+        "chapterTitle": "Upper Body: Neck, Shoulders, Arms",
+        "objective": "Reader can do 6 upper-body moves, none overhead",
+        "lockedAt": "2026-10-01T09:00:00.123456+00:00",
+        "sectionTitles": [
+          "Neck turns and tilts",
+          "Shoulder rolls, both ways",
+          "Arm circles"
+        ]
+      },
+      "key": "89123ce36bb590ca"
+    },
+    {
+      "name": "the same, one section renamed (G3 K5): a new key",
+      "input": {
+        "versionIds": [
+          "70000001-0000-4000-8000-000000000000",
+          "70000002-0000-4000-8000-000000000000",
+          "70000003-0000-4000-8000-000000000000"
+        ],
+        "chapterTitle": "Upper Body: Neck, Shoulders, Arms",
+        "objective": "Reader can do 6 upper-body moves, none overhead",
+        "lockedAt": "2026-10-01T09:00:00.123456+00:00",
+        "sectionTitles": [
+          "Neck turns and tilts",
+          "Shoulder rolls, one way",
+          "Arm circles"
+        ]
+      },
+      "key": "5777255049768ff5"
     }
   ]
 }

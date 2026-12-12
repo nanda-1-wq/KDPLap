@@ -29,6 +29,7 @@ Deno.test("promiseKey: the twins agree on odd text too", () => {
   for (const p of [
     base, { ...base, chapterTitle: null }, { ...base, objective: undefined }, { ...base, lockedAt: null }, { ...base, versionIds: [] }, {},
     { ...base, chapterTitle: "“Pain-Free” Yoga — Café Moves 🧘 椅子ヨガ" }, { ...base, chapterTitle: "a\u0001b", objective: "c\u0002d" }, { ...base, objective: "  spaces\n" },
+    { ...base, sectionTitles: ["Wind down", "Lights out"] }, { ...base, sectionTitles: ["  Wind down\n", null] }, { ...base, sectionTitles: [undefined, "椅子 🧘"] },
   ]) assertEquals(promiseKey(p), K(p), JSON.stringify(p));
 });
 
@@ -52,6 +53,12 @@ Deno.test("promiseKey: 16 hex; every input moves it; spaces around the text do n
   assertNotEquals(K({ ...base, chapterTitle: "Mornings" }), key);
   assertNotEquals(K({ ...base, objective: "Other" }), key);
   assertNotEquals(K({ ...base, lockedAt: null }), key);
+  // G3 K5: a section title moves it (the AI reads it), spaces around it do not.
+  const titled = K({ ...base, sectionTitles: ["Wind down", "Lights out"] });
+  assertNotEquals(titled, key);
+  assertNotEquals(K({ ...base, sectionTitles: ["Wind down", "Screens off"] }), titled);
+  assertNotEquals(K({ ...base, sectionTitles: ["Lights out", "Wind down"] }), titled);
+  assertEquals(K({ ...base, sectionTitles: [" Wind down", "Lights out\n"] }), titled);
   assertEquals(K({ ...base, chapterTitle: "  Evenings\n" }), key);
   // The two separators keep the parts apart.
   assertNotEquals(K({ ...base, versionIds: ["v1v2"] }), key);
@@ -59,10 +66,17 @@ Deno.test("promiseKey: 16 hex; every input moves it; spaces around the text do n
 });
 
 Deno.test("versionIds: sections with text, in order; ofChapter reads the chapter", () => {
-  const v = (id, content) => ({ version: { id, content } });
-  const chapter = { title: "Evenings", objective: null, sections: [v("a", "Text."), { version: null }, v("b", " \n\t"), v("c", "More.")] };
+  const v = (id, content, title) => ({ title, version: { id, content } });
+  const chapter = { title: "Evenings", objective: null, sections: [v("a", "Text.", "One"), { title: "No text", version: null }, v("b", " \n\t", "Blank"), v("c", "More.", null)] };
   assertEquals(K.versionIds(chapter), ["a", "c"]);
   assertEquals(K.versionIds(null), []);
-  assertEquals(K.ofChapter(chapter, { locked_at: "x" }), K({ versionIds: ["a", "c"], chapterTitle: "Evenings", objective: null, lockedAt: "x" }));
-  assertEquals(K.ofChapter(chapter, null), K({ versionIds: ["a", "c"], chapterTitle: "Evenings" }));
+  const sectionTitles = ["One", null];   // G3 K5: of the sections with text only, in the same order
+  const key = K({ versionIds: ["a", "c"], chapterTitle: "Evenings", objective: null, lockedAt: "x", sectionTitles });
+  assertEquals(K.ofChapter(chapter, { locked_at: "x" }), key);
+  assertEquals(K.ofChapter(chapter, null), K({ versionIds: ["a", "c"], chapterTitle: "Evenings", sectionTitles }));
+  // A rename of a section the AI reads: out of date. Of a section with no text: the AI never saw it.
+  chapter.sections[1].title = chapter.sections[2].title = "Renamed";
+  assertEquals(K.ofChapter(chapter, { locked_at: "x" }), key);
+  chapter.sections[0].title = "Renamed";
+  assertNotEquals(K.ofChapter(chapter, { locked_at: "x" }), key);
 });

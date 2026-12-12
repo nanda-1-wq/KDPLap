@@ -262,6 +262,13 @@ const test = async page => {
   ok(st.posts.map((p) => p.chapterId === st.chapter(5).id).filter(Boolean).length === 2 && posts() === 8, 'Try again: chapter 5 again, then the chapters left');
   ok((await QC.txt(page, '[data-pr-result]')) === '7 of 7 chapters keep the promise.', 'then the result');
 
+  // G3 K6: the reply had the wrong form. Its own title; the sub and the button as above.
+  await fail(5, 'ai_bad_shape');
+  const bad = await QC.txt(page, '[data-pr-fail]');
+  ok(bad === 'The check for chapter 5 came back in the wrong form. Chapters 1 to 4 are saved. This attempt was not counted in your usage. Try chapter 5 again Close', `55 D wrong form: ${bad}`);
+  await page.click('[data-pr-close]');
+  await page.waitForSelector('[data-pr-result]');
+
   await fail(1, 'ai_declined');
   ok((await QC.txt(page, '[data-pr-fail] .qc-sub')) === 'This attempt was not counted in your usage.', 'nothing saved yet: no saved line');
   await page.click('[data-pr-close]');

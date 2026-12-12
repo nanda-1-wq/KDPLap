@@ -93,6 +93,14 @@ Deno.test("part_improve check 3: never the epigraph (Improve is off for quotes)"
   assertEquals([L.partCanImprove("epigraph"), L.partCanImprove("about_author"), L.ERROR_STATUS.part_no_improve], [false, true, 422]);
 }));
 
+Deno.test("part_improve: a part that is off is refused, part_off, as part_draft (G3 K7)", quiet(async () => {
+  // The row is read with enabled, so no stale tab can spend tokens on a part that is off.
+  await refused({ part: partCtx({}, { enabled: false }), provider: improveReply(ABOUT_IMPROVED) }, ptid, 422, "part_off", "About the author off");
+  // Before the positioning and the base; after the kind (an off epigraph still has no Improve).
+  await refused({ part: partCtx({ positioning: posRow() }, { enabled: false }) }, { ...ptid, baseVersionId: null }, 422, "part_off", "before the later checks");
+  await refused({ part: partCtx({}, { kind: "epigraph", enabled: false }) }, ptid, 422, "part_no_improve", "the kind first");
+}));
+
 Deno.test("part_improve check 4: a stale base gives version_conflict, as section_improve", quiet(async () => {
   // Another tab saved v2: the browser still sends v1.
   await refused({ part: partCtx({ current: { id: OTHER_V, content: ABOUT_TEXT } }, { current_version_id: OTHER_V }) }, ptid, 409, "version_conflict", "older base");

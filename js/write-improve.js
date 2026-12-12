@@ -615,6 +615,7 @@
         selection_not_in_text: `We couldn’t find the selected text in your saved ${what}. Try again.`,
         // E17 Part 6: parts only.
         part_no_improve: 'Improve is off for this part.',
+        part_off: 'This part is off. Turn it on in Book parts to use Improve.',   // G3 K7: turned off in another tab
         ai_new_facts: 'The suggestion added facts that are not in your text, so we didn’t show it.',
         selection_too_long: `Select up to ${fmt(action === 'expand' ? LIMITS.expandMaxWords : LIMITS.maxWords)} words${action === 'expand' ? ' to expand' : ''}.${err.words ? ` You selected ${fmt(err.words)}.` : ''}`,
         monthly_limit: kdpUi.aiMessage('monthly_limit')[1],
@@ -625,8 +626,8 @@
       const sub = code === 'network'
         ? 'Your text is safe. If the AI had already finished, this call may still count.'
         : 'Your text is safe. This attempt was not counted in your usage.';
-      const retry = !['positioning_not_locked', 'outline_not_approved', 'unauthorized', 'selection_too_short', 'selection_too_long', 'monthly_limit', 'run_in_progress', 'part_no_improve'].includes(code);
-      const warn = ['monthly_limit', 'rate_limited', 'run_in_progress', 'positioning_not_locked', 'outline_not_approved', 'selection_too_short', 'selection_too_long', 'selection_not_in_text', 'part_no_improve', 'ai_new_facts'].includes(code);
+      const retry = !['positioning_not_locked', 'outline_not_approved', 'unauthorized', 'selection_too_short', 'selection_too_long', 'monthly_limit', 'run_in_progress', 'part_no_improve', 'part_off'].includes(code);
+      const warn = ['monthly_limit', 'rate_limited', 'run_in_progress', 'positioning_not_locked', 'outline_not_approved', 'selection_too_short', 'selection_too_long', 'selection_not_in_text', 'part_no_improve', 'part_off', 'ai_new_facts'].includes(code);
       return { line, sub, retry, kind: warn ? 'warning' : 'error' };
     }
 

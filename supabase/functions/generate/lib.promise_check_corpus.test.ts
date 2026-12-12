@@ -2,8 +2,8 @@
 // G2 Part 4, K4). Through interpretPromiseCheck, with the sections, known text
 // and refs the stage builds for chapter 4 of promiseCtx: CLEAN all ok and
 // counted with the exact result; BAD_SHAPE all failed and not counted. The
-// bad-shape code sits in ONE assert below (today's code; G3 K6 changes that
-// one line to ai_bad_shape). Tests only, no code change.
+// bad-shape code sits in ONE assert below (ai_bad_shape since G3 K6, with the
+// reason word: verdict or reason).
 // deno test --allow-read=supabase/functions/generate supabase/functions/generate/  (from the repo root)
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import * as L from "./lib.ts";
@@ -46,6 +46,6 @@ Deno.test("promise corpus: every CLEAN reply is ok and counted, with the exact v
 Deno.test("promise corpus: every BAD_SHAPE reply is failed and not counted, with no result", () => {
   for (const r of BAD_SHAPE) {
     const o = run(r);
-    assertEquals([o.status, o.counted, o.code, o.promise, o.inputTokens], ["failed", false, "ai_unavailable", undefined, 2600], `${r.id} (${r.why})`);
+    assertEquals([o.status, o.counted, o.code, ["verdict", "reason"].includes(o.refused?.reason ?? ""), o.promise, o.inputTokens], ["failed", false, "ai_bad_shape", true, undefined, 2600], `${r.id} (${r.why})`);
   }
 });
