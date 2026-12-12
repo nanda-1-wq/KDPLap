@@ -3601,6 +3601,13 @@ div.delete-text p { margin: 0; }
 .qc-side.is-first { width: var(--app-qc-first-side-w); padding: var(--space-6); gap: var(--app-qc-row-gap); background: var(--surface-2); }
 .qc-side-card { padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); }
 .qc-side-card.is-soft { gap: var(--space-2); background: var(--surface-2); }
+/* The sources named in the text (design 94). */
+.qc-src-none { margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--mist); font-size: var(--text-sm); line-height: 1.5; color: var(--ink-2); }
+.qc-src { list-style: none; margin: 0; padding: 0; }
+.qc-src li { padding: var(--space-3) 0; border-top: 1px solid var(--mist); font-size: var(--text-sm); line-height: 1.5; color: var(--graphite); }
+.qc-src li:last-child { padding-bottom: 0; }
+.qc-src-cite { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink-2); }
+.qc-src-where { display: block; }
 .qc .chip-label { margin: 0; }
 .qc-fact { margin: 0; font-size: var(--text-md); line-height: 1.55; color: var(--ink-2); }
 .qc-fact b { font-weight: 600; color: var(--ink); }

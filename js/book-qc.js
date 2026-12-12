@@ -41,6 +41,7 @@
   const STEP = 7;
   const SHOW_AFTER = 300;          // no flash: the running state shows only past this
   const LABEL_MAX = 300;           // qc_dismissed.label
+  const SOURCE_ROWS = 5, SOURCE_PLACES = 3;   // the sources card (94): rows, and sections in a row, before "and N more"
 
   const GROUPS = [[1, 'Complete'], [2, 'Sources'], [3, 'Repeats'], [4, 'Pointers'], [5, 'Consistency'], [6, 'Promise'], [7, 'KDP rules']];
   // What runs next, and how far along, after each group of kdpQcRules.steps().
@@ -372,6 +373,37 @@
       </div>${noteLine}`;
   }
 
+  /** "In 2.1, 3.4 and 2 more": today's numbers, in book order. A section removed since the run is left out. */
+  function sourceWhere(ids, labels) {
+    const named = new Set(ids);
+    // A label is "3.2 Title", "Introduction" or "Conclusion": its first word is the place.
+    const places = [...new Set([...labels].filter(([id]) => named.has(id)).map(([, label]) => label.split(' ')[0]))];
+    if (!places.length) return 'Removed section';
+    const rest = places.length - SOURCE_PLACES;
+    return `In ${places.slice(0, SOURCE_PLACES).join(', ')}${rest > 0 ? ` and ${rest.toLocaleString('en-US')} more` : ''}`;
+  }
+
+  /** G3 K13 (design 94): the sources the run found. No list in the run, or no 02 sources at all: title and note only. */
+  function sourcesCard(r) {
+    const found = r.results && Array.isArray(r.results.sources) ? r.results.sources : null;
+    const research = (qc.data && qc.data.known && qc.data.known.research) || {};
+    const inResearch = (research.sources || []).some((s) => s && String(s.citation || '').trim());
+    const listed = !!found && inResearch;
+    let body = '';
+    if (listed && !found.length) body = '<p class="qc-src-none">None of your 02 sources were found in the text.</p>';
+    if (listed && found.length) {
+      const labels = sectionLabels();
+      const rest = found.length - SOURCE_ROWS;
+      const rows = found.slice(0, SOURCE_ROWS).map((s) => `<li><span class="qc-src-cite" title="${esc(s.citation)}">${esc(s.citation)}</span><span class="qc-src-where">${esc(sourceWhere(s.sections || [], labels))}</span></li>`);
+      body = `<ul class="qc-src">${rows.join('')}${rest > 0 ? `<li>and ${rest.toLocaleString('en-US')} more</li>` : ''}</ul>`;
+    }
+    return `<section class="qc-card qc-side-card is-soft">
+          <p class="chip-label">SOURCES NAMED IN THE TEXT${listed ? ` · ${found.length.toLocaleString('en-US')}` : ''}</p>
+          <p class="qc-note">Approximate. Built from source names found in the text, not from exact links.</p>
+          ${body}
+        </section>`;
+  }
+
   function resultsSide(r) {
     const rows = new Map((qc.dismissed || []).map((d) => [idOfRow(d), d]));
     const marked = [...new Set([...itemsOf(r), ...P.items()].map(idOf))].map((k) => rows.get(k)).filter(Boolean);
@@ -383,10 +415,7 @@
           <p class="qc-note">These stay hidden on the next run. You can bring them back.</p>
           ${list}
         </section>` : ''}
-        <section class="qc-card qc-side-card is-soft">
-          <p class="chip-label">SOURCES NAMED IN THE TEXT</p>
-          <p class="qc-note">Approximate. Built from source names found in the text, not from exact links.</p>
-        </section>
+        ${sourcesCard(r)}
       </aside>`;
   }
 

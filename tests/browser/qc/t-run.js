@@ -74,7 +74,7 @@ const test = async page => {
   ok((await QC.txt(page, '#qc-g6')) === 'Not run yet. The promise check is optional.', 'group 6: not run yet');
   ok(await page.$eval('.qc-side .qc-side-card button', (b) => !b.disabled), 'promise card button is on');
   ok(/Checks each of the 7 chapters against your locked promise\./.test(await QC.txt(page, '.qc-side .qc-side-card')), 'promise card counts chapters');
-  ok((await QC.all(page, '.qc-side .is-soft .chip-label'))[0] === 'SOURCES NAMED IN THE TEXT', 'sources note');
+  ok((await QC.all(page, '.qc-side .is-soft .chip-label'))[0] === 'SOURCES NAMED IN THE TEXT · 1', 'sources note');
   ok(/^Approximate\. Built from source names/.test(await QC.txt(page, '.qc-side .is-soft .qc-note')), 'sources note text');
   ok(!(await page.$('[data-marked]')), 'a dismissal that matches nothing is not listed');
 
@@ -136,6 +136,34 @@ const test = async page => {
   if ((await page.$eval('[data-group="1"]', (b) => b.getAttribute('aria-expanded'))) !== 'true') await page.click('[data-group="1"]');
   ok((await QC.txt(page, '#qc-g1 .qc-more')) === 'and 12 more', '"and 12 more"');
   ok(/13 to check/.test(await QC.txt(page, '[data-group="1"]')), 'chip counts the rest');
+
+  // G3 K13 (design 94): the sources card. Sample sources, all invented; one citation is hostile.
+  const srcCard = async (sources, inResearch) => {
+    st.research.sources = inResearch.map((citation) => ({ kind: 'source', body: 'A fact.', citation }));
+    st.addRun({ items: [], more: {}, ...(sources ? { sources } : {}), notes: { unsaved: 0, running: 0 } }, { created_at: new Date().toISOString() });
+    await QC.open7(page);
+    return page.$eval('.qc-side .is-soft', (c) => ({
+      title: c.querySelector('.chip-label').textContent, none: (c.querySelector('.qc-src-none') || {}).textContent || '',
+      rows: [...c.querySelectorAll('.qc-src li')].map((li) => [...li.children].map((x) => x.textContent).join(' | ') || li.textContent),
+      tips: [...c.querySelectorAll('.qc-src-cite')].map((x) => x.title),
+      lines: [...c.querySelectorAll('.qc-src-cite')].map((x) => Math.round(x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).lineHeight))),
+      other: c.querySelectorAll('img, script').length
+    }));
+  };
+  const ids = (...ns) => ns.map((x) => (x === 'intro' ? st.chapters[0].sections[0].id : st.section(x).id));
+  const NAMED = 'SOURCES NAMED IN THE TEXT';
+  const bad = `Osgood, P. "Small" <img src=x onerror="window.__xss=1"> steps and steady habits: a ten-week field study of morning routines.`;
+  const A = await srcCard([], ['Marlow, J. The Quiet Hour.']);
+  ok(A.title === `${NAMED} · 0` && A.none === 'None of your 02 sources were found in the text.' && !A.rows.length, `94 A, 0 found: ${JSON.stringify(A)}`);
+  const B = await srcCard([{ citation: 'Marlow, J. The Quiet Hour.', sections: ids('2.1') }, { citation: bad, sections: ids('2.1', '3.4') },
+    { citation: 'Tarrant, R. Notes on Rest.', sections: ids('intro', '1.2', '4.3', '5.1', '6.2') }], ['Marlow, J. The Quiet Hour.']);
+  ok(B.title === `${NAMED} · 3` && !B.none && JSON.stringify(B.rows) === JSON.stringify(['Marlow, J. The Quiet Hour. | In 2.1', `${bad} | In 2.1, 3.4`, 'Tarrant, R. Notes on Rest. | In Introduction, 1.2, 4.3 and 2 more'])
+    && B.tips[1] === bad && B.lines.join() === '1,1,1' && !B.other && !(await page.evaluate(() => window.__xss)), `94 B, 1 to 5 rows, a long and hostile citation is one line of text: ${JSON.stringify(B)}`);
+  const C = await srcCard(Array.from({ length: 12 }, (_, i) => ({ citation: `Sample ${i + 1}.`, sections: ids('2.1') })), ['Sample 1.']);
+  ok(C.title === `${NAMED} · 12` && C.rows.length === 6 && C.rows[4] === 'Sample 5. | In 2.1' && C.rows[5] === 'and 7 more', `94 C, over the cut: ${JSON.stringify(C)}`);
+  // D looks like the card before K13, so each D is read next to the same run with a 02 source (A).
+  const D = [await srcCard(null, ['Marlow, J. The Quiet Hour.']), await srcCard([], []), await srcCard([{ citation: 'Marlow, J. The Quiet Hour.', sections: ids('2.1') }], []), await srcCard([], ['Marlow, J. The Quiet Hour.'])];
+  ok(D.slice(0, 3).every((d) => d.title === NAMED && !d.none && !d.rows.length) && D[3].title === `${NAMED} · 0`, `94 D, an old run with no list, or no 02 sources: title and note only: ${JSON.stringify(D.map((d) => d.title))}`);
 
   if (st.calls.some((c) => c.startsWith('ERR'))) log.push('FAIL mock error: ' + st.calls.filter((c) => c.startsWith('ERR')).join(' | '));
   return log.join('\n');
