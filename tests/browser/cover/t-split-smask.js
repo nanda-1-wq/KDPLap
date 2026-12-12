@@ -66,6 +66,38 @@ const test = async page => {
   ok(!!b0 && b0.painted > 0, `I2: the soft-mask bake is not blank (${b0 ? b0.painted : 0} painted pixels)`);
   ok(!!b0 && b0.alpha[0] > b0.alpha[2] && b0.alpha[2] > b0.alpha[4], `I2: the fade is drawn, alpha falls left to right (${b0 ? b0.alpha.join('/') : '-'})`);
 
+  /* ── Part 9c (security review L1): 3 pictures of 8,000 × 8,000 (192 million pixels) in the mask, or on the page ── */
+  const big = async (masked) => {
+    await CV.open(page, { design: 'empty' });
+    await page.click('[data-tool="split"]');
+    const kb = await E(async (masked) => {
+      const enc = (s) => new TextEncoder().encode(s);
+      const zip = async (v) => { const px = new Uint8Array(64e6).fill(v); return new Uint8Array(await new Response(new Blob([px]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()); };
+      const draw = 'q 200 0 0 200 100 100 cm /A Do Q q 200 0 0 200 300 100 cm /B Do Q q 200 0 0 200 100 300 cm /C Do Q';
+      const pics = '/XObject << /A 6 0 R /B 7 0 R /C 8 0 R >>', box = '[0 0 882.126 666]';
+      const content = masked ? 'q /G gs 0 0 1 rg 100 100 300 300 re f Q' : draw;
+      const objs = [['<< /Type /Catalog /Pages 2 0 R >>'], ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
+        [`<< /Type /Page /Parent 2 0 R /MediaBox ${box} /Resources << ${pics} /ExtGState << /G << /Type /ExtGState /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >> >> >> /Contents 4 0 R >>`],
+        [`<< /Length ${content.length} >>`, enc(content)],
+        [`<< /Type /XObject /Subtype /Form /BBox ${box} /Group << /S /Transparency /CS /DeviceGray >> /Resources << ${pics} >> /Length ${draw.length} >>`, enc(draw)]];
+      for (const v of [200, 150, 100]) { const z = await zip(v); objs.push([`<< /Type /XObject /Subtype /Image /Width 8000 /Height 8000 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${z.length} >>`, z]); }
+      const out = [], at = []; let n = 0;
+      const put = (b) => { out.push(b); n += b.length; };
+      put(enc('%PDF-1.7\n'));
+      objs.forEach(([d, b], i) => { at.push(n); put(enc(`${i + 1} 0 obj\n${d}\n`)); if (b) { put(enc('stream\n')); put(b); put(enc('\nendstream\n')); } put(enc('endobj\n')); });
+      put(enc(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((a) => String(a).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${n}\n%%EOF\n`));
+      const dt = new DataTransfer(); dt.items.add(new File(out, 'big.pdf', { type: 'application/pdf' }));
+      const i = document.querySelector('[data-split-file]'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+      return Math.round(n / 1000);
+    }, masked);
+    await settle();
+    return { ...(await D()), kb, text: await E(() => document.querySelector('[data-panel]').textContent), layers: await E(() => window.kdpBookSteps[9]._debug().cover.layers.length) };
+  };
+  const WORDS = 'This picture is over 12,000 px on one side. Save it smaller and try again.';
+  const plain = await big(false), inMask = await big(true);
+  ok(plain.st === 'error' && plain.err === WORDS, `L1: 192 million picture pixels on the page are refused (${plain.kb} KB, st ${plain.st}, "${plain.err}")`);
+  ok(inMask.st === 'error' && inMask.err === WORDS && inMask.text.includes(WORDS) && inMask.layers === 0, `L1: the same pictures in a soft mask are refused with the same words (${inMask.kb} KB, st ${inMask.st}, "${inMask.err}", ${inMask.layers} layers)`);
+
   ok(CV.mockErrors().length === 0, `no mock errors${CV.mockErrors().length ? ': ' + CV.mockErrors().join(' | ') : ''}`);
   return log.join('\n');
 };

@@ -149,7 +149,7 @@ Deno.test("fixtures: every file matches tests/fixtures/split/fixtures.sha256", a
 /* ── E21 Part 8b: a hand-made operator list through read() (a fake pdf.js: 1 page, no fonts) ── */
 const OPS = { save: 10, restore: 11, transform: 12, constructPath: 91, fill: 22, endPath: 28, setFillRGBColor: 59, setFillTransparent: 95,
   paintImageXObject: 85, paintImageXObjectRepeat: 88, paintInlineImageXObject: 86, beginText: 31, endText: 32, setFont: 37, setTextMatrix: 42, showText: 44,
-  setGState: 9, shadingFill: 62, beginGroup: 76, endGroup: 77 };
+  setGState: 9, shadingFill: 62, beginGroup: 76, endGroup: 77, paintImageMaskXObject: 83 };
 const PW = 612, PH = 792;
 function fakeLib(ops, objs = {}) {
   const fn = ops.map((o) => OPS[o[0]]), args = ops.map((o) => o.slice(1));
@@ -243,4 +243,57 @@ Deno.test("I2: at most 1,000,000 mask op indices are handed out; over it 'ops'",
   assert(fits.ok, JSON.stringify(fits).slice(0, 200));
   assertEquals(fits.parts.length, 1000);
   assertEquals(await R.read(page(1001), PDF), { ok: false, error: "ops" });
+});
+
+/* ── Part 9c (security review L1): a picture in a soft mask counts to the picture caps, as on the page ── */
+const sized = (w, h) => ({ width: w, height: h, kind: 3, data: null });   // no pixels needed: the caps are checked first
+const show = (op, x) => [["save"], ["transform", 100, 0, 0, 100, 10, 10], [op, x], ["restore"]];
+const SIDE = { ok: false, error: "side" };
+/** The same picture ops on the page, in a soft mask, and in a mask inside a mask (with 1 masked part). */
+const PLACES = {
+  "on the page": (ops) => ops,
+  "in a mask": (ops) => [...maskGroup(...ops), maskOn, box(10, 10, 50, 50)],
+  "in a mask in a mask": (ops) => [...maskGroup(...maskGroup(...ops), maskOn, box(0, 0, 5, 5)), maskOn, box(10, 10, 50, 50)],
+};
+
+Deno.test("L1 (9c): the 150,000,000 pixel cap is the same on the page, in a soft mask and in a nested one", async () => {
+  const objs = { a: sized(12000, 12000), b: sized(1000, 6000), c: sized(1, 1) };
+  const of = (...ids) => ids.flatMap((id) => show(id === "a" ? "paintImageXObject" : "paintImageXObjectRepeat", id));
+  for (const [name, put] of Object.entries(PLACES)) {
+    // the budget exactly, one picture painted 40 times: read
+    const fits = await R.read(fakeLib(put(of(...Array(40).fill("a"), "b")), objs), PDF);
+    assert(fits.ok, `${name}: ${JSON.stringify(fits)}`);
+    assertEquals(await R.read(fakeLib(put(of("a", "b", "c")), objs), PDF), SIDE, `${name}: 1 pixel over`);
+    // inline pictures and stencils have no id: each one counts
+    for (const op of ["paintInlineImageXObject", "paintImageMaskXObject"]) {
+      const two = [1, 2].flatMap(() => show(op, sized(9000, 9000)));
+      assertEquals(await R.read(fakeLib(put(two)), PDF), SIDE, `${name}: 2 x ${op}`);
+    }
+  }
+});
+
+Deno.test("L1 (9c): the 12,000 px side cap is the same on the page, in a soft mask and in a nested one", async () => {
+  for (const [name, put] of Object.entries(PLACES)) {
+    for (const [w, h] of [[12001, 1], [1, 12001]]) {
+      assertEquals(await R.read(fakeLib(put(show("paintImageXObject", "x")), { x: sized(w, h) }), PDF), SIDE, `${name}: ${w} x ${h}`);
+      assertEquals(await R.read(fakeLib(put(show("paintImageMaskXObject", sized(w, h)))), PDF), SIDE, `${name}: a stencil, ${w} x ${h}`);
+    }
+    assert((await R.read(fakeLib(put(show("paintImageXObject", "x")), { x: sized(12000, 1) }), PDF)).ok, `${name}: 12,000 x 1 is read`);
+  }
+});
+
+Deno.test("L1 (9c): the page and the mask share one pixel count; a picture in both counts once and keeps its pixels", async () => {
+  const objs = { a: sized(12000, 12000), b: sized(1000, 6000), c: sized(1, 1) };
+  const page = (inMask, onPage) => fakeLib([...maskGroup(...inMask.flatMap((id) => show("paintImageXObject", id))), maskOn, box(10, 10, 50, 50), maskOff,
+    ...onPage.flatMap((id) => show("paintImageXObject", id))], objs);
+  assert((await R.read(page(["a", "b"], ["a", "b"]), PDF)).ok, "the same 2 pictures in both: the budget exactly");
+  assertEquals(await R.read(page(["a", "b"], ["c"]), PDF), SIDE);
+  assertEquals(await R.read(page(["c"], ["a", "b"]), PDF), SIDE);
+  // under the cap: the mask's picture is no part and no copy; the page's picture has its pixels
+  const px = { m: pic(2, 2, new Uint8ClampedArray(16).fill(9)), p: pic(2, 2, new Uint8ClampedArray(16).fill(200)) };
+  const r = await R.read(fakeLib([...maskGroup(...show("paintImageXObject", "m"), ...show("paintImageXObject", "p")), maskOn, box(10, 10, 50, 50), maskOff, ...show("paintImageXObject", "p")], px), PDF);
+  assert(r.ok, JSON.stringify(r));
+  assertEquals(r.parts.map((p) => [p.kind, p.smask, p.oi.length]), [["path", true, 11], ["image", false, 1]]);
+  assertEquals(r.images.map((x) => [...x.slice(0, 4)]), [[200, 200, 200, 200]]);
+  assertEquals([r.parts[1].pix, r.stats.images], [0, 1]);
 });

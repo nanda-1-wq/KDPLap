@@ -344,22 +344,42 @@
     }
 
     // E21 Part 8b L1: one RGBA copy per picture id (a repeat paint costs no new pixels); new pixels count to CAPS_PIXELS
-    const byId = new Map();
+    const byId = new Map(), weighed = new Set();
     let pixels = 0;
-    async function image(img, stencil, id) {
+    /** The picture caps, checked before any copy: the sides, and the new pixels. True: it has a size. */
+    function weigh(img, id) {
+      const w = img && img.width, h = img && img.height;
+      if (!(w > 0 && h > 0)) return false;
+      if (w > CAPS.side || h > CAPS.side) throw Object.assign(new Error('side'), { cap: 'side' });
+      if (id != null && weighed.has(id)) return true;
+      pixels += w * h;
+      if (pixels > CAPS_PIXELS) throw Object.assign(new Error('side'), { cap: 'side' });
+      if (id != null) weighed.add(id);
+      return true;
+    }
+    /** The picture of a paint op: { img, stencil, id (none: inline and stencils) }, or null for any other op. */
+    async function picture(op, a) {
+      switch (op) {
+        case 'paintImageXObject': case 'paintImageXObjectRepeat': {
+          const id = a[0];
+          return { img: await getObj(String(id).startsWith('g_') ? page.commonObjs : page.objs, id), stencil: false, id };
+        }
+        case 'paintInlineImageXObject': return { img: a[0], stencil: false };
+        case 'paintImageMaskXObject': return { img: a[0], stencil: true };
+        default: return null;
+      }
+    }
+    async function image({ img, stencil, id }) {
       stats.images++;
       const m = M(), a = axes(m);
       const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => ap(m, x, y));
       const box = [Math.min(...corners.map((c) => c[0])), Math.min(...corners.map((c) => c[1])), Math.max(...corners.map((c) => c[0])), Math.max(...corners.map((c) => c[1]))].map(r3);
-      const w = img && img.width, h = img && img.height;
-      if (!(w > 0 && h > 0)) return;
-      if (w > CAPS.side || h > CAPS.side) throw Object.assign(new Error('side'), { cap: 'side' });
+      if (!weigh(img, id)) return;
+      const w = img.width, h = img.height;
       let pix = null, aMin = 255, aMax = 255;
       const seen = id != null && byId.get(id);
       if (seen) ({ pix, aMin, aMax } = seen);
       else {
-        pixels += w * h;
-        if (pixels > CAPS_PIXELS) throw Object.assign(new Error('side'), { cap: 'side' });
         if (!stencil) {
           const px = rgbaOf(img);
           if (px) {
@@ -440,25 +460,22 @@
           case 'paintFormXObjectEnd': if (stack.length) gs = stack.pop(); break;
           case 'beginGroup':
             // I2: a soft mask's own group (pdf.js handleSMask writes it just before the SMask state) is no part of the
-            // page: skip to its endGroup and keep its ops for the parts it masks
+            // page: skip to its endGroup and keep its ops for the parts it masks. Its pictures count to the picture
+            // caps as on the page (Part 9c): the bake draws them
             if (a[0] && a[0].smask) {
               mask = [i];
               for (let depth = 1; depth > 0 && i + 1 < fn.length;) {
                 mask.push(++i);
                 if (fn[i] === OPS.beginGroup) depth++; else if (fn[i] === OPS.endGroup) depth--;
+                const pic = await picture(NAME[fn[i]], args[i] || []);
+                if (pic) weigh(pic.img, pic.id);
               }
               break;
             }
             stack.push(gs); gs = { ...gs, group: gs.group + 1 }; break;
           case 'endGroup': if (stack.length) gs = stack.pop(); break;
-          case 'paintImageXObject': case 'paintImageXObjectRepeat': {
-            const id = a[0];
-            const img = await getObj(String(id).startsWith('g_') ? page.commonObjs : page.objs, id);
-            await image(img, false, id);
-            break;
-          }
-          case 'paintInlineImageXObject': await image(a[0], false); break;
-          case 'paintImageMaskXObject': await image(a[0], true); break;
+          case 'paintImageXObject': case 'paintImageXObjectRepeat': case 'paintInlineImageXObject': case 'paintImageMaskXObject':
+            await image(await picture(op, a)); break;
           case 'paintSolidColorImageMask': {
             const pth = pathOf(new Float32Array([0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 4]), M());
             stats.painted++;
