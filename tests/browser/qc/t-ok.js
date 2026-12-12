@@ -84,8 +84,9 @@ const test = async page => {
   // The limit.
   globalThis.__modes.okLimit = true;
   await page.click('#qc-g1 .qc-it:first-child [data-ok]');
-  await page.waitForFunction(() => /500 issues/.test((document.querySelector('.qc-row-err') || {}).textContent || ''), null, { timeout: 3000 });
-  ok((await QC.txt(page, '.qc-row-err')) === 'You marked 500 issues as OK in this book. Undo one first.', 'limit text');
+  await page.waitForFunction(() => /500/.test((document.querySelector('.qc-row-err') || {}).textContent || ''), null, { timeout: 3000 });
+  ok(await fresh() === n1 && !(await page.$('[data-justok]')), 'limit: the row is back, nothing is marked');
+  ok((await QC.txt(page, '.qc-row-err')) === 'This book has reached 500 marks as OK. Marks from earlier versions of your text count too. Undo a mark, then try again.', `limit text: ${await QC.txt(page, '.qc-row-err')}`);
   globalThis.__modes.okLimit = false;
 
   // A failed Undo keeps it marked.

@@ -619,7 +619,7 @@
       qc.dismissed = qc.dismissed.filter((d) => d !== row);
       justOk.delete(key);
       rowError.set(key, /qc_dismissed_limit/.test((res.error && res.error.message) || '')
-        ? 'You marked 500 issues as OK in this book. Undo one first.'
+        ? 'This book has reached 500 marks as OK. Marks from earlier versions of your text count too. Undo a mark, then try again.'
         : "We couldn't save that. Try again.");
       focusAfter = () => host.querySelector(button);
       paint();
