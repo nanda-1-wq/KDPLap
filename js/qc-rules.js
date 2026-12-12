@@ -25,8 +25,9 @@
      more: { "1": n, … } open issues past the caps.
      A dismissed issue never takes the place of an open one, and past a cap it
      is left out, not counted in more: more holds open issues only.
-   kdpQcRules.steps(qcJson) → a generator of { group } between groups, then
-     returns the same result, so the screen can yield (no frozen page).
+   kdpQcRules.steps(qcJson) → a generator of { group } between groups (group 0
+     also every 4 sections while the book is read), then returns the same
+     result, so the screen can yield (no frozen page).
    kdpQcRules.results(run)  → the four keys qc_runs.results holds.
    kdpQcRules.verdict(results, qcJson) → { open, marked, ready, title }
      open = items minus dismissals, plus the issues past the caps, plus the
@@ -66,6 +67,7 @@
   const maxPages = (trim) => (root.kdpFormatRules && root.kdpFormatRules.maxPages ? root.kdpFormatRules.maxPages(trim, 'white') : PAGES.max);
   const trimName = (trim) => `${String(trim || '6x9').replace('x', ' × ')} in`;
   const PARAGRAPH_MIN_WORDS = 8;
+  const READ_PAUSE = 4;   // sections read between two pauses of steps()
   // The 08 defaults before there is a book_formats row, equal to qc_inputs_key (tests/limits-parity.test.js).
   const DEFAULTS = { style: 'classic', copyright: true };
   const STATUS = { not_started: 'Not started', draft: 'Draft', reviewed: 'Reviewed' };
@@ -583,14 +585,17 @@
       });
     }
 
-    // Each section is read once, with the 06 rows.
-    const reads = model.sections.map((sec, index) => {
+    yield { group: 0 };
+
+    // Each section is read once, with the 06 rows. This is the slow part of a run: a pause every 4 sections (K15).
+    const reads = [];
+    for (const [index, sec] of model.sections.entries()) {
+      if (index && index % READ_PAUSE === 0) yield { group: 0 };
       const s = ctx.raw.get(sec.id) || {};
       const out = T.check(sec.content, { known: ctx.known, chapters: ctx.count, target: s.word_target || 0 });
-      return { ...read(sec), index, rows: new Map(out.rows.map((r) => [r.code, r])) };
-    });
+      reads.push({ ...read(sec), index, rows: new Map(out.rows.map((r) => [r.code, r])) });
+    }
     const byId = new Map(reads.map((r) => [r.sec.id, r]));
-    yield { group: 0 };
 
     // 1. Complete.
     for (const r of reads) {

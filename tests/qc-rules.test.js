@@ -625,6 +625,18 @@ Deno.test("steps: a pause between groups, then the same result as run", () => {
   assertEquals(s.value, Q.run(qc));
 });
 
+Deno.test("steps: a long book pauses while its sections are read, every 4 sections (K15)", () => {
+  const qc = one(...Array.from({ length: 9 }, (_, i) => section(`Plain text number ${i} with no end`, { status: "draft" })));
+  const it = Q.steps(qc);
+  const seen = [];
+  let s = it.next();
+  for (; !s.done; s = it.next()) seen.push(s.value.group);
+  assert(seen.filter((g) => g === 0).length >= 3, `group 0 pauses: ${seen}`);
+  assertEquals(seen.filter((g) => g !== 0), [1, 2, 3, 4, 5, 7]);
+  assertEquals(s.value.sections, 9);
+  assertEquals(s.value, Q.run(qc));
+});
+
 const links = (n) => Array.from({ length: n }, (_, i) => `See https://example.com/p${i} here.`).join(" ");
 const drafts = (n) => Array.from({ length: n }, (_, i) => section(`Plain text ${i}.`, { status: "draft" }));
 
