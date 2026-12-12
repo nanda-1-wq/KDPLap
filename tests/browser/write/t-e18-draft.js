@@ -377,6 +377,21 @@ const test = async page => {
   ok(inView, '1287 x 728: Accept is in view with no scrolling');
   await page.click('[data-draft-reject]');
 
+  /* ══ K12: a blank that holds bold or italic is one mark, as in the editor ══ */
+  await open('preface');
+  await ask();
+  await draftReply('preface', 'Plain [name] first.\n\n[Add **one sentence** about *your own* work.] Then [a <b>tag</b> & *more*].\n\n**[Say** why] and *[who]*, **[the place** and the *year]* here.');
+  await waitCard('text');
+  const K = await g(() => ({ marks: [...document.querySelectorAll('.wr-draft-blank')].map((b) => b.textContent), text: document.querySelector('[data-draft-text]').textContent,
+    strong: [...document.querySelectorAll('.wr-draft-blank strong')].map((b) => b.textContent), em: [...document.querySelectorAll('.wr-draft-blank em')].map((b) => b.textContent), tag: document.querySelectorAll('[data-draft-text] b').length }));
+  ok(K.marks.slice(0, 3).join('|') === '[name]|[Add one sentence about your own work.]|[a <b>tag</b> & more]' && K.strong[0] === 'one sentence' && K.em[0] === 'your own' && K.tag === 0,
+    `K12: a blank with bold or italic inside is one mark, still bold and italic, never HTML (${JSON.stringify(K.marks)})`);
+  await page.click('[data-draft-accept]');
+  await until(() => !document.querySelector('[data-draft-card]'));
+  const bar = await g(() => ({ n: document.querySelector('[data-blank-n]').textContent, marks: [...(CSS.highlights.get('kdp-blank') || [])].map((r) => r.toString()) }));
+  ok(K.marks.length === 6 && bar.n === '6 blanks to fill.' && K.marks.join('|') === bar.marks.join('|') && K.text.includes('[Say why] and [who], [the place and the year] here.'),
+    `K12: a blank that starts or ends in bold too: the card marks the same blanks as the editor after Accept (${K.marks.length} and "${bar.n}", ${JSON.stringify(bar.marks)})`);
+
   ok(errs.length === 0, `no page errors (${errs.join(' | ').slice(0, 200)})`);
   return log.join('\n');
 };

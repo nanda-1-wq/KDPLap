@@ -4280,6 +4280,7 @@ label.fmt-row { cursor: pointer; }
 .wr-ab-form .text-input { width: 100%; }
 .wr-ab-form .btn[aria-disabled="true"] { color: var(--graphite); cursor: not-allowed; }
 .wr-ab-full { margin: var(--space-2) 0 0; }
+.wr-ab-drop { margin-top: var(--space-3); }
 .wr-ab-side { min-width: 0; }
 .wr-ab-paper { padding: var(--space-4); background: var(--paper); border: 1px solid var(--stone); border-radius: var(--radius-lg); }
 .wr-ab-page { aspect-ratio: 2 / 3; padding: var(--space-12) var(--space-5); background: var(--surface); border: 1px solid var(--mist); font-family: var(--font-read); color: var(--ink); text-align: center; overflow: hidden; overflow-wrap: anywhere; }

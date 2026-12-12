@@ -64,18 +64,26 @@
     suggestion_used: 'This draft is older than 1 hour. Write a new one.'
   };
 
-  // P-3 (plan): the [ ] blanks of the card text, by the one rule (js/blank-rules.js, kdpBlanks).
-  // The rule runs on each text piece between tags, so a mark never crosses a tag.
-  const markBlanks = (html) => html.split(/(<[^>]*>)/).map((piece) => {
-    if (piece.startsWith('<')) return piece;
-    let out = '', at = 0;
-    for (const b of kdpBlanks.find(piece)) {
-      out += `${piece.slice(at, b.start)}<span class="wr-draft-blank">${piece.slice(b.start, b.end)}</span>`;
-      at = b.end;
+  /**
+   * P-3 (plan): marks the [ ] blanks of the card text, by the one rule (js/blank-rules.js, kdpBlanks).
+   * K12: the rule runs on the Markdown with a map, as paintBlanks in js/book-write.js, so a blank that
+   * holds bold or italic is one mark. It moves the nodes already drawn and never builds HTML.
+   * Last to first: a wrap splits its text nodes, and the points before it stay right.
+   */
+  function markBlanks(body) {
+    const map = MD.fromDomMap(body);
+    const at = kdpBlanks.find(map.md).map((b) => [map.domPoint(b.start, 'start'), map.domPoint(b.end, 'end')]);
+    for (const [p, q] of at.reverse()) {
+      if (!p || !q) continue;
+      const r = document.createRange();
+      r.setStart(p.node, p.offset);
+      r.setEnd(q.node, q.offset);
+      const mark = document.createElement('span');
+      mark.className = 'wr-draft-blank';
+      mark.append(r.extractContents());
+      r.insertNode(mark);
     }
-    return out + piece.slice(at);
-  }).join('');
-
+  }
 
   /**
    * host: { cur() → the open target, book(), posLocked(), els(), editor(), render() → the part shell again,
@@ -152,7 +160,7 @@
       const busy = st.state === 'applying';
       return `<section class="wr-draft-card" aria-labelledby="wrDraftTitle" data-draft-card="text">
           <div class="wr-draft-head">${SPARKLE(16)}<h3 id="wrDraftTitle" tabindex="-1" data-draft-focus>${esc(K.title)}</h3><span>${esc(kdpWords.label(d.words))}</span></div>
-          <div class="wr-draft-body" tabindex="0" role="region" aria-label="Draft text" data-draft-text>${markBlanks(MD.toHtml(d.text))}</div>
+          <div class="wr-draft-body" tabindex="0" role="region" aria-label="Draft text" data-draft-text>${MD.toHtml(d.text)}</div>
           <p class="wr-draft-note">${ICON.warn(16)}<span>${esc(K.note)}</span></p>
           ${acceptErrHtml()}
           <div class="wr-draft-foot">
@@ -236,7 +244,9 @@
         box.innerHTML = next;
         painted = next;
         if (had && !focus) { const b = box.querySelector(had); if (b && !b.disabled) b.focus(); }
-        fade(box.querySelector('[data-draft-text]'));
+        const body = box.querySelector('[data-draft-text]');
+        if (body) markBlanks(body);
+        fade(body);
       }
       if (focus) {
         const t = box.querySelector(focus);

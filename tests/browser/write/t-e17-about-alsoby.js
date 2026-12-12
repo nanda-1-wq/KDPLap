@@ -271,6 +271,44 @@ const test = async page => {
   await page.waitForTimeout(250);
   ok(full.add === 'true' && /at most 20 books/.test(full.note) && full.box === 'true' && writes('set_also_by').length === nF && !(await g((a) => document.querySelector(`[data-ab-tick="${a}"]`).checked, A)), `20 books: Add and new ticks stop (${JSON.stringify(full)})`);
 
+  /* ══ K11: 20 books and some are hidden (ticked under another pen name) ══ */
+  const hid = (n) => Array.from({ length: n }, (_, i) => ({ position: i + 1, book_id: `b0b0b0b0-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`, title: `Old Pen Book ${i + 1}`, subtitle: null, valid: false }));
+  const typ = (n, from) => Array.from({ length: n }, (_, i) => ({ position: from + i + 1, book_id: null, title: `Typed ${i + 1}`, subtitle: null, valid: true }));
+  const capNote = () => g(() => {
+    const n = document.querySelector('#wrAbFull'), b = document.querySelector('[data-ab-remove-hidden]');
+    if (b) b.focus({ focusVisible: true });
+    const c = b && getComputedStyle(b);
+    return { note: n ? n.textContent.trim() : null, btn: b ? b.textContent.trim() : null, h: b ? Math.round(b.getBoundingClientRect().height) : 0, ring: c ? [c.outlineStyle, c.outlineWidth, c.outlineOffset].join(' ') : null };
+  });
+  const caps = [];
+  for (const k of [2, 18]) {
+    st.parts.alsoBy[W1] = [...hid(k), ...typ(20 - k, k)];
+    await open(`&part=${AID}`);
+    caps.push({ k, ...(await capNote()) });
+  }
+  ok(caps.every((c) => c.note === `Also by lists at most 20 books. ${c.k} of them were ticked under another pen name. They are kept but not printed.` && c.btn === `Remove those ${c.k}` && c.h >= 44 && c.ring === 'solid 2px 2px'),
+    `K11: the note counts the hidden ticks, with a 44 px button and a focus ring (${JSON.stringify(caps)})`);
+  const nH = writes('set_also_by').length;
+  await page.keyboard.press('Enter');   // 18 hidden + 2 typed, the button has the focus
+  await until(() => !document.querySelector('#wrAbFull'), null, 1500);
+  const sent = writes('set_also_by').slice(nH).map((w) => w.body.p_entries);
+  const aft = await g(() => ({ note: !!document.querySelector('#wrAbFull'), add: document.querySelector('[data-ab-add]').getAttribute('aria-disabled'), focus: document.activeElement.id,
+    typed: [...document.querySelectorAll('.wr-ab-typed .wr-ab-title')].map((e) => e.textContent) }));
+  ok(JSON.stringify(sent) === JSON.stringify([[{ title: 'Typed 1', subtitle: null }, { title: 'Typed 2', subtitle: null }]]) && !aft.note && aft.add === null && aft.focus === 'wrAbTitle' && aft.typed.join() === 'Typed 1,Typed 2',
+    `K11: Remove those 18 saves only the 2 typed books, the note goes, Add works, the focus is on Title (${sent.length} saves, ${JSON.stringify(aft)})`);
+
+  // Exactly 1 hidden tick: its own words, the same removal
+  st.parts.alsoBy[W1] = [...hid(1), ...typ(19, 1)];
+  await open(`&part=${AID}`, 1287, 728);
+  const one = { ...(await capNote()), fit: await g(() => document.scrollingElement.scrollHeight === innerHeight) };
+  const n1 = writes('set_also_by').length;
+  await page.keyboard.press('Enter');
+  await until(() => !document.querySelector('#wrAbFull'), null, 1500);
+  const sent1 = writes('set_also_by').slice(n1).map((w) => w.body.p_entries);
+  ok(one.note === 'Also by lists at most 20 books. 1 of them was ticked under another pen name. It is kept but not printed.' && one.btn === 'Remove that one' && one.h >= 44 && one.ring === 'solid 2px 2px' && one.fit
+    && sent1.length === 1 && sent1[0].length === 19 && sent1[0].every((e) => e.title && !e.book_id) && await focusIs('#wrAbTitle'),
+    `K11: 1 hidden tick has its own words, Remove that one leaves the 19 typed books, 06 is one screen at 1287 x 728 (${JSON.stringify(one)}, ${sent1.length} saves)`);
+
   /* ══ 84: no other books ══ */
   st.parts.others[W1] = [];
   st.parts.alsoBy[W1] = [];

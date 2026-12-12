@@ -12,6 +12,8 @@
      own order. Every change saves the whole list in one call (set_also_by).
      Ticks that are no longer valid (the pen name changed) are hidden and
      sent back as they are, so they return if the pen name changes back.
+     They count in the 20. At 20 the note says how many are hidden, with a
+     button that removes them (K11).
    - 84: no other books with this pen name: plain words, the form stays.
    - Every typed title is shown as text (esc), never as HTML.
 ═══════════════════════════════════════════════════ */
@@ -51,10 +53,10 @@
     const full = () => entries().length >= MAX;
 
     /** The list to send: ticked books, then the hidden old ticks, then the typed books. */
-    function payload(t, ty) {
+    function payload(t, ty, old = hidden()) {
       return [
         ...t.map((e) => ({ book_id: e.book_id })),
-        ...hidden().map((e) => ({ book_id: e.book_id })),
+        ...old.map((e) => ({ book_id: e.book_id })),
         ...ty.map((e) => ({ title: e.title, subtitle: e.subtitle || null }))
       ];
     }
@@ -119,6 +121,19 @@
         </form>`;
     }
 
+    /** At 20 books. K11: hidden old ticks take places too, so the note counts them and offers to remove them. */
+    function fullHtml() {
+      if (!full()) return '';
+      const k = hidden().length;
+      const note = (text) => `<p class="help-note wr-ab-full" id="wrAbFull">${esc(text)}</p>`;
+      if (!k) return note(`Also by lists at most ${MAX} books. Remove one to add another.`);
+      const [rest, btn] = k === 1
+        ? ['1 of them was ticked under another pen name. It is kept but not printed.', 'Remove that one']
+        : [`${k} of them were ticked under another pen name. They are kept but not printed.`, `Remove those ${k}`];
+      return `${note(`Also by lists at most ${MAX} books. ${rest}`)}
+            <button type="button" class="btn btn-secondary wr-ab-drop" data-ab-remove-hidden>${esc(btn)}</button>`;
+    }
+
     function previewHtml(p) {
       const rows = printed();
       return `<div class="wr-ab-paper"><div class="wr-ab-page" role="img" aria-label="${esc(rows.length ? `Print preview: Also by ${p}, ${rows.length} ${rows.length === 1 ? 'title' : 'titles'}` : 'Print preview: the page is left out')}">
@@ -140,7 +155,7 @@
             <p class="wr-ab-help">Type the title exactly as it is on Amazon.</p>
             ${typedHtml()}
             ${formHtml()}
-            ${full() ? `<p class="help-note wr-ab-full" id="wrAbFull">Also by lists at most ${MAX} books. Remove one to add another.</p>` : ''}
+            ${fullHtml()}
           </section>
           ${err ? `<div class="alert alert-error" role="alert">${ICON.warn(16)}<div><p class="alert-text">${esc(err.text)}</p>${err.retry ? '<p class="alert-text"><button type="button" class="link-btn" data-ab-retry>Try again</button></p>' : ''}</div></div>` : ''}
           <p class="sr-only" role="status" data-ab-status>${busy ? 'Saving…' : ''}</p>
@@ -253,6 +268,12 @@
       save(payload(ticked(), ty), next, `${name} is removed.`);
     }
 
+    /** K11: the ticks made under another pen name leave the list. The button goes, so the focus goes to Title. */
+    async function removeHidden() {
+      const ok = await save(payload(ticked(), typed(), []), '[data-ab-remove-hidden]', 'The Also by list is saved.');
+      if (ok) paint('#wrAbTitle');
+    }
+
     /* ── Events ───────────────────────────── */
 
     function onClick(e) {
@@ -267,6 +288,7 @@
       if (t.getAttribute('aria-disabled') === 'true' || busy) { e.preventDefault(); return; }
       if (t.dataset.abMove) { move(t.dataset.abGroup, Number(t.dataset.abI), t.dataset.abMove); return; }
       if (t.dataset.abRemove !== undefined) { remove(Number(t.dataset.abRemove)); return; }
+      if (t.hasAttribute('data-ab-remove-hidden')) { removeHidden(); return; }
       if (t.hasAttribute('data-ab-retry') && err && err.retry) { save(err.retry, null, 'The Also by list is saved.'); }
     }
 
