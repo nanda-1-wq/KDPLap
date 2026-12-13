@@ -1,0 +1,16 @@
+0041 apply readback (PRODUCE gate 2 G3 Part 11). Claude chat, Dec 13 2026, owner word "apply" 06:40 GMT.
+File: supabase/migrations/0041_g3_draft_keep_qc_pen.sql from 74c7bbf, sha256 053ab416d2a269104143a31154c17e0c3ee48074bb238da456ccc175e31ccf82 (matches the header).
+Applied as one transaction (begin + file + schema_migrations row + commit) with supabase db query --linked --file.
+Migration row: 20261213064500 g3_draft_keep_qc_pen.
+
+BEFORE (live):
+R1 newest: 20261205161800 references, 20261205064000 cover_key_words
+R2 qc_inputs_key 0040 (body 0040); save_part_version 0040 (body 0040); save_version 0040 (body 0040)
+R3 all 3: invoker, search_path '', one per name, anon no, public no, authenticated yes
+Security advisors: 2 definer warnings (stock_release, stock_reserve, known), leaked password protection off (known)
+
+AFTER (live):
+R1 newest: 20261213064500 g3_draft_keep_qc_pen, 20261205161800 references
+R2 qc_inputs_key 0041 (body 0041); save_part_version 0041 (body 0041); save_version 0041 (body 0041)
+R3 all 3 flags true, the same as BEFORE; 3 functions by these names
+Security advisors: unchanged (the same 3 known warnings)

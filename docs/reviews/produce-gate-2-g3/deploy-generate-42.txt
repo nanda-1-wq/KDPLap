@@ -1,0 +1,7 @@
+generate deploy (PRODUCE gate 2 G3 Part 11). Claude chat, Dec 13 2026, owner word "deploy" 10:44 GMT.
+Before: generate version 41 (deployed from 212d0ca, functions tree 94c33e05), verify_jwt true; stock version 5.
+Source: git archive 74c7bbf supabase/functions; functions tree cf3b53be3241d4bd5b9092cb013932ce14477358 (the tree the Part 10 security review covered).
+Diff 212d0ca..74c7bbf in supabase/functions: 10 files, generate only (limits.ts, promise_check.ts, stages.ts + tests and corpora); stock unchanged, not deployed.
+Command: supabase functions deploy generate --use-api --project-ref hmtxnbgfzwqawfulwwrg (from the temp archive, deleted after).
+After: generate version 42, ACTIVE, verify_jwt true; stock still version 5.
+OPTIONS from https://nicheink.com: 204, access-control-allow-origin https://nicheink.com. POST with no auth: 401.
