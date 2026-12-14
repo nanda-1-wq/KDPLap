@@ -29,7 +29,12 @@ const test = async page => {
   ok((await note()) === '' && !(await page.isDisabled('[data-next]')), 'all filled: no note, Next on');
   await settle();
   ok((await reason(1)) === '' && await page.$eval('a[data-step="1"]', (a) => a.classList.contains('is-done')), 'sidebar 01 done after the save');
-  ok((await page.$eval('a[data-step="1"]', (a) => a.getBoundingClientRect().height)) === 44, 'done step is back to 44 px');
+  // Design 95 (gate 2 G5): 01 has the rail, so the 44 px row is checked in the open panel.
+  ok((await page.$eval('a[data-step="1"]', (a) => a.getBoundingClientRect().height)) === 52, 'rail: the done step is 52 px');
+  await page.click('[data-rail-toggle]');
+  ok((await page.$eval('a[data-step="1"]', (a) => a.getBoundingClientRect().height)) === 44, 'panel: the done step is back to 44 px');
+  await page.click('[data-rail-toggle]');
+  await page.evaluate(() => localStorage.removeItem('nicheink.steps.panel'));
 
   // Next to 02: its note informs, Next stays on.
   await page.click('[data-next]');

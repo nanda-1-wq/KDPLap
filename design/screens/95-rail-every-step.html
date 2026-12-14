@@ -8,6 +8,7 @@
   PRODUCE gate 2, G5 Part 1 (G4 note 1). Replaces the rule "normal steps (01 to 05, 07) keep the full sidebar" of 51.
   Approved by the owner, Dec 14, with 95b.
   Views, one at a time:  #01-rail (opens first)   #07-rail   #95b   #95b-rail
+  Rule 8, at 1287 x 728: #95c-09-rail   #95c-09-panel   #95c-01-rail   #95c-01-panel
   95b: the open panel with Exit to Books and the steps button on one row. #95b-rail: 01 with the rail and the focus
   ring on the steps button. All views use the 95b styles. The steps button switches 01 between the rail and the panel.
 
@@ -30,20 +31,35 @@
      The rail is 76 px wide: two 44 px buttons do not fit side by side, so there the steps button stays under the arrow.
   7. A short window: the steps scroll and the Saved line stays at the bottom of the window, in the panel and in the
      rail (owner, Dec 14).
+  8. The top is pinned the same way (owner, Dec 14): Exit to Books and the steps button stay at the same place in the
+     window on every step, in the rail and in the panel, and the cover and the steps scroll between them and the Saved
+     line. A thin line closes the pinned top, like the one over the Saved line. It is always there, so nothing jumps
+     when the list scrolls. The row of the open step is always between the two lines when a step opens, and the
+     keyboard never stops on a row under one of them. The focus on Exit, the steps button or Retry does not scroll the list.
 -->
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@500&amp;family=Source+Serif+4:wght@400;600&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../design-tokens.css">
 <link rel="stylesheet" href="../../css/app.css">
+<link rel="stylesheet" href="../../css/cover.css">
 <style>
 /* A drawing of the browser's own hover title and pointer. Not app UI: do not build it. */
 .draw-tip{position:fixed;z-index:9;padding:var(--space-1) var(--space-2);background:var(--surface);border:1px solid var(--stone-2);border-radius:var(--radius-sm);box-shadow:var(--shadow-menu);font-size:var(--text-sm);color:var(--ink);white-space:nowrap;pointer-events:none}
 .draw-ptr{position:fixed;z-index:10;pointer-events:none}
 /* 95b: to build (in css/app.css, without the .v95b). */
 .v95b .exit-link{flex-shrink:0}
-.v95b:not(.is-rail) .rail-toggle{position:absolute;top:var(--space-5);right:var(--space-4)}
-.v95b .book-nav,.v95b.book-layout.is-rail .book-nav{padding-bottom:0;scroll-padding-bottom:calc(var(--control-h) + var(--space-3))}
+.v95b .book-nav,.v95b.book-layout.is-rail .book-nav{padding-bottom:0}
 .v95b .saved-line{position:sticky;bottom:0;flex-shrink:0;background:var(--surface);padding-bottom:var(--space-5)}
 .v95b.is-rail .saved-line{align-self:stretch;border-top:1px solid var(--stone);padding:var(--space-1) 0 var(--space-2)}
+/* Rule 8: the pinned top. --nav-top-h is its height with the line; ::before is its paper, so the rows go behind it.
+   Panel: one row (95b). Rail: Exit, the steps button under it, and room for the button's focus ring. */
+.v95b .book-nav{--nav-gap:18px;--nav-top-h:calc(var(--space-5) + var(--control-h) + var(--space-2));--nav-line-h:calc(var(--control-h) + var(--space-2));gap:var(--nav-gap);padding-top:0}
+.v95b .book-nav .step-link{scroll-margin:calc(var(--nav-top-h) + var(--space-1)) 0 calc(var(--nav-line-h) + var(--space-1))}
+.v95b.book-layout.is-rail .book-nav{--nav-gap:var(--space-2);gap:var(--nav-gap);padding-top:0}
+.v95b.is-rail .book-nav:has(.rail-toggle){--nav-top-h:calc(var(--space-5) + 2 * var(--control-h) + var(--space-2) + var(--space-1) + 1px)}
+.v95b .book-nav::before{content:"";position:sticky;top:0;z-index:1;flex-shrink:0;align-self:stretch;height:var(--nav-top-h);margin-bottom:calc(var(--space-5) - var(--nav-top-h) - var(--nav-gap));background:var(--surface);border-bottom:1px solid var(--stone)}
+.v95b .exit-link,.v95b .rail-toggle{position:sticky;top:var(--space-5);z-index:1}
+.v95b:not(.is-rail) .rail-toggle{position:sticky;top:var(--space-5);right:auto;align-self:flex-end;margin-top:calc(-1 * (var(--control-h) + var(--nav-gap)))}
+.v95b.is-rail .rail-toggle{top:calc(var(--space-5) + var(--control-h) + var(--nav-gap))}
 </style>
 </head>
 <body>
@@ -604,19 +620,325 @@
   </div>
 </template>
 
+<template data-view="09-rail">
+<div class="book-layout is-rail">
+    <nav class="book-nav" aria-label="Book steps">
+      <a class="exit-link" href="#" title="Exit to Books">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+        Exit to Books
+      </a>
+      <div class="book-nav-body" data-book-nav="">
+      <button type="button" class="rail-toggle" data-rail-toggle="" aria-expanded="false" title="Open the steps sidebar" aria-label="Open the steps sidebar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg>
+      </button>
+      <div class="book-id">
+        <div class="cover-ph mini" aria-hidden="true">
+          <div class="cover-ph-title">Micro Study Habits for Busy Adult Learners</div><div class="cover-ph-rule"></div>
+          <div class="cover-ph-pen">Adnan Haroun</div>
+        </div>
+        <div>
+          <div class="book-id-title">Micro Study Habits for Busy Adult Learners</div>
+          <div class="book-id-pen">Adnan Haroun</div>
+        </div>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PLAN</span><span class="group-count">3 of 4 done</span></div>
+        <a class="step-link is-done" href="#" data-step="1" title="01 Brief, done" aria-label="01 Brief, done">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">01</span>Brief<span class="sr-only">, done</span></a><a class="step-link has-missing" href="#" data-step="2" title="02 Research, needs 3 competitors and 1 source" aria-label="02 Research, needs 3 competitors and 1 source">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">02</span><span class="step-name">Research<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Needs 3 competitors and 1 source</span></span></a><a class="step-link is-done is-locked" href="#" data-step="3" title="03 Positioning, locked" aria-label="03 Positioning, locked">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span><span class="step-num">03</span>Positioning<span class="sr-only">, locked</span></a><a class="step-link is-done" href="#" data-step="4" title="04 Title, done" aria-label="04 Title, done">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">04</span>Title<span class="sr-only">, done</span></a>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PRODUCE</span></div>
+        <a class="step-link is-done" href="#" data-step="5" title="05 Outline, done" aria-label="05 Outline, done">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">05</span>Outline<span class="sr-only">, done</span></a><a class="step-link" href="#" data-step="6" title="06 Write" aria-label="06 Write">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">06</span>Write</a><a class="step-link is-done has-check" href="#" data-step="7" aria-label="07 Quality Control, done" title="07 Quality Control, done">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">07</span>Quality Control</a>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PACKAGE</span></div>
+        <a class="step-link is-done" href="#" data-step="8" title="08 Format, done" aria-label="08 Format, done">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">08</span>Format<span class="sr-only">, done</span></a><a class="step-link" href="#" data-step="9" aria-current="step" title="09 Cover" aria-label="09 Cover">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">09</span>Cover</a>
+      </div>
+      <div class="step-group">
+        <div class="group-row"><span class="group-name">RELEASE</span><span class="version-tag">Coming in v3</span></div>
+        <div class="step-link is-future rail-only" role="img" aria-label="10 Metadata, coming in v3" title="10 Metadata, coming in v3" data-future="10">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">10</span></div><div class="step-link is-future rail-only is-locked" role="img" aria-label="11 Publish, coming in v3" title="11 Publish, coming in v3" data-future="11">
+        <span class="step-mark" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span><span class="step-num">11</span></div>
+      </div>
+      <div class="sidebar-spacer"></div>
+      <div class="saved-line" data-saved-line="" aria-live="polite" data-state="idle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span>Saved Dec 13</span></div></div>
+    </nav>
+
+    <div class="book-main">
+      <header class="book-head" data-book-head="">
+        <button type="button" class="btn btn-secondary" data-back="">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+          Back
+        </button>
+        <div class="book-head-center">
+          <div class="book-head-label" data-step-label="">PACKAGE · STEP 9 OF 11</div>
+          <h1 data-step-title="" tabindex="-1">Cover</h1>
+        </div>
+        <div class="book-head-next">
+          <button type="button" class="btn btn-secondary" data-export="" aria-haspopup="dialog">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+            <span data-export-label="">Export cover</span>
+          </button>
+          <span class="next-note" id="nextNote" data-next-note="">Not done yet: export the cover files.</span>
+          <button type="button" class="btn btn-primary" data-next="" aria-describedby="nextNote" disabled="" title="10 Metadata">
+            Next
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+          </button>
+        </div>
+      </header>
+      <!-- E14.4 (design 56): 06 opened from 07. Filled by js/write-qc.js -->
+      <div class="qc-wbar" data-qc-bar="" role="region" aria-label="Quality Control issue" hidden=""></div>
+      <main class="book-content has-step" data-book-content="" aria-live="polite"><div class="cv-root" data-cover="">
+      <nav class="cv-tools" aria-label="Cover tools" data-tools=""><button type="button" class="cv-tool" data-k="tool-layouts" data-tool="layouts" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect></svg>Layouts</button><button type="button" class="cv-tool" data-k="tool-book" data-tool="book" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"></path><path d="M8 7h6M8 11h6"></path></svg>Book data</button><button type="button" class="cv-tool is-on" data-k="tool-text" data-tool="text" aria-pressed="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"></path></svg>Text</button><button type="button" class="cv-tool" data-k="tool-images" data-tool="images" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 17l-5-5-9 8"></path></svg>Images</button><button type="button" class="cv-tool" data-k="tool-shapes" data-tool="shapes" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="17" r="4"></circle><rect x="13" y="13" width="8" height="8"></rect><path d="M12 3l4 7H8z"></path></svg>Shapes</button><button type="button" class="cv-tool" data-k="tool-layers" data-tool="layers" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg>Layers</button><button type="button" class="cv-tool" data-k="tool-split" data-tool="split" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"></path></svg>Split cover</button></nav>
+      <section class="cv-panel" aria-label="Text" data-panel="" data-kind="text">
+      <div class="cv-cap">TEXT</div>
+      <button type="button" class="cv-preset cv-preset-h" data-k="add-heading" data-add-text="heading">Add a heading</button>
+      <button type="button" class="cv-preset cv-preset-s" data-k="add-sub" data-add-text="sub">Add a subheading</button>
+      <button type="button" class="cv-preset cv-preset-b" data-k="add-body" data-add-text="body">Add body text</button>
+      <p class="cv-help">The text drops in the middle of the front. Drag it anywhere. Double-click to type. Shift-click or drag a box on the cover to select several. Pick a font, size and color in the bar above the cover.</p>
+      <div class="cv-rule"></div>
+      <div class="cv-cap">FROM YOUR BOOK</div>
+      <div class="cv-bookrows">
+        <div class="cv-bookrow"><span>Title</span><span class="cv-on">✓ On the cover</span></div><div class="cv-bookrow"><span>Subtitle</span><span class="cv-on">✓ On the cover</span></div><div class="cv-bookrow"><span>Pen name</span><span class="cv-on">✓ On the cover</span></div>
+        <div class="cv-bookrow"><span>Back blurb</span><button type="button" class="cv-sbtn" data-k="blurb" data-text-blurb="">Edit blurb</button></div>
+        <div class="cv-bookrow"><span>Author line</span><button type="button" class="cv-sbtn" data-k="author" data-text-author="">Add</button></div>
+      </div>
+      <p class="cv-help cv-help-sm">Words come from 04 Title and Pen Names. Change them there.</p></section>
+      <main class="cv-main">
+        <div class="cv-viewbar" role="toolbar" aria-label="Cover view" data-viewbar="">
+      <button type="button" class="cv-ib cv-ib-plain" data-k="undo" data-vb="undo" aria-label="Undo" title="Undo (Cmd+Z or Ctrl+Z)" aria-disabled="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"></path><path d="M4 9h11a5 5 0 0 1 0 10h-3"></path></svg></button>
+      <button type="button" class="cv-ib cv-ib-plain" data-k="redo" data-vb="redo" aria-label="Redo" title="Redo (Shift+Cmd+Z or Ctrl+Y)" aria-disabled="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"></path><path d="M20 9H9a5 5 0 0 0 0 10h3"></path></svg></button>
+      <span class="cv-sep" aria-hidden="true"></span>
+      <button type="button" class="cv-zb" data-k="zout" data-vb="zout" aria-label="Zoom out">−</button>
+      <span class="cv-zoom cv-mono" aria-live="polite">71%</span>
+      <button type="button" class="cv-zb" data-k="zin" data-vb="zin" aria-label="Zoom in">+</button>
+      <button type="button" class="cv-fit" data-k="fit" data-vb="fit">Fit</button>
+      <span class="cv-sep" aria-hidden="true"></span>
+      <button type="button" class="cv-tplbtn" data-k="tpl" data-vb="tpl" aria-expanded="false">KDP template · 100%</button>
+      <label class="cv-vcheck"><input type="checkbox" data-k="guides" data-vb="guides" checked="">Guide lines</label>
+      <label class="cv-vcheck"><input type="checkbox" data-k="snap" data-vb="snap" checked="">Snap</label>
+      <button type="button" class="cv-bgbtn" data-k="bg" data-vb="bg" aria-expanded="false"><span class="cv-swatch" style="--sw:#F2EDE4"></span>Background</button>
+      <span class="cv-grow"></span>
+      <button type="button" class="cv-chip-chk is-ok" data-k="chk" data-vb="chk" aria-expanded="false" aria-controls="cv-checks" title="Checks" aria-label="Checks: Ready to export"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Ready</button>
+      <button type="button" class="cv-tb cv-tb-pv" data-k="pv" data-vb="pv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>Preview final</button>
+      </div>
+        <div class="cv-textbar" role="toolbar" aria-label="Selected text" data-textbar="" hidden=""></div>
+        <div class="cv-offbar" role="status" data-offbar="" hidden=""></div>
+        <div class="cv-alert" role="alert" data-alert="" hidden=""></div>
+        <div class="cv-sizenote" role="status" data-sizenote="" hidden=""></div>
+        <div class="cv-capnote" role="status" data-capnote="" hidden=""></div>
+        <div class="cv-wswrap" data-wswrap=""><div class="cv-ck-host" data-ck-host=""></div><div class="cv-ws" data-ws="">
+      <div class="cv-board" data-back="" style="transform: translate(138.55px, 30px) scale(0.70888); width: 866.013px; height: 647.5px; --z: 0.7088803088803088;"><div class="cv-paper" data-paper="" style="background: rgb(242, 237, 228);"></div></div>
+      <canvas class="cv-canvas" data-canvas="" role="img" width="891" height="519" style="width: 891px; height: 519px;" aria-label="Cover, full wrap 12.372 × 9.25 in. Nothing selected. Tab moves through the layers, front first."></canvas>
+      <div class="cv-board" data-tplboard="" style="transform: translate(138.55px, 30px) scale(0.70888); width: 866.013px; height: 647.5px; --z: 0.7088803088803088;"><div class="cv-tpl" data-tpl="" aria-hidden="true" style="opacity: 1;">
+      <div class="cv-tpl-live" style="left:17.5px;top:17.5px;width:402.5px;height:612.5px"></div>
+      <div class="cv-tpl-live" style="left:446.01256px;top:17.5px;width:402.5px;height:612.5px"></div>
+      <div class="cv-tpl-trim" style="left:8.75px;top:8.75px;width:848.51256px;height:630px"></div>
+      <div class="cv-tpl-fold" style="left:428.75px;height:647.5px"></div>
+      <div class="cv-tpl-fold" style="left:437.26256px;height:647.5px"></div>
+      <div class="cv-tpl-barcode" style="left:271.25px;top:537.25px"><strong>Barcode area</strong>2.0 × 1.2 in</div></div></div>
+      <div class="cv-board cv-front" data-front="" style="transform: translate(138.55px, 30px) scale(0.70888); width: 866.013px; height: 647.5px; --z: 0.7088803088803088;"><button type="button" class="cv-hit" data-hit="5" style="left:60px;top:120px;width:310px;height:135.28472222222223px;transform:none;z-index:5" aria-label="Text: You signed up for the cour…" aria-pressed="false"></button><button type="button" class="cv-hit" data-hit="4" style="left:497.25px;top:565px;width:300px;height:13.416666666666664px;transform:none;z-index:4" aria-label="Text: Adnan Haroun" aria-pressed="false"></button><button type="button" class="cv-hit" data-hit="3" style="left:482.25px;top:390px;width:330px;height:31.305555555555554px;transform:none;z-index:3" aria-label="Text: How to Keep Up With Your C…" aria-pressed="false"></button><button type="button" class="cv-hit" data-hit="2" style="left:467.25px;top:175px;width:360px;height:114.04166666666666px;transform:none;z-index:2" aria-label="Text: Micro Study Habits for Bus…" aria-pressed="false"></button><button type="button" class="cv-hit" data-hit="1" style="left:437.25px;top:150px;width:428.75px;height:210px;transform:none;z-index:1" aria-label="Shape: Rectangle" aria-pressed="false"></button></div>
+      <div class="cv-guides" data-guides="" aria-hidden="true"><div class="cv-gl cv-gl-v is-live" style="left:150.9557798918919px"></div><div class="cv-gl cv-gl-v is-live" style="left:436.2801042162162px"></div><div class="cv-gl cv-gl-v is-live" style="left:454.7198957837838px"></div><div class="cv-gl cv-gl-v is-live" style="left:740.0442201081081px"></div><div class="cv-gl cv-gl-v is-fold" style="left:442.48280691891887px"></div><div class="cv-gl cv-gl-v is-fold" style="left:448.5171930810811px"></div><div class="cv-gl cv-gl-h is-live" style="top:42.4054054054054px"></div><div class="cv-gl cv-gl-h is-live" style="top:476.5945945945946px"></div></div>
+      <div class="cv-snapline" data-snapline="" aria-hidden="true" hidden=""></div>
+      <div class="cv-snapline cv-snapline-h" data-snapline-h="" aria-hidden="true" hidden=""></div>
+      <div class="cv-marquee" data-marquee="" aria-hidden="true" hidden=""></div>
+      <div class="cv-pop cv-tplpop" role="dialog" aria-label="KDP template layer" data-tplpop="" hidden=""></div></div></div>
+        <footer class="cv-foot" data-foot=""><span class="cv-specs"><span>6 × 9 in</span><span>54 pages</span><span>white paper</span><span>spine 0.122 in</span><span>full 12.372 × 9.25 in</span></span>
+      <span class="cv-grow"></span><span class="cv-savetext is-saved" data-savetext="" role="status">✓ Saved</span>
+      </footer>
+      </main>
+      <div class="cv-lmenu-host" data-lmenu-host=""></div>
+      <div class="cv-stock-host" data-stock-host=""></div>
+      <div class="cv-toast-host" data-toast-host=""></div>
+      <div class="cv-blurb-host" data-blurb-host=""></div>
+      <div class="cv-sug-host" data-sug-host=""></div>
+      <div class="cv-sug-host" data-split-host=""></div>
+      <div class="cv-pv-host" data-pv-host=""></div>
+      <div class="cv-ex-host" data-ex-host=""></div>
+    </div></main>
+    </div>
+  </div>
+</template>
+
+<template data-view="09-panel">
+<div class="book-layout">
+    <nav class="book-nav" aria-label="Book steps">
+      <a class="exit-link" href="#" title="">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+        Exit to Books
+      </a>
+      <div class="book-nav-body" data-book-nav="">
+      <button type="button" class="rail-toggle" data-rail-toggle="" aria-expanded="true" title="Fold the steps sidebar" aria-label="Fold the steps sidebar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg>
+      </button>
+      <div class="book-id">
+        <div class="cover-ph mini" aria-hidden="true">
+          <div class="cover-ph-title">Micro Study Habits for Busy Adult Learners</div><div class="cover-ph-rule"></div>
+          <div class="cover-ph-pen">Adnan Haroun</div>
+        </div>
+        <div>
+          <div class="book-id-title">Micro Study Habits for Busy Adult Learners</div>
+          <div class="book-id-pen">Adnan Haroun</div>
+        </div>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PLAN</span><span class="group-count">3 of 4 done</span></div>
+        <a class="step-link is-done" href="#" data-step="1">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">01</span>Brief<span class="sr-only">, done</span></a><a class="step-link has-missing" href="#" data-step="2">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">02</span><span class="step-name">Research<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Needs 3 competitors and 1 source</span></span></a><a class="step-link is-done is-locked" href="#" data-step="3">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span><span class="step-num">03</span>Positioning<span class="sr-only">, locked</span></a><a class="step-link is-done" href="#" data-step="4">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">04</span>Title<span class="sr-only">, done</span></a>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PRODUCE</span></div>
+        <a class="step-link is-done" href="#" data-step="5">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">05</span>Outline<span class="sr-only">, done</span></a><a class="step-link" href="#" data-step="6">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">06</span>Write</a><a class="step-link is-done has-check" href="#" data-step="7" aria-label="07 Quality Control, done">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">07</span>Quality Control</a>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PACKAGE</span></div>
+        <a class="step-link is-done" href="#" data-step="8">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">08</span>Format<span class="sr-only">, done</span></a><a class="step-link" href="#" data-step="9" aria-current="step">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">09</span>Cover</a>
+      </div>
+      <div class="step-group">
+        <div class="group-row"><span class="group-name">RELEASE</span><span class="version-tag">Coming in v3</span></div>
+        <div class="step-link is-future rail-only" role="img" aria-label="10 Metadata, coming in v3" title="10 Metadata, coming in v3" data-future="10">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">10</span></div><div class="step-link is-future rail-only is-locked" role="img" aria-label="11 Publish, coming in v3" title="11 Publish, coming in v3" data-future="11">
+        <span class="step-mark" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span><span class="step-num">11</span></div>
+      </div>
+      <div class="sidebar-spacer"></div>
+      <div class="saved-line" data-saved-line="" aria-live="polite" data-state="idle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span>Saved Dec 13</span></div></div>
+    </nav>
+
+    <div class="book-main">
+      <header class="book-head" data-book-head="">
+        <button type="button" class="btn btn-secondary" data-back="">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+          Back
+        </button>
+        <div class="book-head-center">
+          <div class="book-head-label" data-step-label="">PACKAGE · STEP 9 OF 11</div>
+          <h1 data-step-title="" tabindex="-1">Cover</h1>
+        </div>
+        <div class="book-head-next">
+          <button type="button" class="btn btn-secondary" data-export="" aria-haspopup="dialog">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+            <span data-export-label="">Export cover</span>
+          </button>
+          <span class="next-note" id="nextNote" data-next-note="">Not done yet: export the cover files.</span>
+          <button type="button" class="btn btn-primary" data-next="" aria-describedby="nextNote" disabled="" title="10 Metadata">
+            Next
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+          </button>
+        </div>
+      </header>
+      <!-- E14.4 (design 56): 06 opened from 07. Filled by js/write-qc.js -->
+      <div class="qc-wbar" data-qc-bar="" role="region" aria-label="Quality Control issue" hidden=""></div>
+      <main class="book-content has-step" data-book-content="" aria-live="polite"><div class="cv-root" data-cover="">
+      <nav class="cv-tools" aria-label="Cover tools" data-tools=""><button type="button" class="cv-tool" data-k="tool-layouts" data-tool="layouts" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect></svg>Layouts</button><button type="button" class="cv-tool" data-k="tool-book" data-tool="book" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"></path><path d="M8 7h6M8 11h6"></path></svg>Book data</button><button type="button" class="cv-tool is-on" data-k="tool-text" data-tool="text" aria-pressed="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"></path></svg>Text</button><button type="button" class="cv-tool" data-k="tool-images" data-tool="images" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 17l-5-5-9 8"></path></svg>Images</button><button type="button" class="cv-tool" data-k="tool-shapes" data-tool="shapes" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="17" r="4"></circle><rect x="13" y="13" width="8" height="8"></rect><path d="M12 3l4 7H8z"></path></svg>Shapes</button><button type="button" class="cv-tool" data-k="tool-layers" data-tool="layers" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg>Layers</button><button type="button" class="cv-tool" data-k="tool-split" data-tool="split" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"></path></svg>Split cover</button></nav>
+      <section class="cv-panel" aria-label="Text" data-panel="" data-kind="text">
+      <div class="cv-cap">TEXT</div>
+      <button type="button" class="cv-preset cv-preset-h" data-k="add-heading" data-add-text="heading">Add a heading</button>
+      <button type="button" class="cv-preset cv-preset-s" data-k="add-sub" data-add-text="sub">Add a subheading</button>
+      <button type="button" class="cv-preset cv-preset-b" data-k="add-body" data-add-text="body">Add body text</button>
+      <p class="cv-help">The text drops in the middle of the front. Drag it anywhere. Double-click to type. Shift-click or drag a box on the cover to select several. Pick a font, size and color in the bar above the cover.</p>
+      <div class="cv-rule"></div>
+      <div class="cv-cap">FROM YOUR BOOK</div>
+      <div class="cv-bookrows">
+        <div class="cv-bookrow"><span>Title</span><span class="cv-on">✓ On the cover</span></div><div class="cv-bookrow"><span>Subtitle</span><span class="cv-on">✓ On the cover</span></div><div class="cv-bookrow"><span>Pen name</span><span class="cv-on">✓ On the cover</span></div>
+        <div class="cv-bookrow"><span>Back blurb</span><button type="button" class="cv-sbtn" data-k="blurb" data-text-blurb="">Edit blurb</button></div>
+        <div class="cv-bookrow"><span>Author line</span><button type="button" class="cv-sbtn" data-k="author" data-text-author="">Add</button></div>
+      </div>
+      <p class="cv-help cv-help-sm">Words come from 04 Title and Pen Names. Change them there.</p></section>
+      <main class="cv-main">
+        <div class="cv-viewbar" role="toolbar" aria-label="Cover view" data-viewbar="">
+      <button type="button" class="cv-ib cv-ib-plain" data-k="undo" data-vb="undo" aria-label="Undo" title="Undo (Cmd+Z or Ctrl+Z)" aria-disabled="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"></path><path d="M4 9h11a5 5 0 0 1 0 10h-3"></path></svg></button>
+      <button type="button" class="cv-ib cv-ib-plain" data-k="redo" data-vb="redo" aria-label="Redo" title="Redo (Shift+Cmd+Z or Ctrl+Y)" aria-disabled="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"></path><path d="M20 9H9a5 5 0 0 0 0 10h3"></path></svg></button>
+      <span class="cv-sep" aria-hidden="true"></span>
+      <button type="button" class="cv-zb" data-k="zout" data-vb="zout" aria-label="Zoom out">−</button>
+      <span class="cv-zoom cv-mono" aria-live="polite">70%</span>
+      <button type="button" class="cv-zb" data-k="zin" data-vb="zin" aria-label="Zoom in">+</button>
+      <button type="button" class="cv-fit" data-k="fit" data-vb="fit">Fit</button>
+      <span class="cv-sep" aria-hidden="true"></span>
+      <button type="button" class="cv-tplbtn" data-k="tpl" data-vb="tpl" aria-expanded="false">KDP template · 100%</button>
+      <label class="cv-vcheck"><input type="checkbox" data-k="guides" data-vb="guides" checked="">Guide lines</label>
+      <label class="cv-vcheck"><input type="checkbox" data-k="snap" data-vb="snap" checked="">Snap</label>
+      <button type="button" class="cv-bgbtn" data-k="bg" data-vb="bg" aria-expanded="false"><span class="cv-swatch" style="--sw:#F2EDE4"></span>Background</button>
+      <span class="cv-grow"></span>
+      <button type="button" class="cv-chip-chk is-ok" data-k="chk" data-vb="chk" aria-expanded="false" aria-controls="cv-checks" title="Checks" aria-label="Checks: Ready to export"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Ready</button>
+      <button type="button" class="cv-tb cv-tb-pv" data-k="pv" data-vb="pv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>Preview final</button>
+      </div>
+        <div class="cv-textbar" role="toolbar" aria-label="Selected text" data-textbar="" hidden=""></div>
+        <div class="cv-offbar" role="status" data-offbar="" hidden=""></div>
+        <div class="cv-alert" role="alert" data-alert="" hidden=""></div>
+        <div class="cv-sizenote" role="status" data-sizenote="" hidden=""></div>
+        <div class="cv-capnote" role="status" data-capnote="" hidden=""></div>
+        <div class="cv-wswrap" data-wswrap=""><div class="cv-ck-host" data-ck-host=""></div><div class="cv-ws" data-ws="">
+      <div class="cv-board" data-back="" style="transform: translate(40px, 32.5792px) scale(0.700914); width: 866.013px; height: 647.5px; --z: 0.7009136218532442;"><div class="cv-paper" data-paper="" style="background: rgb(242, 237, 228);"></div></div>
+      <canvas class="cv-canvas" data-canvas="" role="img" width="687" height="519" style="width: 687px; height: 519px;" aria-label="Cover, full wrap 12.372 × 9.25 in. Nothing selected. Tab moves through the layers, front first."></canvas>
+      <div class="cv-board" data-tplboard="" style="transform: translate(40px, 32.5792px) scale(0.700914); width: 866.013px; height: 647.5px; --z: 0.7009136218532442;"><div class="cv-tpl" data-tpl="" aria-hidden="true" style="opacity: 1;">
+      <div class="cv-tpl-live" style="left:17.5px;top:17.5px;width:402.5px;height:612.5px"></div>
+      <div class="cv-tpl-live" style="left:446.01256px;top:17.5px;width:402.5px;height:612.5px"></div>
+      <div class="cv-tpl-trim" style="left:8.75px;top:8.75px;width:848.51256px;height:630px"></div>
+      <div class="cv-tpl-fold" style="left:428.75px;height:647.5px"></div>
+      <div class="cv-tpl-fold" style="left:437.26256px;height:647.5px"></div>
+      <div class="cv-tpl-barcode" style="left:271.25px;top:537.25px"><strong>Barcode area</strong>2.0 × 1.2 in</div></div></div>
+      <div class="cv-board cv-front" data-front="" style="transform: translate(40px, 32.5792px) scale(0.700914); width: 866.013px; height: 647.5px; --z: 0.7009136218532442;"><button type="button" class="cv-hit" data-hit="5" style="left:60px;top:120px;width:310px;height:135.28472222222223px;transform:none;z-index:5" aria-label="Text: You signed up for the cour…" aria-pressed="false"></button><button type="button" class="cv-hit" data-hit="4" style="left:497.25px;top:565px;width:300px;height:13.416666666666664px;transform:none;z-index:4" aria-label="Text: Adnan Haroun" aria-pressed="false"></button><button type="button" class="cv-hit" data-hit="3" style="left:482.25px;top:390px;width:330px;height:31.305555555555554px;transform:none;z-index:3" aria-label="Text: How to Keep Up With Your C…" aria-pressed="false"></button><button type="button" class="cv-hit" data-hit="2" style="left:467.25px;top:175px;width:360px;height:114.04166666666666px;transform:none;z-index:2" aria-label="Text: Micro Study Habits for Bus…" aria-pressed="false"></button><button type="button" class="cv-hit" data-hit="1" style="left:437.25px;top:150px;width:428.75px;height:210px;transform:none;z-index:1" aria-label="Shape: Rectangle" aria-pressed="false"></button></div>
+      <div class="cv-guides" data-guides="" aria-hidden="true"><div class="cv-gl cv-gl-v is-live" style="left:52.26598838243177px"></div><div class="cv-gl cv-gl-v is-live" style="left:334.3837211783626px"></div><div class="cv-gl cv-gl-v is-live" style="left:352.6162788216374px"></div><div class="cv-gl cv-gl-v is-live" style="left:634.7340116175682px"></div><div class="cv-gl cv-gl-v is-fold" style="left:340.5167153695785px"></div><div class="cv-gl cv-gl-v is-fold" style="left:346.4832846304215px"></div><div class="cv-gl cv-gl-h is-live" style="top:44.84520330744394px"></div><div class="cv-gl cv-gl-h is-live" style="top:474.15479669255603px"></div></div>
+      <div class="cv-snapline" data-snapline="" aria-hidden="true" hidden=""></div>
+      <div class="cv-snapline cv-snapline-h" data-snapline-h="" aria-hidden="true" hidden=""></div>
+      <div class="cv-marquee" data-marquee="" aria-hidden="true" hidden=""></div>
+      <div class="cv-pop cv-tplpop" role="dialog" aria-label="KDP template layer" data-tplpop="" hidden=""></div></div></div>
+        <footer class="cv-foot" data-foot=""><span class="cv-specs"><span>6 × 9 in</span><span>54 pages</span><span>white paper</span><span>spine 0.122 in</span><span>full 12.372 × 9.25 in</span></span>
+      <span class="cv-grow"></span><span class="cv-savetext is-saved" data-savetext="" role="status">✓ Saved</span>
+      </footer>
+      </main>
+      <div class="cv-lmenu-host" data-lmenu-host=""></div>
+      <div class="cv-stock-host" data-stock-host=""></div>
+      <div class="cv-toast-host" data-toast-host=""></div>
+      <div class="cv-blurb-host" data-blurb-host=""></div>
+      <div class="cv-sug-host" data-sug-host=""></div>
+      <div class="cv-sug-host" data-split-host=""></div>
+      <div class="cv-pv-host" data-pv-host=""></div>
+      <div class="cv-ex-host" data-ex-host=""></div>
+    </div></main>
+    </div>
+  </div>
+</template>
+
 <script>
 /* Design page only: shows one view and draws the pointer with its hover title. */
 (function () {
   const HOVER = { '01-rail': 2, '07-rail': 4 };   // view: the step under the pointer
   const V95B = { '95b': '01-panel', '95b-rail': '01-rail' };   // the same markup, focus on the steps button
   const PTR = '<svg class="draw-ptr" width="14" height="20" viewBox="0 0 14 20" aria-hidden="true"><path d="M1 1v14.5l3.6-3.4 2.4 5.9 2.6-1.1-2.4-5.7h5z" fill="var(--ink)" stroke="var(--surface)" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+  const V95C = { '95c-01-rail': '01-rail', '95c-01-panel': '01-panel', '95c-09-rail': '09-rail', '95c-09-panel': '09-panel' };   // rule 8: no pointer, no focus (09's canvas is empty in this file)
+  /* A step that opens shows its own row (js/book.js showRow): clear of the Saved line by 4 px. */
+  function showRow() {
+    const r = document.querySelector('a[aria-current="step"]').getBoundingClientRect(), s = document.querySelector('[data-saved-line]').getBoundingClientRect();
+    if (r.bottom > s.top) document.querySelector('.book-nav').scrollTop += r.bottom - s.top + 4;
+  }
   function show() {
     const want = location.hash.slice(1);
-    const t = document.querySelector(`template[data-view="${V95B[want] || want}"]`) || document.querySelector('template');
+    const t = document.querySelector(`template[data-view="${V95B[want] || V95C[want] || want}"]`) || document.querySelector('template');
     document.querySelectorAll('.book-layout, .draw-tip, .draw-ptr').forEach((e) => e.remove());
     document.body.append(t.content.cloneNode(true));
     scrollTo(0, 0);
     document.querySelector('.book-layout').classList.add('v95b');
+    if (V95C[want]) {
+      showRow();
+      return;
+    }
     if (V95B[want]) {   // the steps button has the keyboard focus, so its ring shows
       document.querySelector('[data-rail-toggle]').focus({ focusVisible: true });
       return;
@@ -636,7 +958,9 @@
     const a = e.target.closest('a, [data-rail-toggle]');
     if (!a) return;
     e.preventDefault();
-    if (a.matches('[data-rail-toggle]') && location.hash !== '#07-rail') location.hash = a.closest('.is-rail') ? '95b' : '95b-rail';
+    const c = location.hash.match(/^#95c-(0[19])-(rail|panel)$/);
+    if (a.matches('[data-rail-toggle]') && c) location.hash = `95c-${c[1]}-${c[2] === 'rail' ? 'panel' : 'rail'}`;
+    else if (a.matches('[data-rail-toggle]') && location.hash !== '#07-rail') location.hash = a.closest('.is-rail') ? '95b' : '95b-rail';
   });
   addEventListener('hashchange', show);
   show();

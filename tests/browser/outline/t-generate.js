@@ -123,7 +123,15 @@ const test = async page => {
   await page.screenshot({ path: `${SHOTS}/t-generate-review.png`, timeout: 8000 }).catch(() => {});
   ok(/Needs review\. The positioning was unlocked after this outline was made, so 8 chapters are marked\. Check each one against the positioning\. Approving the outline clears these marks\.$/.test(await txt('[data-review-note]')), `note: ${await txt('[data-review-note]')}`);
   ok((await page.$$eval('[data-pills]', (ps) => ps.filter((p) => /Needs review/.test(p.innerText)).length)) === 8, '8 Needs review pills');
-  ok(/Needs review/.test(await txt('a[data-step="5"]')), 'sidebar 05: Needs review flag');
+  // Design 95 (gate 2 G5): in the rail Needs review is the hover title and the amber dot; the words are in the open panel.
+  const review5 = () => page.$eval('a[data-step="5"]', (a) => { const d = a.querySelector('.step-dot'); return { title: a.title, label: a.getAttribute('aria-label'), dot: !!d && getComputedStyle(d).display !== 'none', words: a.innerText.includes('Needs review') }; });
+  let r5 = await review5();
+  ok(/^05 Outline, .*needs review$/.test(r5.title) && r5.label === r5.title && r5.dot, `rail 05: needs review and the dot (${JSON.stringify(r5)})`);
+  await page.click('[data-rail-toggle]');
+  r5 = await review5();
+  ok(r5.words && !r5.dot && !r5.title, `panel 05: the words, no dot (${JSON.stringify(r5)})`);
+  await page.click('[data-rail-toggle]');
+  await page.evaluate(() => localStorage.removeItem('nicheink.steps.panel'));
   ok(await page.$eval('[data-top] [data-generate]', (b) => b.disabled) && /The positioning is unlocked\. Lock it in 03 again to regenerate\. You can still edit the outline\./.test(await txt('[data-top]')), 'unlocked: Regenerate off, reason and link');
   await page.fill('.otl-ch:not(.otl-fixed):nth-child(2) .otl-sec:nth-child(1) .otl-num-input', '420');
   await page.waitForTimeout(1300);
@@ -132,6 +140,7 @@ const test = async page => {
   // 8. The sidebar flag shows before step 05 is opened (from the book row).
   await page.goto(`http://127.0.0.1:5500/app/book.html?id=${B4}&step=1`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('a[data-step="5"]', { timeout: 10000 });
-  ok(/Needs review/.test(await txt('a[data-step="5"]')), 'flag on 05 from step 01');
+  r5 = await review5();
+  ok(/needs review$/.test(r5.title) && r5.dot, `the dot on 05 from step 01 (${JSON.stringify(r5)})`);
   return log.join('\n');
 };

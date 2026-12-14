@@ -95,6 +95,19 @@ const test = async page => {
   ok(await page.$eval('[data-ws]', (w) => w.clientWidth > 300 && w.clientHeight > 300), '1024: the workspace has room');
   await page.setViewportSize({ width: 1440, height: 900 });
 
+  /* PRODUCE gate 2 G5 (design 95): 09 stays one screen with the rail and with the panel open; the panel starts with one row, Exit and the button. */
+  for (const [w, h] of [[1287, 728], [1440, 900]]) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const shape of ['rail', 'panel']) {
+      if (shape === 'panel') await page.click('[data-rail-toggle]');
+      await page.waitForTimeout(250);
+      const z = await page.evaluate(() => { const b = (s) => { const x = document.querySelector(s).getBoundingClientRect(); return [x.left, x.top, x.width, x.height].map(Math.round); }; const d = document.documentElement, ws = document.querySelector('[data-ws]'); return { nav: b('.book-nav')[2], sw: d.scrollWidth, sh: d.scrollHeight, ws: [ws.clientWidth, ws.clientHeight], exit: b('.exit-link'), btn: b('[data-rail-toggle]'), next: b('[data-next]') }; });
+      ok(z.nav === (shape === 'rail' ? 76 : 280) && z.sw === w && z.sh === h && z.next[0] + z.next[2] <= w && z.ws[0] > 300 && z.ws[1] > 300, `09 ${w} x ${h}, ${shape}: one screen, no sideways scroll, room for the cover (${JSON.stringify(z)})`);
+      if (shape === 'panel') ok(z.exit[1] === z.btn[1] && z.exit[3] === 44 && z.btn[2] === 44 && z.btn[3] === 44 && z.exit[0] + z.exit[2] <= z.btn[0], `09 ${w} x ${h}: the panel's first row is Exit and the button`);
+    }
+    await page.click('[data-rail-toggle]');
+  }
+
   /* The Band cover: the reason line reads "Not done yet", the chip "Ready". */
   await CV.open(page, { design: 'band' });
   ok((await CV.txt(page, '[data-next-note]')) === 'Not done yet: export the cover files.', 'Band: "Not done yet: export the cover files."');

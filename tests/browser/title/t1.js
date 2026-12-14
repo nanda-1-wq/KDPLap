@@ -131,7 +131,13 @@ const test = async page => {
   // ── Unlocked positioning + Needs review
   await go(P4, 4);
   await page.waitForSelector('.ttl-empty');
-  ok((await txt('.step-link[data-step="4"]')).includes('Needs review'), 'sidebar: Needs review on 04');
+  // Design 95 (gate 2 G5): in the rail Needs review is the hover title and the amber dot; the words are in the open panel.
+  const review4 = () => page.$eval('.step-link[data-step="4"]', (a) => { const d = a.querySelector('.step-dot'); return [a.title, !!d && getComputedStyle(d).display !== 'none', a.innerText.includes('Needs review')].join(); });
+  ok((await review4()) === '04 Title, needs review,true,false', `rail: needs review on 04, the dot (${await review4()})`);
+  await page.click('[data-rail-toggle]');
+  ok((await review4()) === ',false,true', `panel: the words on 04, no dot (${await review4()})`);
+  await page.click('[data-rail-toggle]');
+  await page.evaluate(() => localStorage.removeItem('nicheink.steps.panel'));
   ok(await page.isDisabled('[data-generate]') && (await txt('[data-gen]')).includes('Lock your positioning first. Title ideas follow it. Go to 03 Positioning'), 'Generate off with lock note');
   ok((await txt('[data-review]')).includes('Lock the positioning in 03 again, then press Use this title.'), 'review note while unlocked');
   ok(await page.isDisabled('[data-use]'), 'same title while unlocked: nothing to save');
@@ -149,7 +155,7 @@ const test = async page => {
   await page.click('[data-use]');
   await page.waitForFunction(() => !document.querySelector('[data-review] .ttl-note'));
   const use3 = st.writes.filter((w) => w.table === 'books' && 'title' in w.body).pop();
-  ok(use3.body.title_needs_review === false && !(await txt('.step-link[data-step="4"]')).includes('Needs review'), 'review cleared, flag gone');
+  ok(use3.body.title_needs_review === false && (await review4()) === '04 Title, done,false,false' && !(await page.$('.step-link[data-step="4"] .step-flag')), 'review cleared, flag and dot gone');
   ok(!!(await page.$('.step-link[data-step="4"].is-done')), '04 done after review cleared');
 
   // ── Errors

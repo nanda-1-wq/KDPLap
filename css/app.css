@@ -53,7 +53,7 @@
   --app-otl-bar-h: 10px;      /* word budget bar */
   --app-otl-mark-h: 20px;     /* a target mark on that bar */
   --app-otl-drop-h: 3px;      /* the drop line while dragging (design 21) */
-  --app-rail-w: 76px;         /* step 06: the folded steps sidebar (design 22) */
+  --app-rail-w: 76px;         /* the folded steps sidebar (design 22; every step since design 95) */
   --app-rail-step: 52px;      /* a step button in that rail */
   --app-wr-status-w: 140px;   /* the Status select */
   --app-wr-name-min: 110px;   /* a manuscript row name before its pills wrap */
@@ -121,7 +121,7 @@
   --app-qc-gap: 10px;
   --app-qc-hair: 2px;
   --app-qc-underline: 3px;
-  --app-rail-dot: 8px;           /* 07 out of date in the rail (design 57) */
+  --app-rail-dot: 8px;           /* in the rail: 07 out of date (design 57), 04 to 06 needs review (design 95) */
   --app-rail-dot-top: 6px;
   --app-fmt-settings-w: 360px;   /* E13.2: step 08 settings column (design 41: 440 px; owner D2, Nov 9: 360 px, plan F13) */
   --app-fmt-row-h: 32px;         /* 08 setting rows: the whole row is the click area (51b; CLAUDE.md §7 exception) */
@@ -1121,17 +1121,43 @@ div.delete-text p { margin: 0; }
   flex-shrink: 0;
   background: var(--surface);
   border-right: 1px solid var(--stone);
-  padding: var(--space-5) var(--space-4);
+  padding: 0 var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  --nav-gap: 18px;
+  gap: var(--nav-gap);
   position: sticky;
   top: 0;
   height: 100vh;
   overflow-y: auto;
+  /* Design 95 rules 7 and 8: the heights of the pinned Saved line and the pinned top (js/book.js rowOff reads the ::before). */
+  --nav-line-h: calc(var(--control-h) + var(--space-2));
+  --nav-top-h: calc(var(--space-5) + var(--control-h) + var(--space-2));
 }
+/* A focused row scrolls clear of both. On the rows, not as scroll-padding: that also scrolls the list when Exit or Retry gets the focus. */
+.book-nav .step-link {
+  scroll-margin-top: calc(var(--nav-top-h) + var(--space-1));
+  scroll-margin-bottom: calc(var(--nav-line-h) + var(--space-1));
+}
+/* Rule 8: the paper behind Exit and the steps button. The cover and the steps scroll behind it; it takes no room itself. */
+.book-nav::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex-shrink: 0;
+  align-self: stretch;
+  height: var(--nav-top-h);
+  margin-bottom: calc(var(--space-5) - var(--nav-top-h) - var(--nav-gap));
+  background: var(--surface);
+  border-bottom: 1px solid var(--stone);
+}
+.exit-link, .rail-toggle { position: sticky; top: var(--space-5); z-index: 1; }
+/* With Retry the line is taller (in the rail the button goes under the icon). */
+.book-nav:has(.saved-line[data-state="error"]) { --nav-line-h: calc(2 * var(--control-h) + var(--space-2)); }
 .exit-link {
   height: var(--control-h);
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -1228,10 +1254,15 @@ div.delete-text p { margin: 0; }
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-2) 0;
+  padding: var(--space-3) var(--space-2) var(--space-5);
   border-top: 1px solid var(--stone);
   font-size: var(--text-sm);
   color: var(--graphite);
+  /* Design 95 rule 7: pinned to the window bottom; in a short window the steps scroll behind it. */
+  position: sticky;
+  bottom: 0;
+  flex-shrink: 0;
+  background: var(--surface);
 }
 .saved-line svg { color: var(--success); }
 
@@ -2712,7 +2743,7 @@ div.delete-text p { margin: 0; }
    gaps and icon lifts; the menu's 6 and 7 px insets (from design 22b). The inside
    focus rings are the CLAUDE.md §7 exception. A token would move them. */
 
-/* The steps sidebar folds to a rail on step 06; the toggle opens it again. */
+/* The steps sidebar is a rail on every step (design 95); the toggle opens it. */
 .rail-toggle {
   width: var(--control-h);
   height: var(--control-h);
@@ -2727,7 +2758,12 @@ div.delete-text p { margin: 0; }
   cursor: pointer;
 }
 .rail-toggle:hover { background: var(--paper); color: var(--ink); }
-.book-layout.is-rail .book-nav { width: var(--app-rail-w); padding: var(--space-5) var(--space-2); align-items: center; gap: var(--space-2); }
+/* The open panel (95b): Exit to Books and the button on one row. */
+.book-layout:not(.is-rail) .rail-toggle { align-self: flex-end; margin-top: calc(-1 * (var(--control-h) + var(--nav-gap))); }
+.book-layout.is-rail .book-nav { width: var(--app-rail-w); padding: 0 var(--space-2); align-items: center; --nav-gap: var(--space-2); }
+/* Rule 8 in the rail: the button is under Exit, so the pinned top is taller (with room for the button's focus ring). */
+.book-layout.is-rail .book-nav:has(.rail-toggle) { --nav-top-h: calc(var(--space-5) + 2 * var(--control-h) + var(--space-2) + var(--space-1) + 1px); }
+.book-layout.is-rail .rail-toggle { top: calc(var(--space-5) + var(--control-h) + var(--space-2)); }
 .book-layout.is-rail .exit-link { align-self: center; padding: 0; width: var(--control-h); justify-content: center; font-size: 0; }
 .book-layout.is-rail .book-id { padding: 0; }
 .book-layout.is-rail .book-id > div:last-child,
@@ -2755,7 +2791,7 @@ div.delete-text p { margin: 0; }
 .book-layout.is-rail .step-link .step-num { font-size: var(--text-xs); }
 .book-layout.is-rail .step-link.has-missing { padding: 0; min-height: 0; height: var(--app-rail-step); }
 .book-layout.is-rail .step-mark { width: auto; }
-.book-layout.is-rail .saved-line { border-top: none; padding: 0; flex-direction: column; justify-content: center; }
+.book-layout.is-rail .saved-line { align-self: stretch; padding: var(--space-1) 0 var(--space-2); flex-direction: column; justify-content: center; }
 .book-layout.is-rail .saved-line .link-btn { margin: 0; min-height: var(--control-h); }
 
 .book-content.has-step:has(.wr) { padding: 0; align-items: stretch; }

@@ -1,4 +1,5 @@
-// 51, 51b, 57: the shell for every step, and the 07 marks in the sidebar and the rail.
+// 51, 51b, 57: the shell for every step, and the 07 marks in the sidebar and the rail. Since design 95 (gate 2 G5)
+// every step has the rail and the steps button; this test opens the panel on 07 and folds it before 06.
 const test = async page => {
   const { log, ok } = QC.log();
   const st = globalThis.__store;
@@ -16,6 +17,8 @@ const test = async page => {
 
   /* The sidebar lists 01 to 09, in the design's groups. */
   await QC.open7(page);
+  await page.click('[data-rail-toggle]');   // design 95: the panel, kept open over the reload below
+  ok(await page.$eval('.book-nav', (n) => n.getBoundingClientRect().width === 280), '07: the button opens the panel');
   const heads = await QC.all(page, '.step-group-head .group-name, .group-row .group-name');
   ok(heads.join() === 'PLAN,PRODUCE,PACKAGE,RELEASE', `groups: ${heads}`);
   ok((await QC.all(page, '.group-row .version-tag')).join() === 'Coming in v3', 'RELEASE: Coming in v3');
@@ -42,10 +45,11 @@ const test = async page => {
   /* E17 N3 (design 78): no header Export on 07 (it shows from 08 on). */
   ok(await page.evaluate(() => { const b = document.querySelector('[data-export]'); return !!b && b.hidden && !b.getClientRects().length; }), '07: the header Export is hidden (E17 N3)');
 
-  /* Back → 06: the rail with every step. */
+  /* Back → 06: the rail with every step (folded on 07, design 95). */
+  await page.click('[data-rail-toggle]');
   await page.click('[data-back]');
   await page.waitForFunction(() => document.querySelector('[data-step-title]').textContent === 'Write', null, { timeout: 5000 });
-  ok(await page.$eval('.book-layout', (e) => e.classList.contains('is-rail')), '06 folds to the rail');
+  ok(await page.$eval('.book-layout', (e) => e.classList.contains('is-rail')), '06 has the rail too');
   const rail = await page.$$eval('.book-nav [data-step], .book-nav [data-coming]', (a) => a.map((x) => { const b = x.getBoundingClientRect(); return [x.querySelector('.step-num').textContent, Math.round(b.width), Math.round(b.height), getComputedStyle(x).display]; }));
   ok(rail.length === 9 && rail.every(([, w, h, d], i) => w === 52 && h === 52 && d !== 'none' && rail[i][0] === `0${i + 1}`), `rail 01 to 09: ${JSON.stringify(rail)}`);
   const gaps = await page.$$eval('.book-nav [data-step], .book-nav [data-coming]', (a) => a.slice(1).map((x, i) => Math.round(x.getBoundingClientRect().top - a[i].getBoundingClientRect().bottom)));
@@ -100,8 +104,8 @@ const test = async page => {
   await page.click('[data-next]');
   await page.waitForFunction(() => document.querySelector('[data-step-title]').textContent === 'Quality Control', null, { timeout: 5000 });
   ok(/step=7/.test(page.url()), '06 Next opens 07');
-  ok(await page.$eval('.book-nav', (n) => n.getBoundingClientRect().width > 200) && !(await page.$eval('.book-layout', (e) => e.classList.contains('is-rail'))), '07 has the full sidebar');
-  ok(await page.$eval('[data-rail-toggle]', (b) => b.hidden), 'no toggle on 07');
+  ok(await page.$eval('.book-nav', (n) => n.getBoundingClientRect().width === 76) && await page.$eval('.book-layout', (e) => e.classList.contains('is-rail')), '07 has the rail, as 06 (design 95)');
+  ok(await page.isVisible('[data-rail-toggle]'), 'the toggle is there on 07 (design 95)');
   await page.waitForSelector('.qc-box.is-warning', { timeout: 5000 });
   globalThis.__modes.versionSlow = 0;
   ok(st.book.current_step === 7, '06 Next writes current_step 7');
@@ -137,12 +141,13 @@ const test = async page => {
   await waitLabel('07 Quality Control, out of date');
   ok(await page.evaluate(() => document.activeElement.dataset.step === '7'), 'the focus stays on 07 when its mark changes');
 
-  /* Back from every step still works, and 01 to 05 keep their full sidebar. */
+  /* Back from every step still works, and 01 to 05 have the rail and the button (design 95). */
   for (const n of [1, 2, 3, 4, 5]) {
     await page.click(`[data-step="${n}"]`);
     await page.waitForFunction((t) => document.querySelector('[data-step-title]').textContent === t, ['Brief', 'Research', 'Positioning', 'Title', 'Outline'][n - 1], { timeout: 5000 });
-    ok(!(await page.$eval('.book-layout', (e) => e.classList.contains('is-rail'))), `step ${n}: full sidebar`);
+    ok(await page.$eval('.book-layout', (e) => e.classList.contains('is-rail')) && await page.isVisible('[data-rail-toggle]'), `step ${n}: the rail and the button`);
   }
+  await page.evaluate(() => localStorage.removeItem('nicheink.steps.panel'));
 
   if (st.calls.some((c) => c.startsWith('ERR'))) log.push('FAIL mock error: ' + st.calls.filter((c) => c.startsWith('ERR')).join(' | '));
   return log.join('\n');

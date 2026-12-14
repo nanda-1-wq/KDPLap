@@ -20,8 +20,7 @@
    A title marked "Needs review" (books.title_needs_review, set by an
    unlock of 03) shows a warning on 04, chapters marked "Needs review"
    (chapters.needs_review, same unlock) one on 05.
-   E10.1: 06 Write in js/book-write.js. On step 06 the sidebar folds to a
-   narrow rail (design 22) with a button to open it. A step may define
+   E10.1: 06 Write in js/book-write.js. A step may define
    leave(): called when another step opens or on Exit to Books (Write saves
    the typed text as a version there; Exit waits for it, at most 4 s).
    E10.2: a step may define confirmLeave(): resolves false to stay (Write
@@ -35,30 +34,34 @@
    Books card menu, the Completed mark on the Books card.
    Opening a step of a completed book reads the status again, because a
    change elsewhere (an outline edit, an unlock of 03) reopens it (0026).
-   E14.3 (designs 51, 51b, 57): one sidebar lists 01 to 09, and the rail on
-   wide steps lists them one by one. 07 Quality Control is js/book-qc.js. Its
+   E14.3 (designs 51, 51b, 57): one sidebar lists 01 to 09, and the rail
+   lists them one by one. 07 Quality Control is js/book-qc.js. Its
    mark comes from qc_mark: read at load, on every step change, after a run
    (ctx.readQcMark) and 2 s after 06 saves (ctx.refresh, debounced; a draft
    passes { draft: true } and is left out: a draft is not in the run's key).
-   E13.2 (designs 41, 51b): 08 Format is js/book-format.js, a wide step (the
-   rail). On 08 the header button reads "Export files" and opens the 08
-   panel when the step has one (openExport); other steps keep the E11
-   dialog. The note says what 08 still needs; Next opens 09 (E16).
+   E13.2 (designs 41, 51b): 08 Format is js/book-format.js. On 08 the
+   header button reads "Export files" and opens the 08 panel when the step
+   has one (openExport); other steps keep the E11 dialog. The note says what 08 still needs; Next opens 09 (E16).
    ctx.go(n, { focus }) opens a step and asks it to focus one control
    (07 "How to add one" → 08 at the Copyright row).
-   E16 Part 4 (designs 58, 73): 09 Cover is js/cover/editor.js, a wide step
-   (the rail) and the last step with a screen. A step may set its own Next:
+   E16 Part 4 (designs 58, 73): 09 Cover is js/cover/editor.js, the last step
+   with a screen. A step may set its own Next:
    nextOff() (09: off until a current export, Part 10), nextTitle (09: the tip
    "10 Metadata comes in v3" once Next is on), and
    nextNote() (09: "Fix 3 problems before export."). exportLabel names the
    header button; exportInert = N draws it inert ("Comes in Part N").
    STOP 4 (owner, F3): the rail adds 10 (open) and 11 (locked), not links.
+   PRODUCE gate 2 G5 (design 95, owner Dec 14): every step 01 to 09 opens with
+   the rail (76 px), and the steps button is on every step. Open or closed is
+   one choice for all steps and books, kept on this computer (RAIL_KEY). In the
+   rail each row's note and state are its hover title and aria-label.
 ═══════════════════════════════════════════════════ */
 
 (async function () {
   const TOTAL_STEPS = 11;
   const LAST_STEP = 9;                  // the last step with a screen (E16: 09 Cover); 10 and 11 are v3
-  const WIDE_STEPS = new Set([6, 8, 9]);   // these fold the sidebar to the rail
+  const RAIL_KEY = 'nicheink.steps.panel';   // "open" or "closed", on this computer (design 95)
+  const ROW_CLEAR = 4;   // px between the open step's row and the Saved line or the pinned top
   const FORMAT_STEP = 8;
   const QC_STEP = 7;
   const MARK_DELAY = 2000;
@@ -103,11 +106,23 @@
   let book = null;
   const saves = {};   // step number → its last save state { state, message, canRetry, at }
   const layout = document.querySelector('.book-layout');
-  let railOpen = false;   // on a wide step the sidebar is a rail until the writer opens it
+  let panelOpen = readPanel();   // the steps sidebar: open, or folded to the rail
   let saveSeq = 0;
   let qcMark = null;      // { checked_at, current } of the last run, null before the first
   let markSeq = 0, markTimer = null;
   let leaving = Promise.resolve();   // the version 06 saves when it is left
+
+  function readPanel() {
+    try { return localStorage.getItem(RAIL_KEY) === 'open'; } catch (e) { return false; }   // blocked: the rail
+  }
+
+  function setPanel(on) {
+    const seen = !rowOff();
+    panelOpen = on;
+    try { localStorage.setItem(RAIL_KEY, on ? 'open' : 'closed'); } catch (e) { /* blocked: kept for this visit only */ }
+    applyRail();
+    if (seen) showRow();   // the rows have other heights in the other shape
+  }
 
   function readStep(value) {
     const n = parseInt(value, 10);
@@ -150,13 +165,23 @@
     if (!res.error && res.data) ctx.setStatus(res.data);
   }
 
+  const isLocked = (n) => isDone(n) && MODULES[n].doneMark === 'lock';
+  const inReview = (n) => (n === 4 && book.title_needs_review) || !!(MODULES[n] && MODULES[n].needsReview && MODULES[n].needsReview(book));
+
+  /** The row in words, for the rail (design 95): "02 Research, needs 3 competitors and 1 source", "04 Title, needs review". */
+  function rowLabel(n) {
+    if (n === QC_STEP) return `07 ${STEPS[QC_STEP].name}, ${!qcMark ? 'not run' : qcMark.current ? 'done' : 'out of date'}`;
+    const need = missing(n);
+    return [`${pad(n)} ${STEPS[n].name}`, lowerFirst(need), isLocked(n) ? 'locked' : isDone(n) ? 'done' : '', inReview(n) ? 'needs review' : ''].filter(Boolean).join(', ');
+  }
+
   function stepLink(n) {
     if (n === QC_STEP) return qcLink();
     const s = STEPS[n];
     const current = n === step ? ' aria-current="step"' : '';
     const done = isDone(n);
-    const lock = done && MODULES[n].doneMark === 'lock';
-    const review = (n === 4 && book.title_needs_review) || !!(MODULES[n] && MODULES[n].needsReview && MODULES[n].needsReview(book));
+    const lock = isLocked(n);
+    const review = inReview(n);
     // Rule D (E14.3, design 53): on its own screen a done step shows the check, as 07. 08 follows it
     // (E13.2 Part 5); 01 to 06 keep the v1 look (E14.3 B).
     const ownCheck = done && n === step && n === FORMAT_STEP;
@@ -167,7 +192,7 @@
       ? `<span class="step-name">${s.name}<span class="sr-only">, </span><span class="step-missing" data-step-missing>${esc(need)}</span></span>`
       : s.name;
     return `<a class="step-link${done ? ' is-done' : ''}${ownCheck ? ' has-check' : ''}${lock ? ' is-locked' : ''}${need ? ' has-missing' : ''}" href="?id=${encodeURIComponent(bookId)}&step=${n}" data-step="${n}"${current}>
-        <span class="step-mark" aria-hidden="true">${mark}</span><span class="step-num">${pad(n)}</span>${name}${state ? `<span class="sr-only">${state}</span>` : ''}${review ? `<span class="step-flag">${SAVE_WARN}Needs review</span>` : ''}</a>`;
+        <span class="step-mark" aria-hidden="true">${mark}</span><span class="step-num">${pad(n)}</span>${name}${state ? `<span class="sr-only">${state}</span>` : ''}${review ? `<span class="step-flag">${SAVE_WARN}Needs review</span><span class="step-dot" aria-hidden="true"></span>` : ''}</a>`;
   }
 
   /**
@@ -178,11 +203,10 @@
   function qcLink() {
     const done = !!(qcMark && qcMark.current);
     const stale = !!qcMark && !qcMark.current;
-    const label = `07 ${STEPS[QC_STEP].name}, ${done ? 'done' : stale ? 'out of date' : 'not run'}`;
     const name = stale
       ? `<span class="step-name">${STEPS[QC_STEP].name}<span class="step-flag is-tag">${SAVE_WARN}Out of date</span></span><span class="step-dot" aria-hidden="true"></span>`
       : STEPS[QC_STEP].name;
-    return `<a class="step-link${done ? ' is-done has-check' : ''}${stale ? ' has-missing' : ''}" href="?id=${encodeURIComponent(bookId)}&step=${QC_STEP}" data-step="${QC_STEP}" aria-label="${label}"${step === QC_STEP ? ' aria-current="step"' : ''}>
+    return `<a class="step-link${done ? ' is-done has-check' : ''}${stale ? ' has-missing' : ''}" href="?id=${encodeURIComponent(bookId)}&step=${QC_STEP}" data-step="${QC_STEP}" aria-label="${rowLabel(QC_STEP)}"${step === QC_STEP ? ' aria-current="step"' : ''}>
         <span class="step-mark" aria-hidden="true">${done ? CHECK : ''}</span><span class="step-num">${pad(QC_STEP)}</span>${name}</a>`;
   }
 
@@ -196,23 +220,42 @@
         <span class="step-mark" aria-hidden="true">${locked ? LOCK_SM : ''}</span><span class="step-num">${pad(n)}</span></div>`;
   }
 
-  /** A wide step folds the sidebar to a rail (designs 22, 51b); the button opens it again. */
+  /** The sidebar is the rail or the open panel, the same on every step (design 95); the button changes it. */
   function applyRail() {
-    const wide = WIDE_STEPS.has(step);
-    const rail = wide && !railOpen;
+    const rail = !panelOpen;
     layout.classList.toggle('is-rail', rail);
+    const exitLink = document.querySelector('.exit-link');
+    if (exitLink) exitLink.title = rail ? 'Exit to Books' : '';
     const btn = nav.querySelector('[data-rail-toggle]');
     if (btn) {
-      btn.hidden = !wide;
       btn.setAttribute('aria-expanded', String(!rail));
-      btn.setAttribute('aria-label', rail ? 'Open the steps sidebar' : 'Fold the steps sidebar');
+      btn.title = rail ? 'Open the steps sidebar' : 'Fold the steps sidebar';
+      btn.setAttribute('aria-label', btn.title);
     }
-    // The rail has no word for the 07 mark: hover shows the full name (design 57).
-    const qc = nav.querySelector(`[data-step="${QC_STEP}"]`);
-    if (qc) {
-      if (rail) qc.title = qc.getAttribute('aria-label');
-      else qc.removeAttribute('title');
-    }
+    // The rail has no words: hover and screen readers get the whole row (designs 57, 95). In the panel the
+    // row's own words are read; 07 keeps its label there (design 57).
+    nav.querySelectorAll('a[data-step]').forEach((a) => {
+      const n = Number(a.dataset.step);
+      if (rail) a.title = rowLabel(n); else a.removeAttribute('title');
+      if (rail || n === QC_STEP) a.setAttribute('aria-label', rowLabel(n)); else a.removeAttribute('aria-label');
+    });
+  }
+
+  /** How far the open step's row is out of view in the sidebar: > 0 under the Saved line, < 0 under the pinned top, 0 in view. */
+  function rowOff() {
+    const row = nav.querySelector('a[aria-current="step"]');
+    const line = nav.querySelector('[data-saved-line]');
+    if (!row || !line) return 0;
+    const r = row.getBoundingClientRect();
+    const under = r.bottom - line.getBoundingClientRect().top;
+    const top = parseFloat(getComputedStyle(document.querySelector('.book-nav'), '::before').height);   // design 95 rule 8
+    return under > 0 ? under : Math.min(0, r.top - top);
+  }
+
+  /** A step that opens shows its own row (owner, G5). Only the sidebar scrolls, as little as needed; the focus stays. */
+  function showRow() {
+    const off = rowOff();
+    if (off) document.querySelector('.book-nav').scrollTop += off + Math.sign(off) * ROW_CLEAR;
   }
 
   /** Reads the 07 mark. A failed read keeps the mark on screen. */
@@ -230,8 +273,10 @@
     const row = nav.querySelector(`[data-step="${QC_STEP}"]`);
     if (!row) return;
     const focused = document.activeElement === row;
+    const seen = !rowOff();
     row.outerHTML = qcLink();
     applyRail();
+    if (seen) showRow();   // "Out of date" makes the row taller in the panel
     if (focused) nav.querySelector(`[data-step="${QC_STEP}"]`).focus();
   }
 
@@ -249,8 +294,10 @@
   function renderNav() {
     const title = workingTitle(book);
     const pen = one(book.pen_names);
+    // A note that arrives late must not push the row out; a sidebar the writer scrolled stays where it is.
+    const seen = !rowOff();
     nav.innerHTML = `
-      <button type="button" class="rail-toggle" data-rail-toggle hidden>
+      <button type="button" class="rail-toggle" data-rail-toggle>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
       </button>
       <div class="book-id">
@@ -283,6 +330,7 @@
       <div class="saved-line" data-saved-line aria-live="polite"></div>`;
     renderSaveLine();
     applyRail();
+    if (seen) showRow();
   }
 
   /**
@@ -410,6 +458,7 @@
       else { exportBtnEl.removeAttribute('aria-disabled'); exportBtnEl.removeAttribute('title'); }
     }
     renderNav();
+    showRow();
     if (book.status === 'completed') readStatus();
     markAfterLeave();
     if (MODULES[step]) {
@@ -520,9 +569,8 @@
   });
   nav.addEventListener('click', (e) => {
     if (e.target.closest('[data-rail-toggle]')) {
-      railOpen = !railOpen;
-      applyRail();
-      nav.querySelector('[data-rail-toggle]').focus();
+      setPanel(!panelOpen);
+      nav.querySelector('[data-rail-toggle]').focus({ preventScroll: true });   // pinned: always in view
       return;
     }
     const link = e.target.closest('a[data-step]');
@@ -575,6 +623,7 @@
     renderStep(false);
   }
 
+  applyRail();   // before the book loads, so the page does not jump
   const user = await kdp.requireAuth('../login.html');
   if (!user) return;
   load();
