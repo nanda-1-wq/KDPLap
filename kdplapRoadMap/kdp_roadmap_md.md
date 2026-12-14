@@ -30,7 +30,7 @@ Status: ✅ done (E1 to E12, both review gates)
   - Step 1 AI prompt review: done (report `docs/reviews/2026-10-26-e12-prompt-review.md`)
   - Step 2 fix batch: done (one number rule, point of view, examples, style, previews, `<book_so_far>`, bio, "ends mid-sentence" and "Mentions another part of the book" checks; generate v22 + v23; merged e6c0737). Plans and live checks in `docs/reviews/2026-10-26-e12-fix-batch-plan.md` and `2026-10-26-e12-part3-plan.md`
   - Step 3, the real book: "Micro Study Habits for Busy Adult Learners" (5 chapters, about 11,000 words, DOCX) was written on the owner's account
-  - Step 4, fix batch 2 from the real book: done (merged f0f2145, generate v24). The 11 items except item 3 (the Topic Lab note, postponed to v2):
+  - Step 4, fix batch 2 from the real book: done (merged f0f2145, generate v24). The 11 items except item 3 (the Topic Lab note, postponed to v2; done Dec 14 in PRODUCE gate 2 G5):
     - competitor BSR read from the page;
     - outline "Let the AI choose" 2 to 5 sections a chapter;
     - Needs review with "Mark as reviewed";
@@ -197,10 +197,20 @@ Status: ✅ done (E1 to E12, both review gates)
 ## E21.2 · Split cover text lines and the layer cap · ✅ done (Dec 9; main 07cc266, live on nicheink.com; browser only, no migration, no deploy)
 - [x] Words on one line join into one text layer; space-only and fully hidden parts are dropped. A safety net joins small parts into 1 picture, so no cover is refused for the 200-layer cap. Live check passed.
 
+## PRODUCE review gate 2 · 06 Write + 07 Quality Control · ✅ done (Dec 10 to Dec 14; merged to main 8e06ed5, live on nicheink.com)
+- [x] G1 review (main 0364ca9): code review of 06 Write and 07 Quality Control; 17 findings, all low
+- [x] G2 clean-up (main be4ad72): no behavior change; found I2 (a blank soft-mask picture in Split cover) for G3
+- [x] G3 fixes (main b3ca1fe): the 13 findings the owner chose, I2, and the 2 Split cover words items; design 94 (07 sources card); migration 0041 `g3_draft_keep_qc_pen` (applied Dec 13)
+- [x] generate platform version 42 live; live check on the test account passed; security review 0 high, 0 medium, 2 low
+- [x] G4 owner walk-through: 4 notes; 3 built in G5, the type filters moved to v4
+- [x] G5 owner notes (main 8e06ed5): the steps rail on every step (design 95), the imported number in Topic Lab, the exported cover on bigger Books cards (design 96); front end only, no migration, no deploy; no live check on the test account; after the merge Claude chat compared the 21 changed files on nicheink.com with 8e06ed5: all byte-identical
+- [x] G6 records
+- Plan / reports: reports `docs/reviews/produce-gate-2-g1.md`, `produce-gate-2-g2.md`, `produce-gate-2-g3.md`, `produce-gate-2-g5.md`; plans `2026-12-10-produce-gate-2-g1-plan.md`, `2026-12-10-produce-gate-2-g2-plan.md`, `2026-12-11-produce-gate-2-g3-plan.md`; security review `produce-gate-2-g3-security.md`; live check `docs/reviews/produce-gate-2-g3/live.md`
+
 ## Next
-Everything planned is live up to 0040, generate platform version 41 and stock platform version 5 (Dec 7). E21, E21.1 and E21.2 are done and live (Dec 9).
+v2 building is done. Everything planned is live up to 0041, generate platform version 42 and stock platform version 5 (Dec 14). Publishing the real book stays the owner's choice.
 - E22 09 AI cover images: cancelled by the owner (Dec 8).
-- Next: the owner's pick.
+- Next: the owner picks 10 Metadata (v3) or the "After v2" list below.
 
 The owner publishes the real book when he chooses.
 
@@ -215,10 +225,10 @@ Scope: owner decisions, v2 step A (Oct 31).
 **v2b · complete**
 4. 06 Book parts (front and back matter) + Also by ✅ done Nov 28 (E17); AI drafts Dec 1 (E18)
 5. 07 Quality Control ✅ done Nov 6 (E14)
-6. AI cover images
+6. AI cover images: cancelled by the owner Dec 8 (E22)
 7. PACKAGE review gate ✅ done Dec 5
 
-Tidy-up: Topic Lab note (fix batch 2 item 3).
+Tidy-up: Topic Lab note (fix batch 2 item 3) ✅ done Dec 14 (PRODUCE gate 2 G5, main 8e06ed5): the imported number shows next to a manual count; no "Why" note.
 
 Design: two design batches on a new canvas. Batch 1 is 08 + 09. Batch 2 is the rest.
 No code before its design is approved.
@@ -239,3 +249,5 @@ Google Drive export · browser extension.
 ## v4 · Business
 Research Vault · Templates · Assets · Launch tracker · Analytics (royalty report upload) ·
 low-content generators return under Puzzle Tools.
+- Type filters on Books (Non-fiction, Fiction, Sudoku, Word search, Coloring, Journals) on the
+  All / In progress / Completed row, once a second book type exists (owner G4 note, Dec 14).
