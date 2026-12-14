@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>95 · The rail on every step</title>
+<!--
+  PRODUCE gate 2, G5 Part 1 (G4 note 1). Replaces the rule "normal steps (01 to 05, 07) keep the full sidebar" of 51.
+  Approved by the owner, Dec 14, with 95b.
+  Views, one at a time:  #01-rail (opens first)   #07-rail   #95b   #95b-rail
+  95b: the open panel with Exit to Books and the steps button on one row. #95b-rail: 01 with the rail and the focus
+  ring on the steps button. All views use the 95b styles. The steps button switches 01 between the rail and the panel.
+
+  The markup is the app's own (js/book.js, js/book-brief.js, js/book-qc.js) and the styles are the real ones
+  (design-tokens.css and css/app.css), so this file follows the app. Books, sources and numbers are invented.
+
+  Rules
+  1. Steps 01 to 09 open with the rail: 76 px, rows 52 x 52 (51b, 58). Nothing else in the steps changes.
+  2. The steps button is on every step, 01 to 09. One choice for all steps (owner, Dec 14): open or closed is kept on
+     this computer across steps, books and reloads, until the button is pressed again. No choice yet, or storage
+     blocked: the rail. Same way as the 06 right panel (78, 78b).
+  3. The note of the open step: next to Next, as today.
+  4. The notes of the other steps: hover a row. Same words as the panel, after the step name:
+     "02 Research, needs 3 competitors and 1 source". Screen readers get the same text (aria-label).
+  5. The amber dot (owner, Dec 14, Q2). In the rail, "Needs review" on 04, 05 and 06 is the same amber dot as the 07
+     "Out of date" mark (57): 8 px, top right of the row. The words are in the hover title and the aria-label:
+     "04 Title, needs review". The open panel keeps the icon and the words, and no dot.
+  6. The open panel is the one of 51 with 95b's first row (owner, Dec 14, Q3): Exit to Books left, the steps button
+     right, both 44 px high. Exit never shrinks, and it has the same place in the rail and in the panel.
+     The rail is 76 px wide: two 44 px buttons do not fit side by side, so there the steps button stays under the arrow.
+  7. A short window: the steps scroll and the Saved line stays at the bottom of the window, in the panel and in the
+     rail (owner, Dec 14).
+-->
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design-tokens.css">
+<link rel="stylesheet" href="../../css/app.css">
+<style>
+/* A drawing of the browser's own hover title and pointer. Not app UI: do not build it. */
+.draw-tip{position:fixed;z-index:9;padding:var(--space-1) var(--space-2);background:var(--surface);border:1px solid var(--stone-2);border-radius:var(--radius-sm);box-shadow:var(--shadow-menu);font-size:var(--text-sm);color:var(--ink);white-space:nowrap;pointer-events:none}
+.draw-ptr{position:fixed;z-index:10;pointer-events:none}
+/* 95b: to build (in css/app.css, without the .v95b). */
+.v95b .exit-link{flex-shrink:0}
+.v95b:not(.is-rail) .rail-toggle{position:absolute;top:var(--space-5);right:var(--space-4)}
+.v95b .book-nav,.v95b.book-layout.is-rail .book-nav{padding-bottom:0;scroll-padding-bottom:calc(var(--control-h) + var(--space-3))}
+.v95b .saved-line{position:sticky;bottom:0;flex-shrink:0;background:var(--surface);padding-bottom:var(--space-5)}
+.v95b.is-rail .saved-line{align-self:stretch;border-top:1px solid var(--stone);padding:var(--space-1) 0 var(--space-2)}
+</style>
+</head>
+<body>
+
+<template data-view="01-rail">
+<div class="book-layout is-rail">
+    <nav class="book-nav" aria-label="Book steps">
+      <a class="exit-link" href="#" title="Exit to Books">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+        Exit to Books
+      </a>
+      <div class="book-nav-body" data-book-nav="">
+      <button type="button" class="rail-toggle" data-rail-toggle="" aria-expanded="false" aria-label="Open the steps sidebar" title="Open the steps sidebar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg>
+      </button>
+      <div class="book-id">
+        <div class="cover-ph mini" aria-hidden="true">
+          <div class="cover-ph-title">Chair yoga for seniors with stiff joints</div><div class="cover-ph-rule"></div>
+          <div class="cover-ph-pen"></div>
+        </div>
+        <div>
+          <div class="book-id-title">Chair yoga for seniors with stiff joints</div>
+          <div class="book-id-pen none">No pen name yet</div>
+        </div>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PLAN</span><span class="group-count">0 of 4 done</span></div>
+        <a class="step-link has-missing" href="#" data-step="1" aria-current="step" aria-label="01 Brief, fill the reader problem" title="01 Brief, fill the reader problem">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">01</span><span class="step-name">Brief<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Fill the reader problem</span></span></a><a class="step-link has-missing" href="#" data-step="2" aria-label="02 Research, needs 3 competitors and 1 source" title="02 Research, needs 3 competitors and 1 source">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">02</span><span class="step-name">Research<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Needs 3 competitors and 1 source</span></span></a><a class="step-link has-missing" href="#" data-step="3" aria-label="03 Positioning, add 5 required cards" title="03 Positioning, add 5 required cards">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">03</span><span class="step-name">Positioning<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Add 5 required cards</span></span></a><a class="step-link has-missing" href="#" data-step="4" aria-label="04 Title, pick a title" title="04 Title, pick a title">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">04</span><span class="step-name">Title<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Pick a title</span></span></a>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PRODUCE</span></div>
+        <a class="step-link has-missing" href="#" data-step="5" aria-label="05 Outline, make an outline" title="05 Outline, make an outline">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">05</span><span class="step-name">Outline<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Make an outline</span></span></a><a class="step-link" href="#" data-step="6" aria-label="06 Write" title="06 Write">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">06</span>Write</a><a class="step-link" href="#" data-step="7" aria-label="07 Quality Control, not run" title="07 Quality Control, not run">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">07</span>Quality Control</a>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PACKAGE</span></div>
+        <a class="step-link has-missing" href="#" data-step="8" aria-label="08 Format, export the Print PDF" title="08 Format, export the Print PDF">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">08</span><span class="step-name">Format<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Export the Print PDF</span></span></a><a class="step-link" href="#" data-step="9" aria-label="09 Cover" title="09 Cover">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">09</span>Cover</a>
+      </div>
+      <div class="step-group">
+        <div class="group-row"><span class="group-name">RELEASE</span><span class="version-tag">Coming in v3</span></div>
+        <div class="step-link is-future rail-only" role="img" aria-label="10 Metadata, coming in v3" title="10 Metadata, coming in v3" data-future="10">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">10</span></div><div class="step-link is-future rail-only is-locked" role="img" aria-label="11 Publish, coming in v3" title="11 Publish, coming in v3" data-future="11">
+        <span class="step-mark" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span><span class="step-num">11</span></div>
+      </div>
+      <div class="sidebar-spacer"></div>
+      <div class="saved-line" data-saved-line="" aria-live="polite" data-state="idle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span>Saved Dec 10</span></div></div>
+    </nav>
+    <div class="book-main">
+      <header class="book-head" data-book-head="">
+        <button type="button" class="btn btn-secondary" data-back="" disabled="">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+          Back
+        </button>
+        <div class="book-head-center">
+          <div class="book-head-label" data-step-label="">PLAN · STEP 1 OF 11</div>
+          <h1 data-step-title="" tabindex="-1">Brief</h1>
+        </div>
+        <div class="book-head-next">
+          <button type="button" class="btn btn-secondary" data-export="" aria-haspopup="dialog" hidden="">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+            <span data-export-label="">Export</span>
+          </button>
+          <span class="next-note" id="nextNote" data-next-note="">Fill the reader problem</span>
+          <button type="button" class="btn btn-primary" data-next="" aria-describedby="nextNote" disabled="">
+            Next
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+          </button>
+        </div>
+      </header>
+      <div class="qc-wbar" data-qc-bar="" role="region" aria-label="Quality Control issue" hidden=""></div>
+      <main class="book-content has-step" data-book-content="" aria-live="polite">
+      <div class="brief">
+        <div class="brief-intro">
+          <p>Describe the book in plain words. Every later step reads from this brief.</p>
+          <button type="button" class="btn btn-secondary" data-help=""><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.5 6.5l2 2M15.5 15.5l2 2M6.5 17.5l2-2M15.5 8.5l2-2"></path></svg>Help me fill this</button>
+        </div>
+        <div data-help-area=""></div>
+        <section class="panel brief-card" aria-labelledby="bcBook">
+          <h2 class="panel-title" id="bcBook">The book</h2>
+          <div class="field">
+            <label for="bf-topic_text">Topic <span class="field-optional">(required)</span></label>
+            <span class="brief-source"><span class="badge badge-warning"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"></path><path d="M12 10v5M12 18h.01"></path></svg>Unvalidated topic</span>
+      Not checked in Topic Lab. <a class="link-btn" href="#">Go to Topic Lab</a></span>
+            <input class="text-input" id="bf-topic_text" type="text" maxlength="200" autocomplete="off" data-field="topic_text" aria-describedby="bf-topic_text-error" aria-required="true" value="Chair yoga for seniors with stiff joints" style="">
+            <span class="field-error" id="bf-topic_text-error" hidden=""></span>
+          </div>
+          <div class="field">
+            <label for="bf-book_type">Book type</label>
+            <select class="select select-block" id="bf-book_type" data-field="book_type">
+              <option value="">Not set</option>
+              <option value="beginner_guide" selected="">Beginner guide</option><option value="how_to">How-to guide</option><option value="workbook">Workbook</option><option value="self_help">Self-help</option><option value="cookbook">Cookbook</option><option value="health_wellness">Health and wellness guide</option><option value="business_money">Business and money guide</option><option value="parenting_family">Parenting and family guide</option><option value="hobby_craft">Hobby and craft guide</option><option value="reference">Reference guide</option><option value="memoir">Memoir or personal story</option><option value="other">Other</option>
+            </select>
+          </div>
+          <div data-type-other=""></div>
+        </section>
+        <section class="panel brief-card" aria-labelledby="bcReader">
+          <h2 class="panel-title" id="bcReader">The reader</h2>
+          <div class="field">
+        <label for="bf-target_reader">Target reader <span class="field-optional">(required)</span></label>
+        <input class="text-input" id="bf-target_reader" type="text" maxlength="300" autocomplete="off" data-field="target_reader" aria-describedby="bf-target_reader-error" aria-required="true" value="Adults over 60 who have stiff knees, hips or shoulders and want a gentle way to move every day at home." style="">
+        <span class="field-error" id="bf-target_reader-error" hidden=""></span>
+        <div data-suggest="target_reader"></div>
+      </div>
+          <div class="field">
+        <label for="bf-reader_problem">Reader problem <span class="field-optional">(required)</span></label>
+        <textarea class="text-area" id="bf-reader_problem" rows="2" maxlength="1000" data-field="reader_problem" aria-describedby="bf-reader_problem-error" aria-required="true" style=""></textarea>
+        <span class="field-error" id="bf-reader_problem-error" hidden=""></span>
+        <div data-suggest="reader_problem"></div>
+      </div>
+          <div class="field">
+        <label for="bf-promise_draft">Reader promise</label>
+        <span class="field-hint" id="bf-promise_draft-hint">Draft only. You finalize it in 03 Positioning.</span>
+        <textarea class="text-area" id="bf-promise_draft" rows="2" maxlength="1000" data-field="promise_draft" aria-describedby="bf-promise_draft-hint bf-promise_draft-error" style=""></textarea>
+        <span class="field-error" id="bf-promise_draft-error" hidden=""></span>
+        <div data-suggest="promise_draft"></div>
+      </div>
+        </section>
+        <section class="panel brief-card" aria-labelledby="bcSize">
+          <h2 class="panel-title" id="bcSize">Size, trim, and voice</h2>
+          <div class="field">
+            <span class="field-label" id="bl-trim">Trim size</span>
+            <span class="field-hint">You can change it later in 08 Format.</span>
+            <div class="tone-chips" role="group" aria-labelledby="bl-trim" data-chips="trim_size">
+      <button type="button" class="tone-chip" data-value="5x8" aria-pressed="false">5 × 8 in</button><button type="button" class="tone-chip" data-value="5.25x8" aria-pressed="false">5.25 × 8 in</button><button type="button" class="tone-chip" data-value="5.5x8.5" aria-pressed="false">5.5 × 8.5 in</button><button type="button" class="tone-chip" data-value="6x9" aria-pressed="true">6 × 9 in</button><button type="button" class="tone-chip" data-value="8x10" aria-pressed="false">8 × 10 in</button><button type="button" class="tone-chip" data-value="8.5x11" aria-pressed="false">8.5 × 11 in</button>
+    </div>
+          </div>
+          <div class="field">
+            <span class="field-label" id="bl-length">Length</span>
+            <span class="field-hint" data-pages="">Pick a range to see an estimate of pages.</span>
+            <div class="tone-chips" role="group" aria-labelledby="bl-length" data-chips="length_range">
+      <button type="button" class="tone-chip" data-value="5-8k" aria-pressed="false">5K to 8K words</button><button type="button" class="tone-chip" data-value="8-12k" aria-pressed="false">8K to 12K</button><button type="button" class="tone-chip" data-value="12-20k" aria-pressed="false">12K to 20K</button><button type="button" class="tone-chip" data-value="20-30k" aria-pressed="false">20K to 30K</button><button type="button" class="tone-chip" data-value="30k+" aria-pressed="false">30K+</button>
+      <button type="button" class="tone-chip" data-other="target_words" aria-pressed="false" aria-expanded="false" aria-controls="bo-target_words">Custom</button>
+    </div>
+    <div id="bo-target_words" data-other-box="target_words"></div>
+          </div>
+          <div class="field">
+            <span class="field-label" id="bl-chapters">Chapters</span>
+            <div class="tone-chips" role="group" aria-labelledby="bl-chapters" data-chips="chapter_count">
+      <button type="button" class="tone-chip" data-value="5" aria-pressed="false">5</button><button type="button" class="tone-chip" data-value="6" aria-pressed="false">6</button><button type="button" class="tone-chip" data-value="7" aria-pressed="false">7</button><button type="button" class="tone-chip" data-value="8" aria-pressed="false">8</button><button type="button" class="tone-chip" data-value="9" aria-pressed="false">9</button><button type="button" class="tone-chip" data-value="10" aria-pressed="false">10</button><button type="button" class="tone-chip" data-value="12" aria-pressed="false">12</button>
+      <button type="button" class="tone-chip" data-other="chapter_count" aria-pressed="false" aria-expanded="false" aria-controls="bo-chapter_count">Other</button>
+    </div>
+    <div id="bo-chapter_count" data-other-box="chapter_count"></div>
+          </div>
+          <div class="field" data-pen-field="">
+      <label for="bf-pen">Pen name</label>
+      <span class="field-hint" id="bf-pen-hint">The author name on the cover. Pick one or add a new one.</span>
+      <div class="brief-pen-row">
+        <select class="select select-block" id="bf-pen" aria-describedby="bf-pen-hint">
+          <option value="" selected="">No pen name</option>
+          <option value="aaaaaaaa-0000-4000-8000-00000000000a">Nora Hale</option>
+        </select>
+        <button type="button" class="link-btn" data-add-pen-here=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add pen name</button>
+      </div></div>
+        </section>
+        <details class="panel brief-more">
+          <summary>More options <span class="brief-more-hint">· stance, stand-out idea, series, references</span></summary>
+          <div class="brief-more-body">
+            <div class="field">
+        <label for="bf-stance">Your stance</label>
+        <span class="field-hint" id="bf-stance-hint">What you believe about this topic that shapes the advice.</span>
+        <textarea class="text-area" id="bf-stance" rows="2" maxlength="500" data-field="stance" aria-describedby="bf-stance-hint bf-stance-error" style=""></textarea>
+        <span class="field-error" id="bf-stance-error" hidden=""></span>
+        <div data-suggest="stance"></div>
+      </div>
+            <div class="field">
+        <label for="bf-standout">Stand-out idea</label>
+        <span class="field-hint" id="bf-standout-hint">The one thing that makes this book different.</span>
+        <textarea class="text-area" id="bf-standout" rows="2" maxlength="500" data-field="standout" aria-describedby="bf-standout-hint bf-standout-error" style=""></textarea>
+        <span class="field-error" id="bf-standout-error" hidden=""></span>
+        <div data-suggest="standout"></div>
+      </div>
+            <div class="brief-series">
+              <div class="field">
+        <label for="bf-series_name">Series name</label>
+        <input class="text-input" id="bf-series_name" type="text" maxlength="200" autocomplete="off" data-field="series_name" aria-describedby="bf-series_name-error" value="" style="">
+        <span class="field-error" id="bf-series_name-error" hidden=""></span>
+        <div data-suggest="series_name"></div>
+      </div>
+              <div class="field">
+                <label for="bf-series_number">Book number</label>
+                <input class="text-input" id="bf-series_number" type="number" min="1" max="999" step="1" inputmode="numeric" data-field="series_number" aria-describedby="bf-series_number-error" value="" style="">
+                <span class="field-error" id="bf-series_number-error" hidden=""></span>
+              </div>
+            </div>
+            <div class="field">
+        <label for="bf-references">References</label>
+        <span class="field-hint" id="bf-references-hint">Books, people, or methods you want to mention. Facts still come from 02 Research.</span>
+        <textarea class="text-area" id="bf-references" rows="3" maxlength="2000" data-field="references" aria-describedby="bf-references-hint bf-references-error" style=""></textarea>
+        <span class="field-error" id="bf-references-error" hidden=""></span>
+        <div data-suggest="references"></div>
+      </div>
+            <div class="help-card" data-refs-copy=""><div><button type="button" class="btn btn-secondary" data-refs-copy-btn="">Copy from 02 Research</button></div></div>
+          </div>
+        </details>
+      </div></main>
+    </div>
+  </div>
+</template>
+
+<template data-view="07-rail">
+<div class="book-layout is-rail">
+    <nav class="book-nav" aria-label="Book steps">
+      <a class="exit-link" href="#" title="Exit to Books">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+        Exit to Books
+      </a>
+      <div class="book-nav-body" data-book-nav="">
+      <button type="button" class="rail-toggle" data-rail-toggle="" aria-expanded="false" aria-label="Open the steps sidebar" title="Open the steps sidebar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg>
+      </button>
+      <div class="book-id">
+        <div class="cover-ph mini" aria-hidden="true">
+          <div class="cover-ph-title">Micro Study Habits for Busy Adult Learners</div><div class="cover-ph-rule"></div>
+          <div class="cover-ph-pen">Adnan Haroun</div>
+        </div>
+        <div>
+          <div class="book-id-title">Micro Study Habits for Busy Adult Learners</div>
+          <div class="book-id-pen">Adnan Haroun</div>
+        </div>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PLAN</span><span class="group-count">3 of 4 done</span></div>
+        <a class="step-link is-done" href="#" data-step="1" aria-label="01 Brief, done" title="01 Brief, done">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">01</span>Brief<span class="sr-only">, done</span></a><a class="step-link is-done" href="#" data-step="2" aria-label="02 Research, done" title="02 Research, done">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">02</span>Research<span class="sr-only">, done</span></a><a class="step-link is-done is-locked" href="#" data-step="3" aria-label="03 Positioning, locked" title="03 Positioning, locked">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span><span class="step-num">03</span>Positioning<span class="sr-only">, locked</span></a><a class="step-link" href="#" data-step="4" aria-label="04 Title, needs review" title="04 Title, needs review">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">04</span>Title<span class="step-flag"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"></path><path d="M12 10v5M12 18h.01"></path></svg>Needs review</span><span class="step-dot" aria-hidden="true"></span></a>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PRODUCE</span></div>
+        <a class="step-link is-done" href="#" data-step="5" aria-label="05 Outline, done" title="05 Outline, done">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">05</span>Outline<span class="sr-only">, done</span></a><a class="step-link has-missing" href="#" data-step="6" aria-label="06 Write, 1 section not final, needs review" title="06 Write, 1 section not final, needs review">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">06</span><span class="step-name">Write<span class="sr-only">, </span><span class="step-missing" data-step-missing="">1 section not final</span></span><span class="step-flag"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"></path><path d="M12 10v5M12 18h.01"></path></svg>Needs review</span><span class="step-dot" aria-hidden="true"></span></a><a class="step-link is-done has-check" href="#" data-step="7" aria-label="07 Quality Control, done" aria-current="step" title="07 Quality Control, done">
+        <span class="step-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="step-num">07</span>Quality Control</a>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PACKAGE</span></div>
+        <a class="step-link has-missing" href="#" data-step="8" aria-label="08 Format, export the Print PDF" title="08 Format, export the Print PDF">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">08</span><span class="step-name">Format<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Export the Print PDF</span></span></a><a class="step-link" href="#" data-step="9" aria-label="09 Cover" title="09 Cover">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">09</span>Cover</a>
+      </div>
+      <div class="step-group">
+        <div class="group-row"><span class="group-name">RELEASE</span><span class="version-tag">Coming in v3</span></div>
+        <div class="step-link is-future rail-only" role="img" aria-label="10 Metadata, coming in v3" title="10 Metadata, coming in v3" data-future="10">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">10</span></div><div class="step-link is-future rail-only is-locked" role="img" aria-label="11 Publish, coming in v3" title="11 Publish, coming in v3" data-future="11">
+        <span class="step-mark" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span><span class="step-num">11</span></div>
+      </div>
+      <div class="sidebar-spacer"></div>
+      <div class="saved-line" data-saved-line="" aria-live="polite" data-state="idle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span>Saved Dec 12</span></div></div>
+    </nav>
+    <div class="book-main">
+      <header class="book-head" data-book-head="">
+        <button type="button" class="btn btn-secondary" data-back="">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+          Back
+        </button>
+        <div class="book-head-center">
+          <div class="book-head-label" data-step-label="">PRODUCE · STEP 7 OF 11</div>
+          <h1 data-step-title="" tabindex="-1">Quality Control</h1>
+        </div>
+        <div class="book-head-next">
+          <button type="button" class="btn btn-secondary" data-export="" aria-haspopup="dialog" hidden="">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+            <span data-export-label="">Export</span>
+          </button>
+          <span class="next-note" id="nextNote" data-next-note="" hidden=""></span>
+          <button type="button" class="btn btn-primary" data-next="" aria-describedby="nextNote">
+            Next
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+          </button>
+        </div>
+      </header>
+      <div class="qc-wbar" data-qc-bar="" role="region" aria-label="Quality Control issue" hidden=""></div>
+      <main class="book-content has-step" data-book-content="" aria-live="polite"><div class="qc" data-qc=""><div class="qc-main"><div class="qc-verdict" role="status" tabindex="-1" data-verdict="">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
+        <div class="qc-verdict-text"><strong>Ready for Format, with 11 warnings</strong>
+          <span>Checked 30 sections with text · Dec 13, 1:38 PM · Warnings never block 08.</span></div>
+        <button type="button" class="btn btn-secondary" data-run="">Run again</button>
+      </div>
+      <section class="qc-card qc-groups"><div class="qc-g">
+        <button type="button" class="qc-gb" aria-expanded="true" aria-controls="qc-g1" data-group="1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg><span class="step-num">1</span><span class="qc-gt">Complete</span><span class="qc-chips"><span class="qc-chip is-warn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>4 to check</span></span></button>
+        <div class="qc-gbody" id="qc-g1"><ul class="qc-items"><li class="qc-it" data-item="0">
+        <span class="qc-sec">1.2 Start small part 2</span><span class="qc-tx">384 of 900 words, under 80% of its target.</span>
+        <a class="qc-lk" href="#" data-open="50000006-0000-4000-8000-000000000000">Open in 06</a><button type="button" class="qc-lk2" data-ok="0">Mark as OK</button>
+      </li><li class="qc-it" data-item="1">
+        <span class="qc-sec">3.2 Spaced practice part 2</span><span class="qc-tx">Draft, not Final. Only Final sections go into the book in 08.</span>
+        <a class="qc-lk" href="#" data-open="50000024-0000-4000-8000-000000000000">Open in 06</a><button type="button" class="qc-lk2" data-ok="1">Mark as OK</button>
+      </li><li class="qc-it" data-item="2">
+        <span class="qc-sec">5.1 Busy weeks part 1</span><span class="qc-tx">Needs review: written before 03 Positioning changed.</span>
+        <a class="qc-lk" href="#" data-open="50000040-0000-4000-8000-000000000000">Open in 06</a><button type="button" class="qc-lk2" data-ok="2">Mark as OK</button>
+      </li><li class="qc-it" data-item="3">
+        <span class="qc-sec">7.3 Long term part 3</span><span class="qc-tx">384 of 900 words, under 80% of its target.</span>
+        <a class="qc-lk" href="#" data-open="50000062-0000-4000-8000-000000000000">Open in 06</a><button type="button" class="qc-lk2" data-ok="3">Mark as OK</button>
+      </li></ul></div>
+      </div><div class="qc-g">
+        <button type="button" class="qc-gb" aria-expanded="false" aria-controls="qc-g2" data-group="2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="step-num">2</span><span class="qc-gt">Sources</span><span class="qc-chips"><span class="qc-chip is-warn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>1 Verify mark left</span><span class="qc-chip is-info">1 source named</span></span></button>
+        <div class="qc-gbody" id="qc-g2" hidden=""><ul class="qc-items"><li class="qc-it" data-item="4">
+        <span class="qc-sec">2.1 Five minute reviews part 1</span><span class="qc-tx">"Verify: no source" is still in the text.</span>
+        <a class="qc-lk" href="#" data-open="50000013-0000-4000-8000-000000000000">Open in 06</a><button type="button" class="qc-lk2" data-ok="4">Mark as OK</button>
+      </li></ul></div>
+      </div><div class="qc-g">
+        <button type="button" class="qc-gb" aria-expanded="false" aria-controls="qc-g3" data-group="3"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="step-num">3</span><span class="qc-gt">Repeats</span><span class="qc-chips"><span class="qc-chip is-warn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>3 to check</span></span></button>
+        <div class="qc-gbody" id="qc-g3" hidden=""><ul class="qc-items"><li class="qc-it" data-item="5">
+        <span class="qc-sec">1.1 Start small part 1</span><span class="qc-tx">"focus" is used 40 times, about 34 per 10,000 words.</span>
+        <a class="qc-lk" href="#" data-open="50000004-0000-4000-8000-000000000000">Open in 06</a><button type="button" class="qc-lk2" data-ok="5">Mark as OK</button>
+      </li><li class="qc-it" data-item="6">
+        <span class="qc-sec">2.2 Five minute reviews part 2</span><span class="qc-tx">This sentence is also in 6.1 Habit stacks part 1.</span>
+        <a class="qc-lk" href="#" data-open="50000015-0000-4000-8000-000000000000">Open in 06</a><button type="button" class="qc-lk2" data-ok="6">Mark as OK</button>
+      </li><li class="qc-it" data-item="7">
+        <span class="qc-sec">6.1 Habit stacks part 1</span><span class="qc-tx">This sentence is also in 2.2 Five minute reviews part 2.</span>
+        <a class="qc-lk" href="#" data-open="50000049-0000-4000-8000-000000000000">Open in 06</a><button type="button" class="qc-lk2" data-ok="7">Mark as OK</button>
+      </li></ul></div>
+      </div><div class="qc-g">
+        <button type="button" class="qc-gb" aria-expanded="false" aria-controls="qc-g4" data-group="4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="step-num">4</span><span class="qc-gt">Pointers</span><span class="qc-chips"><span class="qc-chip is-ok"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>All clear</span></span></button>
+        <div class="qc-gbody" id="qc-g4" hidden=""><p class="qc-empty">No issues here.</p></div>
+      </div><div class="qc-g">
+        <button type="button" class="qc-gb" aria-expanded="false" aria-controls="qc-g5" data-group="5"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="step-num">5</span><span class="qc-gt">Consistency</span><span class="qc-chips"><span class="qc-chip is-warn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>1 to check</span></span></button>
+        <div class="qc-gbody" id="qc-g5" hidden=""><ul class="qc-items"><li class="qc-it" data-item="8">
+        <span class="qc-sec">6.2 Habit stacks part 2</span><span class="qc-tx">"e-mail" here, "email" 2 times in the book. Pick one.</span>
+        <a class="qc-lk" href="#" data-open="50000051-0000-4000-8000-000000000000">Open in 06</a><button type="button" class="qc-lk2" data-ok="8">Mark as OK</button>
+      </li></ul></div>
+      </div><div class="qc-g">
+        <button type="button" class="qc-gb" aria-expanded="false" aria-controls="qc-g6" data-group="6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="step-num">6</span><span class="qc-gt">Promise</span><span class="qc-chips"><span class="qc-chip is-info">Not run · AI, paid</span></span></button>
+        <div class="qc-gbody" id="qc-g6" hidden=""><p class="qc-empty">Not run yet. The promise check is optional.</p></div>
+      </div><div class="qc-g">
+        <button type="button" class="qc-gb" aria-expanded="false" aria-controls="qc-g7" data-group="7"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="step-num">7</span><span class="qc-gt">KDP rules</span><span class="qc-chips"><span class="qc-chip is-warn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>2 to check</span></span></button>
+        <div class="qc-gbody" id="qc-g7" hidden=""><ul class="qc-items"><li class="qc-it" data-item="10">
+        <span class="qc-sec">3.4 Spaced practice part 4</span><span class="qc-tx">A web link in print text. Paperback readers cannot click it.</span>
+        <a class="qc-lk" href="#" data-open="50000028-0000-4000-8000-000000000000">Open in 06</a><button type="button" class="qc-lk2" data-ok="10">Mark as OK</button>
+      </li><li class="qc-it" data-item="9">
+        <span class="qc-sec">Whole book</span><span class="qc-tx">The topic is close to health, and the book has no disclaimer.</span>
+        <a class="qc-lk" href="#" data-go="8" data-focus="copyright">How to add one</a><button type="button" class="qc-lk2" data-ok="9">Mark as OK</button>
+      </li></ul></div>
+      </div></section></div><aside class="qc-side">
+        <section class="qc-card qc-side-card" data-pr-card="">
+          <p class="chip-label">6 · PROMISE CHECK · AI</p>
+          <p class="qc-fact">Checks each of the 7 chapters against your locked promise. One call per chapter.</p>
+          <div class="qc-off"><button type="button" class="btn btn-secondary" data-pr-check="">Check the promise</button><p class="qc-note">About $0.10. You confirm before it runs.</p></div>
+        </section>
+        <section class="qc-card qc-side-card is-soft">
+          <p class="chip-label">SOURCES NAMED IN THE TEXT · 1</p>
+          <p class="qc-note">Approximate. Built from source names found in the text, not from exact links.</p>
+          <ul class="qc-src"><li><span class="qc-src-cite" title="Roediger, H. Test-enhanced learning.">Roediger, H. Test-enhanced learning.</span><span class="qc-src-where">In 1.1</span></li></ul>
+        </section>
+      </aside></div></main>
+    </div>
+  </div>
+</template>
+
+<template data-view="01-panel">
+<div class="book-layout">
+    <nav class="book-nav" aria-label="Book steps">
+      <a class="exit-link" href="#">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+        Exit to Books
+      </a>
+      <div class="book-nav-body" data-book-nav="">
+      <button type="button" class="rail-toggle" data-rail-toggle="" aria-expanded="true" aria-label="Fold the steps sidebar" title="Fold the steps sidebar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg>
+      </button>
+      <div class="book-id">
+        <div class="cover-ph mini" aria-hidden="true">
+          <div class="cover-ph-title">Chair yoga for seniors with stiff joints</div><div class="cover-ph-rule"></div>
+          <div class="cover-ph-pen"></div>
+        </div>
+        <div>
+          <div class="book-id-title">Chair yoga for seniors with stiff joints</div>
+          <div class="book-id-pen none">No pen name yet</div>
+        </div>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PLAN</span><span class="group-count">0 of 4 done</span></div>
+        <a class="step-link has-missing" href="#" data-step="1" aria-current="step">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">01</span><span class="step-name">Brief<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Fill the reader problem</span></span></a><a class="step-link has-missing" href="#" data-step="2">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">02</span><span class="step-name">Research<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Needs 3 competitors and 1 source</span></span></a><a class="step-link has-missing" href="#" data-step="3">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">03</span><span class="step-name">Positioning<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Add 5 required cards</span></span></a><a class="step-link has-missing" href="#" data-step="4">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">04</span><span class="step-name">Title<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Pick a title</span></span></a>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PRODUCE</span></div>
+        <a class="step-link has-missing" href="#" data-step="5">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">05</span><span class="step-name">Outline<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Make an outline</span></span></a><a class="step-link" href="#" data-step="6">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">06</span>Write</a><a class="step-link" href="#" data-step="7" aria-label="07 Quality Control, not run">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">07</span>Quality Control</a>
+      </div>
+      <div class="step-group">
+        <div class="step-group-head"><span class="group-name">PACKAGE</span></div>
+        <a class="step-link has-missing" href="#" data-step="8">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">08</span><span class="step-name">Format<span class="sr-only">, </span><span class="step-missing" data-step-missing="">Export the Print PDF</span></span></a><a class="step-link" href="#" data-step="9">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">09</span>Cover</a>
+      </div>
+      <div class="step-group">
+        <div class="group-row"><span class="group-name">RELEASE</span><span class="version-tag">Coming in v3</span></div>
+        <div class="step-link is-future rail-only" role="img" aria-label="10 Metadata, coming in v3" title="10 Metadata, coming in v3" data-future="10">
+        <span class="step-mark" aria-hidden="true"></span><span class="step-num">10</span></div><div class="step-link is-future rail-only is-locked" role="img" aria-label="11 Publish, coming in v3" title="11 Publish, coming in v3" data-future="11">
+        <span class="step-mark" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span><span class="step-num">11</span></div>
+      </div>
+      <div class="sidebar-spacer"></div>
+      <div class="saved-line" data-saved-line="" aria-live="polite" data-state="idle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span>Saved Dec 10</span></div></div>
+    </nav>
+    <div class="book-main">
+      <header class="book-head" data-book-head="">
+        <button type="button" class="btn btn-secondary" data-back="" disabled="">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+          Back
+        </button>
+        <div class="book-head-center">
+          <div class="book-head-label" data-step-label="">PLAN · STEP 1 OF 11</div>
+          <h1 data-step-title="" tabindex="-1">Brief</h1>
+        </div>
+        <div class="book-head-next">
+          <button type="button" class="btn btn-secondary" data-export="" aria-haspopup="dialog" hidden="">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+            <span data-export-label="">Export</span>
+          </button>
+          <span class="next-note" id="nextNote" data-next-note="">Fill the reader problem</span>
+          <button type="button" class="btn btn-primary" data-next="" aria-describedby="nextNote" disabled="">
+            Next
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+          </button>
+        </div>
+      </header>
+      <div class="qc-wbar" data-qc-bar="" role="region" aria-label="Quality Control issue" hidden=""></div>
+      <main class="book-content has-step" data-book-content="" aria-live="polite">
+      <div class="brief">
+        <div class="brief-intro">
+          <p>Describe the book in plain words. Every later step reads from this brief.</p>
+          <button type="button" class="btn btn-secondary" data-help=""><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.5 6.5l2 2M15.5 15.5l2 2M6.5 17.5l2-2M15.5 8.5l2-2"></path></svg>Help me fill this</button>
+        </div>
+        <div data-help-area=""></div>
+        <section class="panel brief-card" aria-labelledby="bcBook">
+          <h2 class="panel-title" id="bcBook">The book</h2>
+          <div class="field">
+            <label for="bf-topic_text">Topic <span class="field-optional">(required)</span></label>
+            <span class="brief-source"><span class="badge badge-warning"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"></path><path d="M12 10v5M12 18h.01"></path></svg>Unvalidated topic</span>
+      Not checked in Topic Lab. <a class="link-btn" href="#">Go to Topic Lab</a></span>
+            <input class="text-input" id="bf-topic_text" type="text" maxlength="200" autocomplete="off" data-field="topic_text" aria-describedby="bf-topic_text-error" aria-required="true" value="Chair yoga for seniors with stiff joints" style="">
+            <span class="field-error" id="bf-topic_text-error" hidden=""></span>
+          </div>
+          <div class="field">
+            <label for="bf-book_type">Book type</label>
+            <select class="select select-block" id="bf-book_type" data-field="book_type">
+              <option value="">Not set</option>
+              <option value="beginner_guide" selected="">Beginner guide</option><option value="how_to">How-to guide</option><option value="workbook">Workbook</option><option value="self_help">Self-help</option><option value="cookbook">Cookbook</option><option value="health_wellness">Health and wellness guide</option><option value="business_money">Business and money guide</option><option value="parenting_family">Parenting and family guide</option><option value="hobby_craft">Hobby and craft guide</option><option value="reference">Reference guide</option><option value="memoir">Memoir or personal story</option><option value="other">Other</option>
+            </select>
+          </div>
+          <div data-type-other=""></div>
+        </section>
+        <section class="panel brief-card" aria-labelledby="bcReader">
+          <h2 class="panel-title" id="bcReader">The reader</h2>
+          <div class="field">
+        <label for="bf-target_reader">Target reader <span class="field-optional">(required)</span></label>
+        <input class="text-input" id="bf-target_reader" type="text" maxlength="300" autocomplete="off" data-field="target_reader" aria-describedby="bf-target_reader-error" aria-required="true" value="Adults over 60 who have stiff knees, hips or shoulders and want a gentle way to move every day at home." style="">
+        <span class="field-error" id="bf-target_reader-error" hidden=""></span>
+        <div data-suggest="target_reader"></div>
+      </div>
+          <div class="field">
+        <label for="bf-reader_problem">Reader problem <span class="field-optional">(required)</span></label>
+        <textarea class="text-area" id="bf-reader_problem" rows="2" maxlength="1000" data-field="reader_problem" aria-describedby="bf-reader_problem-error" aria-required="true" style=""></textarea>
+        <span class="field-error" id="bf-reader_problem-error" hidden=""></span>
+        <div data-suggest="reader_problem"></div>
+      </div>
+          <div class="field">
+        <label for="bf-promise_draft">Reader promise</label>
+        <span class="field-hint" id="bf-promise_draft-hint">Draft only. You finalize it in 03 Positioning.</span>
+        <textarea class="text-area" id="bf-promise_draft" rows="2" maxlength="1000" data-field="promise_draft" aria-describedby="bf-promise_draft-hint bf-promise_draft-error" style=""></textarea>
+        <span class="field-error" id="bf-promise_draft-error" hidden=""></span>
+        <div data-suggest="promise_draft"></div>
+      </div>
+        </section>
+        <section class="panel brief-card" aria-labelledby="bcSize">
+          <h2 class="panel-title" id="bcSize">Size, trim, and voice</h2>
+          <div class="field">
+            <span class="field-label" id="bl-trim">Trim size</span>
+            <span class="field-hint">You can change it later in 08 Format.</span>
+            <div class="tone-chips" role="group" aria-labelledby="bl-trim" data-chips="trim_size">
+      <button type="button" class="tone-chip" data-value="5x8" aria-pressed="false">5 × 8 in</button><button type="button" class="tone-chip" data-value="5.25x8" aria-pressed="false">5.25 × 8 in</button><button type="button" class="tone-chip" data-value="5.5x8.5" aria-pressed="false">5.5 × 8.5 in</button><button type="button" class="tone-chip" data-value="6x9" aria-pressed="true">6 × 9 in</button><button type="button" class="tone-chip" data-value="8x10" aria-pressed="false">8 × 10 in</button><button type="button" class="tone-chip" data-value="8.5x11" aria-pressed="false">8.5 × 11 in</button>
+    </div>
+          </div>
+          <div class="field">
+            <span class="field-label" id="bl-length">Length</span>
+            <span class="field-hint" data-pages="">Pick a range to see an estimate of pages.</span>
+            <div class="tone-chips" role="group" aria-labelledby="bl-length" data-chips="length_range">
+      <button type="button" class="tone-chip" data-value="5-8k" aria-pressed="false">5K to 8K words</button><button type="button" class="tone-chip" data-value="8-12k" aria-pressed="false">8K to 12K</button><button type="button" class="tone-chip" data-value="12-20k" aria-pressed="false">12K to 20K</button><button type="button" class="tone-chip" data-value="20-30k" aria-pressed="false">20K to 30K</button><button type="button" class="tone-chip" data-value="30k+" aria-pressed="false">30K+</button>
+      <button type="button" class="tone-chip" data-other="target_words" aria-pressed="false" aria-expanded="false" aria-controls="bo-target_words">Custom</button>
+    </div>
+    <div id="bo-target_words" data-other-box="target_words"></div>
+          </div>
+          <div class="field">
+            <span class="field-label" id="bl-chapters">Chapters</span>
+            <div class="tone-chips" role="group" aria-labelledby="bl-chapters" data-chips="chapter_count">
+      <button type="button" class="tone-chip" data-value="5" aria-pressed="false">5</button><button type="button" class="tone-chip" data-value="6" aria-pressed="false">6</button><button type="button" class="tone-chip" data-value="7" aria-pressed="false">7</button><button type="button" class="tone-chip" data-value="8" aria-pressed="false">8</button><button type="button" class="tone-chip" data-value="9" aria-pressed="false">9</button><button type="button" class="tone-chip" data-value="10" aria-pressed="false">10</button><button type="button" class="tone-chip" data-value="12" aria-pressed="false">12</button>
+      <button type="button" class="tone-chip" data-other="chapter_count" aria-pressed="false" aria-expanded="false" aria-controls="bo-chapter_count">Other</button>
+    </div>
+    <div id="bo-chapter_count" data-other-box="chapter_count"></div>
+          </div>
+          <div class="field" data-pen-field="">
+      <label for="bf-pen">Pen name</label>
+      <span class="field-hint" id="bf-pen-hint">The author name on the cover. Pick one or add a new one.</span>
+      <div class="brief-pen-row">
+        <select class="select select-block" id="bf-pen" aria-describedby="bf-pen-hint">
+          <option value="" selected="">No pen name</option>
+          <option value="aaaaaaaa-0000-4000-8000-00000000000a">Nora Hale</option>
+        </select>
+        <button type="button" class="link-btn" data-add-pen-here=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add pen name</button>
+      </div></div>
+        </section>
+        <details class="panel brief-more">
+          <summary>More options <span class="brief-more-hint">· stance, stand-out idea, series, references</span></summary>
+          <div class="brief-more-body">
+            <div class="field">
+        <label for="bf-stance">Your stance</label>
+        <span class="field-hint" id="bf-stance-hint">What you believe about this topic that shapes the advice.</span>
+        <textarea class="text-area" id="bf-stance" rows="2" maxlength="500" data-field="stance" aria-describedby="bf-stance-hint bf-stance-error" style=""></textarea>
+        <span class="field-error" id="bf-stance-error" hidden=""></span>
+        <div data-suggest="stance"></div>
+      </div>
+            <div class="field">
+        <label for="bf-standout">Stand-out idea</label>
+        <span class="field-hint" id="bf-standout-hint">The one thing that makes this book different.</span>
+        <textarea class="text-area" id="bf-standout" rows="2" maxlength="500" data-field="standout" aria-describedby="bf-standout-hint bf-standout-error" style=""></textarea>
+        <span class="field-error" id="bf-standout-error" hidden=""></span>
+        <div data-suggest="standout"></div>
+      </div>
+            <div class="brief-series">
+              <div class="field">
+        <label for="bf-series_name">Series name</label>
+        <input class="text-input" id="bf-series_name" type="text" maxlength="200" autocomplete="off" data-field="series_name" aria-describedby="bf-series_name-error" value="" style="">
+        <span class="field-error" id="bf-series_name-error" hidden=""></span>
+        <div data-suggest="series_name"></div>
+      </div>
+              <div class="field">
+                <label for="bf-series_number">Book number</label>
+                <input class="text-input" id="bf-series_number" type="number" min="1" max="999" step="1" inputmode="numeric" data-field="series_number" aria-describedby="bf-series_number-error" value="" style="">
+                <span class="field-error" id="bf-series_number-error" hidden=""></span>
+              </div>
+            </div>
+            <div class="field">
+        <label for="bf-references">References</label>
+        <span class="field-hint" id="bf-references-hint">Books, people, or methods you want to mention. Facts still come from 02 Research.</span>
+        <textarea class="text-area" id="bf-references" rows="3" maxlength="2000" data-field="references" aria-describedby="bf-references-hint bf-references-error" style=""></textarea>
+        <span class="field-error" id="bf-references-error" hidden=""></span>
+        <div data-suggest="references"></div>
+      </div>
+            <div class="help-card" data-refs-copy=""><div><button type="button" class="btn btn-secondary" data-refs-copy-btn="">Copy from 02 Research</button></div></div>
+          </div>
+        </details>
+      </div></main>
+    </div>
+  </div>
+</template>
+
+<script>
+/* Design page only: shows one view and draws the pointer with its hover title. */
+(function () {
+  const HOVER = { '01-rail': 2, '07-rail': 4 };   // view: the step under the pointer
+  const V95B = { '95b': '01-panel', '95b-rail': '01-rail' };   // the same markup, focus on the steps button
+  const PTR = '<svg class="draw-ptr" width="14" height="20" viewBox="0 0 14 20" aria-hidden="true"><path d="M1 1v14.5l3.6-3.4 2.4 5.9 2.6-1.1-2.4-5.7h5z" fill="var(--ink)" stroke="var(--surface)" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+  function show() {
+    const want = location.hash.slice(1);
+    const t = document.querySelector(`template[data-view="${V95B[want] || want}"]`) || document.querySelector('template');
+    document.querySelectorAll('.book-layout, .draw-tip, .draw-ptr').forEach((e) => e.remove());
+    document.body.append(t.content.cloneNode(true));
+    scrollTo(0, 0);
+    document.querySelector('.book-layout').classList.add('v95b');
+    if (V95B[want]) {   // the steps button has the keyboard focus, so its ring shows
+      document.querySelector('[data-rail-toggle]').focus({ focusVisible: true });
+      return;
+    }
+    const n = HOVER[t.dataset.view];
+    if (!n) return;
+    const row = document.querySelector(`a[data-step="${n}"]`), b = row.getBoundingClientRect();
+    const x = b.left + b.width / 2 + 12, y = b.top + b.height / 2;
+    row.style.background = 'var(--paper)';   // the row's hover color
+    document.body.insertAdjacentHTML('beforeend', `${PTR}<span class="draw-tip"></span>`);
+    const p = document.querySelector('.draw-ptr'), tip = document.querySelector('.draw-tip');
+    Object.assign(p.style, { left: `${x}px`, top: `${y}px` });
+    Object.assign(tip.style, { left: `${x + 4}px`, top: `${y + 22}px` });
+    tip.textContent = row.title;
+  }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a, [data-rail-toggle]');
+    if (!a) return;
+    e.preventDefault();
+    if (a.matches('[data-rail-toggle]') && location.hash !== '#07-rail') location.hash = a.closest('.is-rail') ? '95b' : '95b-rail';
+  });
+  addEventListener('hashchange', show);
+  show();
+})();
+</script>
+</body>
+</html>
