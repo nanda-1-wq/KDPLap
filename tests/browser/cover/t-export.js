@@ -177,7 +177,12 @@ const test = async page => {
   ok(pr && pr.engine === 'typst 0.14.2 · c2' && ir.engine === 'browser canvas' && kr.engine === 'browser canvas', `engine names: ${pr && pr.engine}, ${ir && ir.engine}`);
   ok(ir && ir.width_px === 3712 && ir.height_px === 2775 && ir.thumb === undefined && kr && kr.width_px === 1600 && kr.height_px === 2560, 'image row 3712 × 2775, kindle row 1600 × 2560');
   ok(st.exports.length === 3, 'the mock kept 3 rows (the guard passed)');
-  ok(st.my.length === 1 && st.my[0].name === 'Band' && st.my[0].from_book_id === FIX.BOOK && st.my[0].from_title === FIX.title && st.my[0].thumb === pr.thumb, `My layouts: one entry "Band" from this book (${st.my.map((m) => m.name)})`);
+  ok(st.my.length === 1 && st.my[0].name === 'Band' && st.my[0].from_book_id === FIX.BOOK && st.my[0].from_title === FIX.title && /^data:image\/jpeg;base64,/.test(st.my[0].thumb) && st.my[0].thumb.length <= 20000, `My layouts: one entry "Band" from this book (${st.my.map((m) => m.name)})`);
+  // PRODUCE gate 2 G5 Part 6 (design 96, rule 9): the Books card gets the front 360 px high; My layouts keeps 180 px.
+  const picSize = (url) => page.evaluate(async (u) => { if (!u) return null; const i = new Image(); i.src = u; await i.decode(); return `${i.naturalWidth}x${i.naturalHeight}`; }, url);
+  const big = await picSize(pr.thumb), small = await picSize(st.my[0].thumb);
+  ok(big === '240x360', `(96) the Books card picture: the 6 × 9 front at 240 × 360 px (${big}, ${pr.thumb.length} characters)`);
+  ok(small === '120x180', `(96) My layouts keeps its 120 × 180 px picture (${small})`);
   const up = st.writes.find((w) => w.table === 'cover_my_layouts' && w.insert);
   ok(up && !up.onConflict && !/merge-duplicates/.test(up.prefer), `(0032) saved as a plain insert, no on_conflict (${up && up.onConflict}, ${up && up.prefer})`);
   ok(JSON.stringify(st.my[0].layers) === await page.evaluate(() => JSON.stringify(window.kdpBookSteps[9]._debug().cover.layers)), 'the entry holds the design as exported');
@@ -382,6 +387,43 @@ const test = async page => {
   ok(dl1 > dl0, `the export reads the stored file again at full size (${dl1 - dl0} reads)`);
   const used = await page.evaluate(() => { const E = window.kdpBookSteps[9]._debug(); return E.pics.get(E.cover.layers.find((l) => l.type === 'image').asset).src.width; });
   ok(used === 4096, `the screen keeps its 4,096 px copy (${used})`);
+  await page.keyboard.press('Escape'); await gone();
+
+  /* ── H2. PRODUCE gate 2 G5 Part 6 (design 96, rule 9): a very busy cover, and a picture that cannot be made ── */
+  await fresh();
+  await PIC.ready(page);
+  await PIC.make(page, 'busy', { w: 2400, h: 3600, type: 'image/jpeg', name: 'busy.jpg', quality: 0.8, busy: 20 });   // one block = two pixels of the 360 px picture
+  await PIC.pick(page, 'busy'); await PIC.idle(page); await PIC.drawn(page);
+  await page.evaluate(() => {
+    const E = window.kdpBookSteps[9]._debug(), g = kdpCover.geo.geo(E.cover.fmt), l = E.cover.layers.find((x) => x.type === 'image');
+    const w = g.W - g.foldR, k = Math.max(w / l.natW, g.H / l.natH);   // the whole front, the picture filling its frame
+    E.setLayer(l.id, { x: g.foldR, y: 0, w, h: g.H, pw: l.natW * k, ph: l.natH * k, px: 0, py: 0 });
+  });
+  await CV.settled(page, 'saved');
+  await openEx(); await run(); await waitPhase('done');
+  const bt = recs()[0].insert.find((x) => x.kind === 'print').thumb, bs = await picSize(bt), bh = bs ? Number(bs.split('x')[1]) : 0;
+  ok(!!bt && bt.length <= 20000 && bh > 180 && bh < 360, `(96) a very busy cover: the size steps down until it fits, still sharper than before (${bs}, ${bt && bt.length} characters)`);
+  ok(st.exports.length === 3 && (await CV.txt(page, '[data-ex-done]')).startsWith('Your cover files are ready.'), '(96) a very busy cover: the export succeeds, 3 rows');
+  await page.keyboard.press('Escape'); await gone();
+  // The ladder itself, on the same cover: a limit nothing fits, then no limit (quality first, then the size).
+  const tried = await page.evaluate(() => {
+    const E = window.kdpBookSteps[9]._debug(), was = HTMLCanvasElement.prototype.toDataURL, seen = [];
+    HTMLCanvasElement.prototype.toDataURL = function (t, q) { seen.push([this.height, q]); return 'data:image/jpeg;base64,' + 'A'.repeat(30000); };
+    let out; try { out = kdpCover.exportDialog.cardThumb ? kdpCover.exportDialog.cardThumb(E.cover, (l) => { const p = E.pics.get(l.asset); return p && p.src; }) : 'no cardThumb'; } finally { HTMLCanvasElement.prototype.toDataURL = was; }
+    return { out, seen };
+  });
+  const hs = tried.seen.map((x) => x[0]);
+  ok(tried.out === null && hs.length > 3 && hs[0] === 360 && hs[1] === 360 && tried.seen[1][1] < tried.seen[0][1] && hs.every((h, i) => !i || h <= hs[i - 1]) && hs.some((h) => h < 360),
+    `(96) the steps: the quality first, then the size; nothing fits: no picture (${JSON.stringify(tried)})`);
+  // The picture cannot be made: the export still finishes, without one.
+  await fresh();
+  await page.evaluate(() => { window.__tdu = HTMLCanvasElement.prototype.toDataURL; HTMLCanvasElement.prototype.toDataURL = () => { throw new Error('no picture'); }; });
+  await openEx(); await run();
+  await page.waitForFunction(() => { const d = document.querySelector('[data-exdlg] .cv-ex'); return d && (d.dataset.exPhase === 'done' || d.dataset.exPhase === 'failed'); }, null, { timeout: 120000 });
+  await page.evaluate(() => { HTMLCanvasElement.prototype.toDataURL = window.__tdu; });
+  ok((await phase()) === 'done' && recs().length === 1 && recs()[0].insert.length === 3 && recs()[0].insert.find((x) => x.kind === 'print').thumb === null,
+    `(96) no picture can be made: the export still finishes, the row has none (${await phase()}, ${recs().length} insert)`);
+  ok(st.my.length === 1 && st.my[0].thumb === null && !(await page.$('[data-ex-myerr]')), '(96) …and the design is in My layouts, without a picture');
   await page.keyboard.press('Escape'); await gone();
 
   /* ── I. Preview final's Export cover ── */

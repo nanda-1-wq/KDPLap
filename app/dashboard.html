@@ -75,6 +75,7 @@
     let badges = new Map();   // book id → { exported_at, changed } (0025 export_badges; last DOCX export)
     let pdfMarks = new Map(); // book id → { exported_at, page_count, changed } (0027 pdf_marks; last Print PDF, E13.2)
     let epubMarks = new Map(); // book id → { exported_at, changed } (0034 epub_marks; last EPUB, E13.3)
+    let coverMarks = null;     // book id → { thumb, print_at, print_changed } (0030 cover_marks; last cover export, design 96). Null: still read
     let filter = 'all';
     let query = '';
 
@@ -141,7 +142,11 @@
         </section>`;
     }
 
+    /** Design 96: the last exported cover, a gray box until the covers are read, else the plain title box. */
     function coverHtml(book, penName) {
+      if (!coverMarks) return '<div class="cover-ph skel" aria-hidden="true"></div>';
+      const cover = coverMarks.get(book.id);
+      if (cover && cover.thumb) return `<div class="cover-pic" aria-hidden="true"><span><img src="${esc(cover.thumb)}" alt=""></span></div>`;
       const title = workingTitle(book) || 'Untitled';
       // A word longer than 8 letters does not fit the cover width at the normal size.
       const long = Math.max(...title.split(/\s+/).map((w) => w.length)) > 8;
@@ -176,8 +181,13 @@
       const epubBadge = !epub ? ''
         : epub.changed ? `<span class="badge badge-warning">${WARN_ICON}EPUB changed</span>`
           : `<span class="badge badge-success">${OK_ICON}EPUB</span>`;
-      // "Exported <date>": the newest of the DOCX, the Print PDF and the EPUB.
-      const last = [exp && exp.exported_at, pdf && pdf.exported_at, epub && epub.exported_at].filter(Boolean)
+      // Design 96: the cover mark after the EPUB one. It says the same as the 09 mark in the steps (cover_marks).
+      const cover = coverMarks && coverMarks.get(book.id);
+      const coverBadge = !cover ? ''
+        : cover.print_changed ? `<span class="badge badge-warning">${WARN_ICON}Cover changed</span>`
+          : `<span class="badge badge-success">${OK_ICON}Cover</span>`;
+      // "Exported <date>": the newest of the DOCX, the Print PDF, the EPUB and the cover.
+      const last = [exp && exp.exported_at, pdf && pdf.exported_at, epub && epub.exported_at, cover && cover.print_at].filter(Boolean)
         .sort((a, b) => new Date(a) - new Date(b)).pop();
       const when = last ? `Exported ${new Date(last).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : editedText(book.updated_at);
       return `
@@ -193,6 +203,7 @@
               ${exportBadge}
               ${pdfBadge}
               ${epubBadge}
+              ${coverBadge}
             </div>
             <div class="grow"></div>
             <div class="bar" aria-hidden="true"><span style="width: ${pct}%"></span></div>
@@ -334,6 +345,17 @@
       } catch (e) { return new Map(); }
     }
 
+    /**
+     * The exported covers (0030 cover_marks, one read for all books), design 96. An export
+     * without a picture keeps its mark and its date. A failed read shows the plain boxes and no error, as the marks.
+     */
+    async function loadCoverMarks() {
+      try {
+        const res = await kdp.listCoverMarks();
+        return new Map((res.data || []).filter((r) => r.print_at).map((r) => [r.book_id, r]));
+      } catch (e) { return new Map(); }
+    }
+
     async function load() {
       subtitle.hidden = false;
       searchBox.hidden = false;
@@ -344,6 +366,7 @@
       const badgePromise = loadBadges();
       const pdfPromise = loadPdfMarks();
       const epubPromise = loadEpubMarks();
+      const coverPromise = loadCoverMarks();
       let result;
       try { result = await kdp.listBooks(); } catch (e) { result = { error: e }; }
       if (result.error) { renderError(); return; }
@@ -353,6 +376,8 @@
 
       const stats = { inProgress: books.filter((b) => b.status === 'in_progress').length, usage: undefined, words: undefined };
       renderList(stats);
+      // On its own: the gray boxes wait for the covers only, and the numbers and marks do not wait for them.
+      coverPromise.then((map) => { coverMarks = map; if (books.length) rerender(); });
       [stats.usage, stats.words, badges, pdfMarks, epubMarks] = await Promise.all([usagePromise, wordsPromise, badgePromise, pdfPromise, epubPromise]);
       renderList(stats);
     }

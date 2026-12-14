@@ -18,12 +18,12 @@
   --app-tab-h: var(--control-h);
   --app-logo: 30px;
   --app-logo-text: 22px;
-  --app-card-pad: 18px;
-  --app-card-title: 17px;
-  --app-cover-w: 92px;
-  --app-cover-h: 138px;
-  --app-cover-pen: 7px;
-  --app-cover-title-sm: 10px;   /* titles with a long word */
+  --app-card-pad: var(--space-5);
+  --app-card-title: var(--text-xl);
+  --app-cover-w: 120px;
+  --app-cover-h: 180px;
+  --app-cover-pen: 9px;
+  --app-cover-title-sm: var(--text-sm);   /* titles with a long word */
   --app-bar-h: 6px;
   --app-stat-value: var(--text-4xl);
   --app-empty-w: 520px;
@@ -563,6 +563,7 @@ a { color: var(--ink); }
   font-size: var(--text-sm);
   color: var(--graphite);
 }
+.book-meta span:last-child { flex-shrink: 0; white-space: nowrap; }   /* the date; a long word count wraps */
 
 /* Pills and badges */
 .pill {
@@ -614,6 +615,7 @@ a { color: var(--ink); }
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.cover-ph:not(.mini) .cover-ph-title:not(.long) { font-size: var(--text-base); }
 .cover-ph-title.long { font-size: var(--app-cover-title-sm); }
 .cover-ph-rule { height: 1px; background: var(--stone-2); margin: 6px 0 auto; width: 24px; }
 .cover-ph-pen {
@@ -625,6 +627,31 @@ a { color: var(--ink); }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The exported cover (design 96): its own shape inside the same box, at the top. The spine shadow lies over the picture. */
+.cover-pic {
+  width: var(--app-cover-w);
+  height: var(--app-cover-h);
+  flex-shrink: 0;
+}
+.cover-pic > span {
+  position: relative;
+  display: block;
+  width: fit-content;
+}
+.cover-pic img {
+  display: block;
+  max-width: var(--app-cover-w);
+  max-height: var(--app-cover-h);
+  border-radius: 3px 5px 5px 3px;
+}
+.cover-pic > span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 3px 5px 5px 3px;
+  box-shadow: var(--shadow-cover);
 }
 
 /* ── Loading skeleton ─────────────────────────── */

@@ -5,7 +5,8 @@
 const PIC = {
   /**
    * Makes a picture file in the page and keeps it as window.__pic[key].
-   * o: { w, h, type: 'image/jpeg' | 'image/png', alpha (see-through PNG), name, quality, pad (bytes added to the end) }
+   * o: { w, h, type: 'image/jpeg' | 'image/png', alpha (see-through PNG), name, quality, pad (bytes added to the end),
+   *      busy (a block size in px: the picture is blocks of random color, the hardest picture for a small JPEG) }
    */
   make: (page, key, o) => page.evaluate(async ([key, o]) => {
     const c = document.createElement('canvas'); c.width = o.w; c.height = o.h;
@@ -17,6 +18,10 @@ const PIC = {
       g.fillStyle = '#3B6E3B'; g.beginPath(); g.moveTo(0, o.h); g.quadraticCurveTo(o.w * 0.3, o.h * 0.45, o.w * 0.6, o.h * 0.8); g.quadraticCurveTo(o.w * 0.8, o.h * 0.6, o.w, o.h * 0.75); g.lineTo(o.w, o.h); g.fill();
       // a red mark at the top left, so flips and crops show in pixels
       g.fillStyle = '#C0392B'; g.fillRect(0, 0, o.w * 0.15, o.h * 0.15);
+      if (o.busy) {
+        let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+        for (let y = 0; y < o.h; y += o.busy) for (let x = 0; x < o.w; x += o.busy) { g.fillStyle = `rgb(${rnd() * 256 | 0},${rnd() * 256 | 0},${rnd() * 256 | 0})`; g.fillRect(x, y, o.busy, o.busy); }
+      }
     } else {
       g.fillStyle = '#7A2E2E'; g.beginPath(); g.arc(o.w / 2, o.h / 2, Math.min(o.w, o.h) * 0.4, 0, 7); g.fill();
     }

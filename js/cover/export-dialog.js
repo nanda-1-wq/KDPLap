@@ -57,7 +57,11 @@
     get print() { const F = root.kdpFormatFiles; return `typst ${(F && F.TYPST_VERSION) || '?'} · ${(C.typst && C.typst.TEMPLATE) || 'c'}`; },
     image: 'browser canvas', kindle: 'browser canvas'
   };
-  const THUMB_H = 180, THUMB_MAX = 20000;
+  // The small pictures of the front: the steps tried in turn, [height in px, the JPEG qualities]. The first that fits wins.
+  const THUMB_MAX = 20000;   // characters (cover_exports_thumb_check, cover_my_layouts_thumb_check)
+  const CARD_STEPS = [[360, [0.8, 0.7, 0.6, 0.5, 0.4]], [320, [0.6, 0.5, 0.4]], [280, [0.6, 0.5, 0.4]], [240, [0.6, 0.5, 0.4]],
+    [210, [0.6, 0.5, 0.4]], [180, [0.6, 0.5, 0.4]]];   // even pure noise fits at 180 px, so a cover always fills the card's box
+  const MY_STEPS = [[180, [0.8, 0.6]], [140, [0.6]], [110, [0.5]]];
   const STOPPED = { stopped: true };
   // Tests only: hold(step) → a Promise the run waits on before that step; fail(step) → an error to throw there.
   const test = { hold: null, fail: null };
@@ -253,21 +257,31 @@
     if (E.exEngine) { try { E.exEngine.terminate(); } catch (e) { /* already gone */ } E.exEngine = null; }
   }
 
-  /* ── The thumbnail (cover_exports.thumb, cover_my_layouts.thumb): the front at the trim, a JPEG data URL ≤ 20,000 characters ── */
-  function thumb(cover, images) {
+  /* ── The small pictures: the front at the trim, a JPEG data URL ≤ 20,000 characters ── */
+  function front(cover, images, steps) {
     const g = C.geo.geo(cover.fmt);
-    for (const [h, q] of [[THUMB_H, 0.8], [THUMB_H, 0.6], [140, 0.6], [110, 0.5]]) {
+    for (const [h, qualities] of steps) {
       const k = h / g.trimH, w = Math.max(1, Math.round(g.trimW * k));
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
       const ctx = cv.getContext('2d', { alpha: false });
       ctx.fillStyle = cover.bg; ctx.fillRect(0, 0, w, h);
       C.render.paint(ctx, cover, { scale: k, x0: g.foldR, y0: g.b, images });
-      const url = cv.toDataURL('image/jpeg', q);
+      const url = qualities.reduce((got, q) => {
+        if (got) return got;
+        const u = cv.toDataURL('image/jpeg', q);
+        return u.startsWith('data:image/jpeg;base64,') && u.length <= THUMB_MAX ? u : null;
+      }, null);
       cv.width = 0;
-      if (url.startsWith('data:image/jpeg;base64,') && url.length <= THUMB_MAX) return url;
+      if (url) return url;
     }
     return null;
   }
+  /** Null when it cannot be made: the files are ready by then, so a picture never stops the export. */
+  const small = (cover, images, steps) => { try { return front(cover, images, steps); } catch (e) { return null; } };
+  /** The Books card (design 96, rule 9; cover_exports.thumb): 360 px high, sharp at 120 × 180 on a retina screen. */
+  const cardThumb = (cover, images) => small(cover, images, CARD_STEPS);
+  /** My layouts (cover_my_layouts.thumb): 180 px high. */
+  const myThumb = (cover, images) => small(cover, images, MY_STEPS);
 
   /* ── The run ── */
   const round4 = (v) => Math.round(v * 10000) / 10000;
@@ -352,8 +366,8 @@
       const k2 = await root.kdp.getCoverKey(bookId); check();
       if (k2.error) throw fail(C.offline.isOffline() ? 'offline' : 'record');
       if (k2.data !== k1.data) throw fail('record', { code: 'cover_stale' });
-      const th = thumb(cover, pics.get);
-      const rows = [{ kind: 'print', settingsKey: k1.data, engine: ENGINE.print, widthIn: round4(g.W / g.I), heightIn: round4(g.H / g.I), spineIn: round4(g.sp), thumb: th }];
+      const th = myThumb(cover, pics.get);
+      const rows = [{ kind: 'print', settingsKey: k1.data, engine: ENGINE.print, widthIn: round4(g.W / g.I), heightIn: round4(g.H / g.I), spineIn: round4(g.sp), thumb: cardThumb(cover, pics.get) }];
       if (im) rows.push({ kind: 'image', settingsKey: k1.data, engine: ENGINE.image, widthPx: im.w, heightPx: im.h });
       if (kd) rows.push({ kind: 'kindle', settingsKey: k1.data, engine: ENGINE.kindle, widthPx: 1600, heightPx: 2560 });
       X.saving = true; E.renderExport();
@@ -388,5 +402,5 @@
     }
   }
 
-  C.exportDialog = { open, close, escape, hostHtml, bindHost, run, stepsFor, errorText, sizeText, engineFor, leave, thumb, test, ENGINE };
+  C.exportDialog = { open, close, escape, hostHtml, bindHost, run, stepsFor, errorText, sizeText, engineFor, leave, cardThumb, test, ENGINE };
 })(globalThis);
