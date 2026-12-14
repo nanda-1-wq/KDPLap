@@ -13,14 +13,15 @@
    - 'book_started' is set by create_book and reset by a trigger only.
    Each count shows where it came from (migration 0006): "Imported · date"
    or "Manual · edited date". The database sets both; editing an imported
-   count makes it Manual. "Import from Amazon page" is js/topic-import.js.
+   count makes it Manual. A Manual count that differs from the last import
+   also shows the import's number. "Import from Amazon page" is js/topic-import.js.
 ═══════════════════════════════════════════════════ */
 
 (async function () {
   const { ICON, esc } = kdpUi;
   const {
     STATUS, statusBadge, checks, passedCount, isScored, joinList, dayText, newestBookId,
-    RULE_TEXT, countsAs, sourceText, MAX_NAME
+    RULE_TEXT, countsAs, bookCounts, sourceText, MAX_NAME
   } = kdpTopics;
 
   const view = document.getElementById('view');
@@ -257,6 +258,14 @@
     return `${n} found, ${n - 4} too many`;
   }
 
+  /** " · Import said 0 (Oct 20)" for a manual count that differs from the saved import, else ''. */
+  function importSaid(c) {
+    const books = model.topic_page_books || [];
+    if (!books.length || model[`${c.key}_source`] !== 'manual') return '';
+    const n = bookCounts(books)[c.field];
+    return n === model[c.field] ? '' : ` · Import said ${n} (${dayText(books[0].created_at)})`;
+  }
+
   function renderChecks() {
     checks(model).forEach((c) => {
       const row = view.querySelector(`[data-row="${c.key}"]`);
@@ -264,7 +273,7 @@
       const note = row.querySelector('[data-note]');
       if (note) note.textContent = countNote(c);
       const source = row.querySelector('[data-source]');
-      if (source) source.textContent = sourceText(model, c.key);
+      if (source) source.textContent = sourceText(model, c.key) + importSaid(c);
       const input = row.querySelector('[data-count]');
       // Red border for a failing count, as design 09 shows. A typing error uses aria-invalid instead.
       if (input) input.classList.toggle('is-failing', c.set && !c.pass);

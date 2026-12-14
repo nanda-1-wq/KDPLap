@@ -7,6 +7,7 @@
 # title (step 04), outline (step 05), write (step 06), delete (Delete book dialog),
 # settings (E11 Settings and the sidebar name), export (E11 Export dialog),
 # books (E11 Books badge and card menu), pen (E12 pen name voice field),
+# topic (PRODUCE gate 2 G5 Topic detail: the imported number next to a manual count),
 # qc (E14.3 07 Quality Control, the shell and the 07 marks), format (E13.2 08 Format),
 # cover (E16 09 Cover editor, from Part 4; its fixture-*.js files go before its mock).
 # A suite's mock.js defines setup(page); each test file defines test(page).
