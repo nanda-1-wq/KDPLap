@@ -51,6 +51,26 @@ async function invokeStock(body) {
   }
   return { data: null, error: { code: 'network' } };
 }
+// 10 Metadata (v3 0042). The columns the writer's screen may write. Never locked_at, needs_review or review_reasons
+// (only the 0042 RPCs and triggers write them), never the keys or the times, never language (fixed 'en', plan D7).
+const METADATA_FIELDS = Object.freeze(['author_first', 'author_last', 'edition', 'contributors', 'description', 'unsourced',
+  'keywords', 'categories', 'explicit', 'age_min', 'age_max', 'rights', 'ai_used', 'ai_text', 'ai_images', 'ai_translations',
+  'ai_tools', 'isbn_choice']);
+// The 0042 refusals, named for the screen (Parts 5 to 7): error.kind is the exception's name. P0001 metadata_locked
+// (a KDP name while 10 is locked; error.lockedBook is the book id from the hint), metadata_rpc (a lock or review
+// value written directly). P0002 book_not_found and metadata_not_found are also notFound.
+const METADATA_P0001 = ['metadata_locked', 'metadata_rpc', 'metadata_fixed', 'metadata_owner'];
+function metadataError(error) {
+  if (!error) return error;
+  if (error.code === 'P0001' && METADATA_P0001.includes(error.message)) {
+    error.kind = error.message;
+    if (error.message === 'metadata_locked') error.lockedBook = error.hint || null;
+  } else if (error.code === 'P0002') {
+    error.kind = error.message;
+    error.notFound = true;
+  }
+  return error;
+}
 const COVER_HISTORY_COLS = 'id, reason, fmt, bg, layout, created_at';
 const MY_LAYOUT_COLS = 'id, name, from_book_id, from_title, fmt, bg, layers, thumb, exported_at';
 
@@ -243,7 +263,9 @@ window.kdp = {
    * research rows of kind 'source' (personal notes do not count), and the
    * step 03 positioning row (null before the first save), and the step 04
    * title fields. Step 05: the outline approval, how many chapters there are
-   * and how many are marked "Needs review" (unlock of 03).
+   * and how many are marked "Needs review" (unlock of 03). v3 0042: the 10
+   * mark (book_metadata locked_at, needs_review, review_reasons; null before
+   * the first open of 10), for the rail on every step.
    * data is null when the id is not the user's (RLS).
    */
   async getBook(id) {
@@ -259,7 +281,8 @@ window.kdp = {
                real_sources:research_sources ( count ),
                chapters ( count ),
                review_chapters:chapters ( count ),
-               positioning ( ${POSITIONING_COLS} )`)
+               positioning ( ${POSITIONING_COLS} ),
+               book_metadata ( locked_at, needs_review, review_reasons )`)
       .eq('id', id)
       .eq('real_sources.kind', 'source')
       .eq('review_chapters.needs_review', true)
@@ -1979,6 +2002,74 @@ window.kdp = {
   async getCoverKey(bookId) {
     const { data, error } = await window.sb.rpc('cover_key', { p_book_id: bookId });
     return { data: error ? null : data, error };
+  },
+
+  /* ── 10 Metadata (v3 stage 1, migration 0042) ─── */
+
+  /** The columns updateMetadata may write (the writer's own; see METADATA_FIELDS). */
+  METADATA_FIELDS,
+
+  /**
+   * Everything 10 reads (0042 metadata_json): book (title, subtitle, series, pen name), metadata (null before the
+   * first open; the row without user_id), print (trim, paper, isbn, pdf), ai (sections, sections_ai, parts_ai,
+   * back_cover_ai), missing (the Finish codes), now. data is null when the book is not the user's.
+   */
+  async getMetadata(bookId) {
+    const { data, error } = await window.sb.rpc('metadata_json', { p_book_id: bookId });
+    if (error) return { data: null, error };
+    if (!data) return { data: null, error: notFound('Book not found.') };
+    return { data, error: null };
+  },
+
+  /**
+   * The book's 10 row, made on the first open of 10 (as ensureFormat). Only book_id is sent: the database fills
+   * author_first and author_last from the pen name once (0042 book_metadata_guard). Another tab may make it first
+   * (duplicate key 23505): that is fine. Returns metadata_json after the row exists.
+   */
+  async ensureMetadata(bookId) {
+    const first = await this.getMetadata(bookId);
+    if (first.error || first.data.metadata) return first;
+    const ins = await window.sb.from('book_metadata').insert({ book_id: bookId });
+    if (ins.error && ins.error.code !== '23505') return { data: null, error: metadataError(ins.error) };
+    return this.getMetadata(bookId);
+  },
+
+  /**
+   * Writes the writer's 10 fields (METADATA_FIELDS; anything else is left out). The database checks every value.
+   * → { data: { updated_at, locked_at, needs_review } }. 0 rows is notFound. A KDP name while 10 is locked comes
+   * back as error.kind 'metadata_locked' (error.lockedBook: the book id).
+   */
+  async updateMetadata(bookId, patch) {
+    const row = {};
+    for (const k of METADATA_FIELDS) if (patch && Object.prototype.hasOwnProperty.call(patch, k)) row[k] = patch[k];
+    if (!Object.keys(row).length) return { data: null, error: new Error('Nothing to save.') };
+    const { data, error } = await window.sb
+      .from('book_metadata')
+      .update(row)
+      .eq('book_id', bookId)
+      .select('updated_at, locked_at, needs_review');
+    return oneRow(data, metadataError(error), 'Book not found.');
+  },
+
+  /**
+   * Finish 10 (0042 finish_metadata): locks title, subtitle, pen name and the KDP names when nothing is missing.
+   * → { locked_at, updated_at, missing }: with codes in missing nothing changed and locked_at is null.
+   */
+  async finishMetadata(bookId) {
+    const { data, error } = await window.sb.rpc('finish_metadata', { p_book_id: bookId });
+    return { data: error ? null : data, error: metadataError(error) };
+  },
+
+  /** Open 10 again (0042 unlock_metadata). → { locked_at, needs_review, updated_at }. */
+  async unlockMetadata(bookId) {
+    const { data, error } = await window.sb.rpc('unlock_metadata', { p_book_id: bookId });
+    return { data: error ? null : data, error: metadataError(error) };
+  },
+
+  /** Clear "Needs review" on 10 (0042 mark_metadata_reviewed). → { locked_at, needs_review, updated_at }. */
+  async markMetadataReviewed(bookId) {
+    const { data, error } = await window.sb.rpc('mark_metadata_reviewed', { p_book_id: bookId });
+    return { data: error ? null : data, error: metadataError(error) };
   },
 
   /**

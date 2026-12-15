@@ -205,11 +205,16 @@ const test = async page => {
   log.push(`INFO downloads saved to ${DL}`);
   await page.click('[data-k="ex-done"]'); await gone();
   ok(await page.evaluate(() => document.activeElement && document.activeElement.matches('[data-export]')), 'Done closes; focus on Export cover');
-  // Next is on: 10 is a v3 step (its tip), a press stays on 09 and does not move current_step.
-  const nx = await page.$eval('[data-next]', (b) => ({ tip: (b.querySelector('.tip') || {}).textContent, desc: b.getAttribute('aria-describedby') }));
-  ok(nx.tip === '10 Metadata comes in v3' && nx.desc === 'nextNote nextTip', `Next's tip: "10 Metadata comes in v3" (${JSON.stringify(nx)})`);
-  await page.click('[data-next]'); await page.waitForTimeout(400);
-  ok(/step=9/.test(page.url()) && !st.writes.some((w) => w.table === 'books' && w.body && w.body.current_step === 10), 'Next stays on 09 and keeps current_step');
+  // Next is on (v3 stage 1: 10 has a screen, no tip): a press opens 10 and moves current_step to 10. Back returns to 09.
+  const nx = await page.$eval('[data-next]', (b) => ({ tip: !!b.querySelector('.tip'), desc: b.getAttribute('aria-describedby'), dis: b.disabled }));
+  ok(!nx.tip && nx.desc === 'nextNote' && !nx.dis, `Next: on, no tip (${JSON.stringify(nx)})`);
+  await page.click('[data-next]');
+  await page.waitForFunction(() => document.querySelector('[data-step-title]').textContent === 'Metadata', null, { timeout: 5000 });
+  for (let i = 0; i < 40 && !st.writes.some((w) => w.table === 'books' && w.body && w.body.current_step === 10); i++) await page.waitForTimeout(25);
+  ok(/step=10/.test(page.url()) && st.writes.some((w) => w.table === 'books' && w.body && w.body.current_step === 10), 'Next opens 10 and writes current_step 10');
+  await page.click('[data-back]');
+  await page.waitForFunction(() => document.querySelector('[data-step-title]').textContent === 'Cover', null, { timeout: 5000 });
+  await CV.ready(page);
   // The Layouts panel lists the new entry.
   await page.click('[data-tool="layouts"]');
   ok((await CV.all(page, '[data-panel] .cv-my-name')).some((t) => /Band/.test(t)) || (await CV.txt(page, '[data-panel]')).includes('Band'), 'Layouts, My layouts: the new entry is listed');

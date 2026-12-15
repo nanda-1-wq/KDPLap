@@ -27,7 +27,7 @@ const test = async page => {
   /* Rail (51b): 01 to 09, 08 current with the dot, 09 the lock, not a link. */
   ok(await page.$eval('.book-layout', (e) => e.classList.contains('is-rail')), '08 folds to the rail');
   const rail = await page.$$eval('.book-nav [data-step]', (a) => a.map((x) => x.querySelector('.step-num').textContent));
-  ok(rail.join() === '01,02,03,04,05,06,07,08,09', `rail 01 to 09, all links (E16 Part 4): ${rail}`);
+  ok(rail.join() === '01,02,03,04,05,06,07,08,09,10', `rail 01 to 10, all links (v3 stage 1): ${rail}`);
   ok(await page.$eval('[data-step="8"]', (a) => a.tagName === 'A' && a.getAttribute('aria-current') === 'step'), '08 is a link, the current step');
   const s9 = await page.$eval('[data-step="9"]', (a) => [a.tagName, a.querySelector('.step-mark').innerHTML]);
   ok(s9[0] === 'A' && !LOCK.test(s9[1]), '09: a link, no lock (E16 Part 4)');
@@ -35,11 +35,11 @@ const test = async page => {
   const dims = await page.$eval('[data-step="8"]', (a) => { const b = a.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; });
   ok(dims.join() === '52,52', `rail 08: 52 × 52 (${dims})`);
 
-  /* The full sidebar: 08 Format with its reason, 09 Cover, RELEASE Coming in v3. */
+  /* The full sidebar: 08 Format with its reason, 09 Cover, RELEASE 0 of 2 done. */
   await page.click('[data-rail-toggle]');
   ok((await FM.txt(page, '[data-step="8"]')).replace(/ ,/g, ',') === '08 Format, Export the Print PDF', `sidebar 08: ${await FM.txt(page, '[data-step="8"]')}`);
   ok((await FM.txt(page, '[data-step="9"]')).startsWith('09 Cover'), `09 Cover (${await FM.txt(page, '[data-step="9"]')})`);
-  ok((await FM.all(page, '.group-row .version-tag')).join() === 'Coming in v3', 'RELEASE: Coming in v3');
+  ok((await FM.all(page, '.step-group-head')).pop() === 'RELEASE 0 of 2 done', 'RELEASE: 0 of 2 done (v3 stage 1)');
   await page.click('[data-rail-toggle]');
 
   /* A Print PDF that is current: done (check), no note (E16: Next opens 09). Changed: the reason again. */

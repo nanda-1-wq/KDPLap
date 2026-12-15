@@ -1219,14 +1219,13 @@ div.delete-text p { margin: 0; }
 .cover-ph.mini .cover-ph-pen { font-size: var(--app-mini-cover-text); letter-spacing: 0.06em; }
 
 .step-group { display: flex; flex-direction: column; gap: 2px; }
-.step-group-head, .group-row {
+.step-group-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 0 var(--space-2);
 }
 .step-group-head { height: 32px; }
-.group-row { height: var(--control-h); color: var(--muted); }
 .group-name {
   font-family: var(--font-label);
   font-size: var(--text-xs);
@@ -1234,7 +1233,6 @@ div.delete-text p { margin: 0; }
   font-weight: 500;
   color: var(--ink);
 }
-.group-row .group-name { color: var(--muted); font-weight: 400; }
 .version-tag {
   font-size: var(--text-xs);
   padding: 2px var(--space-2);
@@ -2795,7 +2793,6 @@ div.delete-text p { margin: 0; }
 .book-layout.is-rail .book-id { padding: 0; }
 .book-layout.is-rail .book-id > div:last-child,
 .book-layout.is-rail .step-group-head,
-.book-layout.is-rail .group-row,
 .book-layout.is-rail .step-name,
 .book-layout.is-rail .step-flag { display: none; }
 /* E14.3 (design 51b): the rail lists every step, 01 to 09, one by one. */
@@ -3616,15 +3613,10 @@ div.delete-text p { margin: 0; }
 .exp-file-name { font-size: var(--text-base); font-weight: 500; overflow-wrap: anywhere; }
 .exp-textbtn { min-height: var(--control-h); margin: 0; padding: 0 var(--space-2); }
 
-/* E16 STOP 4 (owner, F3; design 58): 10 and 11 show in the rail only, below 09. */
-.step-link.rail-only { display: none; }
-.book-layout.is-rail .step-link.rail-only { display: flex; }
-
 /* ── Step 07 marks (designs 51, 51b, 57) ── */
 
 /* 07 and 08 open on their screen and done: the check, not the dot (design 53, rule D; 08 since E13.2). */
 .step-link.has-check .step-mark::before { display: none; }
-.step-link.is-future.is-locked .step-mark { color: var(--ink); }
 .step-link.is-future { min-width: 0; }
 /* The word does not fit beside the name in a 280 px sidebar: it takes a second line. */
 .step-flag.is-tag {

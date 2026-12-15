@@ -1,0 +1,59 @@
+/* ═══════════════════════════════════════════════════
+   NicheInk · Step 10 Metadata (designs 97, 97b; v3 stage 1)
+   /css/metadata.css   (used by app/book.html, after app.css)
+
+   Part 4: the page frame. A main column of section cards and a side column
+   (the Ready card; the listing preview comes in Part 5). The side is 340 px
+   and drops under the main column when the main column would be narrower
+   than 560 px (97: flex 999 1 560px). The page scrolls, as 07.
+═══════════════════════════════════════════════════ */
+
+:root {
+  --app-meta-main-min: 560px;    /* 97: the main column's basis */
+  --app-meta-side-w: 340px;      /* 97: the Ready card and the listing preview */
+}
+
+.meta {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+.meta-main {
+  flex: 999 1 var(--app-meta-main-min);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.meta-side {
+  flex: 1 1 var(--app-meta-side-w);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.meta-card {
+  background: var(--surface);
+  border: 1px solid var(--stone);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+/* 97: the side cards have 20 px above and below. */
+.meta-side-card { padding: var(--space-5) var(--space-6); }
+.meta-label {
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--graphite);
+}
+.meta-card .skel + .skel { margin-top: calc(-1 * var(--space-2)); }
+.meta .center-state { flex-grow: 1; padding: var(--space-8) 0; }

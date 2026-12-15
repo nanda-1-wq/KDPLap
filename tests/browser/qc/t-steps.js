@@ -6,7 +6,7 @@ const test = async page => {
   const { log, ok } = QC.log();
   const st = globalThis.__store;
   const KEY = 'nicheink.steps.panel';
-  const NAMES = ['Brief', 'Research', 'Positioning', 'Title', 'Outline', 'Write', 'Quality Control', 'Format', 'Cover'];
+  const NAMES = ['Brief', 'Research', 'Positioning', 'Title', 'Outline', 'Write', 'Quality Control', 'Format', 'Cover', 'Metadata'];   // v3 stage 1: 10
   const g = (fn, arg) => page.evaluate(fn, arg);
   const forget = () => g((k) => localStorage.removeItem(k), KEY);
   const stored = () => g((k) => localStorage.getItem(k), KEY);
@@ -174,7 +174,7 @@ const test = async page => {
   await open(6);
   await page.waitForFunction(() => /not final|Needs review/.test(document.querySelector('a[data-step="6"]').textContent), null, { timeout: 5000 }).catch(() => {});
   let r = await rows();
-  ok(r.every((x) => !!x.title && x.title === x.label && x.title.startsWith(`0${x.n} ${NAMES[x.n - 1]}`)), `rail: every row has its name on hover and for screen readers (${J(r.map((x) => x.title))})`);
+  ok(r.every((x) => !!x.title && x.title === x.label && x.title.startsWith(`${String(x.n).padStart(2, '0')} ${NAMES[x.n - 1]}`)), `rail: every row has its name on hover and for screen readers (${J(r.map((x) => x.title))})`);
   const by = (n) => r.find((x) => x.n === String(n));
   ok(by(1).title === '01 Brief, done' && by(2).title === '02 Research, done' && by(3).title === '03 Positioning, locked', `01 done, 02 done, 03 locked (${by(1).title} | ${by(2).title} | ${by(3).title})`);
   ok(by(4).title === '04 Title, add a subtitle' && by(7).title === '07 Quality Control, not run' && by(8).title === '08 Format, export the Print PDF' && by(9).title === '09 Cover', `04 its note, 07 not run, 08 its note, 09 (${by(4).title} | ${by(7).title} | ${by(8).title} | ${by(9).title})`);
