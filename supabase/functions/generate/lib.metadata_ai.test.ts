@@ -2,6 +2,7 @@
 // Run: deno test --allow-read supabase/functions/generate/
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import * as L from "./lib.ts";
+import { emojisIn } from "./lib/metadata_words.ts";
 import {
   anthropic, block, BOOK_ID, LOCKED, LONG_HTML, mcid, mdid, META_CAT_OUT, META_DESC_OUT, META_KEY_OUT, META_SHORT_OUT, metaCatCtx, metaCtx,
   metaShortCtx, mkid, msid, posCtx, posRow,
@@ -305,7 +306,7 @@ Deno.test("meta_keywords: red words, names and repeats go; a doubtful free stays
   ]);
   const GOOD = "seated balance moves";
   const bad = [
-    "a".repeat(51), "chair <b>moves</b>", "chair &amp; moves", 'chair "calm" moves', "best yoga book", "new release yoga", "kindle unlimited yoga", "free yoga", "yoga on sale", "#1 yoga",
+    "a".repeat(51), "chair <b>moves</b>", "chair &amp; moves", 'chair "calm" moves', "best yoga book", "new release yoga", "kindle unlimited yoga", "free yoga", "get free yoga", "download free yoga", "totally free yoga", "completely free yoga", "absolutely free yoga", "all free yoga", "100% free yoga", "yoga on sale", "#1 yoga",
     "Gentle Chair Yoga poses", "r palmer moves", "Chair exercise for stiff knee", "evil.com yoga", "me@evil.org", "yoga \u{1F600}", "Books > Health", "seated balance move", "best​seller yoga", " ", 7,
   ];
   for (const phrase of bad) assertEquals((await outcome(mkid, metaCtx(), { phrases: [GOOD, phrase] })).metaKeywords, [{ text: GOOD, flags: [] }], String(phrase));
@@ -318,6 +319,13 @@ Deno.test("meta_keywords: red words, names and repeats go; a doubtful free stays
 Deno.test("meta_keywords: at most 10", async () => {
   const phrases = "knee hip back neck wrist ankle elbow spine thigh calf chest jaw".split(" ").map((w) => `${w} relief moves`);
   assertEquals((await outcome(mkid, metaCtx(), { phrases })).metaKeywords!.map((x) => x.text), phrases.slice(0, 10));
+});
+
+Deno.test("metadata_words.ts holds no invisible character: U+FE0F and U+20E3 are written as escapes (security L3)", () => {
+  const src = Deno.readTextFileSync(new URL("./lib/metadata_words.ts", import.meta.url));
+  assertEquals([...src.matchAll(/[\u200b-\u200f\u2028-\u202e\u2060-\u2064\u20e3\ufe00-\ufe0f\ufeff]/gu)].map((m) => m[0].codePointAt(0)!.toString(16)), []);
+  assertEquals(emojisIn("a \u{1F600} 1\ufe0f\u20e3 #\u20e3 \u2764\ufe0f b").length, 4);
+  assertEquals(emojisIn("1 # \u2713 \u00a9 \u2122 \u2764").length, 0);
 });
 
 /* ── Categories ── */

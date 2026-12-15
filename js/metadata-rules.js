@@ -16,10 +16,12 @@
      AI_TEXT, AI_IMAGES, AI_TRANSLATIONS, RIGHTS, ISBN_CHOICE, CONTRIBUTOR_ROLES,
      REVIEW_REASONS, MISSING       [[code, words], …]: the only place with KDP's words
      wordsFor(list, code)
-     KEYWORD_LISTS                 { SALES_MORE, TIME, QUALITY, BEST_OK, PROGRAMS }, frozen copies of the
-                                   red keyword lists, for the parity test with generate (META_WORDS)
+     KEYWORD_LISTS                 { SALES_MORE, TIME, QUALITY, BEST_OK, PROGRAMS, FREE_CLAIM }, frozen copies of
+                                   the red keyword lists, for the parity test with generate (META_WORDS)
      checkKeyword(text, { title, subtitle, categories, competitors, keywords, index })
      checkDescription(html)        descriptionLength(html) counts the tags, as KDP does
+     stillUnsourced(list, html)    the numbers with no source that are still in the text
+     previewText(html, max)        { text, more }: the start of it as plain words
      checkCategory(text, { categories, index })
      checkName(first, last, { penName })
      splitName(penName)            { first, last }, null when empty (book_metadata_guard)
@@ -136,19 +138,21 @@
   const BEST_OK = new Set(['practice', 'practices', 'friend', 'friends', 'man', 'self', 'interest', 'interests', 'seller', 'sellers', 'selling']);
   const PROGRAMS = ['kindle unlimited', 'kindle select', 'kdp select', 'kindle direct publishing', 'kdp', 'kindle vella', 'kindle countdown',
     'kindle owners lending library', 'great on kindle', 'prime reading', 'amazon prime', 'amazon charts'];
+  // "free" after one of these is still a claim ("get free recipes"), not "get-free". "100%" is a number: a claim already.
+  const FREE_CLAIM = ['get', 'download', 'totally', 'completely', 'absolutely', 'all'];
   // Copies for the parity test (the server's META_WORDS in generate lib/limits.ts). The checks use the lists above.
   const KEYWORD_LISTS = Object.freeze({
     SALES_MORE: Object.freeze([...SALES_MORE]), TIME: Object.freeze([...TIME]), QUALITY: Object.freeze([...QUALITY]),
-    BEST_OK: Object.freeze([...BEST_OK]), PROGRAMS: Object.freeze([...PROGRAMS]),
+    BEST_OK: Object.freeze([...BEST_OK]), PROGRAMS: Object.freeze([...PROGRAMS]), FREE_CLAIM: Object.freeze([...FREE_CLAIM]),
   });
 
-  /** "free" after a real word ("gluten free") is most likely "gluten-free". First, or after a small word or a number, it is a claim. */
+  /** "free" after a real word ("gluten free") is most likely "gluten-free". First, or after a small word, a claim word or a number, it is a claim. */
   function freeUse(text) {
     const w = T().rawWords(text), out = { claim: '', after: '' };
     w.forEach((x, i) => {
       if (x.toLowerCase() !== 'free') return;
       const before = w[i - 1] || '';
-      if (/^\p{L}/u.test(before) && !T().SMALL.has(before.toLowerCase())) out.after = out.after || before;
+      if (/^\p{L}/u.test(before) && !T().SMALL.has(before.toLowerCase()) && !FREE_CLAIM.includes(before.toLowerCase())) out.after = out.after || before;
       else out.claim = out.claim || x;
     });
     return out;
@@ -257,6 +261,29 @@
     if (QUOTE.test(t)) out.push(amber('quote', 'This looks like a review or a quote about the book. KDP does not want reviews in the description.'));
     if (REVIEW.test(t)) out.push(amber('review', 'This looks like a request for a review. KDP does not want them in the description.'));
     return out;
+  }
+
+  // book_metadata.unsourced: text_items_ok(unsourced, 10, 20).
+  const UNSOURCED = { items: 10, chars: 20 };
+  /** The numbers with no source that are still in the text. They come as generate writes them: "1200" for 1,200, "1 in 4" for 1 out of 4 too. */
+  function stillUnsourced(list, html) {
+    const t = readEntities(str(html).replace(/<(?:br|\/(?:p|h4|li))>/g, ' ').replace(/<[^>]*>/g, '')).replace(/(\d),(?=\d{3}(?!\d))/g, '$1');
+    const out = [];
+    for (const n of Array.isArray(list) ? list : []) {
+      if (typeof n !== 'string' || out.includes(n) || n.length > UNSOURCED.chars || !/^\d+(?:[.,]\d+)*(?: in \d+)?$/.test(n)) continue;
+      const re = n.replace(/[.,]/g, '\\$&').replace(' in ', '\\s+(?:in|out of)\\s+');
+      if (new RegExp(`(?<![\\d.,])${re}(?!\\d|[.,]\\d)`, 'i').test(t)) out.push(n);
+    }
+    return out.slice(0, UNSOURCED.items);
+  }
+
+  /** The start of the description as plain words, for the Listing preview: at most `max` characters, cut between words. */
+  function previewText(html, max = 200) {
+    const t = readEntities(str(html).replace(/<li>/g, ' • ').replace(/<(?:br|\/?(?:p|h4|ul|ol)|\/li)>/g, ' ').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
+    const all = [...t];
+    if (all.length <= max) return { text: t, more: false };
+    const cut = all.slice(0, max).join(''), at = all[max] === ' ' ? cut.length : cut.lastIndexOf(' ');
+    return { text: `${(at > 0 ? cut.slice(0, at) : cut).replace(/[\s,;:.•–—-]+$/, '')}…`, more: true };
   }
 
   // ── Categories and names ──
@@ -586,7 +613,7 @@
 
   root.kdpMetadataRules = {
     LIMITS, ...LISTS, wordsFor, KEYWORD_LISTS,
-    checkKeyword, checkDescription, descriptionLength, checkCategory, checkName, splitName,
+    checkKeyword, checkDescription, descriptionLength, stillUnsourced, previewText, checkCategory, checkName, splitName,
     cleanHtml, missingForFinish, readyRows, aiSuggestion,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

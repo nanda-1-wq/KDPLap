@@ -46,8 +46,8 @@ const test = async page => {
   ok(await page.$$eval('.meta section[aria-labelledby]', (a) => a.every((s) => document.getElementById(s.getAttribute('aria-labelledby')))), 'every section is named by its heading');
   ok(await page.$eval('.meta-main > section h2', (h) => { const c = getComputedStyle(h); return c.textTransform === 'uppercase' && /Plex Mono/.test(c.fontFamily) && c.fontSize === '12px' && c.color === 'rgb(85, 85, 79)'; }), 'section titles: the mono label (12 px, uppercase, graphite)');
   ok(await page.$eval('.meta-main > section', (s) => { const c = getComputedStyle(s); return c.borderRadius === '12px' && c.backgroundColor === 'rgb(255, 255, 255)' && c.paddingTop === '24px'; }), 'cards: white, 12 px radius, 24 px padding');
-  // Part 5 fills details, audience, AI and print; description, keywords and categories come in Part 6.
-  ok(!(await page.$('[aria-labelledby="meta-h-desc"] :is(input, textarea, select, [contenteditable]), [aria-labelledby="meta-h-kw"] :is(input, textarea, select, [contenteditable]), [aria-labelledby="meta-h-cat"] :is(input, textarea, select, [contenteditable])')), 'no description, keyword or category fields yet (Part 6)');
+  // Part 6: the description box, 7 keyword boxes and one category field, all empty on the first open.
+  ok(await page.$$eval('section[aria-labelledby="meta-h-desc"] [contenteditable], section[aria-labelledby="meta-h-kw"] input, section[aria-labelledby="meta-h-cat"] input', (a) => a.length === 9 && a.every((e) => !(e.value || e.textContent.trim()))), 'description, 7 keywords and the category field, empty (Part 6)');
 
   /* A second open makes no second row. */
   await page.click('[data-step="9"]');

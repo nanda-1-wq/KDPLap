@@ -701,13 +701,17 @@ Deno.test("10 Metadata AI: the red lists of generate equal js/metadata-rules.js 
   assertEquals([...W.quality], K.QUALITY);
   assertEquals([...W.bestOk], [...K.BEST_OK]);
   assertEquals([...W.programs], K.PROGRAMS);
+  // Part 6: the words that make "free" a claim. The server copy is in metadata_words.ts.
+  assertEquals([...MW.FREE_CLAIM], K.FREE_CLAIM);
+  assertEquals(K.FREE_CLAIM, ["get", "download", "totally", "completely", "absolutely", "all"]);
 });
 
 Deno.test("10 Metadata AI: every phrase of the lists, alone and in a keyword, gets the same red codes and the same free mark on both sides", () => {
   const K = globalThis.kdpMetadataRules.KEYWORD_LISTS, T = globalThis.kdpTitleChecks;
   const listed = [...T.SALES_WORDS, ...T.SALES_PHRASES, ...K.SALES_MORE, ...K.TIME, ...K.QUALITY, ...K.PROGRAMS, ...[...K.BEST_OK].map((w) => `best ${w}`), "best", "free"];
   const shapes = [(p) => p, (p) => p.toUpperCase(), (p) => `yoga ${p}`, (p) => `${p} for women`, (p) => `the ${p} plan`, (p) => p.replaceAll(" ", "-"), (p) => p.replaceAll(" ", "  "), (p) => `un${p}`, (p) => `${p}ish`];
-  const more = ["gluten free snacks", "gluten-free snacks", "free", "for free", "60 free", "new moms", "amazon rainforest", "kindle", "a".repeat(50), "a".repeat(51), "😀".repeat(50), "😀".repeat(51),
+  const more = [...K.FREE_CLAIM.flatMap((w) => [`${w} free snacks`, `${w.toUpperCase()} Free snacks`, `${w}, free`, `x${w} free`]), "100% free", "100 % free", "get sugar free",
+    "gluten free snacks", "gluten-free snacks", "free", "for free", "60 free", "new moms", "amazon rainforest", "kindle", "a".repeat(50), "a".repeat(51), "😀".repeat(50), "😀".repeat(51),
     "yoga <b>", "a & b", "a &amp; b", "&#39;", 'say "hi"', "“hi”", "it's", "", "  ", "self-help", "no. 1 yoga", "no 10 yoga", "best best friend"];
   const phrases = [...listed.flatMap((p) => shapes.map((f) => f(p))), ...more];
   assertEquals(phrases.length > 500, true);

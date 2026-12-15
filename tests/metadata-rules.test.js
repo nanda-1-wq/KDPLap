@@ -64,6 +64,15 @@ Deno.test("keyword: “free” alone, first, or after a small word or a number i
   }
 });
 
+Deno.test("keyword: “free” after a claim word is a sales claim (red), not “get-free” (Part 6, item 6)", () => {
+  for (const k of ["get free recipes", "Download Free planner", "totally free yoga", "completely free guide", "absolutely free", "all free recipes", "100% free yoga", "100 % free yoga"]) {
+    assertEquals(codes(kw(k)), ["sales:red"], k);
+  }
+  assertEquals(kw("get free recipes")[0].text, "Remove “free”. KDP does not allow sales claims in keywords.");
+  // a word that only holds a claim word is a real word
+  for (const k of ["allergen free", "small free", "target free", "get stress free"]) assertEquals(codes(kw(k)), ["free_word:amber"], k);
+});
+
 Deno.test("keyword: “free” after a real word is amber with the hyphen hint (gluten free, stress free)", () => {
   assertEquals(kw("gluten free recipes"), [{ code: "free_word", level: "amber", text: "KDP can read “free” as a sales claim. If you mean “gluten-free”, write it with a hyphen." }]);
   for (const k of ["sugar free", "Stress Free living", "dairy, free"]) assertEquals(codes(kw(k)), ["free_word:amber"], k);
@@ -422,4 +431,34 @@ Deno.test("title-checks.js shares its sales words and word helpers (one list for
   assert(T.SALES_WORDS.has("bestseller") && T.SALES_PHRASES.includes("limited time") && T.SMALL.has("the"));
   assertEquals([T.words("Pain-Free, now"), T.plain("Pain-Free, now"), T.wholeWords("Pain-Free, now"), T.rawWords("#1 Pain-Free!")], [["pain", "free", "now"], "pain free now", ["pain-free", "now"], ["#1", "Pain-Free"]]);
   assertEquals([T.stem("routines"), T.mainTitle("A: b"), T.salesClaims("Free Bonus"), T.authorNames("by dev shah", CTX.competitors)], ["routine", "A", ["Free", "Bonus"], ["Dev Shah"]]);
+});
+
+// ── v3 stage 1 Part 6: the description's numbers and the preview ──
+Deno.test("stillUnsourced: a number leaves the list when it leaves the text, as whole numbers only", () => {
+  const s = (list, html) => R.stillUnsourced(list, html);
+  assertEquals(s(["10", "1200", "1 in 4", "2.5"], "<p>10 steps, 1,200 readers.</p><ul><li>1 in 4 adults</li><li>2.5 hours</li></ul>"), ["10", "1200", "1 in 4", "2.5"]);
+  assertEquals(s(["10"], "<p>100 steps, 10.5 or 10,5 or 210.</p>"), []);
+  assertEquals(s(["10"], "<p>Only 10.</p>"), ["10"]);
+  assertEquals(s(["200"], "<p>1,200 readers</p>"), []);
+  assertEquals(s(["1 in 4"], "<p>1 out of 4 adults</p>"), ["1 in 4"]);
+  assertEquals(s(["1 in 4"], "<p>1 in 40 adults, 4 in 1</p>"), []);
+  assertEquals(s(["70"], "<p><b>70</b>% of adults</p>"), ["70"]);
+  // not a number of ours, a repeat, too long or over 10: never sent to 0042 (text_items_ok 10, 20)
+  assertEquals(s(["5", "5", "", null, "a.*", "9".repeat(21)], `<p>5 a.* ${"9".repeat(21)}</p>`), ["5"]);
+  assertEquals(s(Array.from({ length: 12 }, (_, i) => String(i + 20)), `<p>${Array.from({ length: 12 }, (_, i) => i + 20).join(" ; ")}</p>`).length, 10);
+  assertEquals(s(null, "<p>1</p>"), []);
+});
+
+Deno.test("previewText: about 200 characters of plain words, cut between words", () => {
+  const p = R.previewText;
+  assertEquals(p(""), { text: "", more: false });
+  assertEquals(p("<p><br></p>"), { text: "", more: false });
+  assertEquals(p("<p><b>Study</b> in ten &amp; more.</p><p>Next one</p>"), { text: "Study in ten & more. Next one", more: false });
+  assertEquals(p("<h4>Inside</h4><ul><li>One</li><li>Two</li></ul><p>A<br>B</p>"), { text: "Inside • One • Two A B", more: false });
+  assertEquals(p("<p>&lt;b&gt; stays words</p>").text, "<b> stays words");
+  const long = p(`<p>${"word ".repeat(80)}</p>`);
+  assertEquals([long.more, long.text.endsWith("word…"), [...long.text].length <= 201], [true, true, true]);
+  assertEquals(p(`<p>${"abcd ".repeat(39)}abc, next words here</p>`).text.endsWith("abc…"), true);   // no comma before …
+  assertEquals([...p(`<p>${"x".repeat(500)}</p>`).text].length, 201);
+  assertEquals([...p(`<p>${"😀".repeat(300)}</p>`).text].length, 201);   // never half an emoji
 });

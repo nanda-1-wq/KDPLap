@@ -12,6 +12,16 @@
 // Tests change globalThis.__store and globalThis.__modes.
 //   __modes: metaFail (n reads fail), metaSlow (ms), metaGone (metadata_json answers null), insertFail ({ status, code }),
 //     patchFail (n book_metadata PATCHes answer 500), marksFail (cover_marks answers 500)
+// Part 6:
+//   book_description_versions GET (newest first) and POST: the 0042 checks (only its tags, words, 12,000, the source),
+//     a server clock, the newest 20 kept. book_metadata PATCH refuses (23514) what 0042 refuses in description,
+//     unsourced, keywords and categories.
+//   competitors GET: store.comps ({ title, author }), the names of 02 Research.
+//   generate, stages meta_description, meta_shorten, meta_keywords, meta_categories: the body is { stage, bookId } only
+//     (400 else); meta_shorten reads the SAVED description (422 nothing_to_shorten at 4,000 or less); the replies are
+//     store.ai6[stage] (a value or a function). store.gen: the bodies sent.
+//   __modes: genFail { code, missing } (every call, until it is taken away), genNet (the call is aborted), genSlow (ms),
+//     verFail (n version POSTs answer 500), verSlow (ms), verListFail (the GET answers 500), compsFail
 const U = '00000000-0000-4000-8000-000000000001';
 const PA = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const MB = 'd1d1d1d1-0000-4000-8000-000000000001';   // the book of design 97
@@ -29,8 +39,25 @@ async function setupMeta(page) {
     print: { trim: '6x9', paper: 'white', isbn: null, pdf: { pages: 48, created_at: ago(1), current: true } },
     ai: { sections: 30, sections_ai: 12, parts_ai: 0, back_cover_ai: false },
     coverMark: null,                // Part 5: { book_id, print_at, thumb, … } of 0030 cover_marks, or null (no export)
+    versions: [],                   // Part 6: book_description_versions rows, oldest first
+    comps: [{ title: 'Atomic Habits: An Easy Way', author: 'James Clear' }, { title: 'Deep Work', author: 'Cal Newport' }, { title: 'Make It Stick', author: 'Peter Brown and Mark McDaniel' }],
+    ai6: null,
+    gen: [],
     writes: [], calls: [], reads: 0
   };
+  const DRAFT = '<p><b>Study in ten minutes a day, even after a full shift.</b></p><p>You want to learn, but work, family and errands take the hours. About 70% of adults stop in the first month.</p>'
+    + '<h4>Inside</h4><ul><li>Build a ten-minute routine that survives busy weeks</li><li>Remember more with short reviews</li></ul>';
+  store.ai6 = {
+    meta_description: { html: DRAFT, unsourced: ['70'], angles: ['A plan for parents of small children', 'Study on the train to work'] },
+    meta_shorten: { html: '<p><b>Study in ten minutes a day.</b></p><p>Small habits that fit a full workday.</p>', unsourced: [] },
+    meta_keywords: { keywords: ['study tips for working adults', 'short study sessions', 'learn faster with spaced repetition', 'study routine for night shift workers', 'back to school as an adult'].map((text) => ({ text, flags: [] })).concat([{ text: 'stress free study', flags: ['free_word'] }]) },
+    meta_categories: { words: ['study skills', 'adult continuing education', 'time management', 'test preparation', 'study guides'] }
+  };
+  /** 0042 metadata_html_ok and metadata_plain. */
+  const htmlOk = (p) => typeof p === 'string' && !/[<>]/.test(p.replace(/<\/?(p|b|i|h4|ul|ol|li)>|<br>/g, ''));
+  const hasWords = (p) => !!String(p).replace(/<[^>]*>|&nbsp;|\u00a0/g, ' ').trim();
+  const size = (x) => [...x].length;
+  const items = (a, n, max) => Array.isArray(a) && a.length <= n && a.every((x) => typeof x === 'string' && x.trim() && size(x) <= max);
   /** 0042 metadata_missing, the codes this suite needs (the SQL test proves the rest). */
   const missing = () => {
     const m = store.meta || {};
@@ -139,6 +166,11 @@ async function setupMeta(page) {
       if (store.meta.locked_at && (('author_first' in b && b.author_first !== store.meta.author_first) || ('author_last' in b && b.author_last !== store.meta.author_last))) {
         return pg(r, 400, 'P0001', 'metadata_locked', { details: `The first and last name of "${store.book.title}" are locked in 10 Metadata. Unlock them there first.`, hint: MB });
       }
+      const bad = 'description' in b && !(htmlOk(b.description) && size(b.description) <= 12000) ? 'book_metadata_description_html_check'
+        : 'unsourced' in b && !items(b.unsourced, 10, 20) ? 'book_metadata_unsourced_check'
+          : 'keywords' in b && !(Array.isArray(b.keywords) && b.keywords.length <= 7 && b.keywords.every((x) => typeof x === 'string' && size(x) <= 100)) ? 'book_metadata_keywords_check'
+            : 'categories' in b && !items(b.categories, 3, 250) ? 'book_metadata_categories_check' : '';
+      if (bad) { store.calls.push(`ERR 23514 ${bad}`); return pg(r, 400, '23514', `new row for relation "book_metadata" violates check constraint "${bad}"`); }
       Object.assign(store.meta, b, { updated_at: now() });
       return json(r, 200, [{ updated_at: store.meta.updated_at, locked_at: store.meta.locked_at, needs_review: store.meta.needs_review }]);
     }
@@ -152,6 +184,41 @@ async function setupMeta(page) {
       if (!store.meta) return pg(r, 404, 'P0002', 'metadata_not_found', { details: 'This book has no Metadata yet.' });
       if (path.endsWith('unlock_metadata')) store.meta.locked_at = null; else { store.meta.needs_review = false; store.meta.review_reasons = []; }
       return json(r, 200, { locked_at: store.meta.locked_at, needs_review: store.meta.needs_review, updated_at: store.meta.updated_at });
+    }
+
+    /* ── Part 6: the description versions, the Research names, the AI ── */
+    if (path === '/rest/v1/book_description_versions' && method === 'GET') {
+      if (mode('verListFail')) return json(r, 500, { message: 'mock: versions down' });
+      return json(r, 200, eq('book_id') === MB ? copy(store.versions).reverse() : []);
+    }
+    if (path === '/rest/v1/book_description_versions' && method === 'POST') {
+      const b = body();
+      store.writes.push({ table: 'book_description_versions', insert: copy(b) });
+      if (mode('verSlow')) await wait(mode('verSlow'));
+      if (mode('verFail') > 0) { globalThis.__modes.verFail--; return json(r, 500, { message: 'mock: versions down' }); }
+      if (Object.keys(b).sort().join() !== 'body,book_id,source') { store.calls.push('ERR version columns'); return pg(r, 400, '42703', 'mock: columns'); }
+      if (b.book_id !== MB) return pg(r, 403, '42501', 'new row violates row-level security policy');
+      if (!htmlOk(b.body) || !hasWords(b.body) || size(b.body) > 12000 || !['manual', 'ai_draft', 'ai_shorten'].includes(b.source)) {
+        store.calls.push('ERR 23514 version');
+        return pg(r, 400, '23514', 'mock: book_description_versions check');
+      }
+      const v = { id: `e6e6e6e6-0000-4000-8000-${String(store.writes.length).padStart(12, '0')}`, body: b.body, source: b.source, created_at: now() };
+      store.versions = [...store.versions, v].slice(-20);
+      return json(r, 201, [copy(v)]);
+    }
+    if (path === '/rest/v1/competitors' && method === 'GET') return mode('compsFail') ? json(r, 500, { message: 'mock: research down' }) : json(r, 200, copy(store.comps));
+    if (path === '/functions/v1/generate' && method === 'POST') {
+      const p = body();
+      store.gen.push(copy(p));
+      if (mode('genNet')) return r.abort();
+      if (mode('genSlow')) await wait(mode('genSlow'));
+      if (!p || Object.keys(p).sort().join() !== 'bookId,stage' || !Object.hasOwn(store.ai6, p.stage)) { store.calls.push('ERR generate body'); return json(r, 400, { error: 'bad_request' }); }
+      if (p.bookId !== MB) return json(r, 404, { error: 'not_found' });
+      const f = mode('genFail');
+      if (f) return json(r, { monthly_limit: 429, rate_limited: 429, positioning_not_locked: 409, not_enough_facts: 422, nothing_to_shorten: 422 }[f.code] || 502, { error: f.code, ...(f.missing ? { missing: f.missing } : {}) });
+      if (p.stage === 'meta_shorten' && size((store.meta && store.meta.description) || '') <= 4000) return json(r, 422, { error: 'nothing_to_shorten' });
+      const a = store.ai6[p.stage], out = copy(typeof a === 'function' ? a(store) : a);
+      return json(r, 200, { stage: p.stage, ...out, ...(out.html ? { characters: size(out.html) } : {}) });
     }
 
     /* Part 5: the listing preview reads the last cover export (0030 cover_marks), as Books does (design 96). */
@@ -192,6 +259,34 @@ const MD = {
   txt: (page, sel) => page.$eval(sel, (e) => e.innerText.replace(/\s+/g, ' ').trim()),
   all: (page, sel) => page.$$eval(sel, (a) => a.map((e) => e.innerText.replace(/\s+/g, ' ').trim())),
   noScroll: (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  /* Part 6 */
+  ED: '[data-f="description"]',
+  /** The caret at the end of the description (the End keys differ between systems). */
+  toEnd: (page) => page.evaluate((sel) => {
+    const el = document.querySelector(sel), s = getSelection();
+    el.focus();
+    s.selectAllChildren(el.lastElementChild || el);
+    s.collapseToEnd();
+  }, MD.ED),
+  html: (page) => page.evaluate(() => window.kdpBookSteps[10]._debug().fields.description),
+  notes: (page, sel) => page.$$eval(`${sel} .meta-fnote`, (a) => a.map((n) => `${n.dataset.level}:${n.textContent.trim()}`)).catch(() => []),
+  /** Pastes into the focused element as a browser does: the given types in one DataTransfer. */
+  paste: (page, types) => page.evaluate((t) => {
+    const d = new DataTransfer();
+    for (const k of Object.keys(t)) d.setData(k, t[k]);
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
+  }, types),
+  /** Opens 10 with these fields already saved. */
+  async with(page, fields = {}) {
+    const st = globalThis.__store;
+    // An unsaved edit would open the browser's "leave?" dialog and stop the run.
+    await page.waitForFunction(() => { const s = window.kdpBookSteps && window.kdpBookSteps[10]; return !s || !s.hasUnsaved(); }, null, { timeout: 4000 }).catch(() => {});
+    if (!st.meta) { await MD.open(page); await MD.ready(page); }
+    Object.assign(st.meta, fields);
+    await MD.open(page);
+    await MD.ready(page);
+    await page.waitForTimeout(150);
+  },
   mockErrors: () => globalThis.__store.calls.filter((c) => c.startsWith('ERR')),
   async shot(page, name, out) {
     await page.waitForTimeout(200);

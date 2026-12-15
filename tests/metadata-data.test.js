@@ -176,3 +176,33 @@ Deno.test("getBook: reads the 10 mark (locked_at, needs_review, review_reasons) 
   // book_id is the primary key: PostgREST embeds one object (or null), not a list.
   assert(/book_id\s+uuid primary key references public\.books/.test(SQL42));
 });
+
+// ── Part 6: the kept texts of the description, and the names for the keyword checks ──
+Deno.test("listDescriptionVersions: the book's versions, newest first, only columns of 0042", async () => {
+  const rows = [{ id: "v2", body: "<p>b</p>", source: "ai_draft", created_at: "t2" }, { id: "v1", body: "<p>a</p>", source: "manual", created_at: "t1" }];
+  reset({ data: rows, error: null });
+  assertEquals(await kdp.listDescriptionVersions("b1"), { data: rows, error: null });
+  checkNames();
+  assertEquals(log[0].table, "book_description_versions");
+  assertEquals(op(log[0], "eq"), ["eq", "book_id", "b1"]);
+  assertEquals(log[0].ops.filter((o) => o[0] === "order"), [["order", "created_at", { ascending: false }], ["order", "id", { ascending: false }]]);
+  reset({ data: null, error: { code: "x" } });
+  assertEquals(await kdp.listDescriptionVersions("b1"), { data: null, error: { code: "x" } });
+});
+
+Deno.test("addDescriptionVersion: one plain insert of book_id, body and source (never user_id or a time)", async () => {
+  const row = { id: "v1", body: "<p>a</p>", source: "manual", created_at: "t" };
+  reset({ data: [row], error: null });
+  assertEquals(await kdp.addDescriptionVersion("b1", "<p>a</p>", "manual"), { data: row, error: null });
+  checkNames();
+  assertEquals(log.length, 1);
+  assertEquals(op(log[0], "insert"), ["insert", { book_id: "b1", body: "<p>a</p>", source: "manual" }]);
+  reset({ data: null, error: { code: "23514" } });
+  assertEquals(await kdp.addDescriptionVersion("b1", "", "manual"), { data: null, error: { code: "23514" } });
+});
+
+Deno.test("getCompetitorNames: title and author of 02 Research, nothing else", async () => {
+  reset({ data: [{ title: "Atomic Habits", author: "James Clear" }], error: null });
+  assertEquals(await kdp.getCompetitorNames("b1"), { data: [{ title: "Atomic Habits", author: "James Clear" }], error: null });
+  assertEquals([log[0].table, log[0].ops], ["competitors", [["select", "title, author"], ["eq", "book_id", "b1"]]]);
+});

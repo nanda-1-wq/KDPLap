@@ -63,14 +63,17 @@ export const size = (s: string) => [...s].length;
 /** The phrases of a list that are in the text, any case, with or without hyphens. */
 const phrasesIn = (text: string, list: readonly string[]) => { const hay = ` ${plain(text)} `; return list.filter((p) => hay.includes(` ${p} `)); };
 
-/** "free" after a real word ("gluten free") is doubtful. First, or after a small word or a number, it is a claim. */
+/** "free" after one of these is still a claim ("get free recipes"), not "get-free". "100%" is a number: a claim already. */
+export const FREE_CLAIM: readonly string[] = ["get", "download", "totally", "completely", "absolutely", "all"];
+
+/** "free" after a real word ("gluten free") is doubtful. First, or after a small word, a claim word or a number, it is a claim. */
 function freeUse(text: string) {
   const w = rawWords(text);
   const out = { claim: false, after: false };
   w.forEach((x, i) => {
     if (x.toLowerCase() !== "free") return;
     const before = w[i - 1] ?? "";
-    if (/^\p{L}/u.test(before) && !SMALL.has(before.toLowerCase())) out.after = true;
+    if (/^\p{L}/u.test(before) && !SMALL.has(before.toLowerCase()) && !FREE_CLAIM.includes(before.toLowerCase())) out.after = true;
     else out.claim = true;
   });
   return out;
@@ -130,7 +133,7 @@ const PHONES = [
   /\b(?:call|phone|tel|telephone|mobile|whatsapp|sms|text|fax)\b[^\d\n]{0,15}\d[\d ().-]{5,20}\d/gi,
 ];
 const ISBN = /\bISBN(?:-1[03])?:?\s*[\dXx][\dXx -]{8,20}/gi;
-const EMOJI = /\p{RI}\p{RI}|[0-9#*]️?⃣|\p{Emoji_Presentation}|\p{Extended_Pictographic}️/gu;
+const EMOJI = /\p{RI}\p{RI}|[0-9#*]\ufe0f?\u20e3|\p{Emoji_Presentation}|\p{Extended_Pictographic}\ufe0f/gu;
 
 /** Links, email addresses and phone numbers in a text, in lower case. */
 export function contactsIn(text: string): string[] {

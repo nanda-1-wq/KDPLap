@@ -67,7 +67,7 @@ const test = async page => {
   ok(await jump('ai') === 'meta-ai_used', 'AI: the yes/no');
   ok(await jump('print') === 'meta-isbn_choice', 'Print: the ISBN choice');
   ok(await jump('title') === 'meta-title', 'Title: the title field');
-  ok(await jump('description') === 'meta-h-desc', 'Description: its card (Part 6 adds the editor)');
+  ok(await jump('description') === 'description', 'Description: the box (Part 6)');
   st.meta.author_last = null;
   await MD.open(page);
   await MD.ready(page);

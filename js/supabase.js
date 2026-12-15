@@ -56,6 +56,7 @@ async function invokeStock(body) {
 const METADATA_FIELDS = Object.freeze(['author_first', 'author_last', 'edition', 'contributors', 'description', 'unsourced',
   'keywords', 'categories', 'explicit', 'age_min', 'age_max', 'rights', 'ai_used', 'ai_text', 'ai_images', 'ai_translations',
   'ai_tools', 'isbn_choice']);
+const DESCRIPTION_VERSION_COLS = 'id, body, source, created_at';
 // The 0042 refusals, named for the screen (Parts 5 to 7): error.kind is the exception's name. P0001 metadata_locked
 // (a KDP name while 10 is locked; error.lockedBook is the book id from the hint), metadata_rpc (a lock or review
 // value written directly). P0002 book_not_found and metadata_not_found are also notFound.
@@ -1259,6 +1260,9 @@ window.kdp = {
    * or { stage: 'title_ideas', bookId } (the server saves the options and returns them),
    * or { stage: 'outline_ideas', bookId, sectionsPerChapter } (the server saves the outline and returns it),
    * or { stage: 'outline_check', bookId } (the server saves the check and returns { findings, inputs_key, checked_at }).
+   * 10 Metadata, { stage, bookId }, nothing is saved: 'meta_description' → { html, characters, unsourced, angles },
+   * 'meta_shorten' (the SAVED description; nothing_to_shorten at 4,000 or less) → the same without angles,
+   * 'meta_keywords' → { keywords: [{ text, flags }] }, 'meta_categories' → { words }. ai_bad_shape: the wrong form.
    */
   async generate(input) {
     let res;
@@ -2049,6 +2053,35 @@ window.kdp = {
       .eq('book_id', bookId)
       .select('updated_at, locked_at, needs_review');
     return oneRow(data, metadataError(error), 'Book not found.');
+  },
+
+  /** The kept texts of the description (0042 book_description_versions, the newest 20), newest first. */
+  async listDescriptionVersions(bookId) {
+    const { data, error } = await window.sb
+      .from('book_description_versions')
+      .select(DESCRIPTION_VERSION_COLS)
+      .eq('book_id', bookId)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false });
+    return { data: error ? null : data, error: error || null };
+  },
+
+  /**
+   * Keeps one text of the description. source: 'manual', 'ai_draft' or 'ai_shorten'. The database sets the time,
+   * refuses a text with no words and keeps the newest 20. → { data: { id, body, source, created_at } }.
+   */
+  async addDescriptionVersion(bookId, body, source) {
+    const { data, error } = await window.sb
+      .from('book_description_versions')
+      .insert({ book_id: bookId, body, source })
+      .select(DESCRIPTION_VERSION_COLS);
+    return { data: error ? null : (data && data[0]) || null, error: error || null };
+  },
+
+  /** Titles and authors of the books in 02 Research, for the keyword checks of 10. */
+  async getCompetitorNames(bookId) {
+    const { data, error } = await window.sb.from('competitors').select('title, author').eq('book_id', bookId);
+    return { data: error ? null : data, error: error || null };
   },
 
   /**
