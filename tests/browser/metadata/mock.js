@@ -10,7 +10,8 @@
 // The book page reads the 10 mark with the book: books.book_metadata = { locked_at, needs_review, review_reasons } or null.
 // 09 and 08 answer with an error here (their own suites draw them): the shell around them is what this suite checks.
 // Tests change globalThis.__store and globalThis.__modes.
-//   __modes: metaFail (n reads fail), metaSlow (ms), metaGone (metadata_json answers null), insertFail ({ status, code })
+//   __modes: metaFail (n reads fail), metaSlow (ms), metaGone (metadata_json answers null), insertFail ({ status, code }),
+//     patchFail (n book_metadata PATCHes answer 500), marksFail (cover_marks answers 500)
 const U = '00000000-0000-4000-8000-000000000001';
 const PA = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const MB = 'd1d1d1d1-0000-4000-8000-000000000001';   // the book of design 97
@@ -27,6 +28,7 @@ async function setupMeta(page) {
     meta: null,                     // the book_metadata row (0042 columns, user_id kept out of every reply)
     print: { trim: '6x9', paper: 'white', isbn: null, pdf: { pages: 48, created_at: ago(1), current: true } },
     ai: { sections: 30, sections_ai: 12, parts_ai: 0, back_cover_ai: false },
+    coverMark: null,                // Part 5: { book_id, print_at, thumb, … } of 0030 cover_marks, or null (no export)
     writes: [], calls: [], reads: 0
   };
   /** 0042 metadata_missing, the codes this suite needs (the SQL test proves the rest). */
@@ -131,6 +133,7 @@ async function setupMeta(page) {
     if (path === '/rest/v1/book_metadata' && method === 'PATCH') {
       const b = body();
       store.writes.push({ table: 'book_metadata', update: b });
+      if (mode('patchFail') > 0) { globalThis.__modes.patchFail--; return json(r, 500, { message: 'mock: save down' }); }
       if (!store.meta || eq('book_id') !== MB) return json(r, 200, []);
       if (['locked_at', 'needs_review', 'review_reasons'].some((k) => k in b)) return pg(r, 400, 'P0001', 'metadata_rpc', { details: 'Use finish_metadata(), unlock_metadata() or mark_metadata_reviewed().' });
       if (store.meta.locked_at && (('author_first' in b && b.author_first !== store.meta.author_first) || ('author_last' in b && b.author_last !== store.meta.author_last))) {
@@ -151,6 +154,11 @@ async function setupMeta(page) {
       return json(r, 200, { locked_at: store.meta.locked_at, needs_review: store.meta.needs_review, updated_at: store.meta.updated_at });
     }
 
+    /* Part 5: the listing preview reads the last cover export (0030 cover_marks), as Books does (design 96). */
+    if (path === '/rest/v1/rpc/cover_marks') {
+      if (mode('marksFail')) return json(r, 500, { message: 'mock: marks down' });
+      return json(r, 200, store.coverMark ? [copy(store.coverMark)] : []);
+    }
     /* 09 and 08 are drawn by their own suites: here they show their load error. */
     if (path === '/rest/v1/rpc/cover_json' || path === '/rest/v1/rpc/format_json') return json(r, 500, { message: 'mock: not in this suite' });
     if (path === '/rest/v1/rpc/qc_mark') return json(r, 200, []);
