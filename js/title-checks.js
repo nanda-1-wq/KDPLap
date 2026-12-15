@@ -135,5 +135,9 @@
     return { length, over: Math.max(0, length - MAX), warnings, passes };
   }
 
-  root.kdpTitleChecks = { MAX, check, length: len };
+  root.kdpTitleChecks = {
+    MAX, check, length: len,
+    // for js/metadata-rules.js (10 Metadata): one list of sales words and one way to read words
+    SMALL, SALES_WORDS, SALES_PHRASES, rawWords, words, plain, wholeWords, stem, mainTitle, salesClaims, authorNames,
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

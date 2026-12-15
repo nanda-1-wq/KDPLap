@@ -21,6 +21,7 @@ import { PROMISE_SYSTEM } from "../supabase/functions/generate/lib/promise_check
 import { coverSuggestSystem, pickOffer } from "../supabase/functions/generate/lib/cover_suggest.ts";
 import { K as COVER } from "./lib/cover-load.js";
 import "../js/cover/suggest.js";
+import "../js/metadata-rules.js";
 
 const read = (p) => Deno.readTextFileSync(new URL(`../${p}`, import.meta.url));
 
@@ -623,4 +624,54 @@ Deno.test("09 Cover suggest (E20 Part 2): the 20 title fonts, their groups, Cond
   // the prompt names every font, in the group's line, whatever the offer
   const sys = coverSuggestSystem(pickOffer(() => 0.5));
   for (const [g, f] of S.FONT_GROUPS) for (const font of f) assertEquals(sys.includes(font), true, `${g}: ${font}`);
+});
+
+// v3 stage 1, Part 2. The browser and 0042 only: generate has no metadata limits yet.
+// Note for Part 3: it adds them to lib/limits.ts, and then these rows read that file too
+// (keyword 50, description 4,000, 7 keywords, 3 categories).
+const M42 = M("0042_book_metadata.sql");
+/** The quoted codes inside the group of `re` in 0042, in order. */
+function codes42(re) {
+  const all = [...read(M42).matchAll(new RegExp(re, "g"))];
+  assertEquals(all.length, 1, `${M42}: ${all.length} matches for ${re}`);
+  return [...all[0][1].matchAll(/'(\w+)'/g)].map((x) => x[1]);
+}
+const codesOf = (name) => globalThis.kdpMetadataRules[name].map(([c]) => c);
+
+Deno.test("10 Metadata limits: the database caps on the screen equal 0042 (100, 7, 12,000, 3, 250, 10, 100, 50, 300)", () => {
+  const R = globalThis.kdpMetadataRules.LIMITS;
+  assertEquals(R, { keyword: 50, keyword_db: 100, keywords: 7, description: 4000, description_db: 12000, categories: 3, category: 250, contributors: 10, name: 100, edition: 50, ai_tools: 300 });
+  assertEquals(one(M42, String.raw`x is null or char_length\(x\) > (\d+)`), R.keyword_db);
+  assertEquals(one(M42, String.raw`cardinality\(p\) > (\d+) or array_ndims`), R.keywords);
+  assertEquals(one(M42, String.raw`char_length\(description\) <= (\d+)`), R.description_db);
+  assertEquals(one(M42, String.raw`char_length\(body\) <= (\d+)`), R.description_db);
+  assertEquals(one(M42, String.raw`text_items_ok\(categories, (\d+), (\d+)\)`), [R.categories, R.category]);
+  assertEquals(one(M42, String.raw`jsonb_array_length\(p\) > (\d+)`), R.contributors);
+  assertEquals(nums(M42, String.raw`char_length\(author_(?:first|last)\) between 1 and (\d+)`), [[R.name], [R.name]]);
+  assertEquals(nums(M42, String.raw`char_length\(c ->> '(?:first|last)'\) <= (\d+)`), [[R.name], [R.name]]);
+  assertEquals(one(M42, String.raw`char_length\(edition\) between 1 and (\d+)`), R.edition);
+  assertEquals(one(M42, String.raw`char_length\(ai_tools\) <= (\d+)`), R.ai_tools);
+});
+
+Deno.test("10 Metadata limits: Finish refuses over the KDP numbers of the screen (50 and 4,000)", () => {
+  const R = globalThis.kdpMetadataRules.LIMITS;
+  assertEquals(one(M42, String.raw`char_length\(m\.description\) > (\d+) then 'description_long'`), R.description);
+  assertEquals(one(M42, String.raw`char_length\(k\) > (\d+)\) then 'keyword_long'`), R.keyword);
+});
+
+Deno.test("10 Metadata codes: the AI answers, rights, ISBN choice, roles and review reasons equal 0042", () => {
+  assertEquals(codesOf("AI_TEXT"), codes42(String.raw`check \(ai_text in \(([^)]*)\)`));
+  assertEquals(codesOf("AI_IMAGES"), codes42(String.raw`check \(ai_images in \(([^)]*)\)`));
+  assertEquals(codesOf("AI_TRANSLATIONS"), codes42(String.raw`check \(ai_translations in \(([^)]*)\)`));
+  assertEquals(codesOf("RIGHTS"), codes42(String.raw`check \(rights in \(([^)]*)\)`));
+  assertEquals(codesOf("ISBN_CHOICE"), codes42(String.raw`check \(isbn_choice in \(([^)]*)\)`));
+  assertEquals(codesOf("CONTRIBUTOR_ROLES"), codes42(String.raw`c ->> 'role' in \(([^)]*)\)`));
+  assertEquals(codesOf("REVIEW_REASONS"), codes42(String.raw`review_reasons <@ array\[([^\]]*)\]`));
+});
+
+Deno.test("10 Metadata codes: what Finish still needs, the same codes in the same order as metadata_missing()", () => {
+  const body = read(M42).match(/function public\.metadata_missing\([\s\S]*?\$\$([\s\S]*?)\$\$/)[1];
+  const sql = [...body.matchAll(/then '(\w+)' end/g)].map((m) => m[1]);
+  assertEquals(sql.length, 19);
+  assertEquals(codesOf("MISSING"), sql);
 });
