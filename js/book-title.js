@@ -18,6 +18,11 @@
      positioning is locked (0011 enforces it).
    - Checks come from our code (js/title-checks.js), never from the AI, and
      never say a title is safe or available. We don't check trademarks.
+   - While 10 Metadata is locked (0042) the saved title shows read-only with
+     a link to 10. A save refused by a lock from another tab puts the saved
+     title back and says so. "Use this title" on the same title still works
+     (it clears "Needs review"). A new title can mark 10 for review, so its
+     mark is read again after a save.
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -51,7 +56,11 @@
   const one = (rel) => (Array.isArray(rel) ? rel[0] : rel) || null;
   const isLocked = () => { const p = one(book.positioning); return !!(p && p.locked_at); };
   const savedTitle = () => ({ title: str(book.title), subtitle: str(book.subtitle) });
-  const trimmed = () => ({ title: draft.title.trim(), subtitle: draft.subtitle.trim() });
+  /** 10 Metadata is locked: the title can't change here (0042). */
+  const metaLocked = () => { const mk = one(book.book_metadata); return !!(mk && mk.locked_at); };
+  /** What the two fields show. The draft waits while 10 is locked. */
+  const shown = () => (metaLocked() ? savedTitle() : draft);
+  const trimmed = () => ({ title: shown().title.trim(), subtitle: shown().subtitle.trim() });
   const roomLeft = () => Math.max(0, MAX_OPTIONS - options.length);
   const fullText = (o) => (o.subtitle ? `${o.title}: ${o.subtitle}` : o.title);
 
@@ -254,7 +263,7 @@
           ${o.reason ? `<p class="ttl-opt-reason"><span class="ttl-ai">AI</span>${esc(o.reason)}</p>` : ''}
           <div class="ttl-chips">${chips}<span class="ttl-len">${r.length} / ${C.MAX}</span></div>
           <div class="ttl-opt-actions">
-            <button type="button" class="btn btn-secondary btn-sm" data-use-opt="${o.id}">Use as my title</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-use-opt="${o.id}"${metaLocked() ? ' disabled' : ''}>Use as my title</button>
             ${menu}
           </div>
           ${note}
@@ -268,7 +277,7 @@
     els.shortlist.innerHTML = `
       <h2 class="ttl-label" id="ttlShort">SHORTLIST · ${starred.length}</h2>
       ${starred.length
-        ? `<ul class="ttl-short">${starred.map((o) => `<li><button type="button" class="ttl-short-btn" data-use-opt="${o.id}" title="Use as my title">★ ${esc(fullText(o))}</button></li>`).join('')}</ul>`
+        ? `<ul class="ttl-short">${starred.map((o) => `<li><button type="button" class="ttl-short-btn" data-use-opt="${o.id}" title="Use as my title"${metaLocked() ? ' disabled' : ''}>★ ${esc(fullText(o))}</button></li>`).join('')}</ul>`
         : '<p class="ttl-sub">Star the options you like. They show here.</p>'}`;
   }
 
@@ -277,16 +286,18 @@
     const series = str(b.series_name).trim()
       ? `Series: ${esc(b.series_name)}${b.series_number ? `, book ${esc(String(b.series_number))}` : ''}.`
       : 'Series (optional) is set in 01 Brief.';
+    const on = metaLocked(), v = shown(), ro = on ? ' readonly aria-describedby="ttlLock"' : '';
     els.your.innerHTML = `
       <h2 class="ttl-h2" id="ttlYour">Your title</h2>
+      ${on ? kdpUi.metaLockNote(b.id, { id: 'ttlLock', after: 'Unlock it there to change the title or subtitle.' }) : ''}
       <div data-review></div>
       <div class="field">
         <label for="ttlTitle">Title</label>
-        <input type="text" class="text-input" id="ttlTitle" data-draft="title" maxlength="${C.MAX}" autocomplete="off" value="${esc(draft.title)}">
+        <input type="text" class="text-input" id="ttlTitle" data-draft="title" maxlength="${C.MAX}" autocomplete="off" value="${esc(v.title)}"${ro}>
       </div>
       <div class="field">
         <label for="ttlSubtitle">Subtitle</label>
-        <textarea class="text-input ttl-subarea" id="ttlSubtitle" data-draft="subtitle" rows="3" maxlength="${C.MAX}">${esc(draft.subtitle)}</textarea>
+        <textarea class="text-input ttl-subarea" id="ttlSubtitle" data-draft="subtitle" rows="3" maxlength="${C.MAX}"${ro}>${esc(v.subtitle)}</textarea>
       </div>
       <div class="ttl-checks" data-checks aria-live="polite"></div>
       <div class="ttl-use">
@@ -294,7 +305,7 @@
         <div data-use-status></div>
       </div>
       <p class="ttl-foot">${series} <a href="?id=${encodeURIComponent(b.id)}&step=1">Edit in 01 Brief</a></p>
-      <p class="ttl-foot">Not locked. You can change the title until 10 Metadata.</p>`;
+      ${on ? '' : '<p class="ttl-foot">Not locked. You can change the title until 10 Metadata.</p>'}`;
     renderChecks();
   }
 
@@ -331,7 +342,7 @@
     if (use.state === 'working') status.innerHTML = '<p class="ttl-sub" role="status"><span class="spinner inline" aria-hidden="true"></span>Saving…</p>';
     else if (use.state === 'error') status.innerHTML = `<p class="ttl-note is-error" role="alert">${ICON.warn(16)}<span>${esc(use.message)}</span></p>`;
     else if (!same && (t.title || t.subtitle)) status.innerHTML = '<p class="ttl-sub">Not used yet. Press Use this title to save it.</p>';
-    else if (same && t.title && !t.subtitle) status.innerHTML = '<p class="ttl-sub">Add a subtitle to finish this step.</p>';
+    else if (same && t.title && !t.subtitle && !metaLocked()) status.innerHTML = '<p class="ttl-sub">Add a subtitle to finish this step.</p>';
     else if (use.state === 'saved' && same) status.innerHTML = `<p class="ttl-note is-pass" role="status">${ICON.check(16)}<span>Title saved.</span></p>`;
     else status.innerHTML = '';
   }
@@ -541,6 +552,15 @@
     try { res = await kdp.useTitle(book.id, t.title, t.subtitle || null, clear); } catch (err) { res = { error: err }; }
     const e = res.error;
     if (e && e.notFound) { ctx.notFound(); return; }
+    if (e && e.kind === 'metadata_locked') {
+      // 10 was locked in another tab: show what is locked, and say so.
+      await ctx.readMetaMark(true);
+      if (!metaLocked()) book.book_metadata = { ...(one(book.book_metadata) || {}), locked_at: new Date().toISOString() };
+      draft = savedTitle();
+      use = { state: 'error', message: 'The title is locked in 10 Metadata, so your change was not saved.' };
+      if (ctx.isActive(4) && els) { renderYour(); renderAll(); els.your.querySelector('[data-locked-10] a').focus(); }
+      return;
+    }
     if (e) {
       use = { state: 'error', message: e.message === 'positioning_not_locked'
         ? 'Lock the positioning in 03 again, then use this title.'
@@ -554,6 +574,7 @@
     use = { state: 'saved' };
     ctx.refresh();
     if (ctx.isActive(4) && els) renderChecks();
+    ctx.readMetaMark();   // a changed title marks 10 "Needs review" (0042)
   }
 
   /* ── Step API for js/book.js ─────────────── */

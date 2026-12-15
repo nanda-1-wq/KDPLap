@@ -266,7 +266,8 @@ window.kdp = {
    * title fields. Step 05: the outline approval, how many chapters there are
    * and how many are marked "Needs review" (unlock of 03). v3 0042: the 10
    * mark (book_metadata locked_at, needs_review, review_reasons; null before
-   * the first open of 10), for the rail on every step.
+   * the first open of 10), for the rail on every step, and its updated_at for
+   * the Saved line of 10.
    * data is null when the id is not the user's (RLS).
    */
   async getBook(id) {
@@ -283,7 +284,7 @@ window.kdp = {
                chapters ( count ),
                review_chapters:chapters ( count ),
                positioning ( ${POSITIONING_COLS} ),
-               book_metadata ( locked_at, needs_review, review_reasons )`)
+               book_metadata ( locked_at, needs_review, review_reasons, updated_at )`)
       .eq('id', id)
       .eq('real_sources.kind', 'source')
       .eq('review_chapters.needs_review', true)
@@ -306,7 +307,9 @@ window.kdp = {
 
   /**
    * Writes the given books fields from the Brief (pen_name_id, series_name, series_number).
-   * RLS checks the pen name is the user's own. 0 rows is an error.
+   * RLS checks the pen name is the user's own. 0 rows is an error. While 10 is
+   * locked a changed pen name refuses the whole update (0042): error.kind
+   * 'metadata_locked', error.lockedBook the book id.
    */
   async updateBook(id, fields) {
     const { data, error } = await window.sb
@@ -314,7 +317,7 @@ window.kdp = {
       .update(fields)
       .eq('id', id)
       .select('id, updated_at');
-    return oneRow(data, error, 'Book not found.');
+    return oneRow(data, metadataError(error), 'Book not found.');
   },
 
   /**
@@ -672,7 +675,8 @@ window.kdp = {
    * "Use this title": writes books.title and books.subtitle. clearReview also
    * clears "Needs review"; the database allows that only while the
    * positioning is locked (0011: 'positioning_not_locked'). Combined limit
-   * 200 characters (title + ": " + subtitle).
+   * 200 characters (title + ": " + subtitle). A changed title or subtitle is
+   * refused while 10 is locked (0042): error.kind 'metadata_locked'.
    */
   async useTitle(bookId, title, subtitle, clearReview) {
     const fields = { title, subtitle };
@@ -682,7 +686,7 @@ window.kdp = {
       .update(fields)
       .eq('id', bookId)
       .select('id, title, subtitle, title_needs_review, updated_at');
-    return oneRow(data, error, 'Book not found.');
+    return oneRow(data, metadataError(error), 'Book not found.');
   },
 
   /* ── Outline (step 05) ────────────────────────── */
@@ -1165,12 +1169,12 @@ window.kdp = {
       .order('name', { ascending: true });
   },
 
-  /** One pen name for the detail page, with its books. data is null when the id is not the user's (RLS). */
+  /** One pen name for the detail page, with its books and whether 10 is locked in each. data is null when the id is not the user's (RLS). */
   async getPenName(id) {
     return window.sb
       .from('pen_names')
       .select(`id, name, niche, bio_facts, bio_text, voice, updated_at,
-               books ( id, title, current_step, updated_at, book_briefs ( topic_text ), chapters ( needs_review ) )`)
+               books ( id, title, current_step, created_at, updated_at, book_briefs ( topic_text ), chapters ( needs_review ), book_metadata ( locked_at ) )`)
       .eq('id', id)
       .maybeSingle();
   },
@@ -1198,6 +1202,9 @@ window.kdp = {
   /**
    * Writes the given pen name fields (name, niche, bio_facts, bio_text, voice).
    * RLS hides other users' rows, so an update that matches no row is an error.
+   * A changed name is refused while a book that uses it has 10 locked (0042):
+   * error.kind 'metadata_locked', error.lockedBook the first such book,
+   * error.details its sentence ('… of "Title" and 2 more. …').
    */
   async updatePenName(id, fields) {
     const { data, error } = await window.sb
@@ -1205,7 +1212,7 @@ window.kdp = {
       .update(fields)
       .eq('id', id)
       .select('id, name, updated_at');
-    return oneRow(data, error, 'Pen name not found.');
+    return oneRow(data, metadataError(error), 'Pen name not found.');
   },
 
   /**

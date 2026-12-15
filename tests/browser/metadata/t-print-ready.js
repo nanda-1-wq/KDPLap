@@ -54,10 +54,10 @@ const test = async page => {
   ok(r[0].done === 'true' && r[0].text === 'Done', `title row: ${JSON.stringify(r[0])}`);
   ok(r[1].done === 'false' && r[1].text === 'Not written' && r[1].level === 'amber', `description row: ${JSON.stringify(r[1])}`);
   ok(r[4].text === 'Not answered' && r[5].text === 'Not answered' && r[6].text === 'Choose the ISBN', `audience, ai, print: ${r[4].text}, ${r[5].text}, ${r[6].text}`);
-  const hint = await MD.txt(page, `${rd} [data-ready-hint]`).catch(() => '');
-  ok(hint === 'Nothing here blocks: a row without a check stays marked until you fix it.', `hint: "${hint}"`);
+  // Part 7: an open row now keeps Finish off, so the Part 5 hint ("Nothing here blocks") is gone.
+  ok(!/Nothing here blocks/.test(await MD.txt(page, rd)), 'the Ready card does not say that nothing blocks');
   ok(!/Next/.test(await MD.txt(page, rd)), 'the Ready card says nothing about Next');
-  ok(!(await page.$$eval('.meta button', (a) => a.some((b) => /Finish/.test(b.textContent)))), 'no Finish button yet (Part 7)');
+  ok(await page.$eval(`${rd} [data-finish]`, (b) => b.disabled || b.getAttribute('aria-disabled') === 'true').catch(() => false), 'Finish Metadata is there and off (Part 7)');
   ok(await page.$$eval(`${rd} button[data-jump]`, (a) => a.every((b) => b.getBoundingClientRect().height >= 44 && !!b.querySelector('svg, .meta-rd-dot'))), 'rows: 44 px, each with its mark');
   ok(await page.$eval(`${rd} button[data-jump="ai"] .meta-rd-label`, (e) => getComputedStyle(e).fontWeight === '600').catch(() => false), 'an amber row label is bold (97)');
 

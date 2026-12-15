@@ -167,11 +167,31 @@ Deno.test("finishMetadata, unlockMetadata, markMetadataReviewed: the 0042 RPCs; 
   assertEquals((await kdp.unlockMetadata("b1")).error.kind, "metadata_rpc");
 });
 
-Deno.test("getBook: reads the 10 mark (locked_at, needs_review, review_reasons) with the book, one row per book", async () => {
+// ── Part 7: the lock seen from 04, 01 and Pen Names ──
+Deno.test("updateBook, useTitle, updatePenName: a lock refusal (P0001 metadata_locked) comes back named, with the book", async () => {
+  const refuse = () => ({ data: null, error: { code: "P0001", message: "metadata_locked", details: 'This pen name is locked in 10 Metadata of "T" and 2 more.', hint: "b9" } });
+  for (const [fn, args] of [["updateBook", ["b1", { pen_name_id: "p" }]], ["useTitle", ["b1", "T", null, false]], ["updatePenName", ["p1", { name: "N" }]]]) {
+    reset(refuse());
+    const r = await kdp[fn](...args);
+    assertEquals([r.data, r.error.kind, r.error.lockedBook, /and 2 more/.test(r.error.details)], [null, "metadata_locked", "b9", true], fn);
+    // Another P0001 of these tables keeps its own words (04 reads 'positioning_not_locked').
+    reset({ data: null, error: { code: "P0001", message: "positioning_not_locked" } });
+    const o = await kdp[fn](...args);
+    assertEquals([o.error.kind, o.error.message], [undefined, "positioning_not_locked"], fn);
+  }
+});
+
+Deno.test("getPenName: each of its books says if 10 is locked", async () => {
+  reset({ data: null, error: null });
+  await kdp.getPenName("p1");
+  assert(/books \([^)]*book_metadata \( locked_at \)/.test(op(log[0], "select")[1].replace(/\s+/g, " ").replace(/book_briefs \( topic_text \), chapters \( needs_review \), /, "")));
+});
+
+Deno.test("getBook: reads the 10 mark (locked_at, needs_review, review_reasons) and its save time with the book, one row per book", async () => {
   reset({ data: null, error: null });
   await kdp.getBook("b1");
   const sel = op(log[0], "select")[1].replace(/\s+/g, " ");
-  assert(/book_metadata \( locked_at, needs_review, review_reasons \)/.test(sel), sel);
+  assert(/book_metadata \( locked_at, needs_review, review_reasons, updated_at \)/.test(sel), sel);
   for (const c of ["locked_at", "needs_review", "review_reasons"]) assert(COLS.book_metadata.includes(c));
   // book_id is the primary key: PostgREST embeds one object (or null), not a list.
   assert(/book_id\s+uuid primary key references public\.books/.test(SQL42));

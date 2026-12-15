@@ -22,8 +22,17 @@
 //     store.ai6[stage] (a value or a function). store.gen: the bodies sent.
 //   __modes: genFail { code, missing } (every call, until it is taken away), genNet (the call is aborted), genSlow (ms),
 //     verFail (n version POSTs answer 500), verSlow (ms), verListFail (the GET answers 500), compsFail
+// Part 7, as the 0042 triggers do it:
+//   books PATCH: while 10 is locked a CHANGED title, subtitle or pen name is refused (P0001 metadata_locked, the hint is
+//     the book id) and nothing of that PATCH is saved; the same value passes. Unlocked, a change marks 10 for review
+//     when 10 has text. pen_names PATCH: the same for a changed name (pen_name_renamed).
+//   finish, unlock and mark reviewed move updated_at. store.pens: the two pen names. store.moreLocked: how many other
+//     locked books use the pen name ("and N more"). store.penPatches: the pen_names bodies.
+//   __modes: patchNet (book_metadata PATCHes are aborted), booksFail (n books PATCHes answer 500), finishFail, unlockFail,
+//     reviewFail (n answers 500), finishMissing (codes finish_metadata answers with, nothing locked)
 const U = '00000000-0000-4000-8000-000000000001';
 const PA = 'aaaaaaaa-0000-4000-8000-00000000000a';
+const PB = 'bbbbbbbb-0000-4000-8000-00000000000b';
 const MB = 'd1d1d1d1-0000-4000-8000-000000000001';   // the book of design 97
 
 async function setupMeta(page) {
@@ -43,7 +52,18 @@ async function setupMeta(page) {
     comps: [{ title: 'Atomic Habits: An Easy Way', author: 'James Clear' }, { title: 'Deep Work', author: 'Cal Newport' }, { title: 'Make It Stick', author: 'Peter Brown and Mark McDaniel' }],
     ai6: null,
     gen: [],
+    pen2: 'Nora Hale', penMore: {}, penPatches: [], moreLocked: 0,   // Part 7
     writes: [], calls: [], reads: 0
+  };
+  /* ── Part 7: the lock and review triggers of 0042 ── */
+  const pens = () => [{ id: PA, name: store.book.pen && store.book.pen !== store.pen2 ? store.book.pen : (store.pen1 || 'Adnan Haroun') }, { id: PB, name: store.pen2 }];
+  const penId = () => { const p = pens().find((x) => x.name === store.book.pen); return p ? p.id : null; };
+  const has10Text = (names) => !!store.meta && (hasWords(store.meta.description || '') || (store.meta.keywords || []).some((k) => k.trim()) || (names && !!(store.meta.author_first || store.meta.author_last)));
+  const review = (reason, names) => {
+    if (!store.meta || store.meta.locked_at || !has10Text(names)) return;
+    store.meta.needs_review = true;
+    store.meta.review_reasons = [...new Set([...store.meta.review_reasons, reason])];
+    store.meta.updated_at = now();
   };
   const DRAFT = '<p><b>Study in ten minutes a day, even after a full shift.</b></p><p>You want to learn, but work, family and errands take the hours. About 70% of adults stop in the first month.</p>'
     + '<h4>Inside</h4><ul><li>Build a ten-minute routine that survives busy weeks</li><li>Remember more with short reviews</li></ul>';
@@ -80,7 +100,7 @@ async function setupMeta(page) {
   };
   const json5 = () => ({
     book: { id: MB, title: store.book.title, subtitle: store.book.subtitle, series_name: store.book.series_name, series_number: store.book.series_number,
-      pen_name_id: store.book.pen ? PA : null, pen_name: store.book.pen },
+      pen_name_id: penId(), pen_name: store.book.pen },
     metadata: store.meta ? copy(store.meta) : null,
     print: { trim: store.print.trim, paper: store.print.paper, isbn: store.print.isbn, pdf: store.print.pdf ? copy(store.print.pdf) : null },
     ai: copy(store.ai),
@@ -91,14 +111,14 @@ async function setupMeta(page) {
     const b = store.book;
     return {
       id: b.id, title: b.title, subtitle: b.subtitle, status: b.status, completed_at: null, current_step: b.current_step, updated_at: b.updated_at, topic_id: null,
-      pen_name_id: b.pen ? PA : null, series_name: b.series_name, series_number: b.series_number, title_needs_review: false, title_examples: [], outline_approved_at: ago(3),
-      pen_names: b.pen ? { id: PA, name: b.pen, voice: {} } : null, topics: null,
+      pen_name_id: penId(), series_name: b.series_name, series_number: b.series_number, title_needs_review: !!b.title_needs_review, title_examples: [], outline_approved_at: ago(3),
+      pen_names: b.pen ? { id: penId(), name: b.pen, voice: {} } : null, topics: null,
       book_briefs: { topic_text: 'Study habits for adults', target_reader: 'Busy adults who study around a full-time job.', reader_problem: 'No time to study, and long sessions do not stick.',
         promise_draft: 'Study in ten minutes a day.', book_type: 'how_to', book_type_label: null, trim_size: '6x9', length_range: null, target_words: 20000, chapter_count: 7, options: {}, updated_at: b.updated_at },
       competitors: [{ count: 3 }], real_sources: [{ count: 2 }], chapters: [{ count: 9 }], review_chapters: [{ count: 0 }],
       positioning: { one_sentence: 'Study habits for busy adults.', reader_promise: 'Ten minutes a day.', approach: null, lacks: null, selling_points: [], focus_tags: [], drift_flags: [], drift_checked_at: null, locked_at: ago(4), updated_at: ago(4) },
       // 0042: book_id is the primary key, so PostgREST embeds one object (or null).
-      book_metadata: store.meta ? { locked_at: store.meta.locked_at, needs_review: store.meta.needs_review, review_reasons: copy(store.meta.review_reasons) } : null
+      book_metadata: store.meta ? { locked_at: store.meta.locked_at, needs_review: store.meta.needs_review, review_reasons: copy(store.meta.review_reasons), updated_at: store.meta.updated_at } : null
     };
   };
   globalThis.__modes = globalThis.__modes || {};
@@ -131,11 +151,45 @@ async function setupMeta(page) {
       return json(r, 200, one ? bookView() : [bookView()]);
     }
     if (path === '/rest/v1/books' && method === 'PATCH') {
-      store.writes.push({ table: 'books', body: body() });
-      Object.assign(store.book, body(), { updated_at: now() });
-      return json(r, 200, [{ id: MB, current_step: store.book.current_step, status: store.book.status, completed_at: null, updated_at: store.book.updated_at }]);
+      const b = body();
+      store.writes.push({ table: 'books', body: b });
+      if (mode('booksFail') > 0) { globalThis.__modes.booksFail--; return json(r, 500, { message: 'mock: books down' }); }
+      const changed = (k, was) => k in b && (b[k] === undefined ? null : b[k]) !== was;
+      const title = changed('title', store.book.title), subtitle = changed('subtitle', store.book.subtitle), pen = changed('pen_name_id', penId());
+      if (store.meta && store.meta.locked_at && (title || subtitle || pen)) {
+        return pg(r, 400, 'P0001', 'metadata_locked', { details: `The title, subtitle and pen name of "${store.book.title}" are locked in 10 Metadata. Unlock them there first.`, hint: MB });
+      }
+      const { pen_name_id, ...rest } = b;
+      if (pen) store.book.pen = (pens().find((p) => p.id === pen_name_id) || { name: null }).name;
+      Object.assign(store.book, rest, { updated_at: now() });
+      if (title) review('title');
+      if (subtitle) review('subtitle');
+      if (pen) review('pen_name', true);
+      return json(r, 200, [{ id: MB, title: store.book.title, subtitle: store.book.subtitle, title_needs_review: !!store.book.title_needs_review,
+        current_step: store.book.current_step, status: store.book.status, completed_at: null, updated_at: store.book.updated_at }]);
     }
-    if (path === '/rest/v1/pen_names' && method === 'GET') return json(r, 200, [{ id: PA, name: store.book.pen, bio: 'A teacher.', voice: {}, created_at: ago(9), updated_at: ago(9) }]);
+    if (path === '/rest/v1/pen_names' && (method === 'GET' || method === 'PATCH')) {
+      const id = eq('id');
+      const full = (p) => ({ id: p.id, name: p.name, niche: null, bio: 'A teacher.', bio_text: null, bio_facts: {}, voice: {}, created_at: ago(9), updated_at: ago(9), ...(p.id === PA ? store.penMore : {}) });
+      const p = pens().find((x) => x.id === id);
+      if (method === 'GET') {
+        if (!id) return json(r, 200, pens().map((x) => ({ ...full(x), books: [{ count: store.book.pen === x.name ? 1 : 0 }] })));
+        if (!p) return json(r, 200, one ? null : []);
+        const mine = penId() === p.id ? [{ id: MB, title: store.book.title, current_step: 10, created_at: ago(40), updated_at: store.book.updated_at, book_briefs: { topic_text: 'Study habits' }, chapters: [], book_metadata: store.meta ? { locked_at: store.meta.locked_at } : null }] : [];
+        const v = { ...full(p), books: mine.concat(Array.from({ length: mine.length ? store.moreLocked : 0 }, (_, i) => ({ id: `d2d2d2d2-0000-4000-8000-00000000000${i}`, title: `Other book ${i + 1}`, current_step: 10, created_at: ago(30 - i), updated_at: ago(20 + i), book_briefs: null, chapters: [], book_metadata: { locked_at: ago(5) } }))) };
+        return json(r, 200, one ? v : [v]);
+      }
+      const b = body();
+      store.penPatches.push(b);
+      const renamed = 'name' in b && b.name !== p.name;
+      if (renamed && penId() === p.id && store.meta && store.meta.locked_at) {
+        return pg(r, 400, 'P0001', 'metadata_locked', { details: `This pen name is locked in 10 Metadata of "${store.book.title}"${store.moreLocked ? ` and ${store.moreLocked} more` : ''}. Unlock it there first.`, hint: MB });
+      }
+      if (renamed) { if (penId() === p.id) { store.book.pen = b.name; review('pen_name_renamed', true); } else store.pen1 = b.name; }
+      const { name, ...rest } = b;
+      Object.assign(store.penMore, rest);
+      return json(r, 200, [{ id: p.id, name: renamed ? name : p.name, updated_at: now() }]);
+    }
 
     /* ── 0042 ── */
     if (path === '/rest/v1/rpc/metadata_json') {
@@ -160,6 +214,7 @@ async function setupMeta(page) {
     if (path === '/rest/v1/book_metadata' && method === 'PATCH') {
       const b = body();
       store.writes.push({ table: 'book_metadata', update: b });
+      if (mode('patchNet')) return r.abort();
       if (mode('patchFail') > 0) { globalThis.__modes.patchFail--; return json(r, 500, { message: 'mock: save down' }); }
       if (!store.meta || eq('book_id') !== MB) return json(r, 200, []);
       if (['locked_at', 'needs_review', 'review_reasons'].some((k) => k in b)) return pg(r, 400, 'P0001', 'metadata_rpc', { details: 'Use finish_metadata(), unlock_metadata() or mark_metadata_reviewed().' });
@@ -175,13 +230,17 @@ async function setupMeta(page) {
       return json(r, 200, [{ updated_at: store.meta.updated_at, locked_at: store.meta.locked_at, needs_review: store.meta.needs_review }]);
     }
     if (path === '/rest/v1/rpc/finish_metadata') {
+      if (mode('finishFail') > 0) { globalThis.__modes.finishFail--; return json(r, 500, { message: 'mock: finish down' }); }
       if (!store.meta) return json(r, 200, { locked_at: null, updated_at: null, missing: missing() });
-      const m = missing();
-      if (!store.meta.locked_at && !m.length) store.meta.locked_at = now();
+      const m = mode('finishMissing') || missing();
+      if (!store.meta.locked_at && !m.length) { store.meta.locked_at = now(); store.meta.updated_at = now(); }
       return json(r, 200, { locked_at: store.meta.locked_at, updated_at: store.meta.updated_at, missing: store.meta.locked_at ? [] : m });
     }
     if (path === '/rest/v1/rpc/unlock_metadata' || path === '/rest/v1/rpc/mark_metadata_reviewed') {
+      const down = path.endsWith('unlock_metadata') ? 'unlockFail' : 'reviewFail';
+      if (mode(down) > 0) { globalThis.__modes[down]--; return json(r, 500, { message: 'mock: down' }); }
       if (!store.meta) return pg(r, 404, 'P0002', 'metadata_not_found', { details: 'This book has no Metadata yet.' });
+      store.meta.updated_at = now();
       if (path.endsWith('unlock_metadata')) store.meta.locked_at = null; else { store.meta.needs_review = false; store.meta.review_reasons = []; }
       return json(r, 200, { locked_at: store.meta.locked_at, needs_review: store.meta.needs_review, updated_at: store.meta.updated_at });
     }
@@ -287,6 +346,18 @@ const MD = {
     await MD.ready(page);
     await page.waitForTimeout(150);
   },
+  /* Part 7 */
+  /** Every row of the Ready list done: what Finish needs. */
+  FULL: { author_first: 'Adnan', author_last: 'Haroun', description: '<p><b>Study in ten minutes a day.</b></p><p>Small habits that fit a full workday.</p>', keywords: ['study routine for night shift workers', '', '', '', '', '', ''],
+    categories: ['Books › Education & Teaching › Studying & Workbooks › Study Skills'], explicit: false, rights: 'own', ai_used: 'no', isbn_choice: 'kdp' },
+  KEEP: `nicheink.metadata.v1.${U}.${MB}`,
+  kept: (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), `nicheink.metadata.v1.${U}.${MB}`),
+  /** Waits until a selector is there (or gone). */
+  until: (page, sel, gone) => page.waitForSelector(sel, { timeout: 5000, state: gone ? 'detached' : 'attached' }).then(() => true, () => false),
+  /** The element with the focus, as its first data- attribute, its id or its tag. */
+  focused: (page) => page.evaluate(() => { const a = document.activeElement; return a.id || (a.getAttributeNames().find((n) => n.startsWith('data-') && n !== 'data-k') || a.tagName); }),
+  /** Waits until nothing is unsaved, so the next open has no "leave?" dialog. */
+  calm: (page) => page.waitForFunction(() => { const s = window.kdpBookSteps && window.kdpBookSteps[10]; return !s || !s.hasUnsaved(); }, null, { timeout: 5000 }).then(() => true, () => false),
   mockErrors: () => globalThis.__store.calls.filter((c) => c.startsWith('ERR')),
   async shot(page, name, out) {
     await page.waitForTimeout(200);

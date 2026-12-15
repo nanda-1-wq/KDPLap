@@ -476,6 +476,51 @@ section > .meta-ai-slot:has([data-ai-off] > *, [data-ai-body] > *) { margin-top:
 .meta-notice[data-level="red"] { background: var(--danger-bg); border-color: var(--danger); }
 .meta-notice[data-level="red"] :is(b, .meta-notice-icon) { color: var(--danger); }
 
+/* Part 7 (97b): the banners above the cards, Finish and Done in the Ready card, the lock dialog, "which changes". */
+.meta-notice[data-level="ok"] { background: var(--success-bg); border-color: var(--success); }
+.meta-notice[data-level="ok"] :is(b, .meta-notice-icon) { color: var(--success); }
+.meta-notice-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.meta-notice-text > .meta-fnote { margin-top: var(--space-2); }
+.meta-top { flex: 1 0 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.meta-top:not(:has(.meta-notice)) { display: none; }
+.meta-top > :empty { display: none; }
+.meta-under-pair { margin: calc(-1 * var(--space-2)) 0 0; }
+[data-names-slot]:empty { display: none; }
+.meta-finish { display: flex; flex-direction: column; gap: var(--space-3); }
+.meta-left { list-style: none; margin: var(--space-1) 0 0; padding: 0; }
+.meta-left-row {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.meta-left-row:hover { color: var(--ink); }
+.meta-refused { margin: 6px 0 0; padding-left: var(--space-5); font-size: var(--text-sm); line-height: 1.6; color: var(--ink-2); }
+.meta-lock-body { font-size: var(--text-base); line-height: 1.5; color: var(--ink-2); }
+.meta-lock-body p { margin: var(--space-4) 0 0; }
+.meta-lock-list {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 14px var(--space-4);
+  border: 1px solid var(--stone);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.meta-lock-list span { color: var(--graphite); }
+.meta-lock-list b { font-weight: 600; color: var(--ink); }
+[data-lock-dialog] .alert { margin-top: var(--space-4); }
+.meta-ask-list { margin: 0; padding: 0; list-style: none; font-size: var(--text-base); line-height: 1.7; font-weight: 600; color: var(--ink); }
+
 .meta-res {
   display: flex;
   flex-direction: column;

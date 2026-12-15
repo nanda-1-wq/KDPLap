@@ -240,7 +240,11 @@
     }
     if (res.error.code === '23514') setFieldError(rn.input, rn.fieldError, `Use 1 to ${MAX_NAME} characters.`);
     else if (res.error.notFound) showAlert(rn.error, 'This pen name no longer exists. Reload the page to see your pen names.');
-    else showAlert(rn.error, "We couldn't rename the pen name. Check your connection, then try again.");
+    else if (res.error.kind === 'metadata_locked') {
+      // 0042: the detail names the first book that locks it ("… and 2 more. Unlock it there first."), the hint is its id.
+      showAlert(rn.error, `${res.error.details || 'This pen name is locked in 10 Metadata. Unlock it there first.'} `);
+      if (res.error.lockedBook) rn.error.lastElementChild.insertAdjacentHTML('beforeend', kdpUi.metaLink(res.error.lockedBook));
+    } else showAlert(rn.error, "We couldn't rename the pen name. Check your connection, then try again.");
     rn.input.focus();
   }
 

@@ -10,6 +10,9 @@
    bio_text is one column with no versions in v1 (owner decision, E5).
    "Generate bio" (E6) shows the AI bio as a suggestion. It replaces the bio
    only when the user clicks Accept. "Rebuild voice from sample" comes later.
+   While 10 Metadata of a book with this pen name is locked (0042) the name is
+   read-only, with a link to that book's 10. A name refused by a lock from
+   another tab goes back to the saved one; the other fields still save.
 ═══════════════════════════════════════════════════ */
 
 (async function () {
@@ -24,6 +27,8 @@
   let defaultId = null;
   let els = null;
   let saver = null;        // js/autosave.js, created once below
+  let savedName = '';      // the name in the database
+  let nameRefused = false; // a new name came back: 10 was locked in another tab
 
   const bookHref = (id) => `book.html?id=${encodeURIComponent(id)}`;
 
@@ -102,6 +107,7 @@
               <label for="f-name">Pen name</label>
               <input class="text-input" id="f-name" type="text" autocomplete="off" aria-describedby="f-name-error" data-name-input />
               <span class="field-error" id="f-name-error" hidden></span>
+              <div data-name-lock></div>
             </div>
             <div class="field">
               <label for="f-niche">Niche focus</label>
@@ -183,6 +189,7 @@
       save: view.querySelector('[data-save]'),
       menuBtn: view.querySelector('[data-pen-menu]'),
       nameInput: view.querySelector('[data-name-input]'),
+      nameLock: view.querySelector('[data-name-lock]'),
       niche: view.querySelector('[data-niche]'),
       def: view.querySelector('[data-default]'),
       bio: view.querySelector('[data-bio]'),
@@ -202,6 +209,7 @@
     els.sample.value = model.voice.sample;
 
     renderHead();
+    renderNameLock();
     renderDefault();
     renderTones();
     renderWords();
@@ -222,6 +230,41 @@
     els.meta.innerHTML = bits.join(' · ') + (defaultId === penId ? ` ${P.defaultChip}` : '');
     els.menuBtn.setAttribute('aria-label', `More actions for ${model.name}`);
     document.title = `${model.name} · Pen Names · NicheInk`;
+  }
+
+  /** The books whose 10 locks this name, in the order of 0042's own message: the oldest first. */
+  const lockingBooks = () => model.books.filter((b) => { const mk = P.one(b.book_metadata); return !!(mk && mk.locked_at); })
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)));
+
+  function renderNameLock() {
+    const list = lockingBooks(), on = list.length > 0;
+    els.nameInput.readOnly = on;
+    els.nameInput.setAttribute('aria-describedby', `f-name-error${on ? ' f-name-lock' : ''}`);
+    els.nameLock.innerHTML = !on ? '' : kdpUi.metaLockNote(list[0].id, {
+      id: 'f-name-lock',
+      of: ` of “${P.bookTitle(list[0]) || 'Untitled book'}”${list.length > 1 ? ` and ${list.length - 1} more` : ''}`,
+      after: 'Unlock it there to rename.'
+    }) + (nameRefused ? `<p class="lock-note is-error" role="alert" data-name-refused>${ICON.warn(16)}<span>This pen name is locked, so your change was not saved.</span></p>` : '');
+  }
+
+  /** The saved name comes back, with the books that lock it read again. */
+  async function nameBack(error) {
+    let res;
+    try { res = await kdp.getPenName(penId); } catch (err) { res = { error: err }; }
+    if (!res.error && res.data) { model.books = res.data.books || []; savedName = res.data.name; }
+    if (!lockingBooks().length) {
+      // The read failed: the refusal named the first book (its hint).
+      const b = model.books.find((x) => x.id === error.lockedBook);
+      if (b) b.book_metadata = { locked_at: new Date().toISOString() };
+    }
+    model.name = savedName;
+    nameRefused = true;
+    if (!els || !els.nameInput.isConnected) return;
+    els.nameInput.value = savedName;
+    setNameError('');
+    renderHead();
+    renderNameLock();
+    renderBooks();
   }
 
   function renderDefault(error) {
@@ -312,8 +355,19 @@
       const out = outgoing(field);
       return out.error ? { error: out.error } : out.value;
     },
-    save: (fields) => kdp.updatePenName(penId, fields),
-    onSaved(res) { model.updated_at = res.data.updated_at; },
+    async save(fields) {
+      const res = await kdp.updatePenName(penId, fields);
+      if (!res.error || res.error.kind !== 'metadata_locked' || !('name' in fields)) return res;
+      // The lock refuses the whole update: the other fields go out again without the name.
+      const { name, ...rest } = fields;
+      const again = Object.keys(rest).length ? await kdp.updatePenName(penId, rest) : { data: { updated_at: model.updated_at }, error: null };
+      await nameBack(res.error);
+      return again;
+    },
+    onSaved(res) {
+      model.updated_at = res.data.updated_at;
+      if (res.data.name) savedName = res.data.name;
+    },
     async onError(res) {
       if (res.error.notFound) {
         saver.reset('error');
@@ -570,6 +624,7 @@
     getPen: () => (model ? { name: model.name, isDefault: defaultId === penId } : null),
     onRenamed(id, row) {
       model.name = row.name;
+      savedName = row.name;
       model.updated_at = row.updated_at;
       saver.drop('name');
       els.nameInput.value = row.name;
@@ -603,6 +658,8 @@
       name: d.name, niche: d.niche, bio_text: d.bio_text, updated_at: d.updated_at,
       facts: P.readFacts(d.bio_facts), voice: P.readVoice(d.voice), books: d.books || []
     };
+    savedName = d.name;
+    nameRefused = false;
     defaultId = def.data;
     saver.reset(message ? 'error' : 'idle', message);
     renderPage();

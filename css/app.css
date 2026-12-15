@@ -2505,6 +2505,13 @@ div.delete-text p { margin: 0; }
 .ttl-note.is-warn a { color: inherit; font-weight: 600; }
 .ttl-note.is-error { color: var(--danger); }
 .ttl-note.is-pass { color: var(--success); }
+/* v3 stage 1 Part 7: "Locked in 10 Metadata" in 01, 04 and Pen Names (js/ui.js metaLockNote). */
+.lock-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: var(--text-md); line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+.lock-note svg { flex-shrink: 0; margin-top: 3px; }
+.lock-note b { font-weight: 600; color: var(--ink); }
+.lock-note.is-error { color: var(--danger); }
+/* The locked fields look as they do on 10 (css/metadata.css .meta-input[readonly]). */
+#ttlTitle[readonly], #ttlSubtitle[readonly], #f-name[readonly] { background: var(--surface-2); color: var(--ink-2); }
 
 .ttl-options-head { display: flex; justify-content: space-between; align-items: center; }
 .ttl-count { font-weight: 400; color: var(--graphite); }

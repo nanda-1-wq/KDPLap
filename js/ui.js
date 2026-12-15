@@ -12,6 +12,8 @@
      09 Export; PACKAGE G2 K30). A Blob is saved as it is; bytes become a
      Blob of `type`. A hidden link with rel=noopener; the object URL is
      revoked after 60 s.
+   metaLink(bookId), metaLockNote(bookId, { id, of, after }): "Locked in 10
+     Metadata" with its link, for 01, 04 and Pen Names (v3 stage 1 Part 7).
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -29,10 +31,16 @@
     more: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
     rename: svg(16, 2, '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/>'),
     archive: svg(16, 2, '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>'),
-    trash: (s = 16) => svg(s, 2, '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')
+    trash: (s = 16) => svg(s, 2, '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+    lock: (s = 16) => svg(s, 2, '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')
   };
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /** The link to 10 Metadata of a book, and the "Locked in 10 Metadata" note with it. of and after are plain text. */
+  const metaLink = (bookId) => `<a href="book.html?id=${esc(encodeURIComponent(bookId))}&amp;step=10">Open 10 Metadata</a>`;
+  const metaLockNote = (bookId, { id, of = '', after }) =>
+    `<p class="lock-note" id="${esc(id)}" data-locked-10>${ICON.lock()}<span><b>Locked in 10 Metadata</b>${esc(of)}. ${esc(after)} ${metaLink(bookId)}</span></p>`;
 
   const nextMonthUtc = () => {
     const d = new Date();
@@ -65,5 +73,5 @@
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
-  window.kdpUi = { esc, ICON, nextMonthUtc, aiMessage, download };
+  window.kdpUi = { esc, ICON, nextMonthUtc, aiMessage, download, metaLink, metaLockNote };
 })();

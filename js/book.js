@@ -62,6 +62,9 @@
    "Coming in v3" in the panel, the hollow circle in the rail (97). 09's Next
    opens 10; on 10 Next is off with "11 Publish comes next". The header Export
    shows on 08 and 09 only.
+   Part 7: a step may give savedAt(book), the time its Saved line shows (10:
+   its own row). ctx.readMetaMark() reads 10's lock and review mark again
+   after 04 or 01 changed what 10 locks.
 ═══════════════════════════════════════════════════ */
 
 (async function () {
@@ -144,8 +147,10 @@
     return (b.title || (brief && brief.topic_text) || '').trim() || 'Untitled book';
   }
 
-  /** The newest save time: the book row, its Brief or its positioning. */
+  /** The newest save time: the book row, its Brief or its positioning. 10 has its own row, so its own time (STOP 5 point 14). */
   function lastSaved(b) {
+    const own = MODULES[step] && MODULES[step].savedAt && MODULES[step].savedAt(b);
+    if (own) return own;
     const brief = one(b.book_briefs);
     const pos = one(b.positioning);
     const times = [b.updated_at, brief && brief.updated_at, pos && pos.updated_at].filter(Boolean);
@@ -437,6 +442,12 @@
       if (was !== book.status && MODULES[step] && MODULES[step].statusChanged) MODULES[step].statusChanged();
     },
     reloadStatus: () => readStatus(),
+    /**
+     * v3 stage 1 Part 7: the database may have marked 10 for review (a new title, subtitle or pen name), or 10 was
+     * locked in another tab: read its mark again and draw the sidebar. Quiet when the read fails. refused: a save came
+     * back as locked, so read it even when this page never saw a 10 row.
+     */
+    readMetaMark: (refused) => (MODULES[META_STEP] && MODULES[META_STEP].readMark ? MODULES[META_STEP].readMark(refused) : Promise.resolve()),
     /**
      * Open another step, as a sidebar link does (Brief "Open 02 Research").
      * opts.focus: a control the step focuses once it is drawn (step's focusOn).

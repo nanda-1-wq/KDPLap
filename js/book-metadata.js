@@ -1,7 +1,8 @@
 /* ═══════════════════════════════════════════════════
    NicheInk · Step 10 Metadata (designs 97, 97b; v3 stage 1)
    /js/book-metadata.js   (used by app/book.html; load js/title-checks.js,
-   js/metadata-rules.js, js/usage-rules.js and js/metadata-editor.js first)
+   js/metadata-rules.js, js/usage-rules.js, js/metadata-editor.js and
+   js/metadata-keep.js first)
 
    Registers kdpBookSteps[10]. Opening 10 makes the book's book_metadata row
    once (kdp.ensureMetadata: only book_id is sent, the database fills the KDP
@@ -12,7 +13,8 @@
 
    Part 5: Book details, Audience and rights, AI-generated content, Print
    details, the Ready list and the preview. Part 6: description, keywords,
-   categories and their AI. Finish, lock and the save states come in Part 7.
+   categories and their AI. Part 7: Finish, lock, Unlock, Needs review, the
+   save states.
    - Language is English, fixed (plan D7). Title, subtitle and the pen name
      are read-only here (04 and 01 own them). "First name (KDP)" and "Last
      name (KDP)" are 10's own (plan D3).
@@ -44,6 +46,23 @@
    ai.kw and ai.cat. A reply that comes after the step was left waits there.
    Nothing an AI button returns is added on its own.
    Autosave is js/autosave.js on the sidebar Saved line (owner 10).
+
+   Finish, lock, Unlock (plan D1 to D4, design 97b):
+   - "Finish Metadata" is on when every row of the Ready list is done. SQL's
+     own list (finish_metadata) is looser: it can't see sales words, emojis
+     or phone numbers. Codes it still answers with are shown, nothing locks.
+   - Before it locks: what waits is saved, the open description is kept as a
+     version, and the title, subtitle and author are read again. If they
+     changed in another tab, the dialog shows the new ones and asks again.
+   - Locked: title, subtitle, pen name and the KDP names are read-only here.
+     The rest stays editable (owner, Part 1b). Unlock changes nothing else.
+
+   Save failed and offline (design 97b): js/metadata-keep.js keeps what is not
+   saved, per user and book. While offline nothing is sent. Retry, back online
+   and the next open read the row first: when it was saved after the change
+   was made, 10 asks which to keep (state 'ask'). The description that is not
+   used becomes a version. A KDP name refused by a lock from another tab goes
+   back to the saved one; the other fields of that save still go out.
 
    The rail mark: done = locked_at is set (the check), needs_review = the
    amber dot. js/book.js reads it with the book (books.book_metadata); a read
@@ -86,9 +105,18 @@
     categories: { slot: 'cat', stage: 'meta_categories', label: 'Search ideas', busy: 'Looking for words…' }
   };
   const SLOTS = ['desc', 'kw', 'cat'];
+  const Keep = window.kdpMetadataKeep;
+  const FIELDS = [...kdp.METADATA_FIELDS, ...BOOK_FIELDS];
+  // What a field is called in the "which changes" question. unsourced follows the description, so it has no name.
+  const FIELD_WORDS = [
+    [['author_first', 'author_last'], 'First and last name (KDP)'], [['edition'], 'Edition'], [BOOK_FIELDS, 'Series'],
+    [['contributors'], 'Contributors'], [['description'], 'Description'], [['keywords'], 'Keywords'], [['categories'], 'Categories'],
+    [['explicit'], 'Explicit images or title'], [['age_min', 'age_max'], 'Reading age'], [['rights'], 'Publishing rights'],
+    [['ai_used', 'ai_text', 'ai_images', 'ai_translations', 'ai_tools'], 'AI answers'], [['isbn_choice'], 'ISBN choice']
+  ];
 
   let ctx = null, book = null, host = null;
-  let state = 'idle';              // loading | error | ready
+  let state = 'idle';              // loading | error | ask | ready
   let data = null;                 // the metadata_json reply
   let loadSeq = 0;
   let saver = null;
@@ -113,6 +141,22 @@
   let lpOpen = false;              // "Read more" in the preview
   const idle = () => ({ state: 'idle' });
   let ai = { desc: idle(), kw: idle(), cat: idle() };   // { state: idle|working|result|error, kind, out, code, missing }
+  // Part 7
+  let uid = null;                  // the user, for the copy kept on this computer
+  let skew = 0;                    // server time minus this computer's time
+  let editedAt = 0;                // when the last change was made, in server time
+  let kept = null;                 // what is not saved: { fields, from, at, base } (js/metadata-keep.js)
+  let keptOk = true;               // false: this computer could not keep it
+  let fault = '';                  // the last save: '' (fine), 'failed', or 'rule' (the database refuses the value)
+  let sending = [];                // the fields on their way: not saved yet either
+  let resending = false;
+  let ask = null;                  // state 'ask': { mine, fields, reply, busy, failed }
+  let namesRefused = false;        // a KDP name change came back: 10 was locked in another tab
+  let refused = null;              // the codes finish_metadata answered with, nothing locked
+  let busy = '';                   // 'unlock' | 'review' while that call runs
+  let trouble = '';                // 'unlock' | 'review' when it failed
+  let seriesSaved = null;          // the time of the last series save from 10: the series is on the book row
+  let dlg = null;                  // the lock dialog, made once
 
   const one = (rel) => (Array.isArray(rel) ? rel[0] : rel) || null;
   const markOf = (b) => one(b && b.book_metadata);
@@ -122,9 +166,12 @@
   const $ = (sel) => host.querySelector(sel);
   const $$ = (sel) => [...host.querySelectorAll(sel)];
 
+  const locked = () => !!(data && data.metadata && data.metadata.locked_at);
+  const needsReview = () => !!(data && data.metadata && data.metadata.needs_review);
+
   /** The 10 mark of the row metadata_json returned onto the book; the sidebar is drawn again when it changed. */
   function adoptMark(row) {
-    const next = row ? { locked_at: row.locked_at || null, needs_review: !!row.needs_review, review_reasons: row.review_reasons || [] } : null;
+    const next = row ? { locked_at: row.locked_at || null, needs_review: !!row.needs_review, review_reasons: row.review_reasons || [], updated_at: row.updated_at || null } : null;
     const was = JSON.stringify(markOf(book));
     book.book_metadata = next;
     if (JSON.stringify(next) !== was) ctx.refresh();
@@ -151,61 +198,284 @@
     return list.some(Boolean) ? list : [];
   }
   /** What the rules read: the fields as shown. */
-  const viewNow = () => ({ book: data.book, metadata: { ...m, contributors: complete(), keywords: keywords() }, print: data.print, ai: data.ai, competitors: comps });
+  const viewNow = () => ({ book: data.book, metadata: { ...m, contributors: complete(), keywords: keywords(), needs_review: needsReview() }, print: data.print, ai: data.ai, competitors: comps });
 
   /**
    * Up to three writes, one after the other: the KDP names alone, the books fields (series), the other 10 fields.
-   * When one fails, res.saved holds what did save, so onError keeps it.
+   * When one fails, res.saved holds what did save, so onError keeps it. Names refused because 10 was locked in another
+   * tab (names: true) are an answer, not a failure: the other writes still go out. Offline nothing is sent.
    */
   async function save(fields) {
-    const keys = Object.keys(fields);
+    if (offline()) return { error: { code: 'offline' } };
+    sending = Object.keys(fields);
+    const keys = sending;
     const groups = [
       keys.filter((k) => NAME_FIELDS.includes(k)),
       keys.filter((k) => BOOK_FIELDS.includes(k)),
       keys.filter((k) => !NAME_FIELDS.includes(k) && !BOOK_FIELDS.includes(k))
     ].filter((g) => g.length);
     const done = {};
-    let bookRow = null;
+    let bookRow = null, metaRow = null, names = false;
+    const out = () => ({ fields: done, book: bookRow, meta: metaRow, names });
     for (const g of groups) {
       const part = {};
       g.forEach((k) => { part[k] = fields[k]; });
       const onBook = BOOK_FIELDS.includes(g[0]);
       let res;
       try { res = onBook ? await kdp.updateBook(book.id, part) : await kdp.updateMetadata(book.id, part); } catch (e) { res = { error: e }; }
-      if (res.error) return { error: res.error, saved: { fields: done, book: bookRow } };
+      if (res.error && res.error.kind === 'metadata_locked' && NAME_FIELDS.includes(g[0])) { names = true; continue; }
+      if (res.error) return { error: res.error, saved: out() };
       Object.assign(done, part);
-      if (onBook) bookRow = res.data;
+      if (onBook) bookRow = res.data; else metaRow = res.data;
     }
-    return { data: { fields: done, book: bookRow }, error: null };
+    return { data: out(), error: null };
   }
 
-  function onSaved(res) {
-    const { fields, book: row } = res.data;
+  /** What one save did write: the saved values, the times, the mark. */
+  function adoptSaved({ fields, book: row, meta, names }) {
     let bookChanged = false;
     Object.keys(fields).forEach((k) => {
       if (BOOK_FIELDS.includes(k)) {
         book[k] = fields[k];
         if (data) data.book[k] = fields[k];
         bookChanged = true;
-      }
+      } else if (data && data.metadata) data.metadata[k] = fields[k];
     });
-    if (row && row.updated_at) book.updated_at = row.updated_at;
+    if (row && row.updated_at) { book.updated_at = row.updated_at; seriesSaved = row.updated_at; }
+    if (meta && data && data.metadata) {
+      ownRow({ updated_at: meta.updated_at });
+      // Locked, unlocked or marked in another tab: read the whole mark.
+      if (!!meta.locked_at !== locked() || !!meta.needs_review !== needsReview()) readMark();
+    }
+    if (names) namesBack();
     if (bookChanged) ctx.refresh();
   }
 
-  function onError(res, sent) {
-    const e = res.error || {};
-    if (e.notFound) { saver.reset('error'); ctx.notFound(); return true; }
-    // The part that saved is kept, and not sent again unless it was edited while the save ran.
-    const done = res.saved ? Object.keys(res.saved.fields) : [];
-    if (done.length) {
-      onSaved({ data: res.saved });
-      done.forEach((f) => { if (JSON.stringify(read(f)) === JSON.stringify(res.saved.fields[f])) saver.drop(f); });
-    }
-    return false;   // "Couldn't save." with Retry (Part 7 adds the save failed and offline states)
+  function onSaved(res) {
+    sending = [];
+    fault = '';
+    adoptSaved(res.data);
+    if (!saver.hasUnsaved()) forget(); else if (kept) keepNow();
+    drawTop();
   }
 
-  const edit = (field, delay = 0) => saver.edit(field, delay);
+  function onError(res) {
+    const e = res.error || {};
+    sending = [];
+    if (e.notFound) { saver.reset('error'); ctx.notFound(); return true; }
+    // The part that saved is kept, and not sent again unless it was edited while the save ran.
+    if (res.saved) {
+      adoptSaved(res.saved);
+      Object.keys(res.saved.fields).forEach((f) => { if (JSON.stringify(read(f)) === JSON.stringify(res.saved.fields[f])) saver.drop(f); });
+    }
+    // 23514: the database refuses the value itself. Sending it again on every open can't help, so it is not kept.
+    fault = e.code === '23514' ? 'rule' : e.code === 'offline' ? '' : 'failed';
+    if (fault === 'rule') forget(); else keepNow();
+    drawTop();
+    return false;   // the sidebar: "Couldn't save." with Retry, or the offline words (see render in init)
+  }
+
+  function edit(field, delay = 0) {
+    editedAt = Date.now() + skew;
+    refused = null;
+    saver.edit(field, delay);
+    if (kept || fault || offline()) keepNow();
+  }
+
+  /* ── Part 7: what is not saved, kept on this computer ── */
+
+  /** The row as this page knows it after its own call (a save, Finish, Unlock, Mark as reviewed). */
+  function ownRow(part) {
+    Object.assign(data.metadata, part);
+    const mk = markOf(book);
+    if (mk && part.updated_at) mk.updated_at = part.updated_at;
+    if (!kept) return;
+    kept.base = data.metadata.updated_at;
+    keptOk = Keep.write(uid, book.id, kept);
+  }
+
+  /** Keeps every field that is not saved yet, as it is now. */
+  function keepNow() {
+    const fields = {}, from = {};
+    FIELDS.filter((f) => saver.isDirty(f) || sending.includes(f)).forEach((f) => {
+      fields[f] = read(f);
+      if (BOOK_FIELDS.includes(f)) { const v = data.book[f]; from[f] = v === undefined ? null : v; }
+    });
+    if (!Object.keys(fields).length) { forget(); return; }
+    kept = { fields, from, at: new Date(editedAt || Date.now() + skew).toISOString(), base: data.metadata.updated_at || null };
+    keptOk = Keep.write(uid, book.id, kept);
+  }
+  function forget() {
+    if (kept) Keep.clear(uid, book.id);
+    kept = null;
+    keptOk = true;
+  }
+  const dropAll = () => FIELDS.forEach((f) => saver.drop(f));
+
+  /** The names of the fields that differ, in page order. */
+  const fieldWords = (fields) => FIELD_WORDS.filter(([list]) => list.some((f) => f in fields)).map(([, words]) => words);
+  /** Was the row (or the series on the book) saved by someone else after the kept values were made? */
+  function movedOn(mine, fields, reply) {
+    const onRow = Object.keys(fields).some((f) => !BOOK_FIELDS.includes(f));
+    return (onRow && Keep.newer(mine, reply.metadata.updated_at)) || Keep.seriesMoved(mine, reply.book);
+  }
+
+  /** Puts kept values on the screen and sends them. made: when they were made (the question's answer makes them new). */
+  function putBack(fields, made) {
+    Object.keys(fields).forEach((f) => {
+      const v = fields[f];
+      if (f === 'series_name') series = { ...series, open: true, name: str(v) };
+      else if (f === 'series_number') series = { ...series, open: true, number: str(v) };
+      else if (f === 'contributors') contribs = v.map((c) => ({ role: str(c.role), first: str(c.first), last: str(c.last) }));
+      else if (f === 'keywords') boxes = Array.from({ length: BOXES }, (_, i) => str(v[i]));
+      else if (f === 'description') { m.description = R().cleanHtml(v); touched = true; }
+      else m[f] = v;
+    });
+    m.unsourced = R().stillUnsourced(m.unsourced, m.description);
+    m.unsourced.forEach((n) => { if (!sources.includes(n)) sources.push(n); });
+    dropAll();
+    Object.keys(fields).forEach((f) => saver.edit(f, 0));
+    editedAt = made;
+    keepNow();
+  }
+
+  /** After a read: the kept values go back on the screen, or the question is asked (→ true). */
+  function restore(mine, reply) {
+    const fields = Keep.open(mine, reply.metadata, reply.book);
+    kept = mine;
+    if (!fieldWords(fields).length) {   // everything is saved already
+      dropAll();
+      forget();
+      if (saver.state === 'error') saver.show('saved');
+      return false;
+    }
+    if (movedOn(mine, fields, reply)) { openAsk(mine, fields, reply); return true; }
+    putBack(fields, Date.parse(mine.at));
+    return false;
+  }
+
+  function openAsk(mine, fields, reply) {
+    dropAll();   // nothing is sent before the answer; the copy stays on this computer
+    kept = mine;
+    ask = { mine, fields, reply, busy: false, failed: false };
+    state = 'ask';
+    saver.show('error', 'Not saved yet: choose which changes to keep.');
+    paint();
+  }
+
+  /** The answer. The description that is not used is kept as a version first; if it can't be, nothing changes. */
+  async function answer(useMine) {
+    if (!ask || ask.busy) return;
+    const { fields, reply } = ask;
+    ask.busy = true;
+    ask.failed = false;
+    paint();
+    const theirs = R().cleanHtml(reply.metadata.description);
+    const other = !('description' in fields) ? '' : useMine ? theirs : R().cleanHtml(fields.description);
+    if (hasWords(other) && !isKept(other) && !(await addVersion(other, 'manual'))) {
+      if (!ask) return;
+      ask.busy = false;
+      ask.failed = true;
+      paint();
+      return;
+    }
+    if (!ask) return;
+    ask = null;
+    fault = '';
+    adopt(reply);
+    if (hasWords(other)) earlier = other;
+    if (useMine) putBack(fields, Date.now() + skew); else { forget(); saver.show('saved'); }
+    state = 'ready';
+    adoptMark(data.metadata);
+    paint();
+    if (active()) $('#meta-h-det').focus({ preventScroll: true });
+  }
+
+  /** Retry, and back online. The row is read first, so a newer save from another tab is never overwritten unseen. */
+  async function resend(pressed) {
+    if (state !== 'ready') {   // loading shows the copy itself; the question and a failed load are on 10
+      if (pressed && !active()) ctx.go(STEP); else if (pressed && state === 'error') load();
+      return;
+    }
+    if (!saver.hasUnsaved()) {
+      fault = '';
+      forget();
+      drawTop();
+      if (saver.state === 'error') saver.show('saved');
+      return;
+    }
+    if (offline() || resending) return;
+    if (kept && data) {
+      resending = true;
+      saver.show('saving');
+      let res;
+      try { res = await kdp.getMetadata(book.id); } catch (e) { res = { error: e }; }
+      resending = false;
+      if (res.error && res.error.notFound) { ctx.notFound(); return; }
+      if (res.error || !res.data.metadata) { fault = 'failed'; saver.show('error', "Couldn't save."); drawTop(); return; }
+      if (!kept) return;   // saved in the meantime
+      const fields = Keep.open(kept, res.data.metadata, res.data.book);
+      if (fieldWords(fields).length && movedOn(kept, fields, res.data)) {
+        openAsk(kept, fields, res.data);
+        if (pressed && !active()) ctx.go(STEP);
+        return;
+      }
+    }
+    await saver.flush();
+  }
+
+  /** 10 was locked in another tab: the saved KDP names come back and the screen says so. */
+  function namesBack() {
+    namesRefused = true;
+    NAME_FIELDS.forEach((f) => {
+      m[f] = data.metadata[f];
+      saver.drop(f);
+      if (state === 'ready' && active()) $(`[data-f="${f}"]`).value = str(m[f]);
+    });
+    sync();
+    readMark();
+  }
+
+  /**
+   * Reads the lock, the review mark, and what 10 locks, and nothing else: an edit under way stays. Also for 04 and 01
+   * (ctx.readMetaMark), whose saves can mark 10. A failed read changes nothing.
+   */
+  async function readMark(refused) {
+    if (!markOf(book) && !refused) return;   // 10 was never opened
+    let res;
+    try { res = await kdp.getMetadata(book.id); } catch (e) { return; }
+    if (res.error || !res.data || !res.data.metadata) return;
+    adoptOutside(res.data);
+  }
+  function adoptOutside(reply) {
+    const row = reply.metadata;
+    // Locked: 04 and 01 show exactly what is locked, also when another tab changed it first.
+    if (row.locked_at) {
+      const b = reply.book;
+      if (b.pen_name_id !== book.pen_name_id) book.pen_names = b.pen_name_id ? { id: b.pen_name_id, name: b.pen_name, voice: {} } : null;
+      ['title', 'subtitle', 'pen_name_id'].forEach((k) => { book[k] = b[k]; });
+    }
+    if (data && data.metadata) {
+      const was = [data.book.title, data.book.subtitle, data.book.pen_name].join('\n');
+      data.book = reply.book;
+      ['locked_at', 'needs_review', 'review_reasons'].forEach((k) => { data.metadata[k] = row[k]; });
+      // updated_at stays: it is the row whose values this page knows (metadata-keep.js, base).
+      NAME_FIELDS.forEach((f) => {
+        if (saver.isDirty(f)) {
+          if (!locked()) return;
+          // Typed while 10 was locked in another tab: the saved name comes back, and the screen says so.
+          if (str(m[f]) !== str(row[f])) namesRefused = true;
+          saver.drop(f);
+        }
+        data.metadata[f] = row[f];
+        m[f] = row[f];
+        if (state === 'ready' && active()) $(`[data-f="${f}"]`).value = str(row[f]);
+      });
+      if (was !== [data.book.title, data.book.subtitle, data.book.pen_name].join('\n') && state === 'ready') paint();
+    }
+    adoptMark(row);
+    sync();
+  }
 
   /* ── Drawing ──────────────────────────────── */
 
@@ -236,10 +506,8 @@
   }
 
   function detailsHtml() {
-    const b = data.book;
     return `
-      <div class="meta-note" data-lock-note><span class="meta-note-icon">${LOCK_ICON}</span>
-        <p><b>Title and subtitle lock when you finish this step.</b> KDP checks that they match the cover word for word.</p></div>
+      <div class="meta-note" data-lock-note><span class="meta-note-icon">${LOCK_ICON}</span><div data-lock-words></div></div>
       <div class="meta-pair">
         <div><label class="meta-lb" for="meta-lang">Language</label>
           <input class="text-input meta-input" id="meta-lang" value="English" readonly aria-readonly="true" /></div>
@@ -250,11 +518,11 @@
         <input class="text-input meta-input" id="meta-title" readonly aria-readonly="true" /></div>
       <div><label class="meta-lb" for="meta-subtitle">Subtitle <span class="meta-from">from 04 Title</span></label>
         <input class="text-input meta-input" id="meta-subtitle" readonly aria-readonly="true" aria-describedby="meta-title-hint" />
-        <p class="meta-hint meta-under" id="meta-title-hint" data-hint="title">Change the title and subtitle in ${goLink(4, '04 Title')}. They lock when you finish this step.</p></div>
+        <p class="meta-hint meta-under" id="meta-title-hint" data-hint="title"></p></div>
       <div class="meta-pair">
         <div><label class="meta-lb" for="meta-pen">Author · pen name</label>
           <input class="text-input meta-input" id="meta-pen" readonly aria-readonly="true" aria-describedby="meta-pen-hint" />
-          <p class="meta-hint meta-under" id="meta-pen-hint" data-hint="pen">${b.pen_name_id ? 'Change it in ' : ''}${goLink(1, b.pen_name_id ? '01 Brief' : 'Choose a pen name in 01 Brief')}</p></div>
+          <p class="meta-hint meta-under" id="meta-pen-hint" data-hint="pen"></p></div>
         <div data-series></div>
       </div>
       <div class="meta-pair">
@@ -263,6 +531,8 @@
         <div><label class="meta-lb" for="meta-last">Last name (KDP)</label>
           <input class="text-input meta-input" id="meta-last" data-f="author_last" maxlength="100" autocomplete="off" /></div>
       </div>
+      <p class="meta-hint meta-under-pair" id="meta-names-hint" data-hint="names" hidden></p>
+      <div data-names-slot></div>
       <div class="meta-notes" id="meta-name-notes" data-notes="author" aria-live="polite"></div>
       <div class="meta-contribs">
         <p class="meta-lb">Contributors${optional('optional: editor, illustrator, translator')}</p>
@@ -605,12 +875,115 @@
       ai: '<span class="meta-chip" data-ai-chip></span>',
       prt: goLink(8, 'Open 08')
     };
-    return `<div class="meta-main">${SECTIONS.map((s) => card(s, body[s[0]] || '', { head: head[s[0]], cls: s[0] === 'ai' ? 'meta-ai-card' : '' })).join('')}</div>
+    return `<div class="meta-top"><div data-top="save"></div><div data-top="offline"></div><div data-top="review"></div></div>
+      <div class="meta-main">${SECTIONS.map((s) => card(s, body[s[0]] || '', { head: head[s[0]], cls: s[0] === 'ai' ? 'meta-ai-card' : '' })).join('')}</div>
       <div class="meta-side">
-        ${card(READY, `<ul class="meta-rd" data-ready></ul>
-          <p class="meta-hint" data-ready-hint>Nothing here blocks: a row without a check stays marked until you fix it.</p>`, { side: true })}
+        ${card(READY, '<ul class="meta-rd" data-ready></ul><div class="meta-finish" data-finish-slot></div>', { side: true })}
         ${card(PREVIEW, previewHtml(), { side: true })}
       </div>`;
+  }
+
+  /* ── Part 7: drawing Finish, the lock, the banners and the question ── */
+
+  const WIFI_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M6 12.5a9 9 0 0 1 12 0M9.2 16a4.2 4.2 0 0 1 5.6 0M12 19.5h.01"/></svg>';
+  const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const andList = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
+  /** A banner: an icon, the words, and the buttons under them (97b). */
+  const banner = (attrs, icon, words, acts = '') =>
+    `<div class="meta-notice" ${attrs}><span class="meta-notice-icon" aria-hidden="true">${icon}</span><div class="meta-notice-text">${words}${acts ? `<div class="meta-notice-acts">${acts}</div>` : ''}</div></div>`;
+
+  function saveBanner() {
+    if (!fault || offline()) return '';
+    const words = fault === 'rule' ? 'NicheInk can’t save one of your last changes as it is. Check what you typed last, then try again.'
+      : keptOk ? 'Your last change is kept on this computer. Try again, or keep working and NicheInk retries.'
+        : 'Your last change could not be kept on this computer. Keep this page open, then try again.';
+    return banner('data-save-failed data-level="red" role="alert"', ICON.warn(16), `<p><b>Not saved</b></p><p>${words}</p>`,
+      '<button type="button" class="btn btn-secondary" data-top-retry>Retry</button>');
+  }
+  const offlineBanner = () => (!offline() ? '' : banner('data-offline role="status"', WIFI_ICON,
+    `<p><b>You are offline</b></p><p>Changes save when you are back online. Draft from Positioning, Suggest and Search ideas are off until then.</p>${kept && !keptOk ? '<p>Your last change could not be kept on this computer. Keep this page open.</p>' : ''}`));
+
+  function reviewBanner() {
+    if (!needsReview()) return '';
+    const codes = R().REVIEW_REASONS.map(([c]) => c).filter((c) => (data.metadata.review_reasons || []).includes(c));
+    const pen = codes.some((c) => c.startsWith('pen_name')), title = codes.some((c) => !c.startsWith('pen_name'));
+    const why = andList(codes.map((c) => R().wordsFor(R().REVIEW_REASONS, c)));
+    const open = (n) => `<button type="button" class="btn btn-secondary" data-review-go="${n}">Open 0${n}</button>`;
+    return banner('data-review-banner data-level="amber"', ICON.warn(16),
+      `<p><b>Needs review${why ? `: ${esc(why)}` : ''}</b></p>
+        <p>Check that ${pen ? 'the KDP names, ' : ''}the description and keywords still match. The rail shows an amber dot on 10 until you mark it reviewed.</p>
+        ${trouble === 'review' ? note('red', 'We couldn’t mark this step as reviewed. Check your connection, then try again.', ' data-review-error role="alert"') : ''}`,
+      `${title ? open(4) : ''}${pen ? open(1) : ''}<button type="button" class="btn btn-secondary" data-mark-reviewed${busy ? ' aria-disabled="true"' : ''}>Mark as reviewed</button>`);
+  }
+
+  /** The banners above the cards. A button that goes while it has the focus hands it to its new self, or to the first heading. */
+  function drawTop() {
+    if (state !== 'ready' || !active()) return;
+    [['save', saveBanner()], ['offline', offlineBanner()], ['review', reviewBanner()]].forEach(([name, html]) => {
+      const slot = $(`[data-top="${name}"]`), had = slot.contains(document.activeElement) ? document.activeElement : null;
+      put(slot, html);
+      if (!had || had.isConnected) return;
+      const attr = ['data-top-retry', 'data-mark-reviewed'].find((a) => had.hasAttribute(a));
+      ((attr && slot.querySelector(`[${attr}]`)) || $('#meta-h-det')).focus({ preventScroll: true });
+    });
+  }
+
+  /** What Finish still needs, one entry per thing: the MISSING words, or the row itself for a red note SQL can't see. */
+  const leftList = (rows) => rows.filter((r) => !r.done).flatMap((r) => (r.missing.length
+    ? r.missing.map((c) => ({ code: c, text: R().wordsFor(R().MISSING, c) || r.text }))
+    : [{ code: r.code, text: `${r.label}: ${r.text}` }]));
+  const unlockTrouble = () => (trouble === 'unlock' ? note('red', 'We couldn’t unlock Metadata. Check your connection, then try again.', ' data-unlock-error role="alert"') : '');
+  const unlockBtn = () => `<button type="button" class="btn btn-secondary" data-unlock${busy ? ' aria-disabled="true"' : ''}>Unlock</button>`;
+
+  /** The foot of the Ready card: Finish with what is left, or Done with the lock time and Unlock. */
+  function finishHtml(rows) {
+    const left = leftList(rows);
+    if (locked()) {
+      const whole = !left.length;
+      return banner(`data-done-box data-level="${whole ? 'ok' : 'amber'}" tabindex="-1"`, whole ? ICON.check(16) : ICON.warn(16),
+        `<p><b>Metadata done.</b> ${whole ? 'Everything KDP asks for is saved. 11 Publish checks your files against it.' : `Something is missing since you finished: ${left.map((x) => esc(x.text)).join('. ')}.`}</p>
+          <p class="meta-hint">Locked ${esc(when(data.metadata.locked_at))}</p>${unlockTrouble()}`, unlockBtn());
+    }
+    return `${refused ? `<div data-finish-refused role="alert">${note('red', 'Nothing was locked. KDP still needs:')}<ul class="meta-refused">${refused.map((c) => `<li>${esc(R().wordsFor(R().MISSING, c) || c)}</li>`).join('')}</ul></div>` : ''}
+      <button type="button" class="btn btn-primary btn-block" data-finish${left.length ? ' aria-disabled="true"' : ''} aria-describedby="meta-left">Finish Metadata</button>
+      <div id="meta-left" data-finish-left>${left.length
+    ? `<p class="meta-hint">Still needed before you can finish:</p><ul class="meta-left">${left.map((x) => `<li><button type="button" class="meta-left-row" data-left="${esc(x.code)}">${esc(x.text)}</button></li>`).join('')}</ul>`
+    : '<p class="meta-hint">Finishing locks the title, subtitle and author. You can unlock them later.</p>'}</div>`;
+  }
+
+  /** The parts of Book details that follow the lock. */
+  function drawLock() {
+    const on = locked(), said = 'Locked when you finished this step';
+    put($('[data-lock-words]'), on
+      ? `<p><b>Title, subtitle, pen name and KDP names are locked.</b> KDP checks that they match the cover word for word.</p>${unlockTrouble()}<div class="meta-notice-acts">${unlockBtn()}</div>`
+      : '<p><b>Title and subtitle lock when you finish this step.</b> KDP checks that they match the cover word for word.</p>');
+    put($('[data-hint="title"]'), on ? said : `Change the title and subtitle in ${goLink(4, '04 Title')}. They lock when you finish this step.`);
+    const pen = data.book.pen_name_id;
+    put($('[data-hint="pen"]'), on ? said : `${pen ? 'Change it in ' : ''}${goLink(1, pen ? '01 Brief' : 'Choose a pen name in 01 Brief')}`);
+    const names = $('[data-hint="names"]');
+    names.hidden = !on;
+    put(names, on ? said : '');
+    put($('[data-names-slot]'), namesRefused ? note('red', 'Metadata was locked in another tab, so your change was not saved. The saved names are back.', ' data-names-refused role="alert"') : '');
+    NAME_FIELDS.forEach((f) => {
+      const el = $(`[data-f="${f}"]`);
+      el.readOnly = on;
+      el.setAttribute('aria-readonly', String(on));
+    });
+  }
+
+  /** State 'ask': the row was saved after the kept changes were made (metadata-keep.js newer). */
+  function askHtml() {
+    const off = ask.busy ? ' aria-disabled="true"' : '';
+    return `<div class="center-state"><div class="state-box" data-kept-ask role="alertdialog" aria-labelledby="mkTitle" aria-describedby="mkDesc">
+        <div class="state-icon" aria-hidden="true">${ICON.warn(26)}</div>
+        <h2 id="mkTitle">Which changes do you want to keep?</h2>
+        <p id="mkDesc">You have changes on this computer from ${esc(when(ask.mine.at))} that were not saved. This step was saved again after that. These fields are different:</p>
+        <ul class="meta-ask-list">${fieldWords(ask.fields).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
+        ${'description' in ask.fields ? '<p>The description you don’t use stays in your versions.</p>' : ''}
+        ${ask.failed ? `<div class="alert alert-error" role="alert">We couldn’t keep the other description, so nothing changed. Check your connection, then try again.</div>` : ''}
+        <div class="state-actions"><button type="button" class="btn btn-primary" data-kept-mine${off}>Keep mine</button>
+          <button type="button" class="btn btn-secondary" data-kept-saved${off}>Use the saved one</button></div>
+      </div></div>`;
   }
 
   function paint() {
@@ -624,6 +997,12 @@
           <p>Check your connection, then try again.</p>
           <div class="state-actions"><button type="button" class="btn btn-primary" data-meta-retry>Retry</button></div>
         </div></div>`;
+      return;
+    }
+    if (state === 'ask') {
+      const on = document.activeElement && document.activeElement.hasAttribute('data-kept-saved') ? '[data-kept-saved]' : '[data-kept-mine]';
+      host.innerHTML = askHtml();
+      $(on).focus();
       return;
     }
     host.innerHTML = frame();
@@ -813,8 +1192,11 @@
     [['author_first', firstBad], ['author_last', lastBad]].forEach(([f, bad]) => {
       const el = $(`[data-f="${f}"]`);
       el.setAttribute('aria-invalid', bad ? 'true' : 'false');
-      if (notes.length) el.setAttribute('aria-describedby', 'meta-name-notes'); else el.removeAttribute('aria-describedby');
+      const about = [locked() ? 'meta-names-hint' : '', notes.length ? 'meta-name-notes' : ''].filter(Boolean).join(' ');
+      if (about) el.setAttribute('aria-describedby', about); else el.removeAttribute('aria-describedby');
     });
+    drawLock();
+    drawTop();
 
     const rows = rules.readyRows(viewNow());
     const aiRow = rows.find((r) => r.code === 'ai');
@@ -859,7 +1241,135 @@
       return `<li><button type="button" class="meta-rd-row${r.level ? ' is-marked' : ''}" data-jump="${esc(r.code)}" data-done="${r.done}" data-level="${esc(r.level || '')}">
           ${mark}<span class="meta-rd-label">${esc(r.label)}</span><span class="meta-rd-text">${esc(r.text)}</span></button></li>`;
     }).join('');
+    put($('[data-finish-slot]'), finishHtml(rows));
   }
+
+  /* ── Part 7: Finish, the lock dialog, Unlock, Mark as reviewed ── */
+
+  function buildLock() {
+    const d = document.createElement('dialog');
+    d.className = 'dialog dialog-sm';
+    d.setAttribute('data-lock-dialog', '');
+    d.setAttribute('aria-labelledby', 'mlTitle');
+    d.setAttribute('aria-describedby', 'mlDesc');
+    d.innerHTML = `
+      <div class="dialog-inner">
+        <div class="dialog-head"><h2 id="mlTitle">Lock the title and finish Metadata?</h2></div>
+        <div id="mlDesc" class="meta-lock-body">
+          <ul class="meta-lock-list" data-lock-list></ul>
+          <p>KDP checks these against your cover and title page. If you unlock and change them later, the cover and Print PDF go out of date and need exporting again.</p>
+        </div>
+        <div class="alert alert-error" data-error role="alert" hidden></div>
+        <div class="dialog-foot">
+          <button type="button" class="btn btn-secondary" data-lock-keep>Keep editing</button>
+          <button type="button" class="btn btn-primary" data-lock-go>${LOCK_ICON}<span>Lock and continue</span></button>
+        </div>
+      </div>`;
+    document.body.append(d);
+    dlg = { d, list: d.querySelector('[data-lock-list]'), error: d.querySelector('[data-error]'), keep: d.querySelector('[data-lock-keep]'), go: d.querySelector('[data-lock-go]'), busy: false, after: '' };
+    const close = () => { if (!dlg.busy) d.close(); };
+    dlg.keep.addEventListener('click', close);
+    dlg.go.addEventListener('click', lockNow);
+    d.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+    d.addEventListener('click', (e) => { if (e.target === d) close(); });
+    d.addEventListener('close', () => {
+      const el = active() && (dlg.after && $(dlg.after) || $('[data-finish]'));
+      if (el) focusEl(el);
+    });
+    d.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const [a, b] = [dlg.keep, dlg.go];
+      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); b.focus(); }
+      else if (!e.shiftKey && document.activeElement === b) { e.preventDefault(); a.focus(); }
+    });
+  }
+  function drawLockList() {
+    const b = data.book;
+    dlg.list.innerHTML = [['Title', b.title], ['Subtitle', b.subtitle || 'No subtitle'], ['Author', b.pen_name]]
+      .map(([k, v]) => `<li><span>${k}:</span> <b>${esc(v)}</b></li>`).join('');
+  }
+  function lockBusy(on) {
+    dlg.busy = on;
+    dlg.go.setAttribute('aria-disabled', String(on));
+    dlg.keep.setAttribute('aria-disabled', String(on));
+    dlg.go.querySelector('span').textContent = on ? 'Locking…' : 'Lock and continue';
+  }
+  function openLock() {
+    if (!dlg) buildLock();
+    dlg.after = '';
+    dlg.error.hidden = true;
+    refused = null;
+    drawLockList();
+    dlg.d.showModal();
+    dlg.keep.focus();
+  }
+
+  /** "Lock and continue": save what waits, keep the description, read what gets locked again, then finish_metadata. */
+  async function lockNow() {
+    if (dlg.busy) return;
+    lockBusy(true);
+    dlg.error.hidden = true;
+    const stop = (words) => { lockBusy(false); dlg.error.textContent = words; dlg.error.hidden = false; };
+    const FAILED = 'We couldn’t finish Metadata. Nothing was locked. Check your connection, then try again.';
+    await saver.flush();
+    if (saver.hasUnsaved()) { stop('Your last change is not saved, so nothing was locked. Try again in a moment.'); return; }
+    await keepOnLeave();
+    let now;
+    try { now = await kdp.getMetadata(book.id); } catch (e) { now = { error: e }; }
+    if (now.error && now.error.notFound) { lockBusy(false); dlg.d.close(); ctx.notFound(); return; }
+    if (now.error || !now.data.metadata) { stop(FAILED); return; }
+    if (['title', 'subtitle', 'pen_name'].some((k) => str(now.data.book[k]) !== str(data.book[k]))) {
+      adoptOutside(now.data);
+      drawLockList();
+      stop('The title, subtitle or author changed in another tab. Check them above, then lock.');
+      return;
+    }
+    let res;
+    try { res = await kdp.finishMetadata(book.id); } catch (e) { res = { error: e }; }
+    if (res.error || !res.data) { stop(FAILED); return; }
+    lockBusy(false);
+    if (!res.data.locked_at) {
+      refused = res.data.missing || [];
+      sync();
+      dlg.d.close();
+      readMark();
+      return;
+    }
+    namesRefused = false;
+    trouble = '';
+    ownRow({ locked_at: res.data.locked_at, updated_at: res.data.updated_at });
+    adoptMark(data.metadata);
+    sync();
+    dlg.after = '[data-done-box]';
+    dlg.d.close();
+  }
+
+  /** One call of the lock or the review mark. The button that was pressed keeps the focus while it runs. */
+  async function markCall(kind, call, from, adoptIt) {
+    if (busy) return;
+    busy = kind;
+    trouble = '';
+    sync();
+    const again = () => { const el = active() && $(from); if (el && !host.contains(document.activeElement)) el.focus({ preventScroll: true }); };
+    again();
+    let res;
+    try { res = await call(); } catch (e) { res = { error: e }; }
+    busy = '';
+    if (res.error && res.error.notFound) { ctx.notFound(); return; }
+    if (res.error || !res.data) { trouble = kind; sync(); again(); return; }
+    adoptIt(res.data);
+    adoptMark(data.metadata);
+    sync();
+  }
+  function unlock(t) {
+    const from = t.closest('[data-done-box]') ? '[data-done-box] [data-unlock]' : '[data-lock-note] [data-unlock]';
+    return markCall('unlock', () => kdp.unlockMetadata(book.id), from, (d) => {
+      ownRow({ locked_at: null, updated_at: d.updated_at });
+      namesRefused = false;
+    }).then(() => { if (!locked() && active()) focusEl($('[data-finish]')); });
+  }
+  const markReviewed = () => markCall('review', () => kdp.markMetadataReviewed(book.id), '[data-mark-reviewed]', (d) =>
+    ownRow({ needs_review: false, review_reasons: [], updated_at: d.updated_at }));
 
   /* ── Jumps from the Ready list ────────────── */
 
@@ -891,6 +1401,18 @@
       case 'keywords': return focusEl($('[data-kw][data-level="red"]') || $('[data-kw][data-level="amber"]') || $$('[data-kw]').find((el) => !el.value.trim()) || $('[data-kw]'));
       default: return focusEl($('#meta-cat') || $('[data-cat-remove]'));
     }
+  }
+
+  /** From the "Still needed" list: to the field of that one thing. A code without its own field goes to its row's. */
+  function jumpLeft(code) {
+    const at = {
+      title: '[data-hint="title"] [data-go]', pen_name: '[data-hint="pen"] [data-go]', author_last: '[data-f="author_last"]', needs_review: '[data-mark-reviewed]',
+      ai_answers_conflict: '[data-f="ai_text"]', ai_text: '[data-f="ai_text"]', ai_images: '[data-f="ai_images"]', ai_translations: '[data-f="ai_translations"]', ai_tools: '[data-f="ai_tools"]'
+    }[code];
+    if (at && $(at)) { focusEl($(at)); return; }
+    if (['explicit', 'rights', 'ai_used', 'isbn_choice'].includes(code)) { focusEl(radioOf(code)); return; }
+    const row = R().readyRows(viewNow()).find((r) => r.code === code || r.missing.includes(code));
+    if (row) jump(row.code);
   }
 
   /* ── Part 6: the description and its versions ─ */
@@ -1204,9 +1726,15 @@
     const t = e.target.closest('button');
     if (!t || !host.contains(t) || t.disabled || t.getAttribute('aria-disabled') === 'true') return;
     if (t.matches('[data-meta-retry]')) { load(); return; }
+    if (t.matches('[data-kept-mine], [data-kept-saved]')) { answer(t.matches('[data-kept-mine]')); return; }
     if (state !== 'ready') return;
-    if (t.matches('[data-go]')) { ctx.go(Number(t.dataset.go)); return; }
+    if (t.matches('[data-go], [data-review-go]')) { ctx.go(Number(t.dataset.go || t.dataset.reviewGo)); return; }
     if (t.matches('[data-jump]')) { jump(t.dataset.jump); return; }
+    if (t.matches('[data-left]')) { jumpLeft(t.dataset.left); return; }
+    if (t.matches('[data-finish]')) { openLock(); return; }
+    if (t.matches('[data-unlock]')) { unlock(t); return; }
+    if (t.matches('[data-mark-reviewed]')) { markReviewed(); return; }
+    if (t.matches('[data-top-retry]')) { resend(true); return; }
     if (onTextClick(t)) return;
     if (t.matches('[data-series-add]')) {
       series.open = true;
@@ -1293,16 +1821,22 @@
     const seq = ++loadSeq;
     state = 'loading';
     paint();
-    // An edit still waiting goes out first, so the read shows it.
-    if (saver && saver.hasUnsaved()) await saver.flush();
+    // An edit still waiting goes out first, so the read shows it. One that failed already is compared with the row below.
+    if (saver && saver.hasUnsaved() && !kept) await saver.flush();
     thumb = null;
     versions = null;
     descNote = '';
+    ask = null;
+    refused = null;
+    namesRefused = false;
+    trouble = '';
+    const who = uid ? null : kdp.getSession().then((s) => { uid = (s && s.user && s.user.id) || null; }, () => {});
     loadCover(seq);
     loadNames(seq);
     loadVersions(seq);
     let res;
     try { res = await kdp.ensureMetadata(book.id); } catch (e) { res = { error: e }; }
+    await who;
     if (seq !== loadSeq || !active()) return;
     if (res.error) {
       if (res.error.notFound) { ctx.notFound(); return; }
@@ -1310,15 +1844,24 @@
       paint();
       return;
     }
+    const server = Date.parse(res.data.now);
+    if (Number.isFinite(server)) skew = server - Date.now();
     adopt(res.data);
-    state = 'ready';
     adoptMark(data.metadata);
+    fault = '';
+    const mine = kept || Keep.read(uid, book.id);
+    if (mine) { if (restore(mine, res.data)) return; } else if (saver.hasUnsaved()) { dropAll(); saver.show('saved'); }
+    state = 'ready';
     paint();
     offerEarlier();
   }
 
-  /** Offline turns the AI buttons off; back online they work again. */
-  const onNetwork = () => drawAllAi();
+  /** Offline turns the AI buttons off and keeps what waits on this computer; back online both go on. */
+  function onNetwork() {
+    drawAllAi();
+    drawTop();
+    if (!offline() && (kept || fault)) resend(false);
+  }
 
   function render(root) {
     root.innerHTML = '<div class="meta" data-meta></div>';
@@ -1336,7 +1879,9 @@
     init(b, c) {
       book = b;
       ctx = c;
-      saver = kdpAutosave.create({ read, save, onSaved, onError, render: (s, message, canRetry) => ctx.renderSave(s, message, canRetry, STEP) });
+      // Offline the sidebar says so, without Retry: the change goes out on its own when the connection is back.
+      const line = (s, message, canRetry) => (s === 'error' && offline() ? ctx.renderSave(s, keptOk ? 'Offline · kept on this computer' : 'Offline · not saved', false, STEP) : ctx.renderSave(s, message, canRetry, STEP));
+      saver = kdpAutosave.create({ read, save, onSaved, onError, render: line });
       window.addEventListener('online', onNetwork);
       window.addEventListener('offline', onNetwork);
     },
@@ -1349,9 +1894,16 @@
     /** Leaving 10 sends the edit that waits, and keeps a changed description as a version. */
     leave: () => (saver ? Promise.all([saver.flush(), state === 'ready' ? keepOnLeave() : null]) : Promise.resolve()),
     flush: () => (saver ? saver.flush() : Promise.resolve()),
-    retrySave: () => saver && saver.retry(),
+    retrySave: () => saver && resend(true),
     hasUnsaved: () => !!saver && saver.hasUnsaved(),
     saveState: () => (saver ? saver.state : 'idle'),
+    /** The time of the Saved line: 10's own row, or a series save made here (the series is on the book row). */
+    savedAt: (b) => {
+      const mk = markOf(b);
+      return [mk && mk.updated_at, seriesSaved].filter(Boolean).sort((x, y) => Date.parse(x) - Date.parse(y)).pop() || null;
+    },
+    /** ctx.readMetaMark: 04 or 01 changed what 10 locks, or found it locked. */
+    readMark,
     /** Tests and later parts: the last metadata_json reply and the fields as shown. */
     _debug: () => ({ state, data, fields: m, contributors: contribs })
   };

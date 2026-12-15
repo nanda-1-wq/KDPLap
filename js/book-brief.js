@@ -18,6 +18,9 @@
    Discard. Nothing is replaced silently. "Accept all" takes every suggestion
    without a "Verify" flag. Series and references stay manual; "Copy from 02
    Research" adds the citations of saved sources to References (no AI).
+   While 10 Metadata is locked (0042) the pen name can't change here: it shows
+   off with a link to 10. One refused by a lock from another tab goes back to
+   the saved one; the series of the same save still goes out.
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -77,6 +80,7 @@
   let suggestions = {};                        // field → suggested text
   let unsourced = {};                          // field → numbers without a source
   let refsCopy = { state: 'idle' };            // "Copy from 02 Research": idle | working | done | none | error
+  let penRefused = false;                      // a pen name change came back: 10 was locked in another tab
 
   /* ── Values ──────────────────────────────── */
 
@@ -128,6 +132,8 @@
   /**
    * Two writes, each tried on its own: the Brief row and the book row. When
    * one fails, res.saved holds the part that did save, so onError keeps it.
+   * A pen name refused because 10 is locked is an answer, not a failure
+   * (penLocked): the series goes out again without it.
    */
   async function save(fields) {
     const brief = {}, bookFields = {};
@@ -137,15 +143,40 @@
       try { return await fn(); } catch (err) { return { error: err }; }
     };
     const briefRes = await write(brief, () => kdp.updateBrief(book.id, brief));
-    const bookRes = await write(bookFields, () => kdp.updateBook(book.id, bookFields));
+    const writeBook = () => write(bookFields, () => kdp.updateBook(book.id, bookFields));
+    let bookRes = await writeBook(), penLocked = false;
+    if (bookRes && bookRes.error && bookRes.error.kind === 'metadata_locked' && 'pen_name_id' in bookFields) {
+      penLocked = true;
+      delete bookFields.pen_name_id;
+      bookRes = await writeBook();
+    }
     const ok = (r) => r && !r.error;
     const failed = [briefRes, bookRes].find((r) => r && r.error);
-    if (!failed) return { data: { fields, brief: briefRes && briefRes.data, book: bookRes && bookRes.data }, error: null };
+    if (!failed) return { data: { fields: { ...brief, ...bookFields }, brief: briefRes && briefRes.data, book: bookRes && bookRes.data, penLocked }, error: null };
     const savedFields = { ...(ok(briefRes) ? brief : {}), ...(ok(bookRes) ? bookFields : {}) };
     return {
       error: failed.error,
-      saved: { fields: savedFields, brief: ok(briefRes) ? briefRes.data : null, book: ok(bookRes) ? bookRes.data : null }
+      saved: { fields: savedFields, brief: ok(briefRes) ? briefRes.data : null, book: ok(bookRes) ? bookRes.data : null, penLocked }
     };
+  }
+
+  /** 10 Metadata is locked: the pen name can't change here (0042). */
+  const metaLocked = () => { const mk = one(book.book_metadata); return !!(mk && mk.locked_at); };
+
+  /** The saved pen name comes back, as 10 has it locked, and the field says so. */
+  async function penBack() {
+    saver.drop('pen_name_id');
+    model.pen_name_id = saved.pen_name_id;
+    await ctx.readMetaMark(true);
+    if (!metaLocked()) book.book_metadata = { ...(one(book.book_metadata) || {}), locked_at: new Date().toISOString() };
+    saved.pen_name_id = book.pen_name_id || '';
+    model.pen_name_id = saved.pen_name_id;
+    penRefused = true;
+    if (!ctx.isActive(1) || !els) return;
+    const had = els.pen.contains(document.activeElement);
+    renderPen();
+    const link = els.pen.querySelector('[data-locked-10] a');
+    if (had && link) link.focus();
   }
 
   /** After a good save: the saved copy, and the book object the sidebar reads. */
@@ -164,7 +195,9 @@
     if ('pen_name_id' in fields) {
       const p = (pens || []).find((x) => x.id === fields.pen_name_id);
       book.pen_names = p ? { id: p.id, name: p.name, voice: p.voice } : null;
+      ctx.readMetaMark();   // a changed pen name marks 10 "Needs review" (0042)
     }
+    if (res.data.penLocked) penBack();
     ctx.refresh();
   }
 
@@ -174,11 +207,12 @@
     // One write of the two saved: keep that part, and do not send it again
     // unless it was edited while the save ran.
     const done = res.saved ? Object.keys(res.saved.fields) : [];
-    if (done.length) {
+    const penLocked = !!(res.saved && res.saved.penLocked);
+    if (done.length || penLocked) {
       onSaved({ data: res.saved });
       done.forEach((f) => { if (JSON.stringify(read(f)) === JSON.stringify(res.saved.fields[f])) saver.drop(f); });
     }
-    const failed = sent.filter((f) => !done.includes(f));
+    const failed = sent.filter((f) => !done.includes(f) && !(penLocked && f === 'pen_name_id'));
     // 23514 = a check (0007), 42501 = RLS (a pen name that is not the user's), 23503 = gone.
     if (['23514', '42501', '23503'].includes(e.code)) {
       // Error state, edits dropped (the failed fields are put back to the saved
@@ -615,16 +649,21 @@
     const hint = sel
       ? (voice ? `Voice from ${esc(sel.name)}’s profile: ${esc(voice)}` : `${esc(sel.name)}’s profile has no voice yet.`)
       : 'The author name on the cover. Pick one or add a new one.';
+    const on = metaLocked();
+    if (!on) penRefused = false;
     box.innerHTML = `
       <label for="bf-pen">Pen name</label>
       <span class="field-hint" id="bf-pen-hint">${hint}</span>
       <div class="brief-pen-row">
-        <select class="select select-block" id="bf-pen" aria-describedby="bf-pen-hint">
+        <select class="select select-block" id="bf-pen" aria-describedby="bf-pen-hint${on ? ' bf-pen-lock' : ''}"${on ? ' disabled' : ''}>
           <option value="">No pen name</option>
           ${list.map((p) => `<option value="${esc(p.id)}"${p.id === model.pen_name_id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}
         </select>
-        <button type="button" class="link-btn" data-add-pen-here>${ICON.plus}Add pen name</button>
-      </div>`;
+        ${on ? '' : `<button type="button" class="link-btn" data-add-pen-here>${ICON.plus}Add pen name</button>`}
+      </div>
+      ${on ? kdpUi.metaLockNote(book.id, { id: 'bf-pen-lock', after: 'Unlock it there to change the pen name.' }) : ''}
+      ${on && penRefused ? `<p class="lock-note is-error" role="alert">${ICON.warn(16)}<span>The pen name is locked in 10 Metadata, so your change was not saved.</span></p>` : ''}`;
+    if (on) return;
     box.querySelector('#bf-pen').addEventListener('change', (e) => {
       model.pen_name_id = e.target.value;
       saver.edit('pen_name_id', 0);
