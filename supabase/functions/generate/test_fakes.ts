@@ -3,7 +3,7 @@ import { assert } from "jsr:@std/assert@1";
 import { type DriftSave, makeHandler, type OutlineCheckSave, type RunBegin, type RunFinish, type RunSaved, type SavedTitleOption, type PartSuggestionSave, type SectionCheckSave, type Store, type SuggestionSave, type UsageRow } from "./handler.ts";
 import type { PromiseCheckSave } from "./lib/types.ts";
 import { parseInput, stageDef } from "./lib.ts";
-import type { BriefContext, Competitor, CoverBlurbContext, CoverSuggestContext, CoverSuggestJob, OutlineCheckContext, OutlineContext, OutlineDraft, OutlineRow, PartContext, PartDraftContext, PenRow, PositioningContext, PositioningRow, PromiseContext, ReviewContext, TitleContext, TitleIdea, TopicRow, WriteChapterRow, WriteContext, WriteTiming } from "./lib.ts";
+import type { BriefContext, Competitor, CoverBlurbContext, CoverSuggestContext, CoverSuggestJob, MetaCategoryContext, MetaContext, MetaShortenContext, OutlineCheckContext, OutlineContext, OutlineDraft, OutlineRow, PartContext, PartDraftContext, PenRow, PositioningContext, PositioningRow, PromiseContext, ReviewContext, TitleContext, TitleIdea, TopicRow, WriteChapterRow, WriteContext, WriteTiming } from "./lib.ts";
 export const ID = "3f1c2a9e-8b7d-4c6e-9a5b-1d2e3f4a5b6c";
 export const USER = "11111111-2222-4333-8444-555555555555";
 export const ORIGIN = "http://127.0.0.1:5500";
@@ -334,6 +334,53 @@ export const SUGGEST_SEED = 26;
 export const suggestJob = (ctx: CoverSuggestContext = suggestCtx(), seed = SUGGEST_SEED) =>
   stageDef("cover_suggest").check(parseInput(JSON.stringify(sgid))!, ctx, seeded(seed)) as CoverSuggestJob;
 
+/* ── 10 Metadata: meta_description, meta_shorten, meta_keywords, meta_categories (v3 stage 1, Part 3) ── */
+
+/** The chair yoga book as the description and keyword stages read it: one keyword box filled, one empty. */
+export const metaCtx = (extra: Partial<MetaContext> = {}): MetaContext => ({
+  ...posCtx(LOCKED),
+  book: { title: "Chair Yoga for Seniors Over 60", subtitle: "Gentle 15-Minute Routines" },
+  keywords: ["chair exercises for stiff knees", ""],
+  ...extra,
+});
+export const metaCatCtx = (extra: Partial<MetaCategoryContext> = {}): MetaCategoryContext => ({
+  bookId: BOOK_ID, topic: "Chair yoga for seniors with stiff joints", positioning: LOCKED, ...extra,
+});
+/** A saved description over 4,000 characters, tags counted. */
+export const LONG_HTML = "<h4>Move again</h4><p>Your knees hurt &amp; the <b>mat</b> is too far away.</p><ol><li>Sit tall</li><li>Breathe <i>slowly</i></li></ol>"
+  + "<p>This book shows you small seated moves for every day of the week, one at a time, with a clear photo of each.</p>".repeat(40);
+export const metaShortCtx = (extra: Partial<MetaShortenContext> = {}): MetaShortenContext => ({ bookId: BOOK_ID, description: LONG_HTML, ...extra });
+export const mdid = { stage: "meta_description" as const, bookId: BOOK_ID };
+export const msid = { stage: "meta_shorten" as const, bookId: BOOK_ID };
+export const mkid = { stage: "meta_keywords" as const, bookId: BOOK_ID };
+export const mcid = { stage: "meta_categories" as const, bookId: BOOK_ID };
+/** One block of a reply: p, h (text), list or numbered (items). */
+export const block = (type: string, text = "", items: string[] = []) => ({ type, text, items });
+export const META_DESC_OUT = {
+  blocks: [
+    block("p", "**Move every day, even with stiff knees.**"),
+    block("p", "Floor poses hurt and classes move too fast. This book starts from a sturdy chair & stays there."),
+    block("h", "What you get"),
+    block("list", "", ["A 15-minute routine you can do at home", "A version of every pose that keeps your arms *low*"]),
+    block("p", "About 72% of readers feel better. Pull up a chair and start today."),
+  ],
+  new_angles: ["Better sleep after evening stretches"],
+};
+export const META_SHORT_OUT = {
+  blocks: [
+    block("h", "Move again"),
+    block("p", "Your knees hurt & the **mat** is too far away."),
+    block("numbered", "", ["Sit tall", "Breathe *slowly*"]),
+    block("p", "Small seated moves for every day."),
+  ],
+};
+/** Two good phrases, a sales claim, a "free" our code keeps and marks, a repeat of a saved box and a Research author. */
+export const META_KEY_OUT = {
+  phrases: ["gentle stretches for stiff joints", "seated exercises over 60", "bestseller yoga book", "gluten free snacks", "Chair exercises for stiff knees", "R. Palmer yoga"],
+};
+export const META_CAT_OUT = { words: ["chair yoga", "senior fitness", "Books › Health › Yoga", "gentle exercise", "healthy aging"] };
+export const metaReply = (out: unknown) => () => Promise.resolve(anthropic("end_turn", out));
+
 /** One SSE event as Anthropic sends it. */
 export const aev = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 /** A whole Anthropic stream: message_start, the text in chunks, message_delta, message_stop. */
@@ -452,6 +499,10 @@ export type Setup = {
   coverBlurb?: CoverBlurbContext | null;
   // cover_suggest (E20 Part 1)
   coverSuggest?: CoverSuggestContext | null;
+  // 10 Metadata (v3 stage 1, Part 3): meta is read by meta_description and meta_keywords
+  meta?: MetaContext | null;
+  metaCat?: MetaCategoryContext | null;
+  metaShort?: MetaShortenContext | null;
   /** cover_suggest's random offer: the handler's seed (default SUGGEST_SEED; E20 Part 3b F2). */
   seed?: number;
 };
@@ -573,6 +624,9 @@ export function setup(s: Setup = {}) {
     },
     getCoverBlurbContext: (id) => Promise.resolve(s.coverBlurb === undefined ? (id === BOOK_ID ? coverCtx() : null) : s.coverBlurb),
     getCoverSuggestContext: (id) => Promise.resolve(s.coverSuggest === undefined ? (id === BOOK_ID ? suggestCtx() : null) : s.coverSuggest),
+    getMetaContext: (id) => Promise.resolve(s.meta === undefined ? (id === BOOK_ID ? metaCtx() : null) : s.meta),
+    getMetaCategoryContext: (id) => Promise.resolve(s.metaCat === undefined ? (id === BOOK_ID ? metaCatCtx() : null) : s.metaCat),
+    getMetaShortenContext: (id) => Promise.resolve(s.metaShort === undefined ? (id === BOOK_ID ? metaShortCtx() : null) : s.metaShort),
     getMonthlyLimit: () => Promise.resolve(s.limit === undefined ? 2_000_000 : s.limit),
     sumCountedTokensSince: () => Promise.resolve(s.monthTokens ?? 0),
     countCallsSince: () => Promise.resolve((s.recent ?? 0) + (s.countLogged ? logged.length : 0)),

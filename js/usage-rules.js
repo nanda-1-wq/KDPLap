@@ -33,6 +33,7 @@
      browser never holds the prompt, so PROMISE_PROMPT_CHARS stands for its size
      (tests/limits-parity.test.js holds it to the server's).
    kdpUsage.tokensText(n) → "27,000" | "1.21M" (rounded, for the cost line)
+   kdpUsage.META_LINE → the cost line under the 10 Metadata AI buttons
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
@@ -56,14 +57,18 @@
     outline_ideas: 'Outline ideas', outline_check: 'Outline check', title_ideas: 'Title ideas',
     positioning_help: 'Positioning help', drift_check: 'Drift check', brief_help: 'Brief help',
     review_insights: 'Review insights', amazon_import: 'Amazon import', competitor_import: 'Competitor import',
-    bio: 'Pen name bio', promise_check: 'Promise check', cover_blurb: 'Cover blurb', cover_suggest: 'Cover ideas'
+    bio: 'Pen name bio', promise_check: 'Promise check', cover_blurb: 'Cover blurb', cover_suggest: 'Cover ideas',
+    meta_description: 'Description draft', meta_shorten: 'Shorten description', meta_keywords: 'Keyword ideas', meta_categories: 'Category ideas'
   };
+  // 10 Metadata (v3 stage 1): the line under each AI button. One call is under 2 cents at most (tests/limits-parity.test.js).
+  const META_LINE = '1 AI call, about $0.01, counted in Settings';
   // The short words in the "Other (…)" row.
   const SHORT = {
     section_write: 'writing', section_improve: 'Improve', part_improve: 'book parts', part_draft: 'first drafts', section_check: 'checks', outline_ideas: 'outline',
     outline_check: 'outline check', title_ideas: 'titles', positioning_help: 'positioning', drift_check: 'drift',
     brief_help: 'Brief', review_insights: 'reviews', amazon_import: 'Amazon import', competitor_import: 'competitors',
-    bio: 'bio', promise_check: 'promise', cover_blurb: 'blurb', cover_suggest: 'cover ideas'
+    bio: 'bio', promise_check: 'promise', cover_blurb: 'blurb', cover_suggest: 'cover ideas',
+    meta_description: 'description', meta_shorten: 'shorten', meta_keywords: 'keywords', meta_categories: 'categories'
   };
   // Calls with no book: where they ran. Any other stage with no book had its book deleted.
   const NO_BOOK = { bio: 'Pen Names', amazon_import: 'Topic Lab' };
@@ -206,5 +211,5 @@
     };
   }
 
-  root.kdpUsage = { PRICES, WARN_AT, STAGE_NAMES, WRITE_INPUT_DEFAULT, OUT_PER_WORD, PROMISE_PROMPT_CHARS, PROMISE_OUT, summary, costText, call, nameOf, resetsText, whenText, chapterEstimate, promiseEstimate, tokensText };
+  root.kdpUsage = { PRICES, WARN_AT, STAGE_NAMES, META_LINE, WRITE_INPUT_DEFAULT, OUT_PER_WORD, PROMISE_PROMPT_CHARS, PROMISE_OUT, summary, costText, call, nameOf, resetsText, whenText, chapterEstimate, promiseEstimate, tokensText };
 })(globalThis);

@@ -12,6 +12,7 @@ import {
   checkCtx, chkid, sectionCheckReply, pid, promiseCtx,
   cbid, coverCtx, sgid, suggestCtx, suggestJob, SUGGEST_OUT,
   ptid, partCtx, pdid, partDraftCtx, PREFACE, THANKS, IDEAS, draftReply,
+  block, mcid, mdid, META_CAT_OUT, META_DESC_OUT, META_KEY_OUT, META_SHORT_OUT, metaCatCtx, metaCtx, metaShortCtx, mkid, msid,
 } from "./test_fakes.ts";
 
 /* ── buildRequest: the full provider request for every stage ── */
@@ -404,5 +405,43 @@ Deno.test("snapshot: cover_suggest request and replies", async (t) => {
   console.warn = () => {};
   try {
     for (const [name, s, req] of cases) await assertSnapshot(t, await run(s, req()), { name: `handler cover_suggest ${name}` });
+  } finally { console.warn = warn; }
+});
+
+/* ── 10 Metadata (v3 stage 1, Part 3): the 4 requests and every reply and error shape ── */
+
+Deno.test("snapshot: metadata stages, requests and replies", async (t) => {
+  const unlocked = { ...LOCKED, locked_at: null };
+  const requests: [{ stage: L.Stage; bookId: string }, unknown][] = [[mdid, metaCtx()], [msid, metaShortCtx()], [mkid, metaCtx()], [mcid, metaCatCtx()]];
+  for (const [body, ctx] of requests) {
+    const job = L.stageDef(body.stage).check(L.parseInput(JSON.stringify(body))!, ctx) as L.Job;
+    await assertSnapshot(t, L.buildRequest(job), { name: `buildRequest ${body.stage}` });
+  }
+  const noTopic = { ...metaCtx().brief, topic_text: "  " };
+  const cases: [string, Setup, () => Request][] = [
+    ["meta_description success", { provider: reply("end_turn", META_DESC_OUT) }, () => post(mdid)],
+    ["meta_description no blocks", { provider: reply("end_turn", { text: "A book." }) }, () => post(mdid)],
+    ["meta_description max_tokens", { provider: reply("max_tokens", '{"blocks":[{"ty') }, () => post(mdid)],
+    ["meta_description refusal", { provider: reply("refusal", "") }, () => post(mdid)],
+    ["meta_description timeout", { provider: timeout }, () => post(mdid)],
+    ["meta_description not locked", { meta: metaCtx({ positioning: unlocked }) }, () => post(mdid)],
+    ["meta_description no topic", { meta: metaCtx({ brief: noTopic }) }, () => post(mdid)],
+    ["meta_description not visible", { meta: null }, () => post(mdid)],
+    ["meta_description extra key", {}, () => post({ ...mdid, description: "Mine." })],
+    ["meta_shorten success", { provider: reply("end_turn", META_SHORT_OUT) }, () => post(msid)],
+    ["meta_shorten still over", { provider: reply("end_turn", { blocks: [block("p", "a".repeat(4000))] }) }, () => post(msid)],
+    ["meta_shorten nothing to shorten", { metaShort: metaShortCtx({ description: "<p>Short.</p>" }) }, () => post(msid)],
+    ["meta_shorten not visible", { metaShort: null }, () => post(msid)],
+    ["meta_keywords success", { provider: reply("end_turn", META_KEY_OUT) }, () => post(mkid)],
+    ["meta_keywords no valid phrase", { provider: reply("end_turn", { phrases: ["bestseller yoga book"] }) }, () => post(mkid)],
+    ["meta_keywords no research", { meta: metaCtx({ insights: null }) }, () => post(mkid)],
+    ["meta_categories success", { provider: reply("end_turn", META_CAT_OUT) }, () => post(mcid)],
+    ["meta_categories too few", { provider: reply("end_turn", { words: ["chair yoga", "Books > Health"] }) }, () => post(mcid)],
+    ["meta_categories not locked", { metaCat: metaCatCtx({ positioning: unlocked }) }, () => post(mcid)],
+  ];
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    for (const [name, s, req] of cases) await assertSnapshot(t, await run(s, req()), { name: `handler ${name}` });
   } finally { console.warn = warn; }
 });

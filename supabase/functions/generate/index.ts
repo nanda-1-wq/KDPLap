@@ -34,6 +34,12 @@
    POST { stage: "cover_suggest", bookId }       → { stage, ideas: [{ layout, palette, font, break, picture }] }
                                                   (E20, not streamed; 1 to 3 ideas; nothing is saved: the
                                                   browser builds the covers from the ideas)
+   POST { stage: "meta_description", bookId }    → { stage, html, characters, unsourced, angles }
+   POST { stage: "meta_shorten", bookId }        → { stage, html, characters, unsourced }
+   POST { stage: "meta_keywords", bookId }       → { stage, keywords: [{ text, flags }] }
+   POST { stage: "meta_categories", bookId }     → { stage, words }
+                                                  (10 Metadata, v3 stage 1; not streamed; nothing is saved
+                                                  but the ai_usage row: the author decides on the screen)
    or { error: <code> }.
    Deploy with verify_jwt ON (the default; never --no-verify-jwt).
    Secret: ANTHROPIC_API_KEY. SUPABASE_URL, SUPABASE_ANON_KEY and
@@ -53,7 +59,7 @@
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.117.2";
 import { makeHandler, type SavedTitleOption, type Store, type UsageRow } from "./handler.ts";
-import type { BriefContext, Competitor, CoverBlurbContext, CoverSuggestContext, OutlineContext, OutlineRow, PartContext, PartDraftContext, PartRow, PenRow, PositioningContext, PromiseContext, ReviewContext, TitleContext, TopicRow, WriteChapterRow, WriteContext } from "./lib.ts";
+import type { BriefContext, Competitor, CoverBlurbContext, CoverSuggestContext, MetaCategoryContext, OutlineContext, OutlineRow, PartContext, PartDraftContext, PartRow, PenRow, PositioningContext, PromiseContext, ReviewContext, TitleContext, TopicRow, WriteChapterRow, WriteContext } from "./lib.ts";
 import { outlineHasWriting, RUN_STALE, stopAllRuns, WRITE_TIMING } from "./lib.ts";
 
 const PAGE = 1000; // PostgREST returns at most 1000 rows per request
@@ -578,6 +584,49 @@ function openStore(authHeader: string): Store {
         penName: pen?.name ?? null,
         positioning: one(data.positioning) as CoverSuggestContext["positioning"],
       };
+    },
+
+    // 10 Metadata (v3 stage 1, Part 3): three reads, each one book query
+    // through RLS as the caller. book_metadata is a to-one embed (its key is
+    // book_id), read with the caller's own grants and policies; no row yet
+    // reads as no keywords and no description. null = not the caller's book.
+    // The stages save nothing.
+
+    // meta_description and meta_keywords: the positioning read, the title and
+    // subtitle, and the saved keywords. Source bodies come back for the number
+    // check only: the prompt sends citations (context.ts citationsOnly).
+    async getMetaContext(bookId) {
+      const data = await readBook(bookId, `${POSITIONING_SELECT}, title, subtitle, book_metadata ( keywords )`);
+      const ctx = data && positioningContext(data);
+      if (!ctx) return null;
+      const meta = one(data.book_metadata) as { keywords: string[] | null } | null;
+      return {
+        ...ctx,
+        book: { title: data.title ?? null, subtitle: data.subtitle ?? null },
+        keywords: meta?.keywords ?? [],
+      };
+    },
+
+    // meta_categories: the Brief topic and the positioning only.
+    async getMetaCategoryContext(bookId) {
+      const data = await readBook(bookId, `id, book_briefs ( topic_text ),
+        positioning ( one_sentence, reader_promise, approach, lacks, selling_points, focus_tags,
+                      drift_flags, drift_checked_at, locked_at, updated_at )`);
+      if (!data) return null;
+      const brief = one(data.book_briefs) as { topic_text: string | null } | null;
+      return {
+        bookId: data.id as string,
+        topic: brief?.topic_text ?? null,
+        positioning: one(data.positioning) as MetaCategoryContext["positioning"],
+      };
+    },
+
+    // meta_shorten: the saved description only. The browser sends no text.
+    async getMetaShortenContext(bookId) {
+      const data = await readBook(bookId, `id, book_metadata ( description )`);
+      if (!data) return null;
+      const meta = one(data.book_metadata) as { description: string | null } | null;
+      return { bookId: data.id as string, description: meta?.description ?? null };
     },
 
     async getMonthlyLimit() {

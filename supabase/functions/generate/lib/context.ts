@@ -78,6 +78,18 @@ export const positioningHasTopic = (ctx: PositioningContext) => str(ctx.brief.to
 const insightTexts = (v: unknown): string[] =>
   (Array.isArray(v) ? v : []).map((x) => str(obj(x).text)).filter(Boolean);
 
+/** True when 02 Research has at least one insight line. Checked before meta_keywords. */
+export const hasInsights = (ctx: PositioningContext) =>
+  [ctx.insights?.loves, ctx.insights?.hates, ctx.insights?.gaps].some((v) => insightTexts(v).length > 0);
+
+/** The citations only, oldest first, at most MAX_PROMPT_SOURCES: the 10 Metadata stages never send a source's text. */
+const citationLines = (ctx: PositioningContext): string[] =>
+  [...ctx.sources]
+    .filter((s) => str(s.citation))
+    .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0))
+    .slice(0, MAX_PROMPT_SOURCES)
+    .map((s) => `<source><citation>${asData(str(s.citation))}</citation></source>`);
+
 /**
  * Sources and notes for the prompt: oldest first, at most MAX_PROMPT_SOURCES,
  * and at most MAX_PROMPT_SOURCE_CHARS of text in all. A row that does not
@@ -102,8 +114,11 @@ export function promptSources(ctx: PositioningContext) {
 export const listTag = (tag: string, items: string[]) =>
   items.length ? `<${tag}>\n${items.map((t) => `<item>${asData(t)}</item>`).join("\n")}\n</${tag}>` : `<${tag}>(not given)</${tag}>`;
 
-/** The Brief and the Research as tagged data. Shared by both positioning prompts. */
-export function briefAndResearch(ctx: PositioningContext): string[] {
+/**
+ * The Brief and the Research as tagged data. Shared by both positioning prompts.
+ * citationsOnly (10 Metadata, v3 stage 1 Part 3): each source as its citation, never its text.
+ */
+export function briefAndResearch(ctx: PositioningContext, opts: { citationsOnly?: boolean } = {}): string[] {
   const b = ctx.brief;
   const o = obj(b.options);
   const v = ctx.pen ? readVoice(ctx.pen.voice) : null;
@@ -113,7 +128,7 @@ export function briefAndResearch(ctx: PositioningContext): string[] {
     .slice(0, MAX_COMPETITORS)
     .map((c) => `<book><title>${asData(c.title)}</title><author>${asData(c.author ?? "")}</author></book>`);
   // No "S1" labels (fix batch 2, item 9): nothing reads them, and Write copied one into a book.
-  const srcLines = sources.map((s) => [
+  const srcLines = opts.citationsOnly ? citationLines(ctx) : sources.map((s) => [
     `<source kind="${s.kind === "source" ? "source" : "note"}">`,
     `<text>${asData(str(s.body).slice(0, MAX_SOURCE_BODY))}</text>`,
     `<citation>${asData(s.citation ?? "")}</citation>`,

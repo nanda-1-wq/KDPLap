@@ -3,7 +3,7 @@
 
 /* ── Stages and models ───────────────────── */
 
-export const STAGES = ["bio", "amazon_import", "brief_help", "review_insights", "positioning_help", "drift_check", "title_ideas", "competitor_import", "outline_ideas", "outline_check", "section_write", "section_improve", "part_improve", "part_draft", "section_check", "promise_check", "cover_blurb", "cover_suggest"] as const;
+export const STAGES = ["bio", "amazon_import", "brief_help", "review_insights", "positioning_help", "drift_check", "title_ideas", "competitor_import", "outline_ideas", "outline_check", "section_write", "section_improve", "part_improve", "part_draft", "section_check", "promise_check", "cover_blurb", "cover_suggest", "meta_description", "meta_shorten", "meta_keywords", "meta_categories"] as const;
 export type Stage = (typeof STAGES)[number];
 
 // Model IDs from https://platform.claude.com/docs/en/models/overview (checked 2026-09-29).
@@ -31,17 +31,21 @@ export const MODEL_FOR_STAGE: Record<Stage, string> = {
   promise_check: MODELS.sonnet,
   cover_blurb: MODELS.sonnet,
   cover_suggest: MODELS.sonnet,
+  meta_description: MODELS.sonnet,
+  meta_shorten: MODELS.sonnet,
+  meta_keywords: MODELS.sonnet,
+  meta_categories: MODELS.sonnet,
 };
 
 /* ── Limits ──────────────────────────────── */
 
 // The request reader stops at the largest stage cap; each stage then checks its own.
-export const BODY_BYTES: Record<Stage, number> = { bio: 2048, amazon_import: 262_144, brief_help: 2048, review_insights: 2048, positioning_help: 2048, drift_check: 2048, title_ideas: 2048, competitor_import: 262_144, outline_ideas: 2048, outline_check: 2048, section_write: 2048, section_improve: 65_536, part_improve: 65_536, part_draft: 2048, section_check: 2048, promise_check: 2048, cover_blurb: 2048, cover_suggest: 2048 };
+export const BODY_BYTES: Record<Stage, number> = { bio: 2048, amazon_import: 262_144, brief_help: 2048, review_insights: 2048, positioning_help: 2048, drift_check: 2048, title_ideas: 2048, competitor_import: 262_144, outline_ideas: 2048, outline_check: 2048, section_write: 2048, section_improve: 65_536, part_improve: 65_536, part_draft: 2048, section_check: 2048, promise_check: 2048, cover_blurb: 2048, cover_suggest: 2048, meta_description: 2048, meta_shorten: 2048, meta_keywords: 2048, meta_categories: 2048 };
 export const MAX_BODY_BYTES = Math.max(...Object.values(BODY_BYTES));
 export const CALLS_PER_MINUTE = 10;
 export const DEFAULT_MONTHLY_LIMIT = 2_000_000; // user_settings default (0001)
-export const TIMEOUT_MS: Record<Stage, number> = { bio: 60_000, amazon_import: 120_000, brief_help: 60_000, review_insights: 120_000, positioning_help: 90_000, drift_check: 60_000, title_ideas: 90_000, competitor_import: 120_000, outline_ideas: 120_000, outline_check: 60_000, section_write: 100_000, section_improve: 120_000, part_improve: 120_000, part_draft: 60_000, section_check: 90_000, promise_check: 60_000, cover_blurb: 60_000, cover_suggest: 60_000 };
-export const MAX_TOKENS: Record<Stage, number> = { bio: 600, amazon_import: 8000, brief_help: 1200, review_insights: 2000, positioning_help: 2000, drift_check: 1200, title_ideas: 3000, competitor_import: 4000, outline_ideas: 8000, outline_check: 1500, section_write: 4600, section_improve: 4800, part_improve: 4800, part_draft: 1000, section_check: 1500, promise_check: 500, cover_blurb: 800, cover_suggest: 600 };
+export const TIMEOUT_MS: Record<Stage, number> = { bio: 60_000, amazon_import: 120_000, brief_help: 60_000, review_insights: 120_000, positioning_help: 90_000, drift_check: 60_000, title_ideas: 90_000, competitor_import: 120_000, outline_ideas: 120_000, outline_check: 60_000, section_write: 100_000, section_improve: 120_000, part_improve: 120_000, part_draft: 60_000, section_check: 90_000, promise_check: 60_000, cover_blurb: 60_000, cover_suggest: 60_000, meta_description: 90_000, meta_shorten: 90_000, meta_keywords: 60_000, meta_categories: 60_000 };
+export const MAX_TOKENS: Record<Stage, number> = { bio: 600, amazon_import: 8000, brief_help: 1200, review_insights: 2000, positioning_help: 2000, drift_check: 1200, title_ideas: 3000, competitor_import: 4000, outline_ideas: 8000, outline_check: 1500, section_write: 4600, section_improve: 4800, part_improve: 4800, part_draft: 1000, section_check: 1500, promise_check: 500, cover_blurb: 800, cover_suggest: 600, meta_description: 1500, meta_shorten: 1800, meta_keywords: 800, meta_categories: 400 };
 export const MAX_BIO_CHARS = 3000; // same as the browser (js/pen-name-common.js)
 
 // Amazon import: pasted page text and extracted books (same caps as js/topic-import.js and 0006).
@@ -273,6 +277,46 @@ export const SUGGEST = {
   offerLayouts: 6,
 } as const;
 
+// 10 Metadata (v3 stage 1, Part 3): the 4 stages meta_description, meta_shorten, meta_keywords and
+// meta_categories. keywordChars, keywords, descriptionChars, descriptionDbChars and categories are the numbers
+// of js/metadata-rules.js LIMITS and migration 0042 (tests/limits-parity.test.js reads all three).
+export const META = {
+  keywordChars: 50,
+  keywords: 7,
+  descriptionChars: 4000,      // KDP's limit, the HTML tags counted: meta_shorten never returns more
+  descriptionDbChars: 12_000,  // what 0042 takes: a draft never passes it
+  categories: 3,
+  shortenAim: 3500,            // what the prompt asks for, so that the tags still fit
+  blocks: 40,                  // the most blocks of one reply
+  angles: 3,
+  angleChars: 160,
+  suggestions: 10,             // keyword phrases kept
+  suggestionsMax: 20,          // the longest list read
+  categoryWords: [3, 6],       // search words kept, the fewest and the most
+  categoryWordsMax: 12,        // the longest list read
+  categoryWordChars: 40,
+  categoryWordWords: 5,
+} as const;
+
+// The word lists of the keyword rules: the same as js/title-checks.js (small, salesWords, salesPhrases) and
+// js/metadata-rules.js KEYWORD_LISTS (the others), held equal by tests/limits-parity.test.js.
+export const META_WORDS = {
+  small: ("a an and are as at be by for from how in into is it its of on or our the to up "
+    + "with you your yours my me we what why when who over after before without").split(" "),
+  salesWords: ["free", "bonus", "bestseller", "bestsellers", "bestselling", "best-seller", "best-sellers", "best-selling",
+    "sale", "discount", "discounted", "cheap", "cheapest", "#1", "top-rated", "award-winning"],
+  salesPhrases: ["best seller", "best selling", "number one", "no. 1", "no 1", "top rated", "limited time", "award winning", "on sale", "special offer"],
+  salesMore: ["best sellers", "sales rank", "amazon rank", "number 1", "hot new release"],
+  time: ["available now", "new release", "new releases", "just released", "out now", "coming soon", "today only",
+    "order now", "buy now", "order today", "buy today", "pre order", "latest edition"],
+  quality: ["must read", "must have", "highest quality", "top quality", "highly rated", "highly recommended", "greatest ever"],
+  bestOk: ["practice", "practices", "friend", "friends", "man", "self", "interest", "interests", "seller", "sellers", "selling"],
+  programs: ["kindle unlimited", "kindle select", "kdp select", "kindle direct publishing", "kdp", "kindle vella", "kindle countdown",
+    "kindle owners lending library", "great on kindle", "prime reading", "amazon prime", "amazon charts"],
+  /** Server only: sales words that are honest in a sentence ("feel free to rest", "no cheap tricks"), so a description keeps them. */
+  okInText: ["free", "bonus", "cheap", "cheapest", "sale"],
+} as const;
+
 export const WRITE_TIMING = {
   beatMs: 1000,            // heartbeat, crash copy, stop check
   flushMs: 150,            // text to the browser in batches
@@ -295,6 +339,7 @@ export const ERROR_STATUS = {
   not_product_page: 422,
   not_enough_books: 422,
   nothing_to_check: 422,
+  nothing_to_shorten: 422, // meta_shorten: the saved description is empty or not over META.descriptionChars
   positioning_locked: 409,
   positioning_changed: 409,
   positioning_not_locked: 409,
@@ -322,7 +367,7 @@ export const ERROR_STATUS = {
   ai_stopped: 502,
   ai_declined: 502,
   ai_new_facts: 502,       // part_improve: About the author added a fact (E17 Part 6), or a blank changed (E18 C4); part_draft: a name or number (E18)
-  ai_bad_shape: 502,       // part_draft, cover_suggest, promise_check (G3 K6): the reply has the wrong form (N3)
+  ai_bad_shape: 502,       // part_draft, cover_suggest, promise_check (G3 K6), the 4 meta_ stages: the reply has the wrong form (N3)
 } as const;
 export type ErrorCode = keyof typeof ERROR_STATUS;
 
@@ -372,6 +417,10 @@ export type GenerateInput =
   | { stage: "cover_blurb"; bookId: string; length: CoverLength; tone: CoverTone; authorLine: boolean }
   | { stage: "part_draft"; bookId: string; partId: string }
   | { stage: "cover_suggest"; bookId: string }
+  | { stage: "meta_description"; bookId: string }
+  | { stage: "meta_shorten"; bookId: string }
+  | { stage: "meta_keywords"; bookId: string }
+  | { stage: "meta_categories"; bookId: string }
   | {
     stage: "section_improve"; bookId: string; sectionId: string; baseVersionId: string | null; action: ImproveAction;
     selection: string; before: string; after: string; instruction: string | null;
@@ -410,6 +459,8 @@ const sameKeys = (o: Record<string, unknown>, want: string[]) =>
  *                    COVER_LENGTHS, tone one of COVER_TONES, authorLine true or false (v28)
  *   part_draft:      { stage, bookId, partId }      at most 2 KB (E18; nothing else: the server reads the rest)
  *   cover_suggest:   { stage, bookId }              at most 2 KB (E20; the server reads the book and its Positioning)
+ *   meta_description, meta_shorten, meta_keywords, meta_categories:
+ *                    { stage, bookId }              at most 2 KB (v3 stage 1; no text and no limit is taken from the request)
  * Anything else is null.
  */
 export function parseInput(raw: string): GenerateInput | null {
@@ -518,7 +569,10 @@ export function parseInput(raw: string): GenerateInput | null {
     return { stage, bookId: o.bookId.toLowerCase(), length: o.length as CoverLength, tone: o.tone as CoverTone, authorLine: o.authorLine };
   }
 
-  if (stage === "brief_help" || stage === "review_insights" || stage === "drift_check" || stage === "title_ideas" || stage === "outline_check" || stage === "cover_suggest") {
+  if (
+    stage === "brief_help" || stage === "review_insights" || stage === "drift_check" || stage === "title_ideas" || stage === "outline_check" || stage === "cover_suggest"
+    || stage === "meta_description" || stage === "meta_shorten" || stage === "meta_keywords" || stage === "meta_categories"
+  ) {
     if (!sameKeys(o, ["stage", "bookId"])) return null;
     if (typeof o.bookId !== "string" || !UUID_RE.test(o.bookId)) return null;
     return { stage, bookId: o.bookId.toLowerCase() };

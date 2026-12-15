@@ -17,6 +17,7 @@ import { type PromiseResult } from "./promise_check.ts";
 import { type CoverBlurbResult } from "./cover_blurb.ts";
 import { type CoverIdea } from "./cover_suggest.ts";
 import { type PartDraftResult } from "./part_draft.ts";
+import { type MetaDescription, type MetaKeyword } from "./metadata_ai.ts";
 
 const TONES: Record<string, string> = {
   warm: "Warm", encouraging: "Encouraging", practical: "Practical",
@@ -89,6 +90,9 @@ export type Outcome = {
   coverBlurb?: CoverBlurbResult; // cover_blurb (E15 Part 5)
   coverSuggest?: CoverIdea[];    // cover_suggest (E20 Part 1)
   draft?: PartDraftResult;       // part_draft (E18)
+  metaDescription?: MetaDescription;   // meta_description, meta_shorten (v3 stage 1)
+  metaKeywords?: MetaKeyword[];        // meta_keywords
+  metaCategories?: string[];           // meta_categories
 };
 
 

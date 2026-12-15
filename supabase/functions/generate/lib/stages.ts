@@ -5,7 +5,7 @@
      check      pre-checks before any money is spent; the Job, or an error code
      prompt     [system, schema, user message]
      interpret  the provider reply as an Outcome
-     save       optional: drift_check, title_ideas, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check and promise_check save their own results
+     save       optional (the 4 meta_ stages of 10 Metadata save nothing): drift_check, title_ideas, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check and promise_check save their own results
                 (cover_blurb saves nothing: the browser saves the version when the writer accepts;
                 cover_suggest saves nothing: the browser builds the covers from the ideas)
      reply      the 200 body
@@ -18,7 +18,7 @@ import { IMPORT_SCHEMA, IMPORT_SYSTEM, importUserMessage, interpretImport, type 
 import { COMPETITOR_SCHEMA, COMPETITOR_SYSTEM, competitorUserMessage, interpretCompetitorImport } from "./competitor_import.ts";
 import { BRIEF_SCHEMA, BRIEF_SYSTEM, type BriefContext, briefKnownText, briefUserMessage, hasTopic, interpretBriefHelp } from "./brief_help.ts";
 import { type Competitor, interpretReviewInsights, REVIEW_SCHEMA, REVIEW_SYSTEM, type ReviewContext, reviewedBooks, reviewUserMessage } from "./review_insights.ts";
-import { hasPositioningText, knownText, type PositioningContext, positioningHasTopic, positioningValues } from "./context.ts";
+import { hasInsights, hasPositioningText, knownText, type PositioningContext, positioningHasTopic, positioningValues } from "./context.ts";
 import { helpFields, interpretPositioningHelp, POSITIONING_SCHEMA, POSITIONING_SYSTEM, positioningUserMessage } from "./positioning_help.ts";
 import { DRIFT_SCHEMA, DRIFT_SYSTEM, driftUserMessage, interpretDriftCheck } from "./drift_check.ts";
 import { interpretTitleIdeas, type TitleContext, titleIdeasWanted, TITLE_SCHEMA, TITLE_SYSTEM, titleUserMessage } from "./title_ideas.ts";
@@ -27,13 +27,20 @@ import { interpretOutlineCheck, OUTLINE_CHECK_SCHEMA, OUTLINE_CHECK_SYSTEM, type
 import { locateSection, mdWords, runIsFresh, WRITE_SYSTEM, type WriteContext, writeAim, writeUserMessage, estimateTokens } from "./section_write.ts";
 import type { WriteJob } from "./write_run.ts";
 import { IMPROVE_SCHEMA, IMPROVE_SYSTEM, improveMaxTokens, improveMaxWords, type ImproveJob, improveUserMessage, improveWords, interpretImprove, selectionInText } from "./section_improve.ts";
-import { CHECK, IMPROVE, partCanDraft, partCanImprove, PROMISE, SECTION_MAX_CHARS } from "./limits.ts";
+import { CHECK, IMPROVE, META, partCanDraft, partCanImprove, PROMISE, SECTION_MAX_CHARS } from "./limits.ts";
 import { interpretPartImprove, type PartContext, type PartImproveJob, partImproveSystem, partImproveUserMessage } from "./part_improve.ts";
 import { interpretPartDraft, isBlankText, type PartDraftContext, type PartDraftJob, type PartDraftKind, partDraftSchema, partDraftSystem, partDraftUserMessage } from "./part_draft.ts";
 import { checkKeyOf, type CheckJob, checkKnown, checkUserMessage, hasVoice, interpretSectionCheck, SECTION_CHECK_SCHEMA, SECTION_CHECK_SYSTEM, sectionRefs } from "./section_check.ts";
 import { chapterOf, interpretPromiseCheck, PROMISE_SCHEMA, PROMISE_SYSTEM, type PromiseContext, type PromiseJob, promiseKey, promiseKnown, promiseSections, promiseUserMessage } from "./promise_check.ts";
 import { bioText, COVER_BLURB_SYSTEM, type CoverBlurbContext, type CoverBlurbJob, coverBlurbSchema, coverBlurbUserMessage, interpretCoverBlurb } from "./cover_blurb.ts";
 import { bigTitleMax, COVER_SUGGEST_SCHEMA, type CoverSuggestContext, type CoverSuggestJob, coverSuggestSystem, coverSuggestUserMessage, interpretCoverSuggest, pickOffer, SUGGEST_DROPS } from "./cover_suggest.ts";
+import {
+  interpretMetaCategories, interpretMetaDescription, interpretMetaKeywords, interpretMetaShorten, META_CATEGORIES_SCHEMA, META_CATEGORIES_SYSTEM, META_DESCRIPTION_SCHEMA,
+  META_DESCRIPTION_SYSTEM, META_KEYWORDS_SCHEMA, META_KEYWORDS_SYSTEM, META_SHORTEN_SCHEMA, META_SHORTEN_SYSTEM, metaCategoriesUserMessage, type MetaCategoriesJob,
+  type MetaCategoryContext, type MetaContext, metaDescriptionUserMessage, type MetaDescriptionJob, metaKeywordsUserMessage, type MetaKeywordsJob, type MetaLog,
+  type MetaShortenContext, metaShortenUserMessage, type MetaShortenJob,
+} from "./metadata_ai.ts";
+import { size } from "./metadata_words.ts";
 import type { SavedTitleOption, Store } from "./types.ts";
 
 export type Job =
@@ -54,7 +61,11 @@ export type Job =
   | CheckJob
   | PromiseJob
   | CoverBlurbJob
-  | CoverSuggestJob;
+  | CoverSuggestJob
+  | MetaDescriptionJob
+  | MetaShortenJob
+  | MetaKeywordsJob
+  | MetaCategoriesJob;
 
 /** A pre-check that stops the call: the error code and any extra reply fields. */
 export type StageFail = { fail: ErrorCode; extra?: Record<string, unknown> };
@@ -729,6 +740,90 @@ const coverSuggest: StageDef<"cover_suggest", CoverSuggestContext> = {
   reply: (_job, out) => ({ stage: "cover_suggest", ideas: out.coverSuggest }),
 };
 
+/* ── 10 Metadata (v3 stage 1, Part 3) ──
+   Four stages, one call each, not streamed. The request is only { stage, bookId }:
+   the server reads everything itself through RLS as the caller, and takes no
+   text, limit or token count from the browser. They save nothing; the only row
+   written is ai_usage. Checks before any money is spent: the book is the
+   caller's (not_found, from the read); then, except for meta_shorten, the
+   positioning is locked; then the facts (not_enough_facts with missing "brief"
+   or "research"). Then the handler's monthly and per-minute limits, with the
+   reserve from callReserve. A reply with the wrong form is ai_bad_shape, failed
+   and not counted. Drops and refusals are logged with fixed words and counts,
+   never model text. */
+
+/** Logs what our code dropped or refused, then takes those fields off the outcome. */
+function metaLogged(stage: Stage, out: Outcome & MetaLog): Outcome {
+  const { dropped, refused, ...rest } = out;
+  if (dropped) {
+    const parts = Object.entries(dropped).filter(([, n]) => n > 0).map(([why, n]) => `${why} ${n}`);
+    if (parts.length) console.warn(`generate: ${stage} dropped: ${parts.join(", ")}`);
+  }
+  if (refused) console.warn(`generate: ${stage} refused a reply shape: ${refused.reason}${refused.count === null ? "" : " " + refused.count}`);
+  return rest;
+}
+
+/** meta_description and meta_keywords: the positioning is locked, the Brief has a topic. */
+const metaFacts = (ctx: MetaContext): StageFail | null => {
+  if (!ctx.positioning?.locked_at) return { fail: "positioning_not_locked" };
+  if (!positioningHasTopic(ctx)) return { fail: "not_enough_facts", extra: { missing: "brief" } };
+  return null;
+};
+
+const descriptionReply = (stage: "meta_description" | "meta_shorten", out: Outcome) => {
+  const d = out.metaDescription!;
+  return { stage, html: d.html, characters: size(d.html), unsourced: d.unsourced, ...(stage === "meta_description" ? { angles: d.angles } : {}) };
+};
+
+/** A first draft of the description from the Brief, the Research (citations only) and the locked Positioning, with up to 3 new angles. */
+const metaDescription: StageDef<"meta_description", MetaContext> = {
+  read: (store, input) => store.getMetaContext(input.bookId),
+  check: (_input, ctx) => metaFacts(ctx) ?? { stage: "meta_description", ctx },
+  prompt: (job) => [META_DESCRIPTION_SYSTEM, META_DESCRIPTION_SCHEMA, metaDescriptionUserMessage(job.ctx)],
+  interpret: (job, httpOk, body) => metaLogged("meta_description", interpretMetaDescription(job, httpOk, body)),
+  reply: (_job, out) => descriptionReply("meta_description", out),
+};
+
+/** The SAVED description, only when it is over 4,000 characters with the tags. Nothing else is read. */
+const metaShorten: StageDef<"meta_shorten", MetaShortenContext> = {
+  read: (store, input) => store.getMetaShortenContext(input.bookId),
+  check: (_input, ctx) => {
+    const description = str(ctx.description);
+    if (size(description) <= META.descriptionChars) return { fail: "nothing_to_shorten" };
+    return { stage: "meta_shorten", ctx, description };
+  },
+  prompt: (job) => [META_SHORTEN_SYSTEM, META_SHORTEN_SCHEMA, metaShortenUserMessage(job.description)],
+  interpret: (job, httpOk, body) => metaLogged("meta_shorten", interpretMetaShorten(job, httpOk, body)),
+  reply: (_job, out) => descriptionReply("meta_shorten", out),
+};
+
+/** Up to 10 keyword phrases. Needs the review insights of 02 Research: they show how readers talk. */
+const metaKeywords: StageDef<"meta_keywords", MetaContext> = {
+  read: (store, input) => store.getMetaContext(input.bookId),
+  check: (_input, ctx) => {
+    const fail = metaFacts(ctx);
+    if (fail) return fail;
+    if (!hasInsights(ctx)) return { fail: "not_enough_facts", extra: { missing: "research" } };
+    return { stage: "meta_keywords", ctx };
+  },
+  prompt: (job) => [META_KEYWORDS_SYSTEM, META_KEYWORDS_SCHEMA, metaKeywordsUserMessage(job.ctx)],
+  interpret: (job, httpOk, body) => metaLogged("meta_keywords", interpretMetaKeywords(job, httpOk, body)),
+  reply: (_job, out) => ({ stage: "meta_keywords", keywords: out.metaKeywords }),
+};
+
+/** 3 to 6 words to search KDP's category list with, from the Brief topic and the locked Positioning. Never a path. */
+const metaCategories: StageDef<"meta_categories", MetaCategoryContext> = {
+  read: (store, input) => store.getMetaCategoryContext(input.bookId),
+  check: (_input, ctx) => {
+    if (!ctx.positioning?.locked_at) return { fail: "positioning_not_locked" };
+    if (!str(ctx.topic)) return { fail: "not_enough_facts", extra: { missing: "brief" } };
+    return { stage: "meta_categories", ctx };
+  },
+  prompt: (job) => [META_CATEGORIES_SYSTEM, META_CATEGORIES_SCHEMA, metaCategoriesUserMessage(job.ctx)],
+  interpret: (_job, httpOk, body) => metaLogged("meta_categories", interpretMetaCategories(httpOk, body)),
+  reply: (_job, out) => ({ stage: "meta_categories", words: out.metaCategories }),
+};
+
 // deno-lint-ignore no-explicit-any
 export const STAGE_TABLE: { [S in Stage]: StageDef<S, any> } = {
   bio,
@@ -749,6 +844,10 @@ export const STAGE_TABLE: { [S in Stage]: StageDef<S, any> } = {
   promise_check: promiseCheck,
   cover_blurb: coverBlurb,
   cover_suggest: coverSuggest,
+  meta_description: metaDescription,
+  meta_shorten: metaShorten,
+  meta_keywords: metaKeywords,
+  meta_categories: metaCategories,
 };
 
 // deno-lint-ignore no-explicit-any
@@ -799,7 +898,7 @@ export function interpretJob(job: Job, httpOk: boolean, body: unknown): Outcome 
 /**
  * Map a reply without the job. Only for bio, amazon_import, brief_help (no
  * sources) and review_insights. positioning_help, drift_check, title_ideas,
- * competitor_import, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check, promise_check, cover_blurb and cover_suggest need their job's data: they throw (use interpretJob).
+ * competitor_import, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check, promise_check, cover_blurb, cover_suggest and the 4 meta_ stages need their job's data: they throw (use interpretJob).
  */
 export function interpretResponse(stage: Stage, httpOk: boolean, body: unknown, books: Competitor[] = []): Outcome {
   const def = stageDef(stage);

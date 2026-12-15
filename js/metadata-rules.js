@@ -16,6 +16,8 @@
      AI_TEXT, AI_IMAGES, AI_TRANSLATIONS, RIGHTS, ISBN_CHOICE, CONTRIBUTOR_ROLES,
      REVIEW_REASONS, MISSING       [[code, words], …]: the only place with KDP's words
      wordsFor(list, code)
+     KEYWORD_LISTS                 { SALES_MORE, TIME, QUALITY, BEST_OK, PROGRAMS }, frozen copies of the
+                                   red keyword lists, for the parity test with generate (META_WORDS)
      checkKeyword(text, { title, subtitle, categories, competitors, keywords, index })
      checkDescription(html)        descriptionLength(html) counts the tags, as KDP does
      checkCategory(text, { categories, index })
@@ -134,6 +136,11 @@
   const BEST_OK = new Set(['practice', 'practices', 'friend', 'friends', 'man', 'self', 'interest', 'interests', 'seller', 'sellers', 'selling']);
   const PROGRAMS = ['kindle unlimited', 'kindle select', 'kdp select', 'kindle direct publishing', 'kdp', 'kindle vella', 'kindle countdown',
     'kindle owners lending library', 'great on kindle', 'prime reading', 'amazon prime', 'amazon charts'];
+  // Copies for the parity test (the server's META_WORDS in generate lib/limits.ts). The checks use the lists above.
+  const KEYWORD_LISTS = Object.freeze({
+    SALES_MORE: Object.freeze([...SALES_MORE]), TIME: Object.freeze([...TIME]), QUALITY: Object.freeze([...QUALITY]),
+    BEST_OK: Object.freeze([...BEST_OK]), PROGRAMS: Object.freeze([...PROGRAMS]),
+  });
 
   /** "free" after a real word ("gluten free") is most likely "gluten-free". First, or after a small word or a number, it is a claim. */
   function freeUse(text) {
@@ -578,7 +585,7 @@
   }
 
   root.kdpMetadataRules = {
-    LIMITS, ...LISTS, wordsFor,
+    LIMITS, ...LISTS, wordsFor, KEYWORD_LISTS,
     checkKeyword, checkDescription, descriptionLength, checkCategory, checkName, splitName,
     cleanHtml, missingForFinish, readyRows, aiSuggestion,
   };

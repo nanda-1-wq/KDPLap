@@ -22,6 +22,8 @@ import { coverSuggestSystem, pickOffer } from "../supabase/functions/generate/li
 import { K as COVER } from "./lib/cover-load.js";
 import "../js/cover/suggest.js";
 import "../js/metadata-rules.js";
+import * as MW from "../supabase/functions/generate/lib/metadata_words.ts";
+import { blocksHtml } from "../supabase/functions/generate/lib/metadata_ai.ts";
 
 const read = (p) => Deno.readTextFileSync(new URL(`../${p}`, import.meta.url));
 
@@ -626,9 +628,7 @@ Deno.test("09 Cover suggest (E20 Part 2): the 20 title fonts, their groups, Cond
   for (const [g, f] of S.FONT_GROUPS) for (const font of f) assertEquals(sys.includes(font), true, `${g}: ${font}`);
 });
 
-// v3 stage 1, Part 2. The browser and 0042 only: generate has no metadata limits yet.
-// Note for Part 3: it adds them to lib/limits.ts, and then these rows read that file too
-// (keyword 50, description 4,000, 7 keywords, 3 categories).
+// v3 stage 1, Part 2: the browser and 0042. The rows for generate (Part 3) are at the end of the file.
 const M42 = M("0042_book_metadata.sql");
 /** The quoted codes inside the group of `re` in 0042, in order. */
 function codes42(re) {
@@ -674,4 +674,80 @@ Deno.test("10 Metadata codes: what Finish still needs, the same codes in the sam
   const sql = [...body.matchAll(/then '(\w+)' end/g)].map((m) => m[1]);
   assertEquals(sql.length, 19);
   assertEquals(codesOf("MISSING"), sql);
+});
+
+// ── v3 stage 1, Part 3: the 4 AI stages use the numbers and the red lists of the screen ──
+const META_STAGES = ["meta_description", "meta_shorten", "meta_keywords", "meta_categories"];
+
+Deno.test("10 Metadata AI: the numbers of generate equal the screen and 0042 (50, 7, 4,000, 12,000, 3, 10 of 20)", () => {
+  const R = globalThis.kdpMetadataRules.LIMITS;
+  assertEquals([L.META.keywordChars, L.META.keywords, L.META.descriptionChars, L.META.descriptionDbChars, L.META.categories],
+    [R.keyword, R.keywords, R.description, R.description_db, R.categories]);
+  assertEquals([L.META.keywordChars, L.META.keywords, L.META.descriptionChars, L.META.categories], [50, 7, 4000, 3]);
+  assertEquals(one(M42, String.raw`char_length\(m\.description\) > (\d+) then 'description_long'`), L.META.descriptionChars);
+  assertEquals(one(M42, String.raw`char_length\(description\) <= (\d+)`), L.META.descriptionDbChars);
+  assertEquals(one(M42, String.raw`char_length\(k\) > (\d+)\) then 'keyword_long'`), L.META.keywordChars);
+  // the list the screen saves in book_metadata.unsourced
+  assertEquals(one(M42, String.raw`text_items_ok\(unsourced, (\d+), (\d+)\)`), [L.MAX_UNSOURCED, 20]);
+});
+
+Deno.test("10 Metadata AI: the red lists of generate equal js/metadata-rules.js and js/title-checks.js", () => {
+  const K = globalThis.kdpMetadataRules.KEYWORD_LISTS, T = globalThis.kdpTitleChecks, W = L.META_WORDS;
+  assertEquals([...W.small], [...T.SMALL]);
+  assertEquals([...W.salesWords], [...T.SALES_WORDS]);
+  assertEquals([...W.salesPhrases], T.SALES_PHRASES);
+  assertEquals([...W.salesMore], K.SALES_MORE);
+  assertEquals([...W.time], K.TIME);
+  assertEquals([...W.quality], K.QUALITY);
+  assertEquals([...W.bestOk], [...K.BEST_OK]);
+  assertEquals([...W.programs], K.PROGRAMS);
+});
+
+Deno.test("10 Metadata AI: every phrase of the lists, alone and in a keyword, gets the same red codes and the same free mark on both sides", () => {
+  const K = globalThis.kdpMetadataRules.KEYWORD_LISTS, T = globalThis.kdpTitleChecks;
+  const listed = [...T.SALES_WORDS, ...T.SALES_PHRASES, ...K.SALES_MORE, ...K.TIME, ...K.QUALITY, ...K.PROGRAMS, ...[...K.BEST_OK].map((w) => `best ${w}`), "best", "free"];
+  const shapes = [(p) => p, (p) => p.toUpperCase(), (p) => `yoga ${p}`, (p) => `${p} for women`, (p) => `the ${p} plan`, (p) => p.replaceAll(" ", "-"), (p) => p.replaceAll(" ", "  "), (p) => `un${p}`, (p) => `${p}ish`];
+  const more = ["gluten free snacks", "gluten-free snacks", "free", "for free", "60 free", "new moms", "amazon rainforest", "kindle", "a".repeat(50), "a".repeat(51), "😀".repeat(50), "😀".repeat(51),
+    "yoga <b>", "a & b", "a &amp; b", "&#39;", 'say "hi"', "“hi”", "it's", "", "  ", "self-help", "no. 1 yoga", "no 10 yoga", "best best friend"];
+  const phrases = [...listed.flatMap((p) => shapes.map((f) => f(p))), ...more];
+  assertEquals(phrases.length > 500, true);
+  for (const p of phrases) {
+    const found = globalThis.kdpMetadataRules.checkKeyword(p, {});
+    assertEquals(MW.keywordRed(p), found.filter((x) => x.level === "red").map((x) => x.code), `red: ${p}`);
+    assertEquals(MW.freeWord(p), found.some((x) => x.code === "free_word"), `free: ${p}`);
+  }
+});
+
+Deno.test("10 Metadata AI: other authors, their books and repeats are found by the same rule on both sides", () => {
+  const competitors = [{ title: "The Complete Study Plan: A Guide", author: "Maya Ortiz and Tom Reed" }, { title: "Gentle <Chair> Yoga", author: "R. Palmer" }, { title: "Balance", author: "Cher" }, { title: "Chair Yoga for Seniors", author: null }];
+  const title = "Chair Yoga for Seniors Over 60";
+  for (const p of ["maya ortiz yoga", "tom reed", "maya", "complete study plan", "The Complete Study Plan", "gentle chair yoga moves", "gentle yoga", "balance", "cher yoga", "chair yoga for seniors", "r palmer", ""]) {
+    const codes = globalThis.kdpMetadataRules.checkKeyword(p, { title, competitors }).map((x) => x.code);
+    assertEquals(MW.competitorNamed(p, competitors, title), codes.includes("author") || codes.includes("book"), p);
+  }
+  for (const [a, b] of [["chair routine", "chair routines"], ["chair yoga", "Chair-Yoga"], ["short stories", "short story"], ["movies", "movie"], ["a class", "a clas"], ["chair yoga", "yoga chair"], ["bedtime", "bed time"]]) {
+    const screen = globalThis.kdpMetadataRules.checkKeyword(b, { keywords: [a, b], index: 1 }).some((x) => x.code === "repeat");
+    assertEquals(MW.repeatKey(a) === MW.repeatKey(b), screen, `${a} / ${b}`);
+  }
+});
+
+Deno.test("10 Metadata AI: the HTML our server writes is what the screen's cleanHtml gives back, with no red check", () => {
+  const R = globalThis.kdpMetadataRules;
+  const texts = ["Plain words.", "**Bold** start", "a **b** c *d* ***e***", "**one** **two** *three*", "*x **y*** z", "5 < 10 & 3 > 2", "&lt;b&gt; &amp;amp; &nbsp; x", "one\ntwo\n\n\nthree", " spaced   out ",
+    "**broken", "a*b*c", "café’s “quote”", "#1 spot. Fine here.", "Call 555-123-4567. Fine here.", "See www.evil.example or me@evil.org. Fine here.", "Smile 😀. Fine here.", "x y​z\u0007", "<i>soft</i><br>line"];
+  for (const text of texts) {
+    const { html } = blocksHtml([{ type: "p", text, items: [] }, { type: "h", text, items: [] }, { type: "list", text: "", items: [text, text] }, { type: "numbered", text: "", items: [text] }]);
+    assertEquals(R.cleanHtml(html), html, text);
+    assertEquals(R.checkDescription(html).filter((x) => x.level === "red"), [], text);
+  }
+});
+
+Deno.test("10 Metadata AI: Settings names the 4 stages, and the line says what one call costs at most", () => {
+  const U = globalThis.kdpUsage, price = U.PRICES["claude-sonnet-5-5"];
+  assertEquals(U.META_LINE, "1 AI call, about $0.01, counted in Settings");
+  for (const s of META_STAGES) {
+    assertEquals(typeof U.STAGE_NAMES[s], "string", s);
+    // the whole output cap is under 2 cents
+    assertEquals((L.MAX_TOKENS[s] * price.out) / 1e6 < 0.02, true, s);
+  }
 });

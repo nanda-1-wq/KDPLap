@@ -20,6 +20,7 @@ import type { CoverBlurbContext } from "./cover_blurb.ts";
 import type { CoverSuggestContext } from "./cover_suggest.ts";
 import type { PartContext } from "./part_improve.ts";
 import type { PartDraftContext } from "./part_draft.ts";
+import type { MetaCategoryContext, MetaContext, MetaShortenContext } from "./metadata_ai.ts";
 
 export type UsageRow = {
   user_id: string;
@@ -138,6 +139,17 @@ export interface Store {
    * null = not the caller's book. The stage saves nothing.
    */
   getCoverSuggestContext(bookId: string): Promise<CoverSuggestContext | null>;
+  /**
+   * meta_description and meta_keywords (v3 stage 1, Part 3): the Brief, Research
+   * and positioning (as getPositioningContext), the title and subtitle, and the
+   * saved keywords of book_metadata, in one book query through RLS. Source bodies
+   * are read for the number check only and never sent. null = not the caller's book.
+   */
+  getMetaContext(bookId: string): Promise<MetaContext | null>;
+  /** meta_categories: the Brief topic and the positioning, through RLS. null = not the caller's book. */
+  getMetaCategoryContext(bookId: string): Promise<MetaCategoryContext | null>;
+  /** meta_shorten: the SAVED description of book_metadata, through RLS (null when no row yet). null = not the caller's book. */
+  getMetaShortenContext(bookId: string): Promise<MetaShortenContext | null>;
   getMonthlyLimit(): Promise<number | null>;          // null = no settings row yet
   sumCountedTokensSince(userId: string, iso: string): Promise<number>;
   countCallsSince(userId: string, iso: string): Promise<number>;

@@ -67,6 +67,18 @@ Deno.test("stage table: cover_suggest (E20 Part 1) is a normal JSON stage, not s
   assertEquals(L.MAX_BODY_BYTES, 262_144);
 });
 
+Deno.test("stage table: the 4 metadata stages (v3 stage 1, Part 3) are normal JSON stages, not streamed, and save nothing", () => {
+  const want = { meta_description: [90_000, 1500], meta_shorten: [90_000, 1800], meta_keywords: [60_000, 800], meta_categories: [60_000, 400] } as const;
+  for (const [stage, [ms, tokens]] of Object.entries(want) as [keyof typeof want, readonly [number, number]][]) {
+    const d = L.stageDef(stage);
+    assertEquals([d.stream, d.save, d.interpretAlone], [undefined, undefined, undefined], stage);
+    assertEquals(L.MODEL_FOR_STAGE[stage], "claude-sonnet-5-5", stage);
+    assertEquals([L.TIMEOUT_MS[stage], L.MAX_TOKENS[stage], L.BODY_BYTES[stage]], [ms, tokens, 2048], stage);
+  }
+  assertEquals([L.ERROR_STATUS.nothing_to_shorten, L.ERROR_STATUS.ai_bad_shape, L.ERROR_STATUS.positioning_not_locked, L.ERROR_STATUS.not_enough_facts], [422, 502, 409, 422]);
+  assertEquals(L.MAX_BODY_BYTES, 262_144);
+});
+
 Deno.test("stage table: an unknown stage fails clearly", () => {
   for (const s of ["nope", "", "toString", "__proto__", "constructor"]) {
     assertThrows(() => L.stageDef(s), Error, `generate: unknown stage ${s}`);
@@ -79,7 +91,7 @@ Deno.test("stage table: an unknown stage fails clearly", () => {
 Deno.test("interpretResponse: the stages that need their job throw instead of using the Brief parser", async () => {
   // This reply is a valid Brief answer. Before B1 these three stages fell into the Brief parser.
   const brief = await anthropic("end_turn", { result: "ok", target_reader: "A", reader_problem: "B", promise_draft: "C", stance: "D", standout: "E", missing: "" }).json();
-  for (const s of ["positioning_help", "drift_check", "title_ideas", "competitor_import", "outline_ideas", "outline_check", "section_improve", "part_improve", "section_check", "promise_check", "cover_blurb", "cover_suggest"] as const) {
+  for (const s of ["positioning_help", "drift_check", "title_ideas", "competitor_import", "outline_ideas", "outline_check", "section_improve", "part_improve", "section_check", "promise_check", "cover_blurb", "cover_suggest", "meta_description", "meta_shorten", "meta_keywords", "meta_categories"] as const) {
     assertThrows(() => L.interpretResponse(s, true, brief), Error, `generate: ${s} needs its job, use interpretJob`);
   }
   assertEquals(L.interpretResponse("brief_help", true, brief).code, null);
