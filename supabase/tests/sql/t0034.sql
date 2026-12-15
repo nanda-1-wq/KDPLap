@@ -500,7 +500,7 @@ select pg_temp.chk('book_exports: no update, delete or truncate for the API role
   not has_table_privilege('authenticated', 'public.book_exports', 'update') and not has_table_privilege('authenticated', 'public.book_exports', 'delete')
   and not has_table_privilege('anon', 'public.book_exports', 'update') and not has_table_privilege('anon', 'public.book_exports', 'delete')
   and not has_table_privilege('authenticated', 'public.book_exports', 'truncate'));
-select pg_temp.chk('39 public tables (0034 added none; 0035 added five)', (select count(*) from pg_tables where schemaname = 'public') = 39,
+select pg_temp.chk('41 public tables (0034 added none; 0035 added five; 0042 added two)', (select count(*) from pg_tables where schemaname = 'public') = 41,
   (select count(*) from pg_tables where schemaname = 'public')::text);
 set role anon;
 select pg_temp.expect('anon: epub_key refused', format($q$select public.epub_key(%L)$q$, :BOOK1), '42501%');

@@ -61,8 +61,8 @@ insert into public.section_versions (id, user_id, section_id, version_no, conten
 update public.sections set current_version_id = 'f0000000-0000-4000-8000-000000000001' where id = 'd0000000-0000-4000-8000-000000000001';
 
 -- ── Tables, grants, functions ──
-select pg_temp.chk('39 public tables, RLS on the 5 new ones',
-  (select count(*) from pg_tables where schemaname = 'public') = 39
+select pg_temp.chk('41 public tables (0042 added two), RLS on the 5 new ones',
+  (select count(*) from pg_tables where schemaname = 'public') = 41
   and (select count(*) = 5 and bool_and(relrowsecurity) from pg_class where relnamespace = 'public'::regnamespace
         and relname in ('book_parts', 'book_part_versions', 'book_part_drafts', 'book_also_by', 'part_suggestions')),
   (select count(*) from pg_tables where schemaname = 'public')::text);
