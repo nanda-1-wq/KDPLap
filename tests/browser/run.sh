@@ -9,7 +9,8 @@
 # books (E11 Books badge and card menu), pen (E12 pen name voice field),
 # topic (PRODUCE gate 2 G5 Topic detail: the imported number next to a manual count),
 # qc (E14.3 07 Quality Control, the shell and the 07 marks), format (E13.2 08 Format),
-# cover (E16 09 Cover editor, from Part 4; its fixture-*.js files go before its mock).
+# cover (E16 09 Cover editor, from Part 4; its fixture-*.js files go before its mock),
+# metadata (v3 stage 1, 10 Metadata, and its lock seen from 04, 01 and Pen Names).
 # A suite's mock.js defines setup(page); each test file defines test(page).
 set -euo pipefail
 HERE=${0:A:h}

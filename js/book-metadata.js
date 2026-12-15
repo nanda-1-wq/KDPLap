@@ -616,11 +616,11 @@
     const sug = R().aiSuggestion(data.ai);
     const sugText = { none: 'None', some: 'Some sections', entire: 'Entire work' }[sug.text];
     const select = ([f, label, list]) => `<div><label class="meta-lb" for="meta-${f}">${esc(label)}</label>
-        <select class="select select-block meta-input" id="meta-${f}" data-f="${f}"><option value="">Choose an answer</option>${R()[list].map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></div>`;
+        <select class="select select-block meta-input" id="meta-${f}" data-f="${f}" aria-describedby="meta-ai-conflict"><option value="">Choose an answer</option>${R()[list].map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></div>`;
     return `<div class="meta-ai-more" data-ai-more>
         <div class="meta-three">${AI_PARTS.map(select).join('')}</div>
         <p class="meta-hint" data-ai-suggest-text>Suggested for Text: ${esc(sugText)}${sug.text === 'none' ? '' : '. You know how much you edited it'}.</p>
-        <div data-ai-conflict-slot></div>
+        <div id="meta-ai-conflict" data-ai-conflict-slot></div>
         <div><label class="meta-lb" for="meta-ai_tools">Which AI tools did you use?</label>
           <input class="text-input meta-input" id="meta-ai_tools" data-f="ai_tools" maxlength="300" autocomplete="off" /></div>
       </div>`;
@@ -1223,6 +1223,7 @@
     if (conflictSlot) {
       const conflict = aiRow.missing.includes('ai_answers_conflict');
       conflictSlot.innerHTML = conflict ? note('red', `${rules.wordsFor(rules.MISSING, 'ai_answers_conflict')}.`, ' data-ai-conflict') : '';
+      AI_PARTS.forEach(([f]) => $(`[data-f="${f}"]`).setAttribute('aria-invalid', String(conflict)));
     }
 
     // The ISBN: own and no ISBN in 08.
@@ -1697,6 +1698,13 @@
 
   /** Enter in the category field adds it. */
   function onKeyDown(e) {
+    // The keep-which question is an alertdialog: Tab stays on its two buttons until there is an answer.
+    if (e.key === 'Tab' && state === 'ask') {
+      const other = $(e.target.hasAttribute('data-kept-mine') ? '[data-kept-saved]' : '[data-kept-mine]');
+      e.preventDefault();
+      other.focus();
+      return;
+    }
     if (e.key !== 'Enter' || e.isComposing || !e.target.matches('[data-cat-input]')) return;
     e.preventDefault();
     addCategory();

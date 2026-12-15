@@ -22,7 +22,9 @@
      a link to 10. A save refused by a lock from another tab puts the saved
      title back and says so. "Use this title" on the same title still works
      (it clears "Needs review"). A new title can mark 10 for review, so its
-     mark is read again after a save.
+     mark is read again after a save. Generate and More ideas are off too,
+     with the same note: the lock is read again before every AI call, so a
+     lock from another tab stops the call as well.
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -163,15 +165,21 @@
       <input type="text" class="text-input" id="ttlEx${i}" data-example="${i}" maxlength="${MAX_EXAMPLE}" autocomplete="off" value="${esc(v)}" placeholder="Example title ${i + 1}">`).join('');
   }
 
+  /** "Locked in 10 Metadata", beside "Your title" and beside Generate. */
+  const lockNote = (id) => kdpUi.metaLockNote(book.id, { id, after: 'Unlock it there to change the title or subtitle.' });
+
   /** The Generate / More ideas button and the notes under it. */
   function renderGen() {
     if (!els) return;
     const working = ai.state === 'working';
     const first = options.length === 0;
     const label = first ? `Generate ${PER_CALL} options` : 'More ideas';
-    let disabled = working || load.state !== 'ready' || !isLocked() || roomLeft() === 0;
+    const on10 = metaLocked();
+    const disabled = working || load.state !== 'ready' || on10 || !isLocked() || roomLeft() === 0;
     let note = '';
-    if (!isLocked()) {
+    if (on10) {
+      note = lockNote('ttlGenLock');
+    } else if (!isLocked()) {
       note = `<p class="ttl-note is-warn">${ICON.warn(16)}<span>Lock your positioning first. Title ideas follow it. <a href="?id=${encodeURIComponent(book.id)}&step=3">Go to 03 Positioning</a></span></p>`;
     } else if (load.state === 'ready' && roomLeft() === 0) {
       note = `<p class="ttl-note">You have ${MAX_OPTIONS} options, the limit. Remove some to get more ideas.</p>`;
@@ -183,7 +191,7 @@
     else if (ai.state === 'error') status = alertHtml(ai.code);
     else if (ai.state === 'done') status = `<p class="help-note" role="status">${ICON.sparkle}${ai.added} new option${ai.added === 1 ? '' : 's'} added at the top.</p>`;
     els.gen.innerHTML = `
-      <button type="button" class="btn ${first ? 'btn-primary' : 'btn-secondary'}" data-generate${disabled ? ' disabled' : ''}>${ICON.sparkle}${label}</button>
+      <button type="button" class="btn ${first ? 'btn-primary' : 'btn-secondary'}" data-generate${disabled ? ' disabled' : ''}${on10 ? ' aria-describedby="ttlGenLock"' : ''}>${ICON.sparkle}${label}</button>
       ${note}<div data-gen-status>${status}</div>`;
   }
 
@@ -200,7 +208,7 @@
     const [kind, text, retry] = aiMessage(code);
     return `<div class="alert alert-${kind}" role="alert">${ICON.warn(18)}<div>
         <p class="alert-text">${esc(text)}</p>
-        ${retry ? '<button type="button" class="link-btn" data-generate-retry>Try again</button>' : ''}
+        ${retry && !metaLocked() ? '<button type="button" class="link-btn" data-generate-retry>Try again</button>' : ''}
       </div></div>`;
   }
 
@@ -225,7 +233,7 @@
         </div>`
       : '';
     if (!options.length) {
-      box.innerHTML = working || `<div class="ttl-empty"><p>No options yet.</p><p class="ttl-sub">${isLocked()
+      box.innerHTML = working || `<div class="ttl-empty"><p>No options yet.</p><p class="ttl-sub">${metaLocked() ? 'The title is locked in 10 Metadata.' : isLocked()
         ? `Generate ${PER_CALL} options, or type your own title on the right.`
         : 'Lock your positioning to get title ideas. You can type your own title on the right at any time.'}</p></div>`;
       return;
@@ -289,7 +297,7 @@
     const on = metaLocked(), v = shown(), ro = on ? ' readonly aria-describedby="ttlLock"' : '';
     els.your.innerHTML = `
       <h2 class="ttl-h2" id="ttlYour">Your title</h2>
-      ${on ? kdpUi.metaLockNote(b.id, { id: 'ttlLock', after: 'Unlock it there to change the title or subtitle.' }) : ''}
+      ${on ? lockNote('ttlLock') : ''}
       <div data-review></div>
       <div class="field">
         <label for="ttlTitle">Title</label>
@@ -407,7 +415,7 @@
   /* ── Generate (stage title_ideas) ────────── */
 
   async function generate() {
-    if (ai.state === 'working' || !isLocked() || roomLeft() === 0) return;
+    if (ai.state === 'working' || metaLocked() || !isLocked() || roomLeft() === 0) return;
     const token = ++aiToken;
     ai = { state: 'working' };
     renderGen();
@@ -418,6 +426,17 @@
     if (saver.hasUnsaved()) await saver.flush();
     if (token !== aiToken) return;
     if (saver.state === 'error' && saver.hasUnsaved()) return failed('save_first');
+    // 10 may have been locked in another tab since 04 opened: no paid call for a title that can't change.
+    await ctx.readMetaMark(true);
+    if (token !== aiToken) return;
+    if (metaLocked()) {
+      ai = { state: 'idle' };
+      if (!els || !ctx.isActive(4)) return;
+      renderYour();
+      renderAll();
+      els.gen.querySelector('[data-locked-10] a').focus();
+      return;
+    }
 
     let res;
     try { res = await kdp.generate({ stage: 'title_ideas', bookId: book.id }); }

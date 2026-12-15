@@ -613,6 +613,16 @@ t-e19-refs` (06 shows no References row or menu entry, even with the 0040 row on
 references row to the mock's 8 parts and sets `store.refs` (the cleaned list). `qc` then `format`
 `t-shots-e19-3` make `docs/reviews/e19-stop3/` (08 states B and C at 1440 and 1287 x 728 with the one-screen
 check, 07 design 91, the 89 and 91 sheets; not checks; never in a sweep).
+For v3 stage 1 `metadata` (10 Metadata, designs 97 and 97b; the mock answers as 0042 does): t-shell (the step, the
+rail, Next, loading and errors), t-details (names, series, contributors), t-audience-ai (rights and the AI question),
+t-description (the editor, paste, the counter), t-description-ai (Draft, Shorten, kept versions, every AI state),
+t-keywords, t-categories, t-print-ready (Print details, the Ready list, the preview), t-finish (Finish, the lock
+dialog, Done, Unlock), t-review (Needs review), t-keep (Save failed, Offline), t-keep-copy (the copy kept on this
+computer), t-locked (the lock seen from 04, 01 and Pen Names), t-title-ai (no AI call from 04 while 10 is locked)
+and t-a11y (names, labels, focus, keyboard, 44 px, announcements). `books t-rename-locked` checks the Rename dialog
+of a book whose 10 is locked. `t-shots`, `t-shots-p5`, `-p6`, `-p7` and `-p8` are pictures, not checks.
+In auto mode something stops the test browser about 30 s after it opens (Dec 15, the cause is not known). Close the
+session before each file. A run that prints no PASS line is no result, never a pass.
 The E11 suites and `pen` share `tests/browser/shared/e11.js`
 (a suite's `mock.js` that starts with `// shared: e11` gets it first); it serves the Books page,
 Settings, the book page and the Export dialog, routes docx 9.5.1 to the cache and keeps every

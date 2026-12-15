@@ -120,7 +120,9 @@ const test = async page => {
   await MD.open(page, 1, 'Brief');
   r = await row10();
   ok(r.dot && !r.check && r.label === '10 Metadata, needs review' && r.title === r.label, `rail 10 needs review: the amber dot (${JSON.stringify(r)})`);
-  ok(await page.$eval('[data-step="10"] .step-dot', (d) => { const b = d.getBoundingClientRect(); return getComputedStyle(d).backgroundColor === 'rgb(138, 90, 0)' && Math.round(b.width) === 8; }), 'the dot: 8 px, --warning');
+  // One call finds and measures it: $eval is two, and a rail drawn again between them gives a detached dot (0 px).
+  const dot = await page.evaluate(() => { const d = document.querySelector('[data-step="10"] .step-dot'); return { w: d.getBoundingClientRect().width, bg: getComputedStyle(d).backgroundColor }; });
+  ok(dot.bg === 'rgb(138, 90, 0)' && Math.round(dot.w) === 8, `the dot: 8 px, --warning (${JSON.stringify(dot)})`);
   ok(await page.$eval('[data-step="10"]', (a) => { const b = a.getBoundingClientRect(); return Math.round(b.width) === 52 && Math.round(b.height) === 52; }), 'the rail row stays 52 × 52');
   await page.click('[data-rail-toggle]');
   r = await row10();

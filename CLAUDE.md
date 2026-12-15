@@ -68,7 +68,7 @@ Keep them working. Do not change them unless asked.
 - All styles use tokens from `design/design-tokens.css`. **No hardcoded colors, sizes, or fonts.**
 - App UI is "ink on paper": grays only.
 - Functional colors carry meaning only: `--danger` (errors, delete), `--success` (pass, done), `--warning` (check this). Always with an icon and a word. Small areas only.
-  Accepted exception: in the rail, the 07 "Out of date" mark and the "Needs review" mark on 04, 05 and 06 are an amber dot with an aria-label and a title, because the words do not fit (design 57, plan Q10; design 95).
+  Accepted exception: in the rail, the 07 "Out of date" mark and the "Needs review" mark on 04, 05, 06 and 10 are an amber dot with an aria-label and a title, because the words do not fit (design 57, plan Q10; design 95; design 97b).
   Accepted exception: in 06 Write, while the right panel is hidden, its toggle shows the Checks count as a small amber
   number with an aria-label and a title, because the word does not fit (design 78b, E17 Q-P1).
 - Filled red button only at the final destructive step. In menus, delete is red text.
@@ -104,7 +104,10 @@ v2 screens built so far: 07 Quality Control (E14), 08 Format with its Export fil
 Kindle preview and the EPUB export in 08 (E13.3; the 08 done mark stays Print PDF only), and
 09 Cover (E16): the cover editor with ready layouts and My layouts, uploads and Pixabay and Unsplash pictures,
 the AI back blurb, the KDP checks, and the export (print wrap PDF, PNG, Kindle JPG).
-Steps 10 and 11 show "Coming in v3".
+v3 screen built so far: 10 Metadata (stage 1, designs 97 and 97b): the KDP details, the description with its
+kept versions, keywords, categories, the AI answers, print details, the Ready list and the listing preview.
+Finish locks the title, the subtitle and the author name in 04, 01, Books and Pen Names.
+Step 11 shows "Coming in v3".
 
 ## 9. Repository map
 | Path | Contents |
@@ -116,6 +119,9 @@ Steps 10 and 11 show "Coming in v3".
 | `js/shared/` | Code used by more than one step: `zip.js`, the zip writer and CRC-32 (`kdpZip`, also `kdpCover.zip`), for the 08 EPUB and the 09 Cover zip; `md-grammar.js`, the Markdown grammar the 08 Print PDF and EPUB share (`kdpMdGrammar`) |
 | `js/cover/`, `css/cover.css` | 09 Cover editor (E16): model, canvas view, panels, checks, export with the Typst engine; `blurb-dialog.js`, the back blurb dialog's actions (taken out of `editor.js`) |
 | `js/format/epub.js`, `js/format/epub-check.js`, `js/format/kindle-preview.js`, `js/format/kindle-warnings.js` | 08 EPUB (E13.3): the builder, its 3 checks before download, the Kindle preview; kindle-warnings.js, the Kindle Ready box lines |
+| `js/book-metadata.js`, `css/metadata.css` | 10 Metadata (v3 stage 1): the screen, its autosave, Finish, the lock and Needs review |
+| `js/metadata-rules.js` | 10's pure rules (`kdpMetadataRules`): the KDP checks, the Ready list, the AI answers, the description cleaner (`cleanHtml`) |
+| `js/metadata-editor.js`, `js/metadata-keep.js` | 10's description editor; the copy of unsaved 10 fields on this computer, one per user and book (`kdpMetadataKeep`) |
 | `tools/epubcheck.mjs`, `tools/print-fingerprint.mjs` | EPUBCheck 5.4.0 runner (tests only, pinned sha256) and the print bytes proof |
 | `supabase/functions/` | Edge Functions: `generate` (AI) and `stock` (Pixabay and Unsplash search and pick, E16) |
 | `tools/cover-*.mjs`, `tools/check-cover-fonts.mjs` | 09 font catalog and sprite, icon set, golden files |

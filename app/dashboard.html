@@ -436,8 +436,15 @@
       onRenamed(id, row) {
         const b = bookById(id);
         if (b) Object.assign(b, { title: row.title, updated_at: row.updated_at });
+        if (b && b.book_metadata) b.book_metadata = { locked_at: null };   // a rename that worked: 10 is open
         rerender();
         showNotice(`Renamed to “${row.title}”.`);
+      },
+      // 0042: while 10 Metadata is locked, the title can't change.
+      isTitleLocked: (id) => { const b = bookById(id); return !!(b && b.book_metadata && b.book_metadata.locked_at); },
+      onTitleLocked(id) {
+        const b = bookById(id);
+        if (b) b.book_metadata = { locked_at: new Date().toISOString() };
       },
       onDeleted(id, title) {
         // Where focus goes: the next card's ⋯, else the previous one.

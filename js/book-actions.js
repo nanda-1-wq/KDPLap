@@ -193,7 +193,7 @@
         <div class="dialog-head">
           <div>
             <h2 id="rnTitle">Rename book</h2>
-            <p>This is the working title. You can change it again in step 04.</p>
+            <div data-hint></div>
           </div>
           <button type="button" class="icon-btn" data-close aria-label="Close">${ICON.close}</button>
         </div>
@@ -211,6 +211,7 @@
     rn = {
       d,
       form: d.querySelector('form'),
+      hint: d.querySelector('[data-hint]'),
       input: d.querySelector('#rnInput'),
       fieldError: d.querySelector('#rnInput-error'),
       error: d.querySelector('[data-error]'),
@@ -237,6 +238,15 @@
     }
   }
 
+  /** The line under the heading: step 04 can change the title, unless 10 is locked (0042). */
+  function showHint() {
+    const locked = opts.isTitleLocked(rn.id);
+    rn.hint.innerHTML = locked
+      ? kdpUi.metaLockNote(rn.id, { id: 'rnLock', after: 'Unlock it there to change the title or subtitle.' })
+      : '<p>This is the working title. You can change it again in step 04.</p>';
+    rn.input.setAttribute('aria-describedby', locked ? 'rnLock rnInput-error' : 'rnInput-error');
+  }
+
   function openRename(id, opener) {
     if (!rn) buildRename();
     rn.id = id;
@@ -246,6 +256,7 @@
     setFieldError('');
     rn.error.hidden = true;
     rn.input.value = opts.getTitle(id) || '';
+    showHint();
     rn.d.showModal();
     rn.input.focus();
     rn.input.select();
@@ -276,7 +287,13 @@
     const err = res.error;
     if (err.code === '23514') setFieldError(`Use 1 to ${MAX_TITLE} characters.`);
     else if (err.notFound) showAlert(rn.error, 'This book no longer exists. Reload the page to see your books.');
-    else showAlert(rn.error, "We couldn't rename the book. Check your connection, then try again.");
+    else if (err.kind === 'metadata_locked') {
+      // 0042: the words of the 04 Title lock note, with its link. 10 may have been locked after the page opened.
+      opts.onTitleLocked(rn.id);
+      showHint();
+      showAlert(rn.error, 'The title is locked in 10 Metadata, so your change was not saved. Unlock it there to change the title or subtitle. ');
+      rn.error.lastElementChild.insertAdjacentHTML('beforeend', kdpUi.metaLink(rn.id));
+    } else showAlert(rn.error, "We couldn't rename the book. Check your connection, then try again.");
     // Save was disabled while busy, so focus may have left the dialog.
     rn.input.focus();
   }
@@ -424,6 +441,8 @@
      * getTitle(id)          working title shown in the menu and dialogs
      * bookHref(id)          link for "Open"
      * onRenamed(id, row)    row = { id, title, updated_at }
+     * isTitleLocked(id)     10 Metadata of the book is locked, as far as the page knows
+     * onTitleLocked(id)     the database refused the title: 10 is locked
      * onDeleted(id, title)  the page removes the card and moves focus
      */
     init(o) { opts = o; },

@@ -218,7 +218,8 @@ window.kdp = {
                book_briefs ( length_range, target_words, topic_text ),
                chapters ( needs_review,
                  sections ( word_target, status, needs_review,
-                   current:section_versions!sections_current_version_id_fkey ( word_count ) ) )`)
+                   current:section_versions!sections_current_version_id_fkey ( word_count ) ) ),
+               book_metadata ( locked_at )`)
       .order('updated_at', { ascending: false });
   },
 
@@ -353,6 +354,7 @@ window.kdp = {
    * Sets books.title (the working title; step 04 writes the same field).
    * The caller trims it; the database allows 1 to 200 characters (migration 0003).
    * RLS hides other users' rows, so an update that matches no row is an error.
+   * A changed title is refused while 10 is locked (0042): error.kind 'metadata_locked'.
    */
   async renameBook(id, title) {
     const { data, error } = await window.sb
@@ -360,7 +362,7 @@ window.kdp = {
       .update({ title })
       .eq('id', id)
       .select('id, title, updated_at');
-    return oneRow(data, error, 'Book not found.');
+    return oneRow(data, metadataError(error), 'Book not found.');
   },
 
   /** What a delete removes: chapters, section versions, research notes. Two queries. */

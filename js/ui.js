@@ -38,7 +38,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /** The link to 10 Metadata of a book, and the "Locked in 10 Metadata" note with it. of and after are plain text. */
-  const metaLink = (bookId) => `<a href="book.html?id=${esc(encodeURIComponent(bookId))}&amp;step=10">Open 10 Metadata</a>`;
+  const metaLink = (bookId) => `<a class="lock-link" href="book.html?id=${esc(encodeURIComponent(bookId))}&amp;step=10">Open 10 Metadata</a>`;
   const metaLockNote = (bookId, { id, of = '', after }) =>
     `<p class="lock-note" id="${esc(id)}" data-locked-10>${ICON.lock()}<span><b>Locked in 10 Metadata</b>${esc(of)}. ${esc(after)} ${metaLink(bookId)}</span></p>`;
 

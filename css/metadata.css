@@ -298,7 +298,7 @@
 .meta-lp { display: flex; gap: 14px; }
 .meta-lp-cover { flex-shrink: 0; }
 .meta-lp-cover .cover-ph, .meta-lp-cover .cover-pic { width: var(--app-meta-lp-cover-w); height: var(--app-meta-lp-cover-h); }
-.meta-lp-cover .cover-ph { padding: 8px 6px 6px 7px; }
+.meta-lp-cover .cover-ph { padding: var(--space-2) 6px 6px 7px; }
 /* The Books title size scaled to 76 px (120 px there): 15 px becomes 9 px. Its rule has 4 classes, so these have 5. */
 .meta-lp-cover .cover-ph:not(.mini) .cover-ph-title:not(.long) { font-size: var(--app-meta-lp-cover-title); -webkit-line-clamp: 6; }
 .meta-lp-cover .cover-ph:not(.mini) .cover-ph-title.long { font-size: var(--app-mini-cover-text); -webkit-line-clamp: 6; }
@@ -548,7 +548,7 @@ section > .meta-ai-slot:has([data-ai-off] > *, [data-ai-body] > *) { margin-top:
 }
 [data-ai-unsourced]:empty { display: none; }
 .meta-angles .meta-lb { margin-bottom: 2px; }
-.meta-angles ul { margin: 6px 0 0; padding-left: 20px; font-size: var(--text-md); line-height: 1.6; color: var(--ink-2); overflow-wrap: anywhere; }
+.meta-angles ul { margin: 6px 0 0; padding-left: var(--space-5); font-size: var(--text-md); line-height: 1.6; color: var(--ink-2); overflow-wrap: anywhere; }
 .meta-res-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .meta-ideas { list-style: none; margin: 0; padding: 0; font-size: var(--text-md); }
 .meta-ideas li {
