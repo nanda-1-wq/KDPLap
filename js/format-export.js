@@ -26,6 +26,9 @@
      keys: the row reads that as "never exported", never as an error.
      The EPUB never sets the 08 done mark (owner Q4: Print PDF only).
    - Word (.docx): the E11 Export dialog.
+   The bytes and the checks come from js/format/build.js (kdpFormatBuild, v3
+   stage 2 Part 3: shared with 11 Publish). This panel reads the book, shows
+   the steps, records and downloads, and gives the copyright year of today.
    One file at a time. The footer leaves out "The Print PDF opens 09 Cover"
    (plan F8; known, outside E13.3).
 
@@ -46,6 +49,8 @@
   // 42b: building, checking, saving the record, downloading (the download is at once after the save).
   const EPUB_STEPS = { read: [10, 'Reading the book…'], build: [40, 'Building the EPUB…'], check: [70, 'Checking files and contents…'], save: [90, 'Saving the export…'] };
   const EPUB_KEPT = 'Nothing was saved. Your last EPUB is still the current one.';
+  // Thrown from a builder's step when the run was cancelled: it ends there, and nothing is shown.
+  const CANCELLED = { cancelled: true };
   const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   // The progress bar paints before a step that runs on the main thread.
   const paint = () => new Promise((r) => setTimeout(r, 0));
@@ -199,14 +204,8 @@
   const fail = (title, text) => { st.run = null; st.error = { title, text }; render(); const b = d.querySelector('[data-pdf]'); if (b) b.focus(); };
   const failEpub = (title, text) => { st.run = null; st.epubError = { title, text }; render(); const b = d.querySelector('[data-epub]'); if (b) b.focus(); };
 
-  /** What the book prints besides the model, for the PDF and the EPUB (as book-format.js extrasFor).
-      Also by and About come from model.bookParts (E18.2: the old 0027 fields are never read). */
-  function extrasOf(fmt) {
-    return {
-      year: new Date(fmt.now || Date.now()).getFullYear(),
-      trim: fmt.book.trim
-    };
-  }
+  /** The copyright year 08 prints: today's (the files themselves: js/format/build.js). */
+  const yearOf = (fmt) => new Date(fmt.now || Date.now()).getFullYear();
 
   async function exportPdf() {
     const o = st.opts;
@@ -227,35 +226,30 @@
     const why = blocked();
     if (why) { fail('Print PDF could not be built', why); return; }
     const { fmt, exp } = data;
-    const settings = F().fromRow(fmt.settings);
-    const model = F().modelOf(exp, settings);
-    const extras = extrasOf(fmt);
-    run.phase = 'build';
-    render();
-    let r;
-    await o.pause();
-    try {
-      r = await o.engine().build({ bookId: o.bookId, style: settings.style, model, settings, extras, onMainThread: async () => render() });
-    } catch (e) {
+    // The preview's builds wait while this one is in the engine: from 'build' until it answers or fails.
+    let held = false;
+    const onStep = (s) => {
+      if (s === 'build') { run.phase = 'build'; render(); held = true; return o.pause(); }
+      held = false;
       o.resume();
+      if (!live()) throw CANCELLED;
+      run.phase = 'check';
+      render();
+    };
+    let r;
+    try {
+      r = await kdpFormatBuild.pdf({ fmt, exp, bookId: o.bookId, year: yearOf(fmt), engine: () => o.engine(), onMainThread: async () => render(), onStep });
+    } catch (e) {
+      if (held) o.resume();
       if (!live()) return;
+      if (e && e.kind === 'check') { fail(`The PDF failed a check: ${e.check}`, 'Nothing was downloaded. Try again. If it fails again, change the text style and export.'); return; }
       const dl = e && e.kind === 'download';
       fail('Print PDF could not be built', dl ? 'The page engine did not load. We tried twice, from two servers. Check your connection. Nothing was downloaded.'
         : 'The page engine stopped. Your settings are saved. Nothing was downloaded.');
       return;
     }
-    o.resume();
     if (!live()) return;
-    run.phase = 'check';
-    render();
-    let list;
-    try {
-      const info = await kdpPdfCheck.read(r.pdf, { inflate: kdpPdfCheck.inflate });
-      list = kdpPdfCheck.checks(info, { trim: fmt.book.trim, pages: r.pages });
-    } catch (e) { list = [{ key: 'read', name: 'Reading the PDF', pass: false }]; }
-    if (!live()) return;
-    const bad = list.find((c) => !c.pass);
-    if (bad) { fail(`The PDF failed a check: ${bad.name}`, 'Nothing was downloaded. Try again. If it fails again, change the text style and export.'); return; }
+    const { settings, model } = r;
     run.phase = 'save';
     render();
     // E18.2: about is always false here; the 0035 guard sets the row's parts from the database (book_parts).
@@ -271,7 +265,7 @@
       fail('Your book changed while the PDF was made', 'Make it again. Nothing was downloaded.');
       return;
     }
-    download(r.pdf, F().fileName(fmt.book.title, fmt.book.trim), 'application/pdf');
+    download(r.bytes, F().fileName(fmt.book.title, fmt.book.trim), 'application/pdf');
     st.run = null;
     st.result = {
       pages: r.pages, prevPages: fmt.last_pdf ? fmt.last_pdf.page_count : 0, paper: settings.paper,
@@ -306,33 +300,26 @@
     if (!live()) return;
     if (!data) { failEpub('EPUB could not be built', 'We couldn\'t read the book. Check your connection, then try again.'); return; }
     const { fmt, exp } = data;
-    const settings = F().fromRow(fmt.settings);
-    const model = F().modelOf(exp, settings);
-    if (model.empty) { failEpub('EPUB could not be built', 'Nothing to format yet. Mark sections Final in 06 Write.'); return; }
-    const extras = { ...extrasOf(fmt), bookId: o.bookId, now: fmt.now };
-    run.phase = 'build';
-    render();
-    await paint();
-    if (!live()) return;
-    let bytes;
-    try { bytes = kdpEpub.make(model, settings, extras); } catch (e) { failEpub('EPUB could not be built', EPUB_KEPT); return; }
-    run.phase = 'check';
-    render();
-    await paint();
-    if (!live()) return;
-    let list;
+    const onStep = async (s) => {
+      run.phase = s;
+      render();
+      await paint();
+      if (!live()) throw CANCELLED;
+    };
+    let r;
     try {
-      const info = kdpEpubCheck.read(bytes);
-      list = kdpEpubCheck.checks(info, {
-        expect: { title: fmt.book.title, subtitle: fmt.book.subtitle, author: fmt.book.pen_name, isbn: settings.isbn },
-        wellFormed: kdpEpubCheck.domWellFormed
-      });
-    } catch (e) { list = [{ key: 'structure', name: kdpEpubCheck.NAMES.structure, pass: false }]; }
-    const bad = list.find((c) => !c.pass);
-    if (bad) { failEpub(`The EPUB failed a check: ${bad.name}`, EPUB_KEPT); return; }
+      r = await kdpFormatBuild.epub({ fmt, exp, bookId: o.bookId, year: yearOf(fmt), onStep });
+    } catch (e) {
+      if (!live()) return;
+      if (e && e.kind === 'empty') { failEpub('EPUB could not be built', 'Nothing to format yet. Mark sections Final in 06 Write.'); return; }
+      if (e && e.kind === 'check') { failEpub(`The EPUB failed a check: ${e.check}`, EPUB_KEPT); return; }
+      failEpub('EPUB could not be built', EPUB_KEPT);
+      return;
+    }
+    const { bytes } = r;
     run.phase = 'save';
     render();
-    const rec = { bookId: o.bookId, versionIds: R().versionIds(model), settingsKey: fmt.epub_key, engine: kdpEpub.ENGINE_ID };
+    const rec = { bookId: o.bookId, versionIds: R().versionIds(r.model), settingsKey: fmt.epub_key, engine: kdpEpub.ENGINE_ID };
     let res;
     try { res = await kdp.recordEpubExport(rec); } catch (e) { res = { error: e }; }
     if (!live()) return;

@@ -1,0 +1,95 @@
+/* ═══════════════════════════════════════════════════
+   NicheInk · 08 Format: make the Print PDF and the EPUB (v3 stage 2 Part 3)
+   /js/format/build.js   (used by js/format-export.js, the 08 Export files
+                          panel, and by 11 Publish; needs js/format-rules.js,
+                          js/format/pdf-check.js, js/format/epub.js and
+                          js/format/epub-check.js; tested by
+                          tests/format-build.test.js)
+
+   Moved out of js/format-export.js, so 08 and 11 make the same files. Each
+   function takes all it needs, builds the file, runs the checks before a
+   download, and gives the bytes back. It shows nothing, records nothing and
+   downloads nothing: the caller does.
+
+   kdpFormatBuild.pdf({ fmt, exp, bookId, year, engine, onMainThread, onStep })
+                                → Promise of { bytes, pages, settings, model }
+   kdpFormatBuild.epub({ fmt, exp, bookId, year, onStep, wellFormed })
+                                → Promise of { bytes, settings, model }
+     fmt, exp       format_json and export_json, read by the caller
+     year           the copyright year, a whole number. Always an input: no
+                    key holds it, so a file made again for an older export must
+                    print that export's year. 08 passes the year of today
+     engine         a function that gives the engine (js/format/engine.js),
+                    asked after step 'build'
+     onMainThread   as engine.build
+     onStep(step)   'build' before the work, 'check' before the checks. It is
+                    waited for; what it throws ends the run and comes out as
+                    it is (the caller's Cancel)
+     wellFormed     the XML check; default the browser's
+                    (kdpEpubCheck.domWellFormed)
+   Errors: the engine's own (kind 'download' when its files did not load) as
+   they are, and from here:
+     kind 'check'   a check failed; check = its name
+     kind 'empty'   EPUB: nothing is Final
+     kind 'build'   EPUB: it could not be built
+   kdpFormatBuild.extrasOf(fmt, year) → what the book prints besides the model
+═══════════════════════════════════════════════════ */
+
+(function (root) {
+  'use strict';
+  const F = () => root.kdpFormatRules;
+  const stop = (kind, more) => Object.assign(new Error(kind), { kind }, more || {});
+
+  /** What the book prints besides the model, for the PDF and the EPUB (as book-format.js extrasFor).
+      Also by and About come from model.bookParts (E18.2: the old 0027 fields are never read). */
+  function extrasOf(fmt, year) {
+    if (!Number.isInteger(year)) throw new TypeError('kdpFormatBuild: year must be a whole number');
+    return { year, trim: fmt.book.trim };
+  }
+
+  async function pdf(o) {
+    const step = o.onStep || (() => {});
+    const { fmt, exp } = o;
+    const settings = F().fromRow(fmt.settings);
+    const model = F().modelOf(exp, settings);
+    const extras = extrasOf(fmt, o.year);
+    await step('build');
+    const r = await o.engine().build({ bookId: o.bookId, style: settings.style, model, settings, extras, onMainThread: o.onMainThread });
+    await step('check');
+    let list;
+    try {
+      const info = await root.kdpPdfCheck.read(r.pdf, { inflate: root.kdpPdfCheck.inflate });
+      list = root.kdpPdfCheck.checks(info, { trim: fmt.book.trim, pages: r.pages });
+    } catch (e) { list = [{ key: 'read', name: 'Reading the PDF', pass: false }]; }
+    const bad = list.find((c) => !c.pass);
+    if (bad) throw stop('check', { check: bad.name });
+    return { bytes: r.pdf, pages: r.pages, settings, model };
+  }
+
+  async function epub(o) {
+    const step = o.onStep || (() => {});
+    const { fmt, exp } = o;
+    const C = root.kdpEpubCheck;
+    const settings = F().fromRow(fmt.settings);
+    const model = F().modelOf(exp, settings);
+    if (model.empty) throw stop('empty');
+    const extras = { ...extrasOf(fmt, o.year), bookId: o.bookId, now: fmt.now };
+    await step('build');
+    let bytes;
+    try { bytes = root.kdpEpub.make(model, settings, extras); } catch (e) { throw stop('build', { cause: e }); }
+    await step('check');
+    let list;
+    try {
+      const info = C.read(bytes);
+      list = C.checks(info, {
+        expect: { title: fmt.book.title, subtitle: fmt.book.subtitle, author: fmt.book.pen_name, isbn: settings.isbn },
+        wellFormed: o.wellFormed || C.domWellFormed
+      });
+    } catch (e) { list = [{ key: 'structure', name: C.NAMES.structure, pass: false }]; }
+    const bad = list.find((c) => !c.pass);
+    if (bad) throw stop('check', { check: bad.name });
+    return { bytes, settings, model };
+  }
+
+  root.kdpFormatBuild = { pdf, epub, extrasOf };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -395,7 +395,7 @@
         inZip: f.required || current,
         name: current ? fileName[f.id]() : null,
         // The copyright page prints the year, and no key holds it: a book exported in 2025 and zipped in 2026
-        // must still say 2025. The computer's clock zone, as 08 prints it (extrasOf in js/format-export.js).
+        // must still say 2025. The computer's clock zone, as 08 prints it (yearOf in js/format-export.js).
         year: f.record && f.step === 8 ? new Date(f.record.created_at).getFullYear() : null,
       };
     });

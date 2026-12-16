@@ -1,7 +1,9 @@
 /* ═══════════════════════════════════════════════════
    NicheInk · 09 Cover: the Export dialog (E16 Part 10, plan §5, designs 71,
    71b, 73d)
-   /js/cover/export-dialog.js   (browser; needs js/cover/export.js and its
+   /js/cover/export-dialog.js   (browser; needs js/cover/build.js (the print
+                                 PDF and the Kindle JPG, shared with 11
+                                 Publish), js/cover/export.js and its
                                  modules, js/shared/zip.js, js/ui.js
                                  (download), js/format/engine.js and
                                  js/supabase.js; the editor calls it)
@@ -23,8 +25,8 @@
       be this tab's (rev), else another tab saved a newer design: stopped.
    2. The pictures at full size (the screen keeps 4,096 px copies): the
       stored files, Unsplash at its own size. One that does not load stops it.
-   3. Print cover PDF (export.print: Typst, the patches, the KDP rule check).
-   4. Full image, Kindle JPG (read back: 1600 × 2560, plain sRGB).
+   3. Print cover PDF (kdpCoverBuild.print: Typst, the patches, the KDP rule check).
+   4. Full image, Kindle JPG (kdpCoverBuild.kindle: read back, 1600 × 2560, plain sRGB).
    5. Saving: the key read again (another tab changed it: stopped); the
       cover_exports rows in ONE insert (all or nothing); then My layouts
       (a new entry; the last 5 of each book are kept, E16.2) and a history snapshot (reason export).
@@ -284,7 +286,6 @@
   const myThumb = (cover, images) => small(cover, images, MY_STEPS);
 
   /* ── The run ── */
-  const round4 = (v) => Math.round(v * 10000) / 10000;
   const sig = (c) => JSON.stringify({ l: c.layers, b: c.bg, f: c.fmt });
   function classify(e) {
     if (e === STOPPED || (e && e.stopped)) return STOPPED;
@@ -295,7 +296,7 @@
     if (e && (e.phase || e.kind === 'engine' || e.kind === 'crash')) return { kind: 'crash' };
     return { kind: 'other' };
   }
-  const fail = (exKind, more) => Object.assign(new Error(exKind), { exKind }, more || {});
+  const fail = (exKind, more) => root.kdpCoverBuild.fail(exKind, more);
 
   async function run(E) {
     const X = E.ex; if (!X || !X.open || X.phase === 'busy') return;
@@ -330,7 +331,7 @@
       if (cj.data.design.rev !== E.saver.rev()) throw fail('otherTab');
       const k1 = { data: cj.data.key };
       const cover = JSON.parse(JSON.stringify({ fmt: E.cover.fmt, bg: E.cover.bg, layers: E.cover.layers, layout: E.cover.layout == null ? null : E.cover.layout }));
-      const g = C.geo.geo(cover.fmt), names = C.names.files(title, cover.fmt);
+      const names = C.names.files(title, cover.fmt);
       X.base = names.base;
       // 2. The pictures at full size.
       await go('print');
@@ -338,12 +339,15 @@
       check();
       // 3. Print cover PDF and its KDP check.
       let pr;
+      const onStep = (s) => {
+        if (s === 'checked') return go('check');
+        check();
+        if (s === 'check') { X.step = steps.indexOf('check'); E.renderExport(); }
+      };
       try {
-        pr = await C.export.print(cover, { engine: engineFor(E), images: pics.get, bookId, onStep: (s) => { check(); if (s === 'check') { X.step = steps.indexOf('check'); E.renderExport(); } } });
+        pr = await root.kdpCoverBuild.print({ cover, engine: engineFor(E), images: pics.get, bookId, onStep });
       } catch (e) { if (e === STOPPED) throw e; check(); throw e; }
-      await go('check');
-      if (!pr.ok) throw fail('checks', { checks: pr.checks.filter((c) => !c.pass) });
-      const files = [{ kind: 'print', name: names.pdf, type: 'application/pdf', bytes: pr.pdf, what: 'Paperback cover for KDP, full wrap with bleed, fonts embedded, one sRGB color space' }];
+      const files = [{ kind: 'print', name: names.pdf, type: 'application/pdf', bytes: pr.bytes, what: 'Paperback cover for KDP, full wrap with bleed, fonts embedded, one sRGB color space' }];
       // 4. The full image and the Kindle JPG.
       let im = null, kd = null;
       if (X.img) {
@@ -354,10 +358,8 @@
       }
       if (X.kindle) {
         await go('kindle');
-        kd = await C.export.kindle(cover, { images: pics.get });
+        kd = await root.kdpCoverBuild.kindle({ cover, images: pics.get });
         check();
-        if (!(kd.w === 1600 && kd.h === 2560 && kd.size && kd.size.w === 1600 && kd.size.h === 2560)) throw fail('kindle', { detail: 'size' });
-        if (!kd.color || !kd.color.ok) throw fail('kindle', { detail: (kd.color && kd.color.why) || 'color' });
         files.push({ kind: 'kindle', name: names.kindle, type: 'image/jpeg', bytes: kd.bytes, what: 'Kindle eBook cover, 1600 × 2560 px, made from your front' });
       }
       // 5. Saving: the key again, then the rows in one insert (all or nothing).
@@ -367,7 +369,7 @@
       if (k2.error) throw fail(C.offline.isOffline() ? 'offline' : 'record');
       if (k2.data !== k1.data) throw fail('record', { code: 'cover_stale' });
       const th = myThumb(cover, pics.get);
-      const rows = [{ kind: 'print', settingsKey: k1.data, engine: ENGINE.print, widthIn: round4(g.W / g.I), heightIn: round4(g.H / g.I), spineIn: round4(g.sp), thumb: cardThumb(cover, pics.get) }];
+      const rows = [{ kind: 'print', settingsKey: k1.data, engine: ENGINE.print, widthIn: pr.widthIn, heightIn: pr.heightIn, spineIn: pr.spineIn, thumb: cardThumb(cover, pics.get) }];
       if (im) rows.push({ kind: 'image', settingsKey: k1.data, engine: ENGINE.image, widthPx: im.w, heightPx: im.h });
       if (kd) rows.push({ kind: 'kindle', settingsKey: k1.data, engine: ENGINE.kindle, widthPx: 1600, heightPx: 2560 });
       X.saving = true; E.renderExport();

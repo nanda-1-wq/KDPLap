@@ -486,7 +486,7 @@ Deno.test("zipPlan: the year trap. The copyright year is the year of each export
     assertEquals(P.zipPlan(ready()).files[0].year, 2025);
     P.metadataSheet(ready()); P.notes(ready()); P.kitRows(ready());
   } finally { globalThis.Date = RealDate; }
-  // the year of the computer's clock zone, as 08 prints it (extrasOf, js/format-export.js)
+  // the year of the computer's clock zone, as 08 prints it (yearOf, js/format-export.js)
   const edge = "2025-12-31T23:30:00+00:00";
   assertEquals(P.zipPlan(ready((d) => { d.format.last_pdf.created_at = edge; })).files[0].year, new Date(edge).getFullYear());
   assertEquals(P.zipPlan(ready((d) => { d.format.last_pdf = null; })).files[0].year, null);

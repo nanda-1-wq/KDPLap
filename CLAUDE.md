@@ -119,6 +119,8 @@ Step 11 shows "Coming in v3".
 | `js/shared/` | Code used by more than one step: `zip.js`, the zip writer and CRC-32 (`kdpZip`, also `kdpCover.zip`), for the 08 EPUB and the 09 Cover zip; `md-grammar.js`, the Markdown grammar the 08 Print PDF and EPUB share (`kdpMdGrammar`) |
 | `js/cover/`, `css/cover.css` | 09 Cover editor (E16): model, canvas view, panels, checks, export with the Typst engine; `blurb-dialog.js`, the back blurb dialog's actions (taken out of `editor.js`) |
 | `js/format/epub.js`, `js/format/epub-check.js`, `js/format/kindle-preview.js`, `js/format/kindle-warnings.js` | 08 EPUB (E13.3): the builder, its 3 checks before download, the Kindle preview; kindle-warnings.js, the Kindle Ready box lines |
+| `js/format/build.js` | Makes and checks the Print PDF and the EPUB (`kdpFormatBuild`), for 08 and 11. The copyright year is an input |
+| `js/cover/build.js` | Makes and checks the print cover PDF and the Kindle JPG (`kdpCoverBuild`), for 09 and 11 |
 | `js/book-metadata.js`, `css/metadata.css` | 10 Metadata (v3 stage 1): the screen, its autosave, Finish, the lock and Needs review |
 | `js/metadata-rules.js` | 10's pure rules (`kdpMetadataRules`): the KDP checks, the Ready list, the AI answers, the description cleaner (`cleanHtml`) |
 | `js/metadata-editor.js`, `js/metadata-keep.js` | 10's description editor; the copy of unsaved 10 fields on this computer, one per user and book (`kdpMetadataKeep`) |
