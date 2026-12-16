@@ -623,6 +623,11 @@ dialog, Done, Unlock), t-review (Needs review), t-keep (Save failed, Offline), t
 computer), t-locked (the lock seen from 04, 01 and Pen Names), t-title-ai (no AI call from 04 while 10 is locked)
 and t-a11y (names, labels, focus, keyboard, 44 px, announcements). `books t-rename-locked` checks the Rename dialog
 of a book whose 10 is locked. `t-shots`, `t-shots-p5`, `-p6`, `-p7` and `-p8` are pictures, not checks.
+For v3 stage 2 `publish` (11 Publish, designs 98, 98b and 98c; the mock's replies have the shape of
+`tests/publish-rules.test.js`): t-shell (11 from 10's Next, the rail and the URL, "n of 2 done", the check on 11,
+Finish book on and off: off only for 11's own errors, on with no note when only complete_book() refuses (Part 4b);
+06 done in the ready book, 07 not run; the one read `kdp.getPublish`, loading, Retry, not found, the status line of the page).
+`t-shots-p4` is pictures, not checks (`tests/browser/shots/publish/p4-*`).
 In auto mode something stops the test browser about 30 s after it opens (Dec 15, the cause is not known). Close the
 session before each file. A run that prints no PASS line is no result, never a pass.
 The E11 suites and `pen` share `tests/browser/shared/e11.js`

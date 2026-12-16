@@ -31,7 +31,7 @@ const LEGAL_LANDING = "Kindle Direct Publishing (KDP) is a trademark of Amazon. 
 Deno.test("the scan covers every served page, script and style", () => {
   assertEquals(PAGES.length, 15);
   assert(SCRIPTS.length >= 40 && SCRIPTS.includes("js/shell.js"), String(SCRIPTS.length));
-  assertEquals(STYLES.length, 6);   // E16 Part 4: css/cover.css; v3 stage 1 Part 4: css/metadata.css
+  assertEquals(STYLES.length, 7);   // E16 Part 4: css/cover.css; v3 stage 1 Part 4: css/metadata.css; v3 stage 2 Part 4: css/publish.css
 });
 
 Deno.test("no \"KDP Lab\" where a user sees it", () => {

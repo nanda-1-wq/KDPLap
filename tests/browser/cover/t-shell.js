@@ -36,22 +36,22 @@ const test = async page => {
   ok(nx.dis && nx.title === '10 Metadata' && !nx.tip, `Next: off, "10 Metadata", no tip (${JSON.stringify(nx)})`);
   ok(/step=9/.test(page.url()), 'the URL keeps step=9');
 
-  /* Rail (51b): 01 to 10 one by one (v3 stage 1: 10 has a screen), 09 a link and the current step; the sidebar: 09 Cover. */
+  /* Rail (51b): 01 to 11 one by one (v3 stage 2: 11 has a screen too), 09 a link and the current step; the sidebar: 09 Cover. */
   ok(await page.$eval('.book-layout', (e) => e.classList.contains('is-rail')), '09 folds the sidebar to the rail');
   const rail = await page.$$eval('.book-nav [data-step]', (a) => a.map((x) => x.querySelector('.step-num').textContent));
-  ok(rail.join() === '01,02,03,04,05,06,07,08,09,10', `rail 01 to 10: ${rail}`);
+  ok(rail.join() === '01,02,03,04,05,06,07,08,09,10,11', `rail 01 to 11: ${rail}`);
   ok(await page.$eval('[data-step="9"]', (a) => a.tagName === 'A' && a.getAttribute('aria-current') === 'step'), '09 is a link, the current step');
   ok(!(await page.$('[data-coming]')), 'no "Coming next" row any more');
-  // v3 stage 1 (design 97): 10 is a link (above); 11 is the only row that is not a link, the hollow circle of 97.
-  const fut = await page.$$eval('[data-future]', (a) => a.map((x) => { const b = x.getBoundingClientRect(); return [x.dataset.future, x.tagName, x.getAttribute('aria-label'), !!x.querySelector('.step-mark svg'), Math.round(b.width), Math.round(b.height), getComputedStyle(x, null).display]; }));
-  ok(fut.length === 1 && fut[0][2] === '11 Publish, coming in v3', `rail: 11 Publish (${fut.map((f) => f[2])})`);
-  ok(fut.every((f) => f[1] === 'DIV' && f[4] === 52 && f[5] === 52 && f[6] !== 'none'), 'not a link, 52 × 52 like the other rail steps');
+  // v3 stage 2 (design 98): 11 is a link too, the hollow circle of 97 until it is done. No row is left that is not a link.
+  const fut = await page.$$eval('[data-step="11"], [data-future]', (a) => a.map((x) => { const b = x.getBoundingClientRect(); return [x.dataset.step, x.tagName, x.getAttribute('aria-label'), !!x.querySelector('.step-mark svg'), Math.round(b.width), Math.round(b.height), getComputedStyle(x, null).display]; }));
+  ok(fut.length === 1 && fut[0][2] === '11 Publish', `rail: 11 Publish (${fut.map((f) => f[2])})`);
+  ok(fut.every((f) => f[1] === 'A' && f[4] === 52 && f[5] === 52 && f[6] !== 'none'), 'a link, 52 × 52 like the other rail steps');
   ok(!fut[0][3], '11: the open circle (97), no lock');
-  ok(await page.$eval('[data-future="11"] .step-mark', (m) => getComputedStyle(m, '::before').borderTopStyle === 'solid'), '11 draws the hollow circle');
-  const below = await page.evaluate(() => document.querySelector('[data-step="10"]').getBoundingClientRect().top > document.querySelector('[data-step="9"]').getBoundingClientRect().bottom && document.querySelector('[data-future="11"]').getBoundingClientRect().top > document.querySelector('[data-step="10"]').getBoundingClientRect().bottom);
+  ok(await page.$eval('[data-step="11"] .step-mark', (m) => getComputedStyle(m, '::before').borderTopStyle === 'solid'), '11 draws the hollow circle');
+  const below = await page.evaluate(() => document.querySelector('[data-step="10"]').getBoundingClientRect().top > document.querySelector('[data-step="9"]').getBoundingClientRect().bottom && document.querySelector('[data-step="11"]').getBoundingClientRect().top > document.querySelector('[data-step="10"]').getBoundingClientRect().bottom);
   ok(below, '10 and 11 sit under 09');
   await page.click('[data-rail-toggle]');
-  ok(await page.$eval('[data-future="11"]', (x) => getComputedStyle(x).display !== 'none' && x.innerText.replace(/\s+/g, ' ').trim() === '11 Publish Coming in v3'), 'the full sidebar shows 11 Publish, Coming in v3');
+  ok(await page.$eval('[data-step="11"]', (x) => getComputedStyle(x).display !== 'none' && x.innerText.replace(/\s+/g, ' ').trim() === '11 Publish'), 'the full sidebar shows 11 Publish, no "Coming in v3"');
   ok((await CV.txt(page, '[data-step="9"]')).startsWith('09 Cover'), `sidebar: ${await CV.txt(page, '[data-step="9"]')}`);
   ok((await CV.all(page, '.step-group-head')).pop() === 'RELEASE 0 of 2 done', 'RELEASE: 0 of 2 done');
   await page.click('[data-rail-toggle]');

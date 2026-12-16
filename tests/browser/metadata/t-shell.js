@@ -1,5 +1,5 @@
 // v3 stage 1 Part 4 (designs 97, 97b): the shell opens step 10. Header, Next, Export, the rail and the panel
-// (RELEASE "n of 2 done", 10 a link with its check and its amber dot, 11 a disabled "Coming in v3" row),
+// (RELEASE "n of 2 done", 10 a link with its check and its amber dot, 11 a link since stage 2: tests/browser/publish),
 // the first open (one insert, book_id only), the page frame, loading, error with Retry, not found, the scroll.
 const test = async page => {
   const { log, ok } = MD.log();
@@ -30,13 +30,10 @@ const test = async page => {
   /* Export only on 08 and 09: hidden on 10. */
   ok(await page.evaluate(() => { const b = document.querySelector('[data-export]'); return b.hidden && !b.getClientRects().length; }), '10: no header Export');
 
-  /* Next is off, with "11 Publish comes next". A press stays on 10 and writes nothing. */
+  /* v3 stage 2: Next is on, also while 10 is not finished, and opens 11 (the press: publish t-shell). */
   let nx = await nextState();
-  ok(nx.aria === 'true' && !nx.tip && nx.by === 'nextNote' && nx.note === '11 Publish comes next' && !nx.hidden, `Next: off, "11 Publish comes next" (${JSON.stringify(nx)})`);
-  const w0 = st.writes.length;
-  await page.click('[data-next]', { force: true });   // aria-disabled: Playwright clicks only when forced
-  await page.waitForTimeout(300);
-  ok(/step=10/.test(page.url()) && st.writes.length === w0, 'a press on Next stays on 10 and writes nothing');
+  ok(!nx.dis && nx.aria === null && !nx.tip && nx.by === 'nextNote' && nx.note === '' && nx.hidden, `Next: on, no note (${JSON.stringify(nx)})`);
+  ok(await page.evaluate(() => document.querySelector('[data-finish-book]').hidden), '10: no "Finish book", that is 11');
 
   /* The page frame of 97: 7 section cards in the main column, the Ready card in the side. */
   const heads = await page.$$eval('.meta-main > section > h2, .meta-main > section > .meta-head > h2', (a) => a.map((h) => h.textContent.trim()));
@@ -57,21 +54,21 @@ const test = async page => {
   await MD.ready(page);
   ok(inserts().length === 1 && st.reads === 3, `second open: no second insert, one read (${inserts().length}, ${st.reads})`);
 
-  /* ── B. The rail (97): 01 to 10 links, 10 current, 11 a hollow circle, not a link ── */
+  /* ── B. The rail (97, 98): 01 to 11 links, 10 current, 11 a hollow circle ── */
   ok(await page.$eval('.book-layout', (e) => e.classList.contains('is-rail')), '10 opens with the rail');
   const rail = await page.$$eval('.book-nav a[data-step]', (a) => a.map((x) => x.querySelector('.step-num').textContent));
-  ok(rail.join() === '01,02,03,04,05,06,07,08,09,10', `rail links 01 to 10: ${rail}`);
+  ok(rail.join() === '01,02,03,04,05,06,07,08,09,10,11', `rail links 01 to 11: ${rail}`);
   let r = await row10();
   ok(r.tag === 'A' && r.current === 'step' && r.label === '10 Metadata' && r.title === '10 Metadata' && !r.check, `rail 10: a link, current, no check (${JSON.stringify(r)})`);
-  const f11 = await page.$eval('[data-future="11"]', (x) => { const b = x.getBoundingClientRect(); return { tag: x.tagName, label: x.getAttribute('aria-label'), title: x.title, lock: !!x.querySelector('.step-mark svg'), ring: getComputedStyle(x.querySelector('.step-mark'), '::before').borderTopStyle, w: Math.round(b.width), h: Math.round(b.height), shown: getComputedStyle(x).display !== 'none' }; });
-  ok(f11.tag === 'DIV' && f11.label === '11 Publish, coming in v3' && f11.title === f11.label && !f11.lock && f11.ring === 'solid' && f11.w === 52 && f11.h === 52 && f11.shown, `rail 11: not a link, the hollow circle (97), 52 × 52 (${JSON.stringify(f11)})`);
-  ok(!(await page.$('[data-future="10"]')), 'no "coming" row for 10 any more');
-  const order = await page.evaluate(() => { const a = (s) => document.querySelector(s).getBoundingClientRect(); return a('[data-step="10"]').top > a('[data-step="9"]').bottom && a('[data-future="11"]').top > a('[data-step="10"]').bottom; });
+  const f11 = await page.$eval('.book-nav [data-step="11"]', (x) => { const b = x.getBoundingClientRect(); return { tag: x.tagName, label: x.getAttribute('aria-label'), title: x.title, lock: !!x.querySelector('.step-mark svg'), ring: getComputedStyle(x.querySelector('.step-mark'), '::before').borderTopStyle, w: Math.round(b.width), h: Math.round(b.height), shown: getComputedStyle(x).display !== 'none' }; });
+  ok(f11.tag === 'A' && f11.label === '11 Publish' && f11.title === f11.label && !f11.lock && f11.ring === 'solid' && f11.w === 52 && f11.h === 52 && f11.shown, `rail 11: a link, the hollow circle (97), 52 × 52 (${JSON.stringify(f11)})`);
+  ok(!(await page.$('[data-future]')), 'no "coming" row any more');
+  const order = await page.evaluate(() => { const a = (s) => document.querySelector(s).getBoundingClientRect(); return a('[data-step="10"]').top > a('[data-step="9"]').bottom && a('[data-step="11"]').top > a('[data-step="10"]').bottom; });
   ok(order, '10 under 09, 11 under 10');
-  const gaps = await page.$$eval('.book-nav [data-step], .book-nav [data-future]', (a) => a.slice(1).map((x, i) => Math.round(x.getBoundingClientRect().top - a[i].getBoundingClientRect().bottom)));
+  const gaps = await page.$$eval('.book-nav [data-step]', (a) => a.slice(1).map((x, i) => Math.round(x.getBoundingClientRect().top - a[i].getBoundingClientRect().bottom)));
   ok(gaps.length === 10 && gaps.every((g) => g === 8), `rail rows 8 px apart (${gaps})`);
 
-  /* ── C. The panel: RELEASE "0 of 2 done", 10 Metadata, 11 Publish disabled with "Coming in v3" ── */
+  /* ── C. The panel: RELEASE "0 of 2 done", 10 Metadata, 11 Publish a link ── */
   await page.click('[data-rail-toggle]');
   ok(await page.$eval('.book-nav', (n) => n.getBoundingClientRect().width === 280), 'the button opens the panel');
   const groups = await page.$$eval('.step-group-head', (a) => a.map((h) => h.innerText.replace(/\s+/g, ' ').trim()));
@@ -79,12 +76,12 @@ const test = async page => {
   ok(!(await page.$('.group-row')), 'no "RELEASE · Coming in v3" row any more');
   r = await row10();
   ok(r.text === '10 Metadata' && r.current === 'step' && !r.label, `panel 10: ${JSON.stringify(r)}`);
-  const p11 = await page.$eval('[data-future="11"]', (x) => ({ tag: x.tagName, text: x.innerText.replace(/\s+/g, ' ').trim(), tagShown: getComputedStyle(x.querySelector('.version-tag')).display !== 'none', focus: x.tabIndex, label: x.getAttribute('aria-label'), shown: getComputedStyle(x).display !== 'none', h: Math.round(x.getBoundingClientRect().height) }));
-  ok(p11.tag === 'DIV' && p11.text === '11 Publish Coming in v3' && p11.tagShown && p11.focus === -1 && p11.label === null && p11.shown && p11.h === 44, `panel 11: not a link, not focusable, its words read, "Coming in v3" (${JSON.stringify(p11)})`);
+  const p11 = await page.$eval('.book-nav [data-step="11"]', (x) => ({ tag: x.tagName, text: x.innerText.replace(/\s+/g, ' ').trim(), tagged: !!x.querySelector('.version-tag'), focus: x.tabIndex, label: x.getAttribute('aria-label'), shown: getComputedStyle(x).display !== 'none', h: Math.round(x.getBoundingClientRect().height) }));
+  ok(p11.tag === 'A' && p11.text === '11 Publish' && !p11.tagged && p11.focus === 0 && p11.label === null && p11.shown && p11.h === 44, `panel 11: a link, focusable, its words read, no "Coming in v3" (${JSON.stringify(p11)})`);
   ok(await page.$eval('.book-nav', (n) => n.scrollWidth <= n.clientWidth), 'the panel does not scroll sideways');
-  await page.click('[data-future="11"]');
-  await page.waitForTimeout(200);
-  ok(/step=10/.test(page.url()), 'a click on 11 does nothing');
+  await page.click('.book-nav [data-step="11"]');
+  await page.waitForFunction(() => document.querySelector('[data-step-title]').textContent === 'Publish', null, { timeout: 5000 });
+  ok(/step=11/.test(page.url()), 'a click on 11 opens it');
   await page.click('[data-rail-toggle]');
 
   /* ── D. Done: locked_at set. The check, "1 of 2 done"; read with the book on any step ── */
@@ -100,7 +97,8 @@ const test = async page => {
   await MD.ready(page);
   r = await row10();
   ok(r.check && r.current === 'step', `10 open and done: the check, as 07 and 08 (${JSON.stringify(r)})`);
-  ok((await nextState()).note === '11 Publish comes next', 'done: Next still off (D4), "11 Publish comes next"');
+  nx = await nextState();
+  ok(!nx.dis && nx.aria === null && nx.hidden, `done: Next is on, no note (${JSON.stringify(nx)})`);
   await page.click('[data-rail-toggle]');
 
   /* The mark follows metadata_json when 10 opens (another tab unlocked it). */
@@ -175,9 +173,9 @@ const test = async page => {
   ok(!!st.meta, 'Retry makes the row');
 
   /* ── G. URL, Back, the steps around 10 ── */
-  await page.goto(`${MD.base}/app/book.html?id=${MD.MB}&step=11`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${MD.base}/app/book.html?id=${MD.MB}&step=12`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('[data-step-title]').textContent === 'Brief', null, { timeout: 8000 });
-  ok(/step=1$/.test(page.url()), '?step=11 opens 01 (11 has no screen)');
+  ok(/step=1$/.test(page.url()), '?step=12 opens 01 (there is no 12)');
   await MD.open(page);
   await MD.ready(page);
   await page.click('[data-back]');

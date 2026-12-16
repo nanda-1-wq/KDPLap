@@ -2,7 +2,7 @@
    KDP Lab — Book page (design 05)
    /js/book.js   (used by app/book.html)
 
-   URL: book.html?id=<book uuid>&step=<1..10>. The step stays in the URL,
+   URL: book.html?id=<book uuid>&step=<1..11>. The step stays in the URL,
    so a reload keeps it. Next writes books.current_step when it moves past
    the furthest step reached; Back and the sidebar never write it.
 
@@ -50,33 +50,36 @@
    button's title, "10 Metadata"; v3 stage 1: no tip, Next opens 10), and
    nextNote() (09: "Fix 3 problems before export."). exportLabel names the
    header button; exportInert = N draws it inert ("Comes in Part N").
-   STOP 4 (owner, F3): the rail adds 10 (open) and 11 (locked), not links.
    PRODUCE gate 2 G5 (design 95, owner Dec 14): every step 01 to 09 opens with
    the rail (76 px), and the steps button is on every step. Open or closed is
    one choice for all steps and books, kept on this computer (RAIL_KEY). In the
    rail each row's note and state are its hover title and aria-label.
-   v3 stage 1 Part 4 (designs 97, 97b): 10 Metadata is js/book-metadata.js, the
-   last step with a screen. RELEASE counts "n of 2 done". 10's check is
-   book_metadata.locked_at and its amber dot needs_review, read with the book
-   (getBook) and again when 10 opens. 11 Publish is a row that is not a link,
-   "Coming in v3" in the panel, the hollow circle in the rail (97). 09's Next
-   opens 10; on 10 Next is off with "11 Publish comes next". The header Export
-   shows on 08 and 09 only.
+   v3 stage 1 Part 4 (designs 97, 97b): 10 Metadata is js/book-metadata.js.
+   RELEASE counts "n of 2 done". 10's check is book_metadata.locked_at and its
+   amber dot needs_review, read with the book (getBook) and again when 10 opens.
+   09's Next opens 10. The header Export shows on 08 and 09 only.
    Part 7: a step may give savedAt(book), the time its Saved line shows (10:
    its own row). ctx.readMetaMark() reads 10's lock and review mark again
    after 04 or 01 changed what 10 locks.
+   v3 stage 2 Part 4 (designs 98, 98b, 98c): 11 Publish is js/book-publish.js,
+   the last step. Its check is kdpPublishRules.check11 (the book completed and
+   10 locked). 10's Next opens it. A step may define finish() → { label, on }:
+   then "Finish book" stands in Next's place.
+   ctx.say(text) fills the one status line of the page ([data-step-status]).
+   The step area is not a live region, so a step that is drawn again is not
+   read out again (owner, Q16).
 ═══════════════════════════════════════════════════ */
 
 (async function () {
   const TOTAL_STEPS = 11;
-  const LAST_STEP = 10;                 // the last step with a screen (v3 stage 1: 10 Metadata); 11 Publish is stage 2
+  const LAST_STEP = 11;                 // the last step with a screen (v3 stage 2: 11 Publish)
   const RAIL_KEY = 'nicheink.steps.panel';   // "open" or "closed", on this computer (design 95)
   const ROW_CLEAR = 4;   // px between the open step's row and the Saved line or the pinned top
   const FORMAT_STEP = 8;
   const COVER_STEP = 9;
   const META_STEP = 10;
   const QC_STEP = 7;
-  const PUBLISH = { n: 11, name: 'Publish' };   // stage 2: no screen yet
+  const PUBLISH_STEP = 11;
   const MARK_DELAY = 2000;
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -90,7 +93,8 @@
     7: { group: 'Produce', name: 'Quality Control', task: 'E14', text: 'Check the whole book before you format it.' },
     8: { group: 'Package', name: 'Format', task: 'E13', text: 'Choose the look of the pages and export the Print PDF.' },
     9: { group: 'Package', name: 'Cover', task: 'E16', text: 'Design the cover and export the cover files.' },
-    10: { group: 'Release', name: 'Metadata', task: 'v3', text: 'Prepare what KDP asks for: description, keywords, categories and rights.' }
+    10: { group: 'Release', name: 'Metadata', task: 'v3', text: 'Prepare what KDP asks for: description, keywords, categories and rights.' },
+    11: { group: 'Release', name: 'Publish', task: 'v3', text: 'Copy everything into KDP in the right order, and check the book files.' }
   };
 
   const nav = document.querySelector('[data-book-nav]');
@@ -99,6 +103,8 @@
   const backBtn = document.querySelector('[data-back]');
   const nextBtn = document.querySelector('[data-next]');
   const nextNote = document.querySelector('[data-next-note]');
+  const finishBtn = document.querySelector('[data-finish-book]');   // 10 has its own [data-finish]
+  const statusLine = document.querySelector('[data-step-status]');
   const MODULES = window.kdpBookSteps || {};
   const PLAN_STEPS = [1, 2, 3, 4];
   const stepLabel = document.querySelector('[data-step-label]');
@@ -198,8 +204,8 @@
     const lock = isLocked(n);
     const review = inReview(n);
     // Rule D (E14.3, design 53): on its own screen a done step shows the check, as 07. 08 follows it
-    // (E13.2 Part 5), and 10 (v3, design 97b Done); 01 to 06 keep the v1 look (E14.3 B).
-    const ownCheck = done && n === step && (n === FORMAT_STEP || n === META_STEP);
+    // (E13.2 Part 5), 10 (v3, design 97b Done) and 11 (98b); 01 to 06 keep the v1 look (E14.3 B).
+    const ownCheck = done && n === step && (n === FORMAT_STEP || n === META_STEP || n === PUBLISH_STEP);
     const mark = lock ? LOCK : (done && (n !== step || ownCheck) ? CHECK : '');
     const state = lock ? ', locked' : (done ? ', done' : '');
     const need = missing(n);
@@ -225,15 +231,6 @@
         <span class="step-mark" aria-hidden="true">${done ? CHECK : ''}</span><span class="step-num">${pad(QC_STEP)}</span>${name}</a>`;
   }
 
-  /**
-   * v3 stage 1 (designs 97, 97b): 11 Publish has no screen yet. Not a link: in the panel its words with
-   * "Coming in v3"; in the rail the hollow circle of 97 and the words as its hover title and label (applyRail).
-   */
-  function publishRow() {
-    return `<div class="step-link is-future" data-future="${PUBLISH.n}">
-        <span class="step-mark" aria-hidden="true"></span><span class="step-num">${pad(PUBLISH.n)}</span><span class="step-name">${PUBLISH.name}</span><span class="version-tag">Coming in v3</span></div>`;
-  }
-
   /** The sidebar is the rail or the open panel, the same on every step (design 95); the button changes it. */
   function applyRail() {
     const rail = !panelOpen;
@@ -252,12 +249,6 @@
       const n = Number(a.dataset.step);
       if (rail) a.title = rowLabel(n); else a.removeAttribute('title');
       if (rail || n === QC_STEP) a.setAttribute('aria-label', rowLabel(n)); else a.removeAttribute('aria-label');
-    });
-    // 11: in the rail its words are gone, so the row is a labelled image; in the panel its words are read.
-    nav.querySelectorAll('[data-future]').forEach((d) => {
-      const label = `${pad(PUBLISH.n)} ${PUBLISH.name}, coming in v3`;
-      if (rail) { d.setAttribute('role', 'img'); d.setAttribute('aria-label', label); d.title = label; }
-      else { d.removeAttribute('role'); d.removeAttribute('aria-label'); d.removeAttribute('title'); }
     });
   }
 
@@ -343,8 +334,8 @@
         ${stepLink(FORMAT_STEP)}${stepLink(COVER_STEP)}
       </div>
       <div class="step-group">
-        <div class="step-group-head"><span class="group-name">RELEASE</span><span class="group-count">${isDone(META_STEP) ? 1 : 0} of 2 done</span></div>
-        ${stepLink(META_STEP)}${publishRow()}
+        <div class="step-group-head"><span class="group-name">RELEASE</span><span class="group-count">${[META_STEP, PUBLISH_STEP].filter(isDone).length} of 2 done</span></div>
+        ${stepLink(META_STEP)}${stepLink(PUBLISH_STEP)}
       </div>
       <div class="sidebar-spacer"></div>
       <div class="saved-line" data-saved-line aria-live="polite"></div>`;
@@ -396,15 +387,19 @@
     const left = m && m.blockers ? m.blockers() : 0;
     // E16: a step with its own Next (09) decides on and off itself.
     const own = !!(m && m.nextOff);
-    // v3 stage 1: the last step with a screen (10). Next stays focusable and off; its note names the next step.
-    const last = step === LAST_STEP && !own;
-    nextBtn.disabled = own ? !!m.nextOff() : (!last && left > 0);
+    nextBtn.disabled = own ? !!m.nextOff() : left > 0;
     if (m && m.nextTitle) nextBtn.title = m.nextTitle; else nextBtn.removeAttribute('title');
-    if (last) nextBtn.setAttribute('aria-disabled', 'true'); else nextBtn.removeAttribute('aria-disabled');
+    // v3 stage 2 (98): 11 has "Finish book" in Next's place.
+    const finish = m && m.finish ? m.finish() : null;
+    nextBtn.hidden = !!finish;
+    finishBtn.hidden = !finish;
+    if (finish) {
+      finishBtn.disabled = !finish.on;
+      finishBtn.querySelector('[data-finish-label]').textContent = finish.label;
+    }
     const need = m && m.missing ? m.missing() : '';
     let note = '';
     if (m && m.nextNote) note = m.nextNote();
-    else if (last) note = `${pad(PUBLISH.n)} ${PUBLISH.name} comes next`;
     else if (left) note = need || `${left} required field${left === 1 ? '' : 's'} left`;
     else if (need && !isDone(step)) note = `Not done yet: ${lowerFirst(need)}.`;
     nextNote.textContent = note;
@@ -415,6 +410,8 @@
   const ctx = {
     content: () => content,
     isActive: (n) => n === step,
+    /** What the page says to a screen reader: one short line, '' to clear it. */
+    say(text) { statusLine.textContent = text; },
     setGate,
     /** opts.draft: only a draft was saved, which never moves the 07 mark. */
     refresh(opts) {
@@ -459,6 +456,8 @@
     const s = STEPS[step];
     stepLabel.textContent = `${s.group.toUpperCase()} · STEP ${step} OF ${TOTAL_STEPS}`;
     stepTitle.textContent = s.name;
+    // A step opened by a link: the focus on its title says it. On load, Back and Forward the focus stays.
+    ctx.say(moveFocus ? '' : `Step ${step} of ${TOTAL_STEPS}, ${s.name}`);
     backBtn.disabled = step === 1;
     const exportLabel = document.querySelector('[data-export-label]');
     const mod = MODULES[step];
@@ -496,12 +495,14 @@
     head.hidden = true;
     nav.innerHTML = `<div class="book-id" aria-hidden="true"><div class="cover-ph mini skel"></div>
       <div class="skel-stack"><div class="skel skel-title"></div><div class="skel skel-line skel-w40"></div></div></div>`;
-    content.innerHTML = '<p class="sr-only" role="status">Loading the book…</p>';
+    content.innerHTML = '';
+    ctx.say('Loading the book…');
   }
 
   function renderMessage({ title, text, action, danger }) {
     head.hidden = true;
     nav.innerHTML = '';
+    ctx.say(danger ? '' : title);   // an error box is an alert: it says itself
     content.innerHTML = `
       <div class="center-state">
         <div class="state-box"${danger ? ' role="alert"' : ''}>
@@ -567,10 +568,8 @@
     kdpExport.open(bookId, { opener: exportBtn });
   });
   nextBtn.addEventListener('click', () => {
-    if (nextBtn.disabled || nextBtn.getAttribute('aria-disabled') === 'true') return;
+    if (nextBtn.disabled) return;
     const n = step + 1;
-    // Past the last step with a screen (11 is stage 2) Next stays here, and current_step is not moved
-    // (the Books page would open a step it has no screen for).
     if (n > LAST_STEP) return;
     // Edits keep saving in the background; an error shows in the sidebar with Retry.
     if (MODULES[step] && MODULES[step].flush) MODULES[step].flush();
@@ -582,6 +581,8 @@
         .catch(() => {});
     }
   });
+  // Finish book (11) has no click handler yet, so a press does nothing. Part 7 (designs 98b, 98c) adds the Finish
+  // dialogs and kdp.completeBook here.
   nav.addEventListener('click', (e) => {
     if (e.target.closest('[data-rail-toggle]')) {
       setPanel(!panelOpen);

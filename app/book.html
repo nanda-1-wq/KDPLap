@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="../css/app.css" />
   <link rel="stylesheet" href="../css/cover.css" />
   <link rel="stylesheet" href="../css/metadata.css" />
+  <link rel="stylesheet" href="../css/publish.css" />
 </head>
 <body>
   <div class="book-layout">
@@ -44,11 +45,18 @@
             Next
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </button>
+          <!-- 11 Publish (design 98): in Next's place -->
+          <button type="button" class="btn btn-primary" data-finish-book aria-describedby="nextNote" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+            <span data-finish-label>Finish book</span>
+          </button>
         </div>
       </header>
       <!-- E14.4 (design 56): 06 opened from 07. Filled by js/write-qc.js -->
       <div class="qc-wbar" data-qc-bar role="region" aria-label="Quality Control issue" hidden></div>
-      <main class="book-content" data-book-content aria-live="polite"></main>
+      <main class="book-content" data-book-content></main>
+      <!-- The one line the page itself says to screen readers (js/book.js, ctx.say). The step is not a live region. -->
+      <p class="sr-only" role="status" data-step-status></p>
     </div>
   </div>
 
@@ -166,6 +174,9 @@
   <script src="../js/metadata-editor.js"></script>
   <script src="../js/metadata-keep.js"></script>
   <script src="../js/book-metadata.js"></script>
+  <!-- v3 stage 2 Part 4: 11 Publish (its rules use 10's, 09's checks and names, word-diff.js and epub.js) -->
+  <script src="../js/publish-rules.js"></script>
+  <script src="../js/book-publish.js"></script>
   <script src="../js/book.js"></script>
 </body>
 </html>

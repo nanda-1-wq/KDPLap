@@ -2114,6 +2114,27 @@ window.kdp = {
     return { data: error ? null : data, error: metadataError(error) };
   },
 
+  /* ── 11 Publish (v3 stage 2: no table and no RPC of its own) ─── */
+
+  /**
+   * Everything 11 reads, in the shape js/publish-rules.js takes:
+   *   book      getBook                 metadata  getMetadata (metadata_json, 0042)
+   *   format    getFormat (format_json) cover     getCover (cover_json)
+   *   marks     this book's row of listCoverMarks, or null
+   *   qc        getQcData (qc_json)     qcItems   07's checks run now; the stored run can be out of date
+   * It only reads: no metadata, format or cover row is made. Needs js/qc-rules.js. One failed read fails them all.
+   */
+  async getPublish(bookId) {
+    const reads = await Promise.all([
+      this.getBook(bookId), this.getMetadata(bookId), this.getFormat(bookId), this.getCover(bookId), this.listCoverMarks(bookId), this.getQcData(bookId)
+    ]);
+    const errors = reads.map((r) => r.error).filter(Boolean);
+    if (errors.length) return { data: null, error: errors.find((e) => e.notFound) || errors[0] };
+    const [book, metadata, format, cover, marks, qc] = reads.map((r) => r.data);
+    if (!book) return { data: null, error: notFound('Book not found.') };
+    return { data: { book, metadata, format, cover, marks: marks[0] || null, qc, qcItems: window.kdpQcRules.run(qc).items }, error: null };
+  },
+
   /**
    * The user's settings row. Created with defaults on first visit. One read
    * per page: the sidebar, Books and Settings share it (a failed read is

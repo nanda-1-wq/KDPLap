@@ -1,0 +1,92 @@
+/* ═══════════════════════════════════════════════════
+   NicheInk · Step 11 Publish (designs 98, 98b, 98c; v3 stage 2)
+   /css/publish.css   (used by app/book.html, after metadata.css)
+
+   Part 4: the page frame. The upload kit in a main column, Files and
+   A+ Content in a side column of 360 px that drops under it when the main
+   column would be narrower than 560 px (98: flex 999 1 560px). The page
+   scrolls, as 07 and 10.
+═══════════════════════════════════════════════════ */
+
+:root {
+  --app-pub-main-min: 560px;   /* 98: the main column's basis */
+  --app-pub-side-w: 360px;     /* 98: Files and A+ Content */
+  --app-pub-bar-h: 14px;       /* 98c: a gray bar while it reads */
+  --app-pub-bar-gap: 10px;
+}
+
+.pub {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+.pub-main, .pub-side {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.pub-main { flex: 999 1 var(--app-pub-main-min); }
+.pub-side { flex: 1 1 var(--app-pub-side-w); }
+.pub-card {
+  padding: var(--space-5) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  border: 1px solid var(--stone);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+.pub-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.pub-label {
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--graphite);
+}
+.pub-from { font-size: var(--text-sm); color: var(--graphite); }
+
+/* Loading (98c) */
+.pub-reading {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+  color: var(--ink-2);
+}
+.pub-bars { display: flex; flex-direction: column; gap: var(--app-pub-bar-gap); }
+.pub-bars .skel { height: var(--app-pub-bar-h); }
+.pub-bars .skel:nth-child(2) { width: 70%; }
+.pub-bars .skel:nth-child(4) { width: 55%; }
+
+/* The box at the top (98, 98c). Part 4 uses it for "We couldn’t load 11 Publish". */
+.pub-ban {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: var(--space-4) var(--space-5);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  border: 1px solid;
+  border-radius: var(--radius-xl);
+}
+.pub-ban[data-level="error"] { border-color: var(--danger); background: var(--danger-bg); }
+.pub-ban-icon { display: flex; }
+.pub-ban[data-level="error"] .pub-ban-icon,
+.pub-ban[data-level="error"] .pub-ban-title { color: var(--danger); }
+.pub-ban p { margin: 0; }
+.pub-ban-title { font-size: var(--text-base); font-weight: 600; }
+.pub-ban .pub-ban-text { margin-top: var(--space-1); font-size: var(--text-md); color: var(--ink-2); }
+.pub-ban .btn { margin-top: var(--space-3); }

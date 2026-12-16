@@ -6,7 +6,7 @@ const test = async page => {
   const { log, ok } = QC.log();
   const st = globalThis.__store;
   const KEY = 'nicheink.steps.panel';
-  const NAMES = ['Brief', 'Research', 'Positioning', 'Title', 'Outline', 'Write', 'Quality Control', 'Format', 'Cover', 'Metadata'];   // v3 stage 1: 10
+  const NAMES = ['Brief', 'Research', 'Positioning', 'Title', 'Outline', 'Write', 'Quality Control', 'Format', 'Cover', 'Metadata', 'Publish'];   // v3: 10 and 11
   const g = (fn, arg) => page.evaluate(fn, arg);
   const forget = () => g((k) => localStorage.removeItem(k), KEY);
   const stored = () => g((k) => localStorage.getItem(k), KEY);

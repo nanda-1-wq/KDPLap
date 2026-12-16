@@ -27,7 +27,7 @@ const test = async page => {
   /* Rail (51b): 01 to 09, 08 current with the dot, 09 the lock, not a link. */
   ok(await page.$eval('.book-layout', (e) => e.classList.contains('is-rail')), '08 folds to the rail');
   const rail = await page.$$eval('.book-nav [data-step]', (a) => a.map((x) => x.querySelector('.step-num').textContent));
-  ok(rail.join() === '01,02,03,04,05,06,07,08,09,10', `rail 01 to 10, all links (v3 stage 1): ${rail}`);
+  ok(rail.join() === '01,02,03,04,05,06,07,08,09,10,11', `rail 01 to 11, all links (v3 stage 2): ${rail}`);
   ok(await page.$eval('[data-step="8"]', (a) => a.tagName === 'A' && a.getAttribute('aria-current') === 'step'), '08 is a link, the current step');
   const s9 = await page.$eval('[data-step="9"]', (a) => [a.tagName, a.querySelector('.step-mark').innerHTML]);
   ok(s9[0] === 'A' && !LOCK.test(s9[1]), '09: a link, no lock (E16 Part 4)');

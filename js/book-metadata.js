@@ -496,7 +496,6 @@
   const radio = (name, value, label, sub) =>
     `<label class="meta-radio"><input type="radio" name="meta-${name}" value="${esc(value)}" /><span>${esc(label)}${sub ? `<span class="meta-hint meta-radio-sub">${esc(sub)}</span>` : ''}</span></label>`;
   const goLink = (n, words) => `<button type="button" class="meta-link" data-go="${n}">${esc(words)}</button>`;
-  const LOCK_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
   function card([id, title], body, opts = {}) {
     const head = opts.head ? `<div class="meta-head"><h2 id="meta-h-${id}" class="meta-label" tabindex="-1">${esc(title)}</h2>${opts.head}</div>`
@@ -507,7 +506,7 @@
 
   function detailsHtml() {
     return `
-      <div class="meta-note" data-lock-note><span class="meta-note-icon">${LOCK_ICON}</span><div data-lock-words></div></div>
+      <div class="meta-note" data-lock-note><span class="meta-note-icon">${ICON.lock()}</span><div data-lock-words></div></div>
       <div class="meta-pair">
         <div><label class="meta-lb" for="meta-lang">Language</label>
           <input class="text-input meta-input" id="meta-lang" value="English" readonly aria-readonly="true" /></div>
@@ -1263,7 +1262,7 @@
         <div class="alert alert-error" data-error role="alert" hidden></div>
         <div class="dialog-foot">
           <button type="button" class="btn btn-secondary" data-lock-keep>Keep editing</button>
-          <button type="button" class="btn btn-primary" data-lock-go>${LOCK_ICON}<span>Lock and continue</span></button>
+          <button type="button" class="btn btn-primary" data-lock-go>${ICON.lock()}<span>Lock and continue</span></button>
         </div>
       </div>`;
     document.body.append(d);

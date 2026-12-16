@@ -34,9 +34,9 @@ const test = async page => {
   await page.waitForSelector('.qc-first', { timeout: 10000 });
   ok(/step=7/.test(page.url()), 'a reload keeps step 7');
 
-  // A step above 10 falls back to 01, as a bad step did before (v3 stage 1: 10 has a screen).
-  await page.goto(QC.url(11), { waitUntil: 'domcontentloaded' });
+  // A step above 11 falls back to 01, as a bad step did before (v3 stage 2: 11 has a screen).
+  await page.goto(QC.url(12),{ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('[data-step-title]').textContent === 'Brief', null, { timeout: 10000 });
-  ok(/step=1/.test(page.url()), 'step=11 has no screen (v3): 01 opens');
+  ok(/step=1$/.test(page.url()), 'there is no step 12: 01 opens');
   return log.join('\n');
 };

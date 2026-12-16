@@ -105,7 +105,7 @@ const test = async page => {
   const txt = await page.$eval('[aria-labelledby="meta-h-det"]', (e) => e.innerText);
   ok((txt.match(/Locked when you finished this step/g) || []).length === 3 && !/They lock when you finish/.test(txt), '"Locked when you finished this step" at the title, the pen name and the KDP names');
   ok(await railDone(), 'the rail: 10 has its check');
-  ok(await page.$eval('#nextBtn, [data-next]', (b) => b.getAttribute('aria-disabled') === 'true').catch(() => false), 'Next stays off (stage 1)');
+  ok(await page.$eval('[data-next]', (b) => !b.hidden && !b.disabled && !b.hasAttribute('aria-disabled')), 'Next is on: 11 Publish comes next (stage 2)');
 
   /* The rest of 10 stays editable and saves. */
   await page.fill('#meta-edition', 'Second');

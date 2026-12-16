@@ -51,7 +51,7 @@ const test = async page => {
   ok(nav.length === 0, `sidebar controls: ${JSON.stringify(nav)}`);
 
   /* Live regions. */
-  ok(await page.$eval('[data-book-content]', (e) => e.getAttribute('aria-live') === 'polite'), 'the step area is a polite live region');
+  ok(await page.evaluate(() => { const m = document.querySelector('[data-book-content]'), s = document.querySelector('[data-step-status]'); return !m.closest('[aria-live]') && s.getAttribute('role') === 'status' && !m.contains(s); }), 'the step area is not a live region: one status line beside it is (v3 stage 2, Q16)');
   ok(await page.$eval('nav[aria-label="Book steps"]', (n) => !!n), 'the sidebar is labeled');
   ok(await page.$eval('[data-next]', (b) => b.getAttribute('aria-describedby') === 'nextNote' && !b.disabled), 'Next is on and described by its note (E13.2)');
 

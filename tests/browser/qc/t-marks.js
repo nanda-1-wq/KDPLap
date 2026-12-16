@@ -23,7 +23,7 @@ const test = async page => {
   ok(heads.join() === 'PLAN,PRODUCE,PACKAGE,RELEASE', `groups: ${heads}`);
   ok((await QC.all(page, '.step-group-head')).pop() === 'RELEASE 0 of 2 done', 'RELEASE: 0 of 2 done (v3 stage 1)');
   const links = await page.$$eval('a[data-step]', (a) => a.map((x) => x.dataset.step));
-  ok(links.join() === '1,2,3,4,5,6,7,8,9,10', `links 01 to 10 (v3 stage 1): ${links}`);
+  ok(links.join() === '1,2,3,4,5,6,7,8,9,10,11', `links 01 to 11 (v3 stage 2): ${links}`);
   ok(!(await page.$('[data-coming]')), 'no "Coming next" row (E16 Part 4: 09 has a screen)');
   ok(await page.$eval('[data-step="9"]', (a) => a.tagName === 'A' && !a.querySelector('.step-mark').innerHTML), '09 Cover is a link, not done (no mark)');
   ok(!(await page.$eval('[data-step="8"] .step-mark', (e) => e.innerHTML)), '08 not done: no check');
@@ -51,7 +51,7 @@ const test = async page => {
   await page.waitForFunction(() => document.querySelector('[data-step-title]').textContent === 'Write', null, { timeout: 5000 });
   ok(await page.$eval('.book-layout', (e) => e.classList.contains('is-rail')), '06 has the rail too');
   const rail = await page.$$eval('.book-nav [data-step], .book-nav [data-coming]', (a) => a.map((x) => { const b = x.getBoundingClientRect(); return [x.querySelector('.step-num').textContent, Math.round(b.width), Math.round(b.height), getComputedStyle(x).display]; }));
-  ok(rail.length === 10 && rail.every(([, w, h, d], i) => w === 52 && h === 52 && d !== 'none' && rail[i][0] === String(i + 1).padStart(2, '0')), `rail 01 to 10 (v3 stage 1): ${JSON.stringify(rail)}`);
+  ok(rail.length === 11 && rail.every(([, w, h, d], i) => w === 52 && h === 52 && d !== 'none' && rail[i][0] === String(i + 1).padStart(2, '0')), `rail 01 to 11 (v3 stage 2):${JSON.stringify(rail)}`);
   const gaps = await page.$$eval('.book-nav [data-step], .book-nav [data-coming]', (a) => a.slice(1).map((x, i) => Math.round(x.getBoundingClientRect().top - a[i].getBoundingClientRect().bottom)));
   ok(gaps.every((g) => g === 8), `rail rows 8 px apart: ${gaps}`);
   ok(!(await page.$$eval('.book-nav .version-tag', (t) => t.some((x) => getComputedStyle(x).display !== 'none' && x.getBoundingClientRect().height > 0))), 'no tag in the rail');

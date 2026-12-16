@@ -1271,9 +1271,6 @@ div.delete-text p { margin: 0; }
   font-size: var(--text-sm);
   color: var(--graphite);
 }
-.step-link.is-future { color: var(--muted); cursor: default; }
-.step-link.is-future:hover { background: none; color: var(--muted); }
-.step-link.is-future .version-tag { margin-left: auto; }
 
 .saved-line {
   display: flex;
@@ -2806,7 +2803,6 @@ div.delete-text p { margin: 0; }
 .book-layout.is-rail .step-flag { display: none; }
 /* E14.3 (design 51b): the rail lists every step, 01 to 09, one by one. */
 .book-layout.is-rail .step-group { gap: var(--space-2); }
-.book-layout.is-rail .step-link.is-future .version-tag { display: none; }
 /* The rail keeps the save state's icon and Retry; its words stay for screen readers. */
 .book-layout.is-rail .saved-line span:not(.spinner):not(.save-error),
 .book-layout.is-rail .saved-line .save-error span {
@@ -3626,7 +3622,6 @@ div.delete-text p { margin: 0; }
 
 /* 07 and 08 open on their screen and done: the check, not the dot (design 53, rule D; 08 since E13.2). */
 .step-link.has-check .step-mark::before { display: none; }
-.step-link.is-future { min-width: 0; }
 /* The word does not fit beside the name in a 280 px sidebar: it takes a second line. */
 .step-flag.is-tag {
   margin: var(--app-qc-hair) 0 0;
