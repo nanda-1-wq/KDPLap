@@ -65,9 +65,15 @@
     };
   }
 
-  // Locked, and nothing missing since: after Finish the other fields of 10 can still change. finish_metadata
+  /** The rows of 10's own Ready list that stop it: a code of metadata_json, or a red check that SQL cannot make (an emoji). */
+  function rowsLeft({ meta }) {
+    const codes = meta.missing || [];
+    return meta.book ? R().readyRows(meta).filter((r) => r.level === 'red' || r.missing.some((c) => codes.includes(c))) : [];
+  }
+
+  // Locked, and nothing missing or red since: after Finish the other fields of 10 can still change. finish_metadata
   // answers [] for a locked book (0042), so its list is never used.
-  const metaDone = (p) => !!p.m.locked_at && !(p.meta.missing || []).length;
+  const metaDone = (p) => !!p.m.locked_at && !(p.meta.missing || []).length && !rowsLeft(p).length;
 
   // ── The files ──
   const stateOf = (record, changed) => (!record ? 'missing' : changed === false ? 'current' : 'stale');
@@ -219,6 +225,7 @@
           row('finish', 'Cover finish', 'pick', 'You choose matte or glossy'),
           row('manuscript', 'Manuscript', 'upload', format.last_pdf && `Print PDF, ${plural(format.last_pdf.page_count, 'page', 'pages')}`),
           row('cover', 'Book cover', 'upload', size),
+          row('ai_used', 'AI-generated content', 'pick', m.ai_used === 'yes' ? 'Yes' : m.ai_used === 'no' ? 'No' : ''),
           row('ai_text', 'AI content · text', 'pick', ai('ai_text', 'AI_TEXT')),
           row('ai_images', 'AI content · images', 'pick', ai('ai_images', 'AI_IMAGES')),
           row('ai_translations', 'AI content · translations', 'pick', ai('ai_translations', 'AI_TRANSLATIONS')),
@@ -248,9 +255,7 @@
 
   function metadataNote(p) {
     if (metaDone(p)) return [];
-    // The codes of metadata_json, by the names of 10's own Ready list.
-    const codes = p.meta.missing || [], rows = p.meta.book ? R().readyRows(p.meta) : [];
-    const names = rows.filter((r) => r.missing.some((c) => codes.includes(c))).map((r) => r.label);
+    const names = rowsLeft(p).map((r) => r.label);
     return [{
       id: 'metadata', row: null, level: 'error', title: '10 Metadata is not finished',
       text: `Finish it in 10 first.${names.length ? ` Still needed there: ${names.join(', ')}.` : ''}`,
@@ -275,13 +280,14 @@
     return [{ label: '10 Metadata', parts: a }, { label: 'Cover', parts: b }];
   }
 
-  /** The title, subtitle and pen name against the cover, by 09's own check (C1b), so 09 and 11 always agree. */
+  /** The title, subtitle, pen name and spine words against the cover, by 09's own check (C1b), so 09 and 11 always agree. */
   function matchNotes(p) {
     const { design } = p.cover;
     if (!design || !design.layers) return [];
-    const { b } = p, want = { title: b.title, subtitle: b.subtitle, pen: b.pen_name };
-    const names = { title: 'title', subtitle: 'subtitle', pen: 'pen name' };
-    const items = root.kdpCover.checks.run({ fmt: design.fmt, bg: design.bg, layers: design.layers }, { book: want, textH: () => 0, spineInk: false });
+    const { b } = p, book = { title: b.title, subtitle: b.subtitle, pen: b.pen_name };
+    const want = { ...book, spine: `${str(b.title)} ${str(b.pen_name)}` };   // as C1b reads the spine
+    const names = { title: 'title', subtitle: 'subtitle', pen: 'pen name', spine: 'spine words' };
+    const items = root.kdpCover.checks.run({ fmt: design.fmt, bg: design.bg, layers: design.layers }, { book, textH: () => 0, spineInk: false });
     const wrong = new Map();
     for (const x of items) {
       const l = x.code === 'C1b' && design.layers.find((y) => y.id === x.id);
@@ -290,8 +296,9 @@
     const rest = design.layers.find((l) => l.src === 'titlerest' && !l.hidden && !l.noExport);
     return Object.keys(names).filter((src) => wrong.has(src)).map((src) => ({
       id: `match:${src}`, row: 'cover', level: 'error',
-      text: `KDP asks for the ${names[src]} to match the cover word for word, spaces included.`,
-      short: `The ${names[src]} on the cover does not match 10 Metadata`,
+      text: src === 'spine' ? 'KDP asks for the words on the spine to match the title and the pen name word for word, spaces included.'
+        : `KDP asks for the ${names[src]} to match the cover word for word, spaces included.`,
+      short: `The ${names[src]} on the cover ${src === 'spine' ? 'do' : 'does'} not match 10 Metadata`,
       links: [open('Open 09 Cover', 9)],
       sides: sides(want[src], str(wrong.get(src).text) + (src === 'title' && rest ? ` ${str(rest.text)}` : '')),
     }));

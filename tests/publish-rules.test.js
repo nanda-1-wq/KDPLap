@@ -88,7 +88,7 @@ Deno.test("kitRows: 3 cards, the rows in KDP order, labels word for word (98, 98
   assertEquals(cards.map((c) => c.from), ["From 10 Metadata", "From 08, 09 and 10", null]);
   assertEquals(cards[0].rows.map((r) => r.label), ["Language", "Book title", "Subtitle", "Series", "Edition number", "Author · first name", "Author · last name", "Contributors", "Description",
     "Publishing rights", "Sexually explicit", "Reading age", "Category 1", "Category 2", "Category 3", "Keyword 1", "Keyword 2", "Keyword 3", "Keyword 4", "Keyword 5", "Keyword 6", "Keyword 7", "Publication date", "Release date"]);
-  assertEquals(cards[1].rows.map((r) => r.label), ["ISBN", "Ink and paper", "Trim size", "Bleed", "Cover finish", "Manuscript", "Book cover", "AI content · text", "AI content · images", "AI content · translations", "AI tools used"]);
+  assertEquals(cards[1].rows.map((r) => r.label), ["ISBN", "Ink and paper", "Trim size", "Bleed", "Cover finish", "Manuscript", "Book cover", "AI-generated content", "AI content · text", "AI content · images", "AI content · translations", "AI tools used"]);
   assertEquals(cards[2].rows.map((r) => r.label), ["Price"]);
   inDesign(...cards.flatMap((c) => [c.title, c.from, c.hint, c.foot, ...c.rows.map((r) => r.label)]).filter(Boolean));
   const ids = rows(ready()).map((r) => r.id);
@@ -106,7 +106,7 @@ Deno.test("kitRows: the values and the kinds of design 98", () => {
   is("publication_date", "Leave it blank for a first publication", "pick"); is("release_date", "Release now, or choose a later date on KDP", "pick");
   is("isbn", "Get a free KDP ISBN", "pick"); is("ink", "Black and white on white paper", "pick"); is("trim", "6 × 9 in", "pick"); is("bleed", "No bleed", "pick"); is("finish", "You choose matte or glossy", "pick");
   is("manuscript", "Print PDF, 48 pages", "upload"); is("cover", "Print cover PDF, 12.358 × 9.25 in", "upload");
-  is("ai_images", "None", "pick"); is("ai_translations", "None", "pick"); is("ai_tools", "Claude (Anthropic), inside NicheInk", "copy");
+  is("ai_used", "Yes", "pick"); is("ai_images", "None", "pick"); is("ai_translations", "None", "pick"); is("ai_tools", "Claude (Anthropic), inside NicheInk", "copy");
   is("price", "You set your list price on KDP", "pick");
   // Not the words of 98 ("Some sections, edited a lot"): KDP's own answer, as in 10.
   is("ai_text", R.wordsFor(R.AI_TEXT, "some_extensive"), "pick");
@@ -190,6 +190,13 @@ Deno.test("kitRows: AI used No means None for all, though older answers are stil
   assertEquals(row(ready((x, m) => { m.ai_used = null; }), "ai_text").value, "Empty");
 });
 
+Deno.test("kitRows and the sheet: KDP's yes or no question comes before the AI rows (STOP 2, answer 4)", () => {
+  const of = (used) => { const d = ready((x, m) => { m.ai_used = used; }), r = row(d, "ai_used"); return [r.label, r.value, r.kind, r.copy, r.empty, P.metadataSheet(d).split("\n").filter((l) => l.startsWith("AI-generated content: "))]; };
+  assertEquals(of("yes"), ["AI-generated content", "Yes", "pick", "", false, ["AI-generated content: Yes (Pick on KDP)"]]);
+  assertEquals(of("no"), ["AI-generated content", "No", "pick", "", false, ["AI-generated content: No (Pick on KDP)"]]);
+  for (const x of [null, undefined, "<b>maybe</b>"]) assertEquals(of(x), ["AI-generated content", "Empty", "pick", "", true, ["AI-generated content: Empty"]]);
+});
+
 // ── 2. notes ──
 Deno.test("notes: a ready book has none", () => assertEquals(P.notes(ready()), []));
 
@@ -208,6 +215,34 @@ Deno.test("notes: 10 not finished (98c), from missing and never from a lock alon
   // a code this file does not know (a newer database): still an error
   assertEquals(find(ready((x) => { x.metadata.missing = ["new_code"]; }), "metadata").text, "Finish it in 10 first.");
   assertEquals(find(ready((x) => { x.metadata.metadata = null; x.metadata.missing = ["description_empty"]; }), "metadata").text, "Finish it in 10 first. Still needed there: Description.");
+});
+
+Deno.test("notes: a red problem in 10 after the lock counts as 10 not finished (STOP 2, answer 2)", () => {
+  // Locked, and the server's missing list is empty: SQL cannot see any of these (0042).
+  const red = {
+    "Description": [(m) => { m.description = "<p>Study 🎉 today</p>"; }, (m) => { m.description = "<p>Call 555-123-4567</p>"; }],
+    "Keywords": [(m) => { m.keywords[0] = "best seller study book"; }, (m) => { m.keywords[2] = "kindle unlimited study"; }],
+    "Categories": [(m) => { m.categories[1] = "c".repeat(251); }],
+  };
+  for (const [label, changes] of Object.entries(red)) {
+    for (const f of changes) {
+      const d = ready((x, m) => f(m)), list = P.notes(d);
+      assertEquals(list.map((n) => [n.id, n.level, n.text]), [["metadata", "error", `Finish it in 10 first. Still needed there: ${label}.`]]);
+      assertEquals(P.finishRefusal(d), [{ code: "metadata", text: "10 Metadata is not finished", link: { label: "Open in 10", step: 10 } }]);
+      const b = P.banner(list);
+      assertEquals([b.level, b.title, b.button], ["error", "10 Metadata is not finished", { label: "Open 10 Metadata", step: 10 }]);
+      assertEquals(row(d, "series").value, "Empty");   // as every 10 that is not finished (98c)
+    }
+  }
+  // Every red row is named, in the order of 10's list, next to what the server misses, each once.
+  const all = ready((x, m) => { red.Keywords[0](m); red.Description[0](m); m.isbn_choice = null; x.metadata.missing = ["isbn_choice"]; });
+  assertEquals(find(all, "metadata").text, "Finish it in 10 first. Still needed there: Description, Keywords, Print details and ISBN.");
+  // Before the lock too: 10 does not let the author finish with a red row.
+  assertEquals(find(ready((x, m) => { m.locked_at = null; red.Description[0](m); }), "metadata").text, "Finish it in 10 first. Still needed there: Description.");
+  // Amber never blocks: 10 finishes with it.
+  const amber = ready((x, m) => { m.ai_text = "none"; m.ai_images = "few_minimal"; x.metadata.ai = { sections: 4, sections_ai: 4 }; });
+  assertEquals(R.readyRows(amber.metadata).find((r) => r.code === "ai").level, "amber");
+  assertEquals(P.notes(amber), []);
 });
 
 Deno.test("notes: the web link under Manuscript, with Open in 06 and Mark as OK", () => {
@@ -257,6 +292,34 @@ Deno.test("notes: a match problem shows both texts with the words that differ, a
   // a hidden layer is not on the cover; no design, nothing to compare
   assertEquals(P.notes(ready((d) => { Object.assign(d.cover.design.layers[1], { hidden: true, text: "x" }); })), []);
   assertEquals(P.notes(ready((d) => { d.cover.design = null; })), []);
+});
+
+Deno.test("notes: the spine words are a match problem too, by 09's own check (STOP 2, answer 3)", () => {
+  const spine = (text, change) => ready((d) => {
+    const L = d.cover.design.layers;
+    L.push({ ...L[0], id: 8, src: "spine", text });
+    if (change) change(d, L);
+  });
+  const n = find(spine(`${TITLE}    A. Haroun`), "match:spine");
+  assertEquals(n, {
+    id: "match:spine", row: "cover", level: "error",
+    text: "KDP asks for the words on the spine to match the title and the pen name word for word, spaces included.",
+    short: "The spine words on the cover do not match 10 Metadata",
+    links: [{ label: "Open 09 Cover", step: 9 }],
+    sides: [
+      { label: "10 Metadata", parts: [{ text: TITLE, differs: false }, { text: "Adnan", differs: true }, { text: "Haroun", differs: false }] },
+      { label: "Cover", parts: [{ text: TITLE, differs: false }, { text: "A.", differs: true }, { text: "Haroun", differs: false }] },
+    ],
+  });
+  assertEquals(P.finishRefusal(spine("Other")), [{ code: "match:spine", text: "The spine words on the cover do not match 10 Metadata", link: { label: "Open in 09", step: 9 } }]);
+  // right as 09 writes it (4 spaces, any case), or not on the cover at all
+  assertEquals(P.notes(spine(K.layouts.spineText({ title: TITLE, pen: PEN }).toUpperCase())), []);
+  assertEquals(P.notes(spine("Other", (d, L) => { L.at(-1).hidden = true; })), []);
+  // after the other three; the pen name renamed touches both places
+  assertEquals(P.notes(spine("Other", (d, L) => { L[0].text = L[1].text = L[2].text = "x"; })).map((x) => x.id), ["match:title", "match:subtitle", "match:pen", "match:spine"]);
+  assertEquals(P.notes(spine(`${TITLE}    ${PEN}`, (d) => { d.metadata.book.pen_name = "New Name"; })).map((x) => x.id), ["match:pen", "match:spine"]);
+  // no pen name in the book: no "null" in the words
+  assertEquals(find(spine(`${TITLE} X`, (d, L) => { d.metadata.book.pen_name = null; L.splice(2, 1); }), "match:spine").sides[0].parts, [{ text: TITLE, differs: false }]);
 });
 
 Deno.test("notes: numbers with no source (98c), only while they are in the text", () => {
@@ -472,6 +535,7 @@ Bleed: No bleed (Pick on KDP)
 Cover finish: You choose matte or glossy (Pick on KDP)
 Manuscript: Print PDF, 48 pages (Upload)
 Book cover: Print cover PDF, 12.358 × 9.25 in (Upload)
+AI-generated content: Yes (Pick on KDP)
 AI content · text: Some sections, with extensive editing (Pick on KDP)
 AI content · images: None (Pick on KDP)
 AI content · translations: None (Pick on KDP)
@@ -522,8 +586,9 @@ Deno.test("hostile: a bad value in every field of kitRows stays one line of text
 });
 
 Deno.test("hostile: each field of metadataSheet keeps its own single line", () => {
-  const clean = P.metadataSheet(ready()).split("\n");
-  const sheet = (f) => P.metadataSheet(ready(f));
+  // 10 is open in both: a hostile keyword is a red row, and then the optional rows read "Empty", not "None".
+  const sheet = (f) => P.metadataSheet(ready((d, m) => { m.locked_at = null; if (f) f(d, m); }));
+  const clean = sheet().split("\n");
   const fields = {
     "Book title": (d) => { d.metadata.book.title = BAD; }, "Subtitle": (d) => { d.metadata.book.subtitle = BAD; }, "Series": (d) => { d.metadata.book.series_name = BAD; },
     "Edition number": (d, m) => { m.edition = BAD; }, "Author · first name": (d, m) => { m.author_first = BAD; }, "Author · last name": (d, m) => { m.author_last = BAD; },
