@@ -7,8 +7,9 @@
    98c (98c wins where it differs). Plan: docs/reviews/2026-12-16-v3-stage2-plan.md.
 
    It uses, and does not copy: js/metadata-rules.js (KDP's words, cleanHtml, the Ready rows),
-   js/cover/checks.js (C1b: do the cover's words match the book), js/word-diff.js, and the file names
-   of js/format-rules.js, js/format/epub.js and js/cover/names.js. Load them first.
+   js/cover/checks.js (C1b: do the cover's words match the book), js/word-diff.js, the file names of
+   js/format-rules.js, js/format/epub.js and js/cover/names.js, and the size in js/cover/kindle.js.
+   Load them first.
 
    data = what the app reads already, as it comes:
      book      kdp.getBook             (status, outline_approved_at, book_metadata)
@@ -30,10 +31,12 @@
                             ok: what kdp.dismissQcIssue needs. sides: both texts of a match problem
      banner(notes, time)  → { level: 'ok' | 'note' | 'error', title, text, button, count }
      finishRefusal(data)  → [{ code, text, link }], [] when the book can be finished
-     zipPlan(data)        → { ready, button, wait, name, files: [{ id, label, state, text, link, inZip, name, year }] }
+     zipPlan(data)        → { ready, button, wait, name, files: [{ id, label, state, text, link, optional, inZip, name, year }] }
                             year: the copyright year the file was exported with, never today's
      metadataSheet(data)  → the .txt of the zip
      check11(book)        → true when the book is completed and 10 is locked
+     zipMoved(a, b)       → null, or { text, links } when a file of a's zip is not the same in b (two reads of the
+                            same book: the one the files were made from, and the one just before the zip is saved)
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
@@ -107,9 +110,26 @@
     ];
   }
 
+  /** The full cover's size, "12.358 × 9.25 in", from its export record. */
+  const coverSize = (record) => `${Number(record.width_in).toFixed(3)} × ${Number(record.height_in).toFixed(2)} in`;
+
+  /** Pages or size of a current file: the Print PDF's and the cover's from their records, the Kindle JPG's always the same. */
+  function fileSize(f) {
+    if (f.id === 'pdf') return plural(f.record.page_count, 'page', 'pages');
+    if (f.id === 'cover') return coverSize(f.record);
+    if (f.id === 'kindle') { const { w, h } = root.kdpCover.kindle.SIZE; return `${w} × ${h} px`; }
+    return '';   // an EPUB has no pages, and its record has no size
+  }
+
+  /** The names 08 and 09 save the files with, by id. */
+  function fileNames(p) {
+    const { title } = p.b, cover = root.kdpCover.names.files(title, p.cover.fmt);
+    return { pdf: root.kdpFormatRules.fileName(title, p.print.trim), cover: cover.pdf, epub: root.kdpEpub.fileName(title), kindle: cover.kindle };
+  }
+
   /** The line under a file's name in Files (98c). */
   function fileText(f) {
-    if (f.state === 'current') return f.id === 'pdf' ? `Current · ${plural(f.record.page_count, 'page', 'pages')}` : 'Current';
+    if (f.state === 'current') return ['Current', fileSize(f)].filter(Boolean).join(' · ');
     return `${f.state === 'missing' ? 'Not exported' : `Out of date: ${f.why.words}`}${f.required ? '' : ' · optional'}`;
   }
 
@@ -189,7 +209,10 @@
     const isbnWords = own ? words('ISBN_CHOICE', 'own') : m.isbn_choice === 'kdp' ? 'Get a free KDP ISBN' : '';
     // The ai_ answers count only with Yes (0042): after a change to No the old ones are still in the row.
     const ai = (f, list) => (m.ai_used === 'no' ? 'None' : m.ai_used === 'yes' ? words(list, m[f]) : '');
-    const size = last.print ? `Print cover PDF, ${Number(last.print.width_in).toFixed(3)} × ${Number(last.print.height_in).toFixed(2)} in` : '';
+    const size = last.print ? `Print cover PDF, ${coverSize(last.print)}` : '';
+    // The name of the file to upload, as it is in the zip. Only a current file has one.
+    const current = filesOf(p).filter((f) => f.state === 'current').map((f) => f.id);
+    const fileName = (id) => (current.includes(id) ? fileNames(p)[id] : '');
 
     return [
       {
@@ -223,8 +246,8 @@
           row('trim', 'Trim size', 'pick', print.trim && root.kdpFormatRules.trimText(print.trim)),
           row('bleed', 'Bleed', 'pick', 'No bleed'),
           row('finish', 'Cover finish', 'pick', 'You choose matte or glossy'),
-          row('manuscript', 'Manuscript', 'upload', format.last_pdf && `Print PDF, ${plural(format.last_pdf.page_count, 'page', 'pages')}`),
-          row('cover', 'Book cover', 'upload', size),
+          row('manuscript', 'Manuscript', 'upload', format.last_pdf && `Print PDF, ${plural(format.last_pdf.page_count, 'page', 'pages')}`, { sub: fileName('pdf') }),
+          row('cover', 'Book cover', 'upload', size, { sub: fileName('cover') }),
           row('ai_used', 'AI-generated content', 'pick', m.ai_used === 'yes' ? 'Yes' : m.ai_used === 'no' ? 'No' : ''),
           row('ai_text', 'AI content · text', 'pick', ai('ai_text', 'AI_TEXT')),
           row('ai_images', 'AI content · images', 'pick', ai('ai_images', 'AI_IMAGES')),
@@ -383,27 +406,51 @@
 
   // ── The zip ──
   function zipPlan(data) {
-    const p = parts(data), { title } = p.b, names = root.kdpCover.names;
-    const cover = names.files(title, p.cover.fmt), slug = names.slug(title);
-    const fileName = { pdf: () => root.kdpFormatRules.fileName(title, p.print.trim), cover: () => cover.pdf, epub: () => root.kdpEpub.fileName(title), kindle: () => cover.kindle };
+    const p = parts(data), names = fileNames(p), slug = root.kdpCover.names.slug(p.b.title);
     const list = filesOf(p), blocks = list.find((f) => f.required && f.state !== 'current');
     const files = list.map((f) => {
       const current = f.state === 'current', step = `0${f.step}`;
       return {
         id: f.id, label: f.label, state: f.state, text: fileText(f),
         link: current ? null : open(f.required ? `Open ${step} ${f.step === 8 ? 'Format' : 'Cover'}` : `Open ${step}`, f.step),
+        optional: !f.required,
         inZip: f.required || current,
-        name: current ? fileName[f.id]() : null,
+        name: current ? names[f.id] : null,
         // The copyright page prints the year, and no key holds it: a book exported in 2025 and zipped in 2026
         // must still say 2025. The computer's clock zone, as 08 prints it (yearOf in js/format-export.js).
         year: f.record && f.step === 8 ? new Date(f.record.created_at).getFullYear() : null,
       };
     });
-    files.push({ id: 'sheet', label: 'Metadata sheet', state: 'current', text: 'Made from 10 when you download', link: null, inZip: true, name: `${slug}-metadata.txt`, year: null });
+    files.push({ id: 'sheet', label: 'Metadata sheet', state: 'current', text: 'Made from 10 when you download', link: null, optional: false, inZip: true, name: `${slug}-metadata.txt`, year: null });
     return {
       ready: !blocks, button: `Download ${files.filter((f) => f.inZip).length} files (.zip)`,
       wait: blocks ? `${exportLabel(blocks)} in 0${blocks.step}, then download.` : '',
       name: `${slug}-kdp-files.zip`, files,
+    };
+  }
+
+  /**
+   * Two reads of the same book: does every file of the first one's zip still stand? A file stands when its key, its
+   * export record and its state are the same (the cover also its size). The sheet stands when its own words from 10 do.
+   */
+  function zipMoved(before, after) {
+    const a = parts(before), b = parts(after), state = (p, id) => filesOf(p).find((f) => f.id === id).state;
+    const id = (r) => (r ? r.id : null);
+    const keys = {
+      pdf: (p) => [p.format.key, id(p.format.last_pdf)], epub: (p) => [p.format.epub_key, id(p.format.last_epub)],
+      cover: (p) => [p.cover.key, p.cover.fmt, id(p.last.print)], kindle: (p) => [p.cover.key, p.cover.fmt, id(p.last.kindle)],
+    };
+    const from10 = (data) => metadataSheet({ metadata: (data || {}).metadata });   // without the rows from 08 and 09
+    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    const moved = zipPlan(before).files.filter((f) => f.inZip).map((f) => f.id).filter((f) => (f === 'sheet' ? from10(before) !== from10(after)
+      : !same([keys[f](a), state(a, f)], [keys[f](b), state(b, f)])));
+    if (!moved.length) return null;
+    const words = { pdf: 'the Print PDF', cover: 'the cover', epub: 'the EPUB', kindle: 'the Kindle cover', sheet: '10 Metadata' };
+    const steps = { pdf: 8, epub: 8, cover: 9, kindle: 9, sheet: 10 }, label = { 8: 'Open 08 Format', 9: 'Open 09 Cover', 10: 'Open 10 Metadata' };
+    const named = moved.filter((f) => f !== 'kindle' || !moved.includes('cover')), { ready, wait } = zipPlan(after);   // one design makes both covers
+    return {
+      text: `${cap(and(named.map((f) => words[f])))} changed during the download, so we stopped. ${ready ? 'Try again for files that match.' : wait}`,
+      links: [...new Set(named.map((f) => steps[f]))].sort((x, y) => x - y).map((s) => open(label[s], s)),
     };
   }
 
@@ -423,5 +470,5 @@
     return !!meta && book.status === 'completed' && !!meta.locked_at;
   }
 
-  root.kdpPublishRules = Object.freeze({ kitRows, notes, banner, finishRefusal, zipPlan, metadataSheet, check11 });
+  root.kdpPublishRules = Object.freeze({ kitRows, notes, banner, finishRefusal, zipPlan, metadataSheet, check11, zipMoved });
 })(typeof window !== 'undefined' ? window : globalThis);

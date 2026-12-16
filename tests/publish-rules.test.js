@@ -75,9 +75,9 @@ const staleCover = (d) => { d.marks.print_changed = true; d.marks.kindle_changed
 const noEbook = (d) => { d.format.last_epub = null; d.format.epub_changed = null; d.cover.last.kindle = null; d.marks.kindle_at = null; d.marks.kindle_changed = null; };
 
 // ── exports ──
-Deno.test("the exports are frozen and there are 7 functions", () => {
+Deno.test("the exports are frozen and there are 8 functions", () => {
   assert(Object.isFrozen(P));
-  assertEquals(Object.keys(P), ["kitRows", "notes", "banner", "finishRefusal", "zipPlan", "metadataSheet", "check11"]);
+  assertEquals(Object.keys(P), ["kitRows", "notes", "banner", "finishRefusal", "zipPlan", "metadataSheet", "check11", "zipMoved"]);
   assertThrows(() => { "use strict"; P.notes = null; }, TypeError);
 });
 
@@ -125,6 +125,16 @@ Deno.test("kitRows: the line under a value, the link to 08 and the copy text", (
   for (const r of rows(d)) assertEquals(r.copy, r.kind === "copy" && !r.empty ? (r.id === "description" ? r.copy : r.value) : "", r.id);
   assertEquals(row(ready((x, m) => { m.locked_at = null; }), "title").sub, undefined);
   assertEquals(row(ready((x, m) => { m.categories = ["Yoga"]; }), "category1").sub, "Paste it in KDP’s category search.");
+});
+
+Deno.test("kitRows: an Upload row shows the name of the file in the zip, only while the file is current (Part 6)", () => {
+  const d = ready(), name = (x, id) => P.zipPlan(x).files.find((f) => f.id === id).name;
+  assertEquals([row(d, "manuscript").sub, row(d, "cover").sub], [name(d, "pdf"), name(d, "cover")]);
+  assertEquals(row(d, "manuscript").sub, "micro-study-habits-for-busy-adult-learners-print-6x9.pdf");
+  assertEquals(row(ready(staleCover), "cover").sub, undefined);
+  assertEquals(row(ready(stalePdf), "manuscript").sub, undefined);
+  assertEquals(row(ready((x) => { x.format.last_pdf = null; }), "manuscript").sub, undefined);
+  assertEquals(P.metadataSheet(d).includes(row(d, "manuscript").sub), false);   // the sheet keeps its words
 });
 
 Deno.test("kitRows: the description is clean HTML plus plain text", () => {
@@ -449,7 +459,8 @@ Deno.test("zipPlan: all 5 files, their names and the button", () => {
   assertEquals(z.files.map((f) => f.name), [`${slug}-print-6x9.pdf`, `${slug}_6x9_48p_white_cover.pdf`, `${slug}-ebook.epub`, `${slug}_6x9_48p_white_kindle.jpg`, `${slug}-metadata.txt`]);
   assertEquals(z.name, `${slug}-kdp-files.zip`);
   assertEquals(new Set(z.files.map((f) => f.name)).size, 5);   // kdpZip.make refuses a name used twice
-  assertEquals(z.files.map((f) => f.text), ["Current · 48 pages", "Current", "Current", "Current", "Made from 10 when you download"]);
+  assertEquals(z.files.map((f) => f.text), ["Current · 48 pages", "Current · 12.358 × 9.25 in", "Current", "Current · 1600 × 2560 px", "Made from 10 when you download"]);
+  assertEquals(z.files.map((f) => f.optional), [false, false, true, true, false]);
   assert(z.files.every((f) => f.inZip && f.state === "current" && f.link === null));
   inDesign(...z.files.map((f) => f.label), "Current · 48 pages", "Made from 10 when you download");
 });
@@ -490,6 +501,37 @@ Deno.test("zipPlan: the year trap. The copyright year is the year of each export
   const edge = "2025-12-31T23:30:00+00:00";
   assertEquals(P.zipPlan(ready((d) => { d.format.last_pdf.created_at = edge; })).files[0].year, new Date(edge).getFullYear());
   assertEquals(P.zipPlan(ready((d) => { d.format.last_pdf = null; })).files[0].year, null);
+});
+
+// ── zipMoved (Part 6): two reads of the same book ──
+Deno.test("zipMoved: nothing moved, also when only what the zip does not use did", () => {
+  const keys = (d) => { d.format.key = "k"; d.format.epub_key = "e"; d.cover.key = "c"; };
+  const a = ready(keys);
+  assertEquals(P.zipMoved(a, ready(keys)), null);
+  assertEquals(P.zipMoved(a, ready((d) => { keys(d); d.format.now = "later"; d.metadata.now = "later"; d.qc.dismissed = [{ rule: "web_link", issue_key: "x" }]; d.cover.design.rev = 8; d.metadata.metadata.updated_at = "later"; })), null);
+  // a file that is not in the zip may move: an EPUB made meanwhile is simply not in this zip
+  assertEquals(P.zipMoved(ready((d) => { keys(d); noEbook(d); }), ready((d) => { keys(d); d.cover.last.kindle = null; d.marks.kindle_changed = null; })), null);
+});
+
+Deno.test("zipMoved: names the file that moved and where to open it (98c)", () => {
+  const keys = (d) => { d.format.key = "k"; d.format.epub_key = "e"; d.cover.key = "c"; };
+  const a = ready(keys), moved = (change) => P.zipMoved(a, ready((d, m) => { keys(d); change(d, m); }));
+  // exported again meanwhile, current again: the same words as 98c. One design makes both covers, so it is said once.
+  const cover = moved((d) => { d.cover.key = "c9"; d.cover.last.print.id = "c8"; d.cover.last.kindle.id = "c9"; });
+  assertEquals(cover, { text: "The cover changed during the download, so we stopped. Try again for files that match.", links: [{ label: "Open 09 Cover", step: 9 }] });
+  inDesign(cover.text);
+  // changed and not exported again: Try again would not help, so it says what does
+  assertEquals(moved(staleCover).text, "The cover changed during the download, so we stopped. Export the cover again in 09, then download.");
+  assertEquals(moved((d) => { d.format.key = "k2"; d.format.changed = true; }), { text: "The Print PDF changed during the download, so we stopped. Export the Print PDF again in 08, then download.", links: [{ label: "Open 08 Format", step: 8 }] });
+  assertEquals(moved((d) => { d.format.epub_key = "e2"; d.format.epub_changed = true; }), { text: "The EPUB changed during the download, so we stopped. Try again for files that match.", links: [{ label: "Open 08 Format", step: 8 }] });
+  assertEquals(moved((d) => { d.cover.last.kindle.id = "x"; }).text, "The Kindle cover changed during the download, so we stopped. Try again for files that match.");
+  assertEquals(moved((d, m) => { m.keywords[0] = "new words"; }), { text: "10 Metadata changed during the download, so we stopped. Try again for files that match.", links: [{ label: "Open 10 Metadata", step: 10 }] });
+  // a key alone is enough: the same record and state, other text
+  assert(moved((d) => { d.format.key = "k2"; }) && moved((d) => { d.cover.key = "c2"; }) && moved((d) => { d.format.last_pdf.id = "e9"; }));
+  // more than one, in the order to fix them
+  const all = moved((d, m) => { stalePdf(d); d.format.epub_changed = true; m.rights = "public_domain"; });
+  assertEquals(all.text, "The Print PDF, the cover, the EPUB and 10 Metadata changed during the download, so we stopped. Export the Print PDF again in 08, then download.");
+  assertEquals(all.links.map((l) => l.step), [8, 9, 10]);
 });
 
 // ── 6. metadataSheet ──
@@ -636,7 +678,7 @@ Deno.test("pure: no DOM, no network, no clock, and the data is not changed", () 
   const code = read("js/publish-rules.js").replace(/\/\*[\s\S]*?\*\//g, "");
   assert(!/\bdocument\b|\bfetch\b|\blocalStorage\b|\bkdp\.|Date\.now|new Date\(\)/.test(code));
   const d = ready((x) => { x.qcItems = [link]; }), before = JSON.stringify(d);
-  P.kitRows(d); P.banner(P.notes(d)); P.finishRefusal(d); P.zipPlan(d); P.metadataSheet(d); P.check11(d.book);
+  P.kitRows(d); P.banner(P.notes(d)); P.finishRefusal(d); P.zipPlan(d); P.metadataSheet(d); P.check11(d.book); P.zipMoved(d, d);
   assertEquals(JSON.stringify(d), before);
   assert(K.checks.run);   // 09's own check is the one that is used
 });

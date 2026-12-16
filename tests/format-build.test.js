@@ -155,6 +155,18 @@ Deno.test("EPUB errors: nothing Final; a build that fails; a failed check by its
   } finally { E.make = make; }
 });
 
+// Part 6: the words moved out of the panel, so 11 says the same. Written here as the panel had them.
+Deno.test("errorText: the words of the 08 panel before the move, for every error", () => {
+  const kept = "Nothing was saved. Your last EPUB is still the current one.";
+  const of = (file, e) => { const { title, text } = FB.errorText(file, e); return [title, text]; };
+  assertEquals(of("pdf", { kind: "check", check: "Fonts" }), ["The PDF failed a check: Fonts", "Nothing was downloaded. Try again. If it fails again, change the text style and export."]);
+  assertEquals(of("pdf", { kind: "download" }), ["Print PDF could not be built", "The page engine did not load. We tried twice, from two servers. Check your connection. Nothing was downloaded."]);
+  for (const e of [{ kind: "crash" }, { kind: "typst" }, new TypeError("x"), null, undefined]) assertEquals(of("pdf", e), ["Print PDF could not be built", "The page engine stopped. Your settings are saved. Nothing was downloaded."]);
+  assertEquals(of("epub", { kind: "empty" }), ["EPUB could not be built", "Nothing to format yet. Mark sections Final in 06 Write."]);
+  assertEquals(of("epub", { kind: "check", check: "Contents" }), ["The EPUB failed a check: Contents", kept]);
+  for (const e of [{ kind: "build" }, new Error("x"), null]) assertEquals(of("epub", e), ["EPUB could not be built", kept]);
+});
+
 Deno.test("app/book.html loads the builder after its parts and before the 08 panel", () => {
   const html = Deno.readTextFileSync(new URL("../app/book.html", import.meta.url));
   const at = (f) => { const i = html.indexOf(`src="../js/${f}"`); assert(i > 0, f); return i; };

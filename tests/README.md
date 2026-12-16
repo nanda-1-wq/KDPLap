@@ -644,8 +644,19 @@ reads and the note goes, a failed or offline press says so under the row; 200% a
 the zoom at 200% (643 x 364), rail and panel: no sideways scroll, nothing cut, the header does not overlap, rows read
 label → value → action).
 390 px is not tested: the book page is a desktop page (owner, Part 5b).
-`t-shots-p4` and `t-shots-p5` are pictures, not checks (`tests/browser/shots/publish/p4-*`, `p5-*`; Part 5b adds
-`p5-ready-view-*`, the window only, `p5-offline-*` and `p5-200-*`).
+t-zip (Part 6: the Files card, a row per file with its name, pages or size, state and Open link; the Upload rows show
+the real file names; the button's count, when it waits for the Print PDF or the cover, offline; the zip with 5 files
+and with 3; the step list, the status line, the focus, one download, nothing written; the copyright year of the export
+record). t-zip-stop (Part 6: what ends a zip, with no download: the cover, the text or 10 changed meanwhile, also at
+the last read just before it is saved; Stop; leaving 11; a cover picture that does not load, a failed check, other
+pages than the record; the connection; then Try again). t-zip-same (Part 6: the same mock book exported by the real
+08 panel and the real 09 dialog: Print PDF, EPUB and Kindle JPG have the same bytes in the zip, by SHA-256; the cover
+PDF, which holds its own time and ID, the same size and page count; the metadata sheet is `metadataSheet()`).
+These three use `fixture-build.js` (a book that builds: text, 08 settings, a cover with a picture, a zip reader) and
+the real page engine from `tests/browser/.cache` (run.sh fills and checks it).
+`t-shots-p4`, `t-shots-p5` and `t-shots-p6` are pictures, not checks (`tests/browser/shots/publish/p4-*`, `p5-*`,
+`p6-*`; Part 5b adds `p5-ready-view-*`, the window only, `p5-offline-*` and `p5-200-*`; `p6-card-*` is the Files card
+alone).
 In auto mode something stops the test browser about 30 s after it opens (Dec 15, the cause is not known). Close the
 session before each file. A run that prints no PASS line is no result, never a pass.
 The E11 suites and `pen` share `tests/browser/shared/e11.js`

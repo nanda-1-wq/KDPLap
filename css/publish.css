@@ -10,6 +10,7 @@
    the notes under their rows (from the value column), the banner levels and
    a match problem's two texts. A card narrower than the row needs puts the
    label over the value (container query), so nothing scrolls sideways.
+   Part 6: the Files card: its rows, the zip's step list and its boxes (98c).
 ═══════════════════════════════════════════════════ */
 
 :root {
@@ -22,6 +23,8 @@
   --app-pub-row-h: 56px;       /* 98: a kit row */
   --app-pub-row-pad: 6px;
   --app-pub-side-key-w: 110px; /* 98b: "10 Metadata" and "Cover" of a match problem */
+  --app-pub-step-h: 36px;      /* 98c: a line of "Making the zip" */
+  --app-pub-progress-h: 6px;   /* 98c: its bar */
 }
 
 .pub {
@@ -208,6 +211,53 @@ button.pub-link[aria-disabled="true"] { color: var(--muted); cursor: not-allowed
 .pub-side-text { padding: var(--space-3); overflow-wrap: anywhere; }
 .pub-diff { font-weight: 600; }
 [data-side="1"] .pub-diff { padding: 0 3px; border-radius: 3px; background: var(--danger-bg); color: var(--danger); }
+
+/* Part 6: Files (98, 98c "Files"): a row per file, its state, where to fix it */
+.pub-files-body { display: flex; flex-direction: column; gap: var(--space-4); }
+.pub-files, .pub-steps { margin: 0; padding: 0; list-style: none; }
+.pub-files { border-bottom: 1px solid var(--mist); }
+.pub-file {
+  min-height: var(--app-pub-row-h);
+  padding: var(--app-pub-row-pad) 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-top: 1px solid var(--mist);
+}
+.pub-file-icon { flex: none; display: flex; color: var(--graphite); }
+.pub-file-body { flex: 1 1 auto; min-width: 0; }
+.pub-file p { margin: 0; overflow-wrap: anywhere; }
+.pub-file-label { font-size: var(--text-md); font-weight: 500; }
+.pub-file-name, .pub-file-state { font-size: var(--text-sm); color: var(--graphite); }
+.pub-file .pub-link { flex: none; font-size: var(--text-md); }
+.pub-file-open { flex: none; min-height: var(--control-h); }
+[data-level="ok"] > .pub-file-icon, .pub-file[data-level="ok"] .pub-file-state, [data-level="ok"] > .pub-step-word, .pub-zip-done .pub-file-icon { color: var(--success); }
+[data-level="error"] > .pub-file-icon, .pub-file[data-level="error"] .pub-file-state { color: var(--danger); }
+[data-level="note"] > .pub-file-icon, .pub-file[data-level="note"] .pub-file-state { color: var(--warning); }
+/* A long button wraps at 200% instead of running out of the card */
+.pub-wide { width: 100%; height: auto; min-height: var(--control-h); padding-block: var(--space-2); white-space: normal; text-align: center; }
+.pub-wide svg { flex: none; }
+.pub-zip-wait, .pub-zip-done { margin: 0; font-size: var(--text-sm); color: var(--ink-2); overflow-wrap: anywhere; }
+.pub-zip-wait[data-level="error"] { color: var(--danger); }
+.pub-zip-done { display: flex; align-items: flex-start; gap: var(--space-2); }
+.pub-zip-done b { font-weight: 500; }
+/* 98c "Making the zip" */
+[data-zip-progress] { display: flex; flex-direction: column; gap: var(--space-3); }
+.pub-making { margin: 0; font-size: var(--text-md); font-weight: 600; }
+.pub-bar { height: var(--app-pub-progress-h); border-radius: var(--radius-pill); background: var(--mist); overflow: hidden; }
+.pub-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.pub-step { min-height: var(--app-pub-step-h); display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-md); }
+.pub-step-name { flex: 1 1 auto; min-width: 0; }
+.pub-step-word { font-size: var(--text-sm); color: var(--graphite); }
+.pub-step[data-level="now"] .pub-step-word { color: var(--ink); }
+.pub-zip-stop { display: flex; justify-content: flex-end; }
+/* 98c "Zip stopped": the box takes the place of the button */
+.pub-files-body > .pub-ban { flex: none; }
+.pub-ban[data-level="changed"] { border-color: var(--warning); background: var(--warning-bg); }
+.pub-ban[data-level="changed"] .pub-ban-icon, .pub-ban[data-level="changed"] .pub-ban-title { color: var(--warning); }
+.pub-ban-list { margin: var(--space-2) 0 0; padding-left: var(--space-5); font-size: var(--text-md); color: var(--ink-2); }
+.pub-zip-acts { margin-top: var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+.pub-ban .pub-zip-acts .btn { margin: 0; }
 
 /* Part 5b, 200% zoom (1287 × 728 lays out as 643 × 364): a header narrower than about 600 px puts the step's name
    under Back and Finish book, as 07 and 08 do for their own heads. Panel: 280 + 600; rail: 76 + 600. */

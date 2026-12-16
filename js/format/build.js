@@ -33,6 +33,9 @@
      kind 'empty'   EPUB: nothing is Final
      kind 'build'   EPUB: it could not be built
    kdpFormatBuild.extrasOf(fmt, year) → what the book prints besides the model
+   kdpFormatBuild.errorText(file, e)  → { title, text }: the words for an error of
+                                pdf() (file 'pdf') or epub() (file 'epub'), the
+                                same in 08 and 11 (Part 6)
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
@@ -91,5 +94,21 @@
     return { bytes, settings, model };
   }
 
-  root.kdpFormatBuild = { pdf, epub, extrasOf };
+  const EPUB_KEPT = 'Nothing was saved. Your last EPUB is still the current one.';
+  /** What the screen says about an error of pdf() or epub(): a title and the text under it. */
+  function errorText(file, e) {
+    const kind = (e && e.kind) || '';
+    if (file === 'pdf') {
+      if (kind === 'check') return { title: `The PDF failed a check: ${e.check}`, text: 'Nothing was downloaded. Try again. If it fails again, change the text style and export.' };
+      return {
+        title: 'Print PDF could not be built',
+        text: kind === 'download' ? 'The page engine did not load. We tried twice, from two servers. Check your connection. Nothing was downloaded.'
+          : 'The page engine stopped. Your settings are saved. Nothing was downloaded.'
+      };
+    }
+    if (kind === 'check') return { title: `The EPUB failed a check: ${e.check}`, text: EPUB_KEPT };
+    return { title: 'EPUB could not be built', text: kind === 'empty' ? 'Nothing to format yet. Mark sections Final in 06 Write.' : EPUB_KEPT };
+  }
+
+  root.kdpFormatBuild = { pdf, epub, extrasOf, errorText };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -26,8 +26,8 @@
      keys: the row reads that as "never exported", never as an error.
      The EPUB never sets the 08 done mark (owner Q4: Print PDF only).
    - Word (.docx): the E11 Export dialog.
-   The bytes and the checks come from js/format/build.js (kdpFormatBuild, v3
-   stage 2 Part 3: shared with 11 Publish). This panel reads the book, shows
+   The bytes, the checks and the words of a failed build come from
+   js/format/build.js (kdpFormatBuild, v3 stage 2: shared with 11 Publish). This panel reads the book, shows
    the steps, records and downloads, and gives the copyright year of today.
    One file at a time. The footer leaves out "The Print PDF opens 09 Cover"
    (plan F8; known, outside E13.3).
@@ -48,7 +48,6 @@
   const STEPS = { read: [10, 'Reading the book…'], build: [40, 'Building pages…'], check: [80, 'Checking fonts and page size…'], save: [95, 'Saving the export…'] };
   // 42b: building, checking, saving the record, downloading (the download is at once after the save).
   const EPUB_STEPS = { read: [10, 'Reading the book…'], build: [40, 'Building the EPUB…'], check: [70, 'Checking files and contents…'], save: [90, 'Saving the export…'] };
-  const EPUB_KEPT = 'Nothing was saved. Your last EPUB is still the current one.';
   // Thrown from a builder's step when the run was cancelled: it ends there, and nothing is shown.
   const CANCELLED = { cancelled: true };
   const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -242,10 +241,8 @@
     } catch (e) {
       if (held) o.resume();
       if (!live()) return;
-      if (e && e.kind === 'check') { fail(`The PDF failed a check: ${e.check}`, 'Nothing was downloaded. Try again. If it fails again, change the text style and export.'); return; }
-      const dl = e && e.kind === 'download';
-      fail('Print PDF could not be built', dl ? 'The page engine did not load. We tried twice, from two servers. Check your connection. Nothing was downloaded.'
-        : 'The page engine stopped. Your settings are saved. Nothing was downloaded.');
+      const { title, text } = kdpFormatBuild.errorText('pdf', e);
+      fail(title, text);
       return;
     }
     if (!live()) return;
@@ -311,9 +308,8 @@
       r = await kdpFormatBuild.epub({ fmt, exp, bookId: o.bookId, year: yearOf(fmt), onStep });
     } catch (e) {
       if (!live()) return;
-      if (e && e.kind === 'empty') { failEpub('EPUB could not be built', 'Nothing to format yet. Mark sections Final in 06 Write.'); return; }
-      if (e && e.kind === 'check') { failEpub(`The EPUB failed a check: ${e.check}`, EPUB_KEPT); return; }
-      failEpub('EPUB could not be built', EPUB_KEPT);
+      const { title, text } = kdpFormatBuild.errorText('epub', e);
+      failEpub(title, text);
       return;
     }
     const { bytes } = r;

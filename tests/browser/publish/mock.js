@@ -7,8 +7,13 @@
 //   null), patchSlow (ms, book_metadata PATCH), okFail (Part 5b: the qc_dismissed insert of Mark as OK answers 500).
 // Part 5b: POST qc_dismissed (kdp.dismissQcIssue) adds the row to store.d.qc.dismissed, so the next qc_json has it;
 //   POST book_description_versions answers the version 10 keeps when it is left.
-// store.calls: every request; store.writes: every write. 08, 09 and 07 have their own suites: this one never opens
-// them (t-rail draws 09 as a stub; t-kit 08).
+// store.calls: every request; store.writes: every write. 08, 09 and 07 have their own suites: this one opens 08 and 09
+// only for the files the zip must equal (t-zip-same); t-rail draws 09 as a stub, t-kit 08.
+// Part 6 (the zip; BUILD.book in fixture-build.js makes the book one that builds): rpc export_json (store.exp), cover_key,
+//   epub_marks, the picture files (store.files), the 08 and 09 records (book_exports, cover_exports, which become the
+//   book's last records, and My layouts), and the pinned files of the page engine and the cover fonts (tests/browser/.cache).
+//   store.now pins the server time. store.hook(name): called before each read answers, to change the book meanwhile.
+//   Every Blob the page makes a link for is in window.__blobs.
 const U = '00000000-0000-4000-8000-000000000001';
 const PA = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const PBK = 'e1e1e1e1-0000-4000-8000-000000000001';   // the book of design 98
@@ -70,8 +75,11 @@ async function setup(page) {
   });
   const replies = {
     metadata_json: () => (mode('gone') ? null : { book: store.d.book10, metadata: store.d.meta, print: store.d.print, ai: { sections: 4, sections_ai: 2, parts_ai: 0, back_cover_ai: false }, missing: store.d.missing, now: now() }),
-    format_json: () => ({ ...store.d.format, now: now() }),
-    cover_json: () => ({ ...store.d.cover, now: now() }),
+    format_json: () => ({ ...store.d.format, now: store.now || now() }),
+    cover_json: () => ({ ...store.d.cover, now: store.now || now() }),
+    export_json: () => (store.exp ? { ...store.exp, now: store.now } : null),
+    cover_key: () => store.d.cover.key,
+    epub_marks: () => [],
     cover_marks: () => (store.d.marks ? [store.d.marks] : []),
     qc_json: () => store.d.qc,
     qc_mark: () => [],
@@ -116,9 +124,30 @@ async function setup(page) {
       if (down()) return json(r, 500, { message: `mock: ${name} down` });
       const b = body();
       if (b.p_book_id !== PBK) { store.calls.push(`ERR ${name} without the book`); return json(r, 200, null); }
+      if (store.hook) await store.hook(name);
       return json(r, 200, copy(replies[name]()));
     }
+    const file = method === 'GET' && store.files && path.match(/^\/storage\/v1\/object\/(?:authenticated\/)?covers\/(.+)$/);
+    if (file && store.files[decodeURIComponent(file[1])]) {
+      if (mode('pictureDown')) return json(r, 500, { statusCode: '500', error: 'mock', message: 'mock: storage down' });
+      return r.fulfill({ status: 200, contentType: 'image/jpeg', headers: cors, body: globalThis.__pics[store.files[decodeURIComponent(file[1])]] });
+    }
+    if (path === '/storage/v1/object/list/covers' && method === 'POST') return json(r, 200, []);   // 09's sweep for old files: there are none
     if (method !== 'GET') store.writes.push({ method, name, body: body() });
+    // Part 6: 08 and 09 record what they exported; the record is the book's last one from then on (0027, 0034, 0030).
+    if (path === '/rest/v1/book_exports' && method === 'POST') {
+      const b = body(), rec = { id: uid('e', store.writes.length + 10), created_at: now(), page_count: b.page_count || null };
+      Object.assign(store.d.format, b.format === 'pdf' ? { last_pdf: rec, changed: false } : { last_epub: rec, epub_changed: false });
+      return json(r, 201, [rec]);
+    }
+    if (path === '/rest/v1/cover_exports' && method === 'POST') {
+      const rows = [].concat(body()).map((b, i) => ({ ...b, id: uid('e', store.writes.length * 10 + i), created_at: now() }));
+      for (const x of rows) store.d.cover.last[x.kind] = { ...record(x.id, x), created_at: x.created_at };
+      return json(r, 201, rows.map(({ id, kind, created_at }) => ({ id, kind, created_at })));
+    }
+    if (path === '/rest/v1/cover_my_layouts' && method === 'POST') return json(r, 201, one ? { id: uid('f', 1), exported_at: now() } : [{ id: uid('f', 1), exported_at: now() }]);
+    if (path === '/rest/v1/cover_design_history' && method === 'POST') return json(r, 201, []);
+    if (path === '/rest/v1/cover_designs' && method === 'PATCH') { Object.assign(store.d.cover.design, body()); return json(r, 200, [{ rev: store.d.cover.design.rev, updated_at: now() }]); }
     if (path === '/rest/v1/qc_dismissed' && method === 'POST') {
       if (mode('okFail')) return json(r, 500, { message: 'mock: qc_dismissed down' });
       const b = body(), row = { id: uid('d', store.d.qc.dismissed.length + 1), section_id: b.section_id, rule: b.rule, issue_key: b.issue_key, label: b.label, created_at: now() };
@@ -142,6 +171,30 @@ async function setup(page) {
     store.calls.push(`ERR unknown ${method} ${path}`);
     return json(r, 404, { message: 'mock: unknown' });
   }
+
+  // Part 6: fixture-build.js posts the picture it drew; the storage route gives it back.
+  await ctx.route('https://cover-files.test/**', (r) => {
+    const q = r.request();
+    if (q.method() === 'POST') (globalThis.__pics = globalThis.__pics || {})[q.url().split('/').pop()] = q.postDataBuffer();
+    return r.fulfill({ status: 200, headers: { ...cors, 'access-control-allow-headers': '*' }, body: '' });
+  });
+  // Part 6: the page engine and the cover fonts, real files from the checked caches (run.sh), for both servers alike.
+  const pinned = /^https:\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/((?:@myriaddreamin|@expo-google-fonts)\/[^/]+|pdfjs-dist@[^/]+)\/(.+)$/;
+  const TYPES = { js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm', ttf: 'font/ttf' };
+  await ctx.route(/^https:\/\/(cdn\.jsdelivr\.net|unpkg\.com)\//, async (r) => {
+    const m = r.request().url().match(pinned);
+    if (!m) return r.fallback();
+    if (mode('engineDown') && /^@myriad/.test(m[1])) return r.abort();
+    const headers = { 'access-control-allow-origin': '*' }, contentType = TYPES[m[2].split('.').pop()] || 'application/octet-stream';
+    // 08's text fonts are in both caches; 09 has every cover font in its own.
+    try { return await r.fulfill({ path: `${CACHE}/format/${m[1]}/${m[2]}`, contentType, headers }); } catch (e) { return r.fulfill({ path: `${CACHE}/cover-fonts/${m[1]}/${m[2]}`, contentType, headers }); }
+  });
+  await ctx.addInitScript(() => {
+    if (window.__blobs) return;
+    window.__blobs = [];
+    const make = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (b) => { if (b instanceof Blob) window.__blobs.push(b); return make(b); };
+  });
 
   await ctx.route('**/supabase-js@2.49.4/dist/umd/supabase.js', (r) => r.fulfill({ path: `${CACHE}/supabase-2.49.4.js`, contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
   if (!globalThis.__withFonts) await ctx.route('**/fonts.googleapis.com/**', (r) => r.abort());
@@ -190,5 +243,18 @@ const PU = {
     await page.waitForTimeout(250);
     return page.$eval('.book-nav', (n) => Math.round(n.getBoundingClientRect().width));
   },
+  /* Part 6: the Files card */
+  FILES: '.pub-card:has([data-files])',
+  rows: (page) => page.$$eval('[data-files] .pub-file', (a) => a.map((e) => ({ id: e.dataset.file, level: e.dataset.level, icon: !!e.querySelector('svg'),
+    label: e.querySelector('.pub-file-label').textContent, name: (e.querySelector('.pub-file-name') || {}).textContent || '', state: e.querySelector('.pub-file-state').textContent, go: (e.querySelector('[data-go]') || {}).textContent || '' }))),
+  button: (page) => page.evaluate(() => { const b = document.querySelector('[data-zip="start"]'), w = document.querySelector('#pub-zip-wait'); return b ? { text: b.textContent.trim(), off: b.disabled, wait: w ? w.textContent.trim() : '' } : null; }),
+  steps: (page) => page.$$eval('.pub-step', (a) => a.map((e) => `${e.querySelector('.pub-step-name').textContent}: ${e.querySelector('.pub-step-word').textContent}`)),
+  said: (page) => page.evaluate(() => [...document.querySelectorAll('[role="status"], [aria-live="polite"]')].map((e) => e.textContent.trim()).filter(Boolean).join(' | ')),
+  /** The zip waits before a file (kdpPublishZip.test.hold), until release. */
+  hold: (page, id) => page.evaluate((id) => { window.__held = null; kdpPublishZip.test.hold = (f) => (f === id ? new Promise((r) => { window.__held = f; window.__rel = r; }) : null); }, id),
+  held: (page, id) => page.waitForFunction((id) => window.__held === id, id, { timeout: 20000 }),
+  release: (page) => page.evaluate(() => { kdpPublishZip.test.hold = null; if (window.__rel) window.__rel(); }),
+  /** The zip ended: 'done', 'failed' or 'changed'. */
+  zipEnd: (page, phase) => page.waitForFunction((p) => { const z = kdpBookSteps[11]._debug().zip; return z && z.phase === p; }, phase, { timeout: 25000 }),
   mockErrors: () => globalThis.__store.calls.filter((c) => c.startsWith('ERR'))
 };

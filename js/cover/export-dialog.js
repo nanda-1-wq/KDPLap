@@ -37,6 +37,7 @@
    kdpCover.exportDialog.escape(E)         → true when the dialog took the Escape
    kdpCover.exportDialog.stepsFor(E)       → the step texts
    kdpCover.exportDialog.errorText(err)    → the words after "Export stopped."
+   kdpCover.exportDialog.classify(e)       → the err for errorText, from what a builder or the engine threw (also for 11)
    kdpCover.exportDialog.sizeText(bytes)   → "6.1 MB", "820 KB"
    kdpCover.exportDialog.engineFor(E)      → the editor's one engine (made on the first export)
    kdpCover.exportDialog.leave(E)          → ends a run and the engine (leaving 09)
@@ -404,5 +405,5 @@
     }
   }
 
-  C.exportDialog = { open, close, escape, hostHtml, bindHost, run, stepsFor, errorText, sizeText, engineFor, leave, cardThumb, test, ENGINE };
+  C.exportDialog = { open, close, escape, hostHtml, bindHost, run, stepsFor, errorText, classify, sizeText, engineFor, leave, cardThumb, test, ENGINE };
 })(globalThis);

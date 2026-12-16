@@ -269,7 +269,7 @@ const test = async page => {
   await open();
   await page.waitForTimeout(200);
   const xss = await page.evaluate(() => ({ img: document.querySelectorAll('.pub img, .pub script, .pub a[href^="javascript"]').length, set: [window.__x, window.__y, window.__z, window.__w].filter(Boolean).length,
-    svg: [...document.querySelectorAll('.pub svg')].every((s) => s.closest('.pub-act button, .pub-note-icon, .pub-ban-icon, .pub-link')) }));
+    svg: [...document.querySelectorAll('.pub svg')].every((s) => s.closest('.pub-act button, .pub-note-icon, .pub-ban-icon, .pub-link, .pub-file-icon, .pub-wide')) }));   // the last two: Part 6, the Files card
   rows = await drawn();
   ok(xss.img === 0 && xss.set === 0 && xss.svg, `no tag of the author is drawn, nothing runs (${JSON.stringify(xss)})`);
   ok(rows.find((r) => r.id === 'keyword2').value === '<b>bold</b>' && rows.find((r) => r.id === 'author_first').value === '<script>window.__y=1</script>Adnan', 'they show as the text they are');

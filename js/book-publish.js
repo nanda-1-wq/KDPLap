@@ -9,12 +9,12 @@
 
    Part 4: the page frame, loading, could not load, not found, the check on
    11 and the state of the header button.
-   Part 5 (this part): the upload kit. The 3 cards of kitRows in KDP's order:
+   Part 5: the upload kit. The 3 cards of kitRows in KDP's order:
    a text row has Copy, a choice row "Pick on KDP", a file row "Upload".
    The banner over the kit (ready, notes, errors, 10 not finished). Each
    note sits under its own row and is tied to it (aria-describedby).
-   Later: Part 6 Files and the zip; Part 7 the Finish dialogs, the finished
-   book and A+ Content.
+   Part 6: Files and the zip (below).
+   Later: Part 7 the Finish dialogs, the finished book and A+ Content.
 
    - Opening 11 waits for what the step before still saves (ctx.settled,
      at most 4 s), so an edit made in 10 right before Next is in the read.
@@ -35,6 +35,17 @@
    - Mark as OK (98): a web link note can be marked as OK, as in 07
      (kdp.dismissQcIssue, the qc_dismissed rows 07 reads). The note goes
      away in 11 and 07. 11 has no Undo: 07 lists what is marked as OK.
+   Part 6 (98, 98c): the Files card, from kdpPublishRules.zipPlan.
+   - A row per file: its name, pages or size, and its state. A file that is
+     missing or out of date has an Open link to 08 or 09. The zip waits for the
+     Print PDF and the cover; without the EPUB or the Kindle JPG it has fewer
+     files (owner, Q5).
+   - One button makes the zip in the browser (js/publish-zip.js), one file at a
+     time, with a step list and Stop. It writes nothing to the database, and
+     Finish book does not know about it. Stop, or leaving 11, keeps nothing.
+   - A file that could not be made, or a book that changed meanwhile: a box
+     takes the place of the button. After a change the kit shows the new read.
+   - Offline the button is off, and comes back with the connection.
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -54,7 +65,15 @@
   const OK_OFFLINE = 'You’re offline. Mark as OK works when you are back online.';
   const OK_FAILED = 'We couldn’t mark it as OK. Check your connection, then try again.';
   const OK_DONE = 'Marked as OK. The note is gone from 11 and 07.';
+  const FIX_ORDER = 'Fix order: Print PDF, then the cover (its spine needs the page count), then the Kindle JPG. The EPUB is on its own.';   // 98c
+  const MAKING = 'One file at a time, from your last exports. Nothing is uploaded. Stop keeps nothing.';   // 98c
+  const NO_ZIP = 'No zip was saved. Your files in 08 and 09 are not changed.';   // 98c
+  const ZIP_OFFLINE = 'You’re offline. Download waits until you are back online.';
+  const NOT_FOR_YOU = 'NicheInk does not publish for you. You upload on KDP and press Publish there.';   // 98
+  const BOOKSHELF = 'https://kdp.amazon.com/en_US/bookshelf';   // a fixed address: nothing of the book is in it
   const CHIP = { pick: 'Pick on KDP', upload: 'Upload' };
+  const svg = (body) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const DOWN_ICON = svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'), CIRCLE_ICON = svg('<circle cx="12" cy="12" r="8"/>'), OUT_ICON = svg('<path d="M8 16L16 8M9 8h7v7"/>');
   const COPY_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/></svg>';
 
   let book = null, ctx = null, host = null;
@@ -67,6 +86,10 @@
   let loadSeq = 0;
   let waiting = false;     // Run again or Retry was pressed offline: read when the connection is back
   let marking = false;     // a Mark as OK is on its way
+  let job = null;          // the zip being made: kdpPublishZip.start's { done, stop }
+  // What the Files card shows of the zip, null for nothing: { phase: 'run', i, list } | { phase: 'done', name, count }
+  // | { phase: 'failed', title, text, checks, link } | { phase: 'changed', text, links }
+  let zip = null;
 
   const offline = () => navigator.onLine === false;
 
@@ -76,7 +99,7 @@
 
   function card(id, title, from, body) {
     return `<section class="pub-card" aria-labelledby="pub-h-${id}">
-        <div class="pub-head"><h2 id="pub-h-${id}" class="pub-label">${esc(title)}</h2>${from ? `<span class="pub-from">${esc(from)}</span>` : ''}</div>${body}</section>`;
+        <div class="pub-head"><h2 id="pub-h-${id}" class="pub-label"${id === 'files' ? ' tabindex="-1"' : ''}>${esc(title)}</h2>${from ? `<span class="pub-from">${esc(from)}</span>` : ''}</div>${body}</section>`;
   }
 
   /** An Open link. A section of 06 opens by its address (06 reads ?section= when it opens); a step through the shell. */
@@ -129,6 +152,127 @@
         ${inside ? '' : btn}</div>`;
   }
 
+  /* ── Files (98, 98c) ── */
+
+  /** One file: its name, the file name, its state in words with an icon, and where to fix it. */
+  function fileHtml(f) {
+    const ok = f.state === 'current', level = ok ? 'ok' : !f.optional ? 'error' : f.state === 'stale' ? 'note' : 'none';
+    const icon = { ok: ICON.check(16), error: ICON.x(16), note: ICON.warn(16), none: CIRCLE_ICON }[level];
+    return `<li class="pub-file" data-file="${f.id}" data-level="${level}">
+        <span class="pub-file-icon">${icon}</span>
+        <div class="pub-file-body"><p class="pub-file-label">${esc(f.label)}</p>${f.name ? `<p class="pub-file-name">${esc(f.name)}</p>` : ''}<p class="pub-file-state">${esc(f.text)}</p></div>
+        ${f.link ? link(f.link, f.optional ? 'pub-link' : 'btn btn-secondary btn-sm pub-file-open') : ''}</li>`;
+  }
+
+  /** 98c "Making the zip": the count, the bar and a line per file. */
+  function progressHtml() {
+    const { i, list } = zip, n = list.length;
+    const row = (f, k) => {
+      const [level, icon, word] = k < i ? ['ok', ICON.check(16), 'Done'] : k === i ? ['now', '<span class="spinner"></span>', 'Making…'] : ['none', CIRCLE_ICON, 'Waiting'];
+      return `<li class="pub-step" data-level="${level}"><span class="pub-file-icon" aria-hidden="true">${icon}</span><span class="pub-step-name">${esc(f.label)}</span><span class="pub-step-word">${word}</span></li>`;
+    };
+    return `<p class="pub-making">Making your files · ${i + 1} of ${n}</p>
+      <div class="pub-bar" aria-hidden="true"><span style="width: ${Math.round((i + 1) / n * 100)}%"></span></div>
+      <ol class="pub-steps">${list.map(row).join('')}</ol>`;
+  }
+
+  /** 98c "Zip stopped": a file that could not be made (red), or a book that changed meanwhile (amber). */
+  function stoppedHtml(ready) {
+    const bad = zip.phase === 'failed', links = bad ? [zip.link].filter(Boolean) : zip.links;
+    const checks = (bad && zip.checks) || [];
+    return `<div class="pub-ban" data-level="${bad ? 'error' : 'changed'}" data-zip-box="${zip.phase}">
+        <span class="pub-ban-icon">${ICON.warn(20)}</span>
+        <div class="pub-ban-body"><p class="pub-ban-title">${bad ? esc(zip.title) : 'Your book changed while we worked'}</p>
+          <p class="pub-ban-text">${esc(zip.text)}</p>${checks.length ? `<ul class="pub-ban-list">${checks.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
+          ${bad ? `<p class="pub-ban-text">${NO_ZIP}</p>` : ''}
+          <div class="pub-zip-acts">${ready ? `<button type="button" class="btn btn-primary" data-zip="start"${offline() ? ' disabled' : ''}>Try again</button>` : ''}
+            ${links.map((l) => link(l, 'btn btn-secondary')).join('')}<button type="button" class="btn btn-secondary" data-zip="close">Close</button></div></div></div>`;
+  }
+
+  function filesHtml() {
+    const plan = P.zipPlan(data);
+    if (zip && zip.phase === 'run') {
+      return `<div data-zip-progress>${progressHtml()}</div>
+        <div class="pub-zip-stop"><button type="button" class="btn btn-secondary" data-zip="stop">Stop</button></div>
+        <p class="pub-hint">${MAKING}</p>`;
+    }
+    const wait = plan.wait || (offline() ? ZIP_OFFLINE : '');
+    const button = `<button type="button" class="btn btn-primary pub-wide" data-zip="start"${wait ? ' disabled aria-describedby="pub-zip-wait"' : ''}>${DOWN_ICON}${esc(plan.button)}</button>
+      ${wait ? `<p class="pub-zip-wait" id="pub-zip-wait" data-level="${plan.wait ? 'error' : 'note'}">${esc(wait)}</p>` : ''}`;
+    const done = zip && zip.phase === 'done' ? `<p class="pub-zip-done" data-zip-done><span class="pub-file-icon">${ICON.check(16)}</span><span>The zip is ready, with ${zip.count} files. Look in your downloads for <b>${esc(zip.name)}</b>.</span></p>` : '';
+    return `<ul class="pub-files">${plan.files.map(fileHtml).join('')}</ul>
+      ${zip && zip.phase !== 'done' ? stoppedHtml(plan.ready) : button}${done}${plan.ready ? '' : `<p class="pub-hint">${FIX_ORDER}</p>`}
+      <a class="btn btn-secondary pub-wide" href="${BOOKSHELF}" target="_blank" rel="noopener noreferrer">Open KDP Bookshelf${OUT_ICON}<span class="sr-only"> (opens in a new tab)</span></a>
+      <p class="pub-hint">${NOT_FOR_YOU}</p>`;
+  }
+
+  /** Run again waits while the zip is made: the files come from one read. */
+  function holdRun() {
+    const run = host.querySelector('[data-pub-run]');
+    if (run) run.disabled = !!job;
+  }
+
+  /** Draws the Files card again and nothing else, so a "Copied" or a selection in the kit stays. focus: where the
+      focus goes when it was in the card (what had it is drawn again). It is never taken out of the kit. */
+  function paintFiles(focus) {
+    const body = host.querySelector('[data-files]');
+    if (!body || state !== 'ready') return;
+    const mine = body.closest('.pub-card').contains(document.activeElement);
+    body.innerHTML = filesHtml();
+    holdRun();
+    const to = mine && host.querySelector(focus);
+    if (to) to.focus();
+  }
+
+  const TITLE = '#pub-h-files', START = '[data-zip="start"]';
+
+  async function makeZip() {
+    if (job || state !== 'ready' || offline()) return;
+    const plan = P.zipPlan(data);
+    if (!plan.ready) return;
+    zip = { phase: 'run', i: 0, list: plan.files.filter((f) => f.inZip) };
+    const onFile = (i) => {
+      if (!zip || zip.phase !== 'run') return;
+      zip.i = i;
+      const el = host.querySelector('[data-zip-progress]');
+      if (el) el.innerHTML = progressHtml();
+      ctx.say(`Making your files. ${i + 1} of ${zip.list.length}: ${zip.list[i].label}.`);
+    };
+    const mine = job = kdpPublishZip.start({ bookId: book.id, data, onFile });
+    paintFiles(TITLE);   // not Stop: the same Enter could press it
+    let res = null, err = null;
+    try { res = await mine.done; } catch (e) { err = e || {}; }
+    if (job !== mine) return;   // Stop, or 11 was left
+    job = null;
+    if (res) {
+      kdpUi.download(res.bytes, res.name, 'application/zip');
+      zip = { phase: 'done', name: res.name, count: res.count };
+      paintFiles(START);
+      ctx.say(`The zip is ready, with ${res.count} files.`);
+    } else if (err.changed) {
+      zip = { phase: 'changed', ...err.changed };
+      take(err.data);
+      paint();
+      const to = host.querySelector('[data-zip-box] .btn');
+      if (to) to.focus();
+      ctx.say(`Your book changed while we worked. ${err.changed.text}`);
+    } else {
+      const { title = 'The zip could not be made', text = 'Try again. If it happens again, reload the page.', checks, link: to } = err;
+      zip = { phase: 'failed', title, text, checks, link: to };
+      paintFiles('[data-zip-box] .btn');
+      ctx.say(`${title}. ${text} ${NO_ZIP}`);
+    }
+  }
+
+  /** Ends the zip that is being made. Nothing of it is kept. */
+  function endZip() {
+    const was = job;
+    job = null;
+    zip = null;
+    if (was) was.stop();
+    return !!was;
+  }
+
   /** The cards of 98. While it reads: the first one says so, and gray bars stand where the rows will be (98c). */
   function frame() {
     const loading = state === 'loading', bars = loading ? BARS : '';
@@ -148,7 +292,7 @@
       `${c.hint ? `<p class="pub-hint">${esc(c.hint)}</p>` : ''}<div class="pub-rows">${c.rows.map((r) => rowHtml(r, under.get(r.id) || [])).join('')}</div>${c.foot ? `<p class="pub-foot">${esc(c.foot)}</p>` : ''}`));
     const saved = notes.some((n) => n.id === 'metadata') ? `<p class="pub-saved" data-pub-saved>${SAVED_ONLY}</p>` : '';
     return `<div class="pub-main">${offline() ? offlineHtml() : ''}${bannerHtml(P.banner(notes, readAt))}${saved}${kit.join('')}<p class="pub-kindle">${KINDLE}</p></div>
-      <div class="pub-side">${SIDE.map(([id, title]) => card(id, title, '', '')).join('')}</div>`;
+      <div class="pub-side">${SIDE.map(([id, title]) => card(id, title, '', id === 'files' ? `<div class="pub-files-body" data-files>${filesHtml()}</div>` : '')).join('')}</div>`;
   }
 
   /** 98c: over the kit while the browser is offline. Not a live region: the status line says it. */
@@ -162,6 +306,7 @@
     const main = host.querySelector('.pub-main'), box = host.querySelector('[data-pub-offline]');
     if (box && !offline()) box.remove();
     if (!box && offline() && state === 'ready' && main) main.insertAdjacentHTML('afterbegin', offlineHtml());
+    if (!job) paintFiles(TITLE);   // Download is off, or on again; a zip that is being made goes on as far as it can
     ctx.setGate();
     if (offline()) { ctx.say(`${OFFLINE_TITLE}. ${OFFLINE_TEXT}`); return; }
     if (waiting) { waiting = false; load(); return; }
@@ -177,13 +322,27 @@
   function paint() {
     host.dataset.pubState = state;
     host.innerHTML = state === 'error' ? errorHtml() : frame();
+    holdRun();
     ctx.say(state === 'loading' ? READING : '');   // the error box is an alert: it says itself
     ctx.setGate();
+  }
+
+  /** A new read of the book: what 11 shows, and the status the shell shows. */
+  function take(d) {
+    data = d;
+    notes = P.notes(data);
+    refusal = P.finishRefusal(data);
+    errors = P.banner(notes).count;
+    readAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    state = 'ready';
+    const { status, completed_at, updated_at, outline_approved_at, book_metadata } = data.book;
+    ctx.setStatus({ status, completed_at, updated_at, outline_approved_at, book_metadata });
   }
 
   async function load() {
     const seq = ++loadSeq;
     waiting = false;
+    zip = null;
     state = 'loading';
     data = null;
     notes = [];
@@ -200,14 +359,7 @@
       paint();
       return;
     }
-    data = res.data;
-    notes = P.notes(data);
-    refusal = P.finishRefusal(data);
-    errors = P.banner(notes).count;
-    readAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    state = 'ready';
-    const { status, completed_at, updated_at, outline_approved_at, book_metadata } = data.book;
-    ctx.setStatus({ status, completed_at, updated_at, outline_approved_at, book_metadata });
+    take(res.data);
     paint();
   }
 
@@ -315,6 +467,13 @@
     }
     if (t.matches('[data-copy]')) { copy(t); return; }
     if (t.matches('[data-ok]')) { markOk(t); return; }
+    if (t.matches(START)) { makeZip(); return; }
+    if (t.matches('[data-zip]')) {   // Stop, or Close on a stopped zip
+      const stopped = endZip();
+      paintFiles(START);
+      ctx.say(stopped ? 'Stopped. No zip was saved.' : '');
+      return;
+    }
     if (t.dataset.go && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
       e.preventDefault();
       ctx.go(Number(t.dataset.go));
@@ -335,6 +494,8 @@
       host.addEventListener('click', onClick);
       load();
     },
+    /** Leaving 11 ends a zip that is being made: its engine and its pictures go. */
+    async leave() { endZip(); },
     /** The book is completed and 10 is locked (owner, Dec 16). */
     isDone: (b) => P.check11(b),
     /**
@@ -346,6 +507,6 @@
     finish: () => (P.check11(book) ? { label: 'Finished', on: false } : { label: 'Finish book', on: state === 'ready' && !errors && !offline() }),
     nextNote: () => (P.check11(book) || state !== 'ready' ? '' : errors),
     /** Tests and later parts: the last read, the error count and what complete_book() would refuse. */
-    _debug: () => ({ state, data, errors, refusal })
+    _debug: () => ({ state, data, errors, refusal, zip, making: !!job })
   };
 })();
