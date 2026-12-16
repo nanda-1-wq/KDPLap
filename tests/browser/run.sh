@@ -71,5 +71,5 @@ globalThis.__modes = {}; const perr = []; page.on('pageerror', (e) => perr.push(
 if (typeof setup === 'function') await setup(page);
 try { const out = await test(page); return out + (perr.length ? '\nPAGEERR ' + perr.join(' | ') : ''); }
 catch (e) { return (globalThis.__log || []).join('\n') + '\nERR ' + e.message + ' @ ' + page.url() + (perr.length ? '\nPAGEERR ' + perr.join(' | ') : ''); } }"
-playwright-cli list 2>/dev/null | grep -q "kdp-$SUITE" || playwright-cli -s="kdp-$SUITE" open >/dev/null
+playwright-cli list 2>/dev/null | grep -q "kdp-$SUITE" || playwright-cli -s="kdp-$SUITE" open --config="$HERE/playwright-cli.json" >/dev/null
 playwright-cli -s="kdp-$SUITE" run-code "$CODE" 2>&1 | sed -n '/### Result/,/### Ran/p' | sed 's/\\n/\n/g'

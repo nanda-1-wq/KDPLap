@@ -6,7 +6,7 @@ All commands run from the repo root. None of them touch the live project.
 
 ```sh
 deno check supabase/functions/generate/index.ts
-deno test --allow-read=supabase/functions/generate supabase/functions/generate/
+deno test --allow-read=supabase/functions/generate,supabase/migrations supabase/functions/generate/
 ```
 
 - `lib.test.ts`: prompts, parsing, limits. `lib.outline.test.ts`: the
@@ -519,6 +519,8 @@ migration writes itself.
 ```sh
 tests/browser/run.sh title t1.js
 ```
+
+Browser: Playwright's own Chromium (`tests/browser/playwright-cli.json`; install once with `playwright-cli install-browser chromium`), because the system Google Chrome closes itself about 32 s after launch on this Mac (Dec 2026).
 
 Needs the static server on port 5500: `run.sh` starts `tests/browser/serve.py`
 when nothing listens there (`python3 -m http.server` queues only 5

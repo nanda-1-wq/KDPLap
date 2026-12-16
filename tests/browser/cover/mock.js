@@ -499,6 +499,23 @@ async function setupCover(page) {
     if (path === '/rest/v1/rpc/qc_mark') return json(r, 200, [{ checked_at: ago(1), current: true }]);
     if (path === '/rest/v1/rpc/pdf_marks') return json(r, 200, store.pdf ? [{ book_id: FIX.BOOK, exported_at: store.pdf.created_at, page_count: store.pdf.page_count, changed: !store.pdf.current }] : []);
     if (path === '/rest/v1/pen_names' && method === 'GET') return json(r, 200, [{ id: FIX.PEN, name: store.book.pen_name, voice: {} }]);
+    // Next on 09 opens 10: 0042 metadata_json with a row that exists already, empty and not locked (tests/browser/metadata/mock.js has the full one).
+    if (path === '/rest/v1/rpc/metadata_json') {
+      if (body().p_book_id !== FIX.BOOK) return json(r, 200, null);
+      const pen = String(store.book.pen_name || '').trim().split(/\s+/), last = pen.pop() || null;
+      return json(r, 200, {
+        book: { id: FIX.BOOK, title: store.book.title, subtitle: store.book.subtitle, series_name: null, series_number: null, pen_name_id: FIX.PEN, pen_name: store.book.pen_name },
+        metadata: {
+          book_id: FIX.BOOK, author_first: pen.join(' ') || null, author_last: last, language: 'en', edition: null, contributors: [], description: '', unsourced: [], keywords: [], categories: [],
+          explicit: null, age_min: null, age_max: null, rights: null, ai_used: null, ai_text: null, ai_images: null, ai_translations: null, ai_tools: null, isbn_choice: null,
+          locked_at: null, needs_review: false, review_reasons: [], created_at: ago(1), updated_at: ago(1)
+        },
+        print: { trim: store.book.trim, paper: store.book.paper, isbn: null, pdf: store.pdf ? { pages: store.pdf.page_count, created_at: store.pdf.created_at, current: !!store.pdf.current } : null },
+        ai: { sections: 0, sections_ai: 0, parts_ai: 0, back_cover_ai: false },
+        missing: ['description_empty', 'categories', 'explicit', 'rights', 'ai_used', 'isbn_choice'],
+        now: now()
+      });
+    }
     if (path.startsWith('/rest/v1/')) return json(r, 200, one ? null : []);
     return json(r, 404, { message: 'mock: unknown' });
   }
