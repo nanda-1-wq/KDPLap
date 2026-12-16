@@ -207,12 +207,18 @@ Status: ✅ done (E1 to E12, both review gates)
 - [x] G6 records
 - Plan / reports: reports `docs/reviews/produce-gate-2-g1.md`, `produce-gate-2-g2.md`, `produce-gate-2-g3.md`, `produce-gate-2-g5.md`; plans `2026-12-10-produce-gate-2-g1-plan.md`, `2026-12-10-produce-gate-2-g2-plan.md`, `2026-12-11-produce-gate-2-g3-plan.md`; security review `produce-gate-2-g3-security.md`; live check `docs/reviews/produce-gate-2-g3/live.md`
 
-## Next
-v2 building is done. Everything planned is live up to 0041, generate platform version 42 and stock platform version 5 (Dec 14). Publishing the real book stays the owner's choice.
-- E22 09 AI cover images: cancelled by the owner (Dec 8).
-- Next: the owner picks 10 Metadata (v3) or the "After v2" list below.
+## v3 RELEASE · stage 1 · 10 Metadata · ✅ done (Dec 16; main 4532dd9)
+- [x] 10 Metadata screen (designs 97 and 97b): KDP book details, description editor with kept versions, 7 keywords, 3 categories, AI answers, print details and the Ready list
+- [x] Finish and the title lock (04, 01, Books and Pen Names), unlock, and Needs review
+- [x] 4 AI helpers: Draft and Shorten the description, suggest keywords, search ideas for categories
+- [x] Migration 0042 `book_metadata` live; generate platform version 44 live
+- [x] Live check on the test account passed; security review 0 high, 0 medium, 2 low (plus 3 accepted lows from the Part 1 check of 0042)
+- Plan / reports: plan `docs/reviews/2026-12-15-v3-stage1-plan.md`; find-out `2026-12-15-v3-release-findout.md`; sweep `2026-12-15-v3-stage1-sweep.md`; security review `2026-12-15-v3-stage1-security.md`; live check `2026-12-16-v3-stage1-live.md`
 
-The owner publishes the real book when he chooses.
+## Next
+v2 building and v3 stage 1 are done. Live: migrations up to 0042, generate platform version 44 and stock platform version 5 (Dec 16). Publishing the real book stays the owner's choice.
+- E22 09 AI cover images: cancelled by the owner (Dec 8).
+- Next: v3 stage 2, 11 Publish (plan first).
 
 ## v2 · KDP-ready files
 Scope: owner decisions, v2 step A (Oct 31).
@@ -236,8 +242,12 @@ No code before its design is approved.
 Parked idea, not v2: book assistant chat (E10.5).
 
 ## v3 · Publish and open to users
-10 Metadata (description, 7 keywords, categories, price) · 11 Publish (preflight) ·
-new landing page · usage plans and billing · name and trademark check ·
+**v3 RELEASE**
+1. Stage 1: 10 Metadata ✅ done Dec 16 (main 4532dd9)
+2. Stage 2: 11 Publish (preflight; price, ISBN and release date, owner Dec 14). Next, plan first
+3. Stage 3: A+ Content. Later
+
+**Rest of v3:** new landing page · usage plans and billing · name and trademark check ·
 Google Drive export · browser extension.
 
 **After v2 (owner):**
