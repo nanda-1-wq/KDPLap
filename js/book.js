@@ -65,6 +65,8 @@
    the last step. Its check is kdpPublishRules.check11 (the book completed and
    10 locked). 10's Next opens it. A step may define finish() → { label, on }:
    then "Finish book" stands in Next's place.
+   Part 5b: after a window resize the open step's row shows again, when it
+   was in view before (rowSeen).
    ctx.say(text) fills the one status line of the page ([data-step-status]).
    The step area is not a live region, so a step that is drawn again is not
    read out again (owner, Q16).
@@ -267,7 +269,15 @@
   function showRow() {
     const off = rowOff();
     if (off) document.querySelector('.book-nav').scrollTop += off + Math.sign(off) * ROW_CLEAR;
+    rowSeen = !rowOff();
   }
+
+  // v3 stage 2 Part 5b: a window that grows lets the sidebar's scroll fall back to 0, and when it shrinks again
+  // nothing scrolled the open row back (found at 900 × 800). After a resize the row shows again, but only when it
+  // was in view before: a sidebar the writer scrolled stays where it is. rowSeen follows the sidebar's own scroll.
+  let rowSeen = true;
+  document.querySelector('.book-nav').addEventListener('scroll', () => { rowSeen = !rowOff(); }, { passive: true });
+  window.addEventListener('resize', () => { if (rowSeen) showRow(); });
 
   /** Reads the 07 mark. A failed read keeps the mark on screen. */
   async function readMark() {

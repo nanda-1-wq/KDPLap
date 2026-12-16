@@ -627,7 +627,25 @@ For v3 stage 2 `publish` (11 Publish, designs 98, 98b and 98c; the mock's replie
 `tests/publish-rules.test.js`): t-shell (11 from 10's Next, the rail and the URL, "n of 2 done", the check on 11,
 Finish book on and off: off only for 11's own errors, on with no note when only complete_book() refuses (Part 4b);
 06 done in the ready book, 07 not run; the one read `kdp.getPublish`, loading, Retry, not found, the status line of the page).
-`t-shots-p4` is pictures, not checks (`tests/browser/shots/publish/p4-*`).
+t-kit (Part 5: the 3 kit cards with every row of the mock in KDP's order and its kind, Copy, Pick on KDP, Upload or
+Empty; Copy writes the exact text, the description as text/html from cleanHtml and text/plain, also through the
+browser's real clipboard once; "Copied" for 2 s, said once by the status line, the focus stays; a refused or missing
+clipboard selects the text and says so under the row; the banner: ready, notes with Run again, a file out of date,
+10 not finished, a match problem with both texts and only "Open 09 Cover"; each note under its own row and tied to it
+by aria-describedby; Open links go to their step; the author's text never becomes HTML; no sideways scroll, nothing
+cut and 44 px at 1440, 1287 x 728 rail and panel, and 900, where the side cards stack under the kit). The test
+clipboard is a stub on `navigator.clipboard`, put back by each page load.
+t-rail (Part 5b: the open row in the sidebar, under the pinned top and over the Saved line, at 900 x 800 and
+1287 x 728, rail and panel: 11, 10 and 09 opened by their address, 10 → 11 and 09 → 10 by Next, and after the window
+grows and shrinks again; a sidebar the writer scrolled stays where it is. 09 draws a stub here).
+t-offline-ok (Part 5b: the Offline box of 98c while the browser is offline, gone when it is back; Finish book off;
+Copy still works; Run again and Retry wait for the connection, then read; Mark as OK writes the qc_dismissed row 07
+reads and the note goes, a failed or offline press says so under the row; 200% at 1287 x 728, the text at 200% and
+the zoom at 200% (643 x 364), rail and panel: no sideways scroll, nothing cut, the header does not overlap, rows read
+label → value → action).
+390 px is not tested: the book page is a desktop page (owner, Part 5b).
+`t-shots-p4` and `t-shots-p5` are pictures, not checks (`tests/browser/shots/publish/p4-*`, `p5-*`; Part 5b adds
+`p5-ready-view-*`, the window only, `p5-offline-*` and `p5-200-*`).
 In auto mode something stops the test browser about 30 s after it opens (Dec 15, the cause is not known). Close the
 session before each file. A run that prints no PASS line is no result, never a pass.
 The E11 suites and `pen` share `tests/browser/shared/e11.js`
