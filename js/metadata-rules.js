@@ -29,6 +29,7 @@
      missingForFinish(state)       codes of metadata_missing(); null without a book
      readyRows(state)              the 7 rows of "Ready for 11 Publish"
      aiSuggestion(ai)              shown next to the AI question, never saved
+     TEXT_PATTERNS, bookNames      the patterns of checkDescription and the names of checkKeyword, for js/aplus-rules.js
 
    state is what metadata_json() returns: { book, metadata, print, ai }. The screen
    puts its unsaved values in metadata, and adds competitors: [{ title, author }] from 02.
@@ -615,5 +616,7 @@
     LIMITS, ...LISTS, wordsFor, KEYWORD_LISTS,
     checkKeyword, checkDescription, descriptionLength, stillUnsourced, previewText, checkCategory, checkName, splitName,
     cleanHtml, missingForFinish, readyRows, aiSuggestion,
+    // for js/aplus-rules.js (A+ Content): one set of patterns and one way to read other people's book names
+    TEXT_PATTERNS: Object.freeze({ EMAIL, WEB, DOMAIN, PHONES: Object.freeze([...PHONES]), ISBN, EMOJI, MONEY, QUOTE, REVIEW }), bookNames,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -112,6 +112,7 @@ deno test --allow-read tests/font-cmap.test.js
 deno test --allow-read tests/pdf-check.test.js
 deno test --allow-read tests/format-rules.test.js
 deno test --allow-read tests/md-grammar.test.js
+deno test --allow-read tests/aplus-rules.test.js
 ```
 
 - Rename to NicheInk (design 40): `brand-name.test.js` scans every served

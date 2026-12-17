@@ -17,6 +17,8 @@ import "../js/qc-lists.js";
 import "../js/qc-glyphs.js";
 import "../js/qc-rules.js";
 import "../js/usage-rules.js";
+import "../js/metadata-rules.js";
+import "../js/aplus-rules.js";
 import { PROMISE_SYSTEM } from "../supabase/functions/generate/lib/promise_check.ts";
 import { coverSuggestSystem, pickOffer } from "../supabase/functions/generate/lib/cover_suggest.ts";
 import { K as COVER } from "./lib/cover-load.js";
@@ -676,7 +678,7 @@ Deno.test("10 Metadata codes: what Finish still needs, the same codes in the sam
   assertEquals(codesOf("MISSING"), sql);
 });
 
-// v3 stage 3, Part 1: 0043. The screen's own numbers come with Part 2; until then the plan's numbers stand here.
+// v3 stage 3: 0043 (Part 1) and js/aplus-rules.js (Part 2).
 const M43 = M("0043_book_aplus.sql");
 
 Deno.test("99 A+ limits in 0043: 5 modules, 3 pictures, 60 layers, 512 KB, 100 marks, 10 versions, 600 pictures", () => {
@@ -713,6 +715,20 @@ Deno.test("99 A+ codes in 0043: 6 module types, 5 roles, 6 reasons, 10 rules a u
   assertEquals(codes(String.raw`check \(reason in \(([^)]*)\)`), ["visit", "draft", "remake", "remove", "conflict", "restore"]);
   assertEquals(codes(String.raw`k ->> 'rule' in \(([^)]*)\)`), ["price", "buy", "reviews", "quotes", "contact", "boast", "health", "other_book", "caps", "time"]);
   assertEquals(codes(String.raw`check \(source in \(([^)]*)\)`), ["upload", "pdf", "pixabay", "unsplash", "book"]);
+  // Part 2: the rules file knows the same types, and marks the same 10 rules in the same order
+  const A = globalThis.kdpAplusRules;
+  assertEquals(Object.keys(A.MODULES), codes(String.raw`m ->> 'type' in \(([^)]*)\)`));
+  assertEquals(A.RULES.filter((r) => r.markable).map((r) => r.code), codes(String.raw`k ->> 'rule' in \(([^)]*)\)`));
+});
+
+Deno.test("99 A+ rules: 100 alt characters, 2 MB and 28 px of the plan, inside what 0043 keeps", () => {
+  const { LIMITS: A, MODULES } = globalThis.kdpAplusRules;
+  // the numbers of docs/reviews/2026-12-17-v3-stage3-plan.md, sections 4, 5 and 7
+  const PLAN = { alt: 100, fileBytes: 2_000_000, textPx: 28, quotes: 4, contrast: 4.5 };
+  assertEquals(Object.fromEntries(Object.keys(PLAN).map((k) => [k, A[k]])), PLAN);
+  assertEquals(A.marks, one(M43, String.raw`jsonb_array_length\(p\) > (\d+) then false -- marks`));
+  assertEquals(Math.max(...Object.values(MODULES).map((m) => m.pics)), one(M43, String.raw`jsonb_array_length\(m -> 'pics'\) > (\d+) then false`));
+  assertEquals(A.alt < one(M43, String.raw`char_length\(p ->> 'alt'\) > (\d+)`), true);   // a long alt text is kept, and red
 });
 
 // ── v3 stage 1, Part 3: the 4 AI stages use the numbers and the red lists of the screen ──
