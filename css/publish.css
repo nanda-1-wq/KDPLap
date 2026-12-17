@@ -30,6 +30,11 @@
   --app-pub-dialog-title: 20px;
   --app-pub-dialog-row-h: 52px; /* 98b: a reason in "can’t be finished yet" */
   --app-pub-dialog-row-gap: 10px;
+  --app-pub-desc-pad: 10px;    /* 98: above and below the description */
+  --app-pub-chip-pad: 2px 10px; /* 98: "Pick on KDP", "Upload", "Optional" */
+  --app-pub-nudge: 2px;        /* a 16 px icon on the first line of its text */
+  --app-pub-underline: 3px;    /* a link's line under its text, as 07 and 10 */
+  --app-pub-diff: 3px;         /* 98b: around a word that differs, and its corners */
 }
 
 .pub {
@@ -88,7 +93,7 @@
 .pub-bars .skel:nth-child(2) { width: 70%; }
 .pub-bars .skel:nth-child(4) { width: 55%; }
 
-/* The box at the top (98, 98c). Part 4 uses it for "We couldn’t load 11 Publish". */
+/* A box (98, 98c): could not load, the banner over the kit, offline, finished, and a zip that stopped */
 .pub-ban {
   flex: 1 1 100%;
   min-width: 0;
@@ -145,7 +150,7 @@
 .pub-row-link { font-size: var(--text-sm); }
 /* The description as it pastes: its bold, italic and lists. All of it shows: text is never cut. */
 .pub-desc {
-  padding: 10px var(--space-3);
+  padding: var(--app-pub-desc-pad) var(--space-3);
   border: 1px solid var(--mist);
   border-radius: var(--radius-md);
   background: var(--surface-2);
@@ -163,7 +168,7 @@
 .pub-chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px 10px;
+  padding: var(--app-pub-chip-pad);
   border: 1px solid var(--stone-2);
   border-radius: var(--radius-pill);
   font-size: var(--text-sm);
@@ -183,7 +188,7 @@
   font-weight: 500;
   white-space: nowrap;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: var(--app-pub-underline);
 }
 /* Mark as OK is a button that looks like the links beside it (98) */
 button.pub-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 500; cursor: pointer; }
@@ -200,10 +205,11 @@ button.pub-link[aria-disabled="true"] { color: var(--muted); cursor: not-allowed
 }
 .pub-note[data-level="note"] { color: var(--warning); }
 .pub-note[data-level="error"] { color: var(--danger); }
-.pub-note-icon { display: flex; padding-top: 2px; }
+.pub-note-icon { display: flex; padding-top: var(--app-pub-nudge); }
 .pub-note-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .pub-note-text { margin: 0; overflow-wrap: anywhere; }
-.pub-note-links { display: flex; flex-wrap: wrap; column-gap: var(--space-3); }
+/* The row gap takes back the links' negative top margin: two that wrap never lie over each other */
+.pub-note-links { display: flex; flex-wrap: wrap; gap: calc((var(--control-h) - 1.45em) / 2) var(--space-3); }
 .pub-note .pub-link { margin: calc((var(--control-h) - 1.45em) / -2) 0 0; }
 .pub-note-body .pub-link { margin: calc((var(--control-h) - 1.45em) / -2) 0; font-size: var(--text-md); }
 .pub-sel { margin: 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); overflow-wrap: anywhere; }
@@ -215,7 +221,7 @@ button.pub-link[aria-disabled="true"] { color: var(--muted); cursor: not-allowed
 .pub-side-label { padding: var(--space-3); background: var(--surface-2); color: var(--graphite); }
 .pub-side-text { padding: var(--space-3); overflow-wrap: anywhere; }
 .pub-diff { font-weight: 600; }
-[data-side="1"] .pub-diff { padding: 0 3px; border-radius: 3px; background: var(--danger-bg); color: var(--danger); }
+[data-side="1"] .pub-diff { padding: 0 var(--app-pub-diff); border-radius: var(--app-pub-diff); background: var(--danger-bg); color: var(--danger); }
 
 /* Part 6: Files (98, 98c "Files"): a row per file, its state, where to fix it */
 .pub-files-body { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -282,7 +288,7 @@ button.pub-link[aria-disabled="true"] { color: var(--muted); cursor: not-allowed
 .pub-dialog .dialog-inner > :not(.pub-dlg-list) { flex: none; }
 .pub-dlg-error { margin: 0; display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-md); color: var(--danger); }
 .pub-dlg-error[hidden] { display: none; }
-.pub-dlg-error svg { flex: none; margin-top: 2px; }
+.pub-dlg-error svg { flex: none; margin-top: var(--app-pub-nudge); }
 /* 4 px of room at the sides: the focus ring of an Open link is not cut by the scroll box */
 .pub-dlg-list { min-height: var(--app-pub-dialog-row-h); margin: 0 calc(-1 * var(--space-1)); padding: 0 var(--space-1); list-style: none; overflow-y: auto; }
 .pub-dlg-list:has(li + li) { min-height: calc(2 * var(--app-pub-dialog-row-h)); }

@@ -55,6 +55,7 @@ const test = async page => {
   await PU.state(page);
   await page.waitForFunction(() => /Ready to upload$/.test((document.querySelector('[data-pub-banner] .pub-ban-title') || {}).textContent || ''), null, { timeout: 5000 });
   ok(st.calls.includes('POST metadata_json') && !(await box()), 'back online: it reads, the box is gone, the keyword note too');
+  ok(await PU.at(page) === 'title', `the read took Run again away: the focus is on the title (${await PU.at(page)})`);
   h = await PU.head(page);
   ok(!h.off, `back online: Finish book is on again (${JSON.stringify(h)})`);
   // Offline and back with nothing waiting: the box comes and goes, nothing is read.
@@ -98,6 +99,12 @@ const test = async page => {
   await page.waitForTimeout(400);
   msg = await page.$$eval('.pub-main [data-row="manuscript"] [data-pub-msg] .pub-note-text', (a) => a.map((e) => e.textContent));
   ok(msg.join() === 'We couldn’t mark it as OK. Check your connection, then try again.' && !!(await page.$(okBtn)) && await say() === msg[0], `a failed write: the note stays, the message under the row (${msg})`);
+  // The book has its 500 marks (0028): that is not a connection problem, and 11 has no Undo, so it names 07.
+  modes({ okLimit: true });
+  await page.click(okBtn);
+  await page.waitForTimeout(400);
+  msg = await page.$$eval('.pub-main [data-row="manuscript"] [data-pub-msg] .pub-note-text', (a) => a.map((e) => e.textContent));
+  ok(msg.join() === 'This book has reached 500 marks as OK. Marks from earlier versions of your text count too. Undo a mark in 07, then try again.' && await say() === msg[0], `at the limit: the words of 07 (${msg})`);
   modes();
   st.writes.length = 0;
   await page.click(okBtn);

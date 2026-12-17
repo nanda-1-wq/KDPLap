@@ -633,21 +633,21 @@ Empty; Copy writes the exact text, the description as text/html from cleanHtml a
 browser's real clipboard once; "Copied" for 2 s, said once by the status line, the focus stays; a refused or missing
 clipboard selects the text and says so under the row; the banner: ready, notes with Run again, a file out of date,
 10 not finished, a match problem with both texts and only "Open 09 Cover"; each note under its own row and tied to it
-by aria-describedby; Open links go to their step; the author's text never becomes HTML; no sideways scroll, nothing
-cut and 44 px at 1440, 1287 x 728 rail and panel, and 900, where the side cards stack under the kit). The test
+by aria-describedby; Open links go to their step; the author's text never becomes HTML, in any field, in a section's
+id or in a file name; no sideways scroll, nothing cut, 44 px and no target over another at 1440, 1287 x 728 rail and panel, and 900, where the side cards stack under the kit). The test
 clipboard is a stub on `navigator.clipboard`, put back by each page load.
 t-rail (Part 5b: the open row in the sidebar, under the pinned top and over the Saved line, at 900 x 800 and
 1287 x 728, rail and panel: 11, 10 and 09 opened by their address, 10 → 11 and 09 → 10 by Next, and after the window
 grows and shrinks again; a sidebar the writer scrolled stays where it is. 09 draws a stub here).
 t-offline-ok (Part 5b: the Offline box of 98c while the browser is offline, gone when it is back; Finish book off;
 Copy still works; Run again and Retry wait for the connection, then read; Mark as OK writes the qc_dismissed row 07
-reads and the note goes, a failed or offline press says so under the row; 200% at 1287 x 728, the text at 200% and
+reads and the note goes, a failed or offline press, or a book with its 500 marks, says so under the row; 200% at 1287 x 728, the text at 200% and
 the zoom at 200% (643 x 364), rail and panel: no sideways scroll, nothing cut, the header does not overlap, rows read
 label → value → action).
 390 px is not tested: the book page is a desktop page (owner, Part 5b).
 t-zip (Part 6: the Files card, a row per file with its name, pages or size, state and Open link; the Upload rows show
 the real file names; the button's count, when it waits for the Print PDF or the cover, offline; the zip with 5 files
-and with 3; the step list, the status line, the focus, one download, nothing written; the copyright year of the export
+and with 3, also when another tab exports two more meanwhile; the step list, the status line, the focus, one download, nothing written; the copyright year of the export
 record). t-zip-stop (Part 6: what ends a zip, with no download: the cover, the text or 10 changed meanwhile, also at
 the last read just before it is saved; Stop; leaving 11; a cover picture that does not load, a failed check, other
 pages than the record; the connection; then Try again). t-zip-same (Part 6: the same mock book exported by the real
@@ -656,9 +656,10 @@ PDF, which holds its own time and ID, the same size and page count; the metadata
 These three and t-finish-done use `fixture-build.js` (a book that builds: text, 08 settings, a cover with a picture, a
 zip reader) and the real page engine from `tests/browser/.cache` (run.sh fills and checks it).
 t-finish (Part 7: "Finish this book?" and "This book can't be finished yet" of 98b with their exact words; focus in,
-kept inside and given back, Escape, Cancel, the browser's Back; one `complete_book` with this book's id however often
-it is pressed, then one new read, the check on 11, "2 of 2 done", "Finished", the status line once; the Open links; a
-refusal by the server, also when the read after it fails; a failed call, a lost reply, offline, 10 unlocked meanwhile).
+kept inside and given back, Escape, Cancel, the browser's Back; one read, one `complete_book` with this book's id
+however often it is pressed, then one new read, the check on 11, "2 of 2 done", "Finished", the status line once; the
+Open links; a refusal by the server, also when the read after it fails; Part 8a: a cover out of date in another tab,
+or a failed read before Finish, sends no call; a failed call, a lost reply, offline, 10 unlocked meanwhile).
 The mock's `complete_book` has the rule of 0026, and `store.hook` is the other tab.
 t-finish-done (Part 7: the finished box of 98c with the kit, Copy, Files and one real zip under it; notes and errors
 keep their box; Reopen book in 06, then finished again; 24 reasons at 5 sizes with 200%; the A+ card, its button off).
@@ -666,7 +667,8 @@ keep their box; Reopen book in 06, then finished again; 24 reasons at 5 sizes wi
 `p5-*`, `p6-*`, `p7-*`; Part 5b adds `p5-ready-view-*`, the window only, `p5-offline-*` and `p5-200-*`; `p6-card-*` is
 the Files card alone; `p7-dialog-*` and `p7-card-*` are a dialog or a card alone).
 In auto mode something stops the test browser about 30 s after it opens (Dec 15, the cause is not known). Close the
-session before each file. A run that prints no PASS line is no result, never a pass.
+session before each file. A run that prints no PASS line is no result, never a pass. When HOME is not the owner's
+home folder, set `PLAYWRIGHT_BROWSERS_PATH=/Users/adnan/Library/Caches/ms-playwright`, or no browser is found.
 The E11 suites and `pen` share `tests/browser/shared/e11.js`
 (a suite's `mock.js` that starts with `// shared: e11` gets it first); it serves the Books page,
 Settings, the book page and the Export dialog, routes docx 9.5.1 to the cache and keeps every

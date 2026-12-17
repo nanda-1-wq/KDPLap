@@ -64,7 +64,12 @@ const test = async page => {
   same(await PU.button(page), { text: 'Download 3 files (.zip)', off: false, wait: '' }, 'the button: Download 3 files (.zip), on');
   await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click(START)]);
   same((await ZIP.read(page)).map((f) => f.name), [`${slug}-print-6x9.pdf`, `${slug}_6x9_48p_white_cover.pdf`, `${slug}-metadata.txt`], 'the zip holds 3 files');
+  // The EPUB and the Kindle JPG are exported in another tab after 11 was read: the zip is the one the button names.
+  await open();
   reset();
+  const more = page.waitForEvent('download', { timeout: 15000 }).then(() => true, () => false);
+  await page.click(START);
+  ok(await more && (await ZIP.read(page)).length === 3, 'two more exports in another tab: the zip still holds the 3 files the button named');
   d.format.last_epub.created_at = '2024-06-01T12:00:00.000Z';
   d.cover.last.kindle = null; d.marks.kindle_at = null; d.marks.kindle_changed = null;
   await open();

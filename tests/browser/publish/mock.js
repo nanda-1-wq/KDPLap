@@ -4,7 +4,8 @@
 //   qc_json and qc_mark (0028). store.d holds them, so a test changes one value and opens the page again.
 // __modes: slow (ms, every read of 11), fail (the name of one read that answers 500: books, metadata_json, format_json,
 //   cover_json, cover_marks, qc_json), failTimes (how often fail answers 500; none: always), gone (metadata_json answers
-//   null), patchSlow (ms, book_metadata PATCH), okFail (Part 5b: the qc_dismissed insert of Mark as OK answers 500).
+//   null), patchSlow (ms, book_metadata PATCH), okFail (Part 5b: the qc_dismissed insert of Mark as OK answers 500),
+//   okLimit (the same insert answers as 0028 does at 500 marks).
 // Part 5b: POST qc_dismissed (kdp.dismissQcIssue) adds the row to store.d.qc.dismissed, so the next qc_json has it;
 //   POST book_description_versions answers the version 10 keeps when it is left.
 // store.calls: every request; store.writes: every write. 08, 09 and 07 have their own suites: this one opens 08 and 09
@@ -175,6 +176,7 @@ async function setup(page) {
     if (path === '/rest/v1/cover_designs' && method === 'PATCH') { Object.assign(store.d.cover.design, body()); return json(r, 200, [{ rev: store.d.cover.design.rev, updated_at: now() }]); }
     if (path === '/rest/v1/qc_dismissed' && method === 'POST') {
       if (mode('okFail')) return json(r, 500, { message: 'mock: qc_dismissed down' });
+      if (mode('okLimit')) return json(r, 400, { code: 'P0001', message: 'qc_dismissed_limit' });
       const b = body(), row = { id: uid('d', store.d.qc.dismissed.length + 1), section_id: b.section_id, rule: b.rule, issue_key: b.issue_key, label: b.label, created_at: now() };
       store.d.qc.dismissed.push(row);
       return json(r, 201, [row]);

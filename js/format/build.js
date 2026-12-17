@@ -35,7 +35,7 @@
    kdpFormatBuild.extrasOf(fmt, year) → what the book prints besides the model
    kdpFormatBuild.errorText(file, e)  → { title, text }: the words for an error of
                                 pdf() (file 'pdf') or epub() (file 'epub'), the
-                                same in 08 and 11 (Part 6)
+                                same in 08 and 11
 ═══════════════════════════════════════════════════ */
 
 (function (root) {

@@ -11,8 +11,9 @@
    shows nothing and saves nothing: the caller does.
 
    1. Read the book again. It must be what the page shows (zipMoved).
-   2. Each file of zipPlan, in its order. Only files whose export is current
-      are in it. The copyright year is the year of the export record, never
+   2. Each file of zipPlan, in its order: the files the page named, so one
+      exported elsewhere since then is not added. Only files whose export is
+      current are in it. The copyright year is the year of the export record, never
       today's. The Print PDF must have the pages its record says.
       The cover pictures are opened at full size, and let go after the last
       cover file; the engine ends after the cover PDF (memory).
@@ -74,7 +75,7 @@
       const now = await readBook(), early = kdpPublishRules.zipMoved(data, now);
       if (early) throw { changed: early, data: now };
       const exp = await read(() => kdp.getExportData(bookId));
-      const plan = kdpPublishRules.zipPlan(now), list = plan.files.filter((f) => f.inZip);
+      const plan = kdpPublishRules.zipPlan(data), list = plan.files.filter((f) => f.inZip);
       const fmt = now.format, { design } = now.cover;
       const cover = JSON.parse(JSON.stringify({ fmt: design.fmt, bg: design.bg, layers: design.layers, layout: design.layout || null }));
       const openPics = async () => {
@@ -95,7 +96,7 @@
         },
         epub: async (f) => (await kdpFormatBuild.epub({ fmt, exp, bookId, year: f.year, onStep: check })).bytes,
         kindle: async () => (await kdpCoverBuild.kindle({ cover, images: await openPics() })).bytes,
-        sheet: async () => new TextEncoder().encode(kdpPublishRules.metadataSheet(now))
+        sheet: async () => new TextEncoder().encode(kdpPublishRules.metadataSheet(data))
       };
       const files = [];
       for (const [i, f] of list.entries()) {
@@ -115,7 +116,7 @@
         if (f.id === 'cover') endEngine();
         if (!list.slice(i + 1).some((x) => x.id === 'kindle' || x.id === 'cover')) endPics();
       }
-      const last = await readBook(), moved = kdpPublishRules.zipMoved(now, last);
+      const last = await readBook(), moved = kdpPublishRules.zipMoved(data, last);
       if (moved) throw { changed: moved, data: last };
       return { bytes: kdpZip.make(files, new Date()), name: plan.name, count: files.length };
     }

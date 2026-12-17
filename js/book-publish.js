@@ -48,10 +48,11 @@
    - Offline the button is off, and comes back with the connection.
    Part 7 (98b, 98c):
    - Finish book opens js/publish-finish.js: it asks, or lists what is left
-     (kdpPublishRules.finishRefusal of the last read). It calls the function 06
-     uses (kdp.completeBook, 0026) and then reads the book again. A refusal by
-     the server lists the reasons of that read, or its own words when the read
-     failed. No new rule: the server decides.
+     (kdpPublishRules.finishRefusal of the last read). It reads the book, and
+     with an error of 11's own it lists that and stops. Otherwise it calls the
+     function 06 uses (kdp.completeBook, 0026) and reads the book again. A
+     refusal by the server lists the reasons of that read, or its own words
+     when the read failed. No new rule: the server decides the rest.
    - A finished book (completed, 10 locked): the green box takes the place of
      "Ready to upload". Notes and errors keep their box under it, and the kit,
      Copy, Files and the zip work as before. A book reopened elsewhere loses
@@ -75,6 +76,7 @@
   const WAITING = 'You’re offline. 11 reads again when you are back online.';
   const OK_OFFLINE = 'You’re offline. Mark as OK works when you are back online.';
   const OK_FAILED = 'We couldn’t mark it as OK. Check your connection, then try again.';
+  const OK_LIMIT = 'This book has reached 500 marks as OK. Marks from earlier versions of your text count too. Undo a mark in 07, then try again.';   // 07's words (0028's limit)
   const OK_DONE = 'Marked as OK. The note is gone from 11 and 07.';
   const FIX_ORDER = 'Fix order: Print PDF, then the cover (its spine needs the page count), then the Kindle JPG. The EPUB is on its own.';   // 98c
   const MAKING = 'One file at a time, from your last exports. Nothing is uploaded. Stop keeps nothing.';   // 98c
@@ -342,7 +344,12 @@
     if (!job) paintFiles(TITLE);   // Download is off, or on again; a zip that is being made goes on as far as it can
     ctx.setGate();
     if (offline()) { ctx.say(`${OFFLINE_TITLE}. ${OFFLINE_TEXT}`); return; }
-    if (waiting) { waiting = false; load(); return; }
+    if (waiting) {
+      waiting = false;
+      if (host.contains(document.activeElement)) document.querySelector('[data-step-title]').focus();   // the read draws 11 again
+      load();
+      return;
+    }
     ctx.say('You’re back online.');
   }
 
@@ -476,7 +483,8 @@
     marking = false;
     if (!ctx.isActive(STEP) || !data) return;
     if (res.error) {
-      if (btn.isConnected) { btn.removeAttribute('aria-disabled'); rowMessage(btn, OK_FAILED); }
+      const full = /qc_dismissed_limit/.test(res.error.message || '');
+      if (btn.isConnected) { btn.removeAttribute('aria-disabled'); rowMessage(btn, full ? OK_LIMIT : OK_FAILED); }
       return;
     }
     data.qc = data.qc || {};
@@ -491,11 +499,22 @@
 
   /* ── Finish book (98b) ── */
 
-  /** "Finish book" in the dialog: one complete_book, then one read of the book, so 11 shows what is true now. */
+  /**
+   * "Finish book" in the dialog: one read, one complete_book, one read. The first read finds an error of 11's own
+   * (another tab changed the cover): complete_book does not know those, so it is not called. The last read makes 11
+   * show what is true now.
+   */
   async function finish() {
     if (offline()) return { error: FINISH_OFFLINE };
     if (refusal.length) return { refused: refusal };   // a zip that stopped read the book again behind the dialog
-    let res, now;
+    let first, res, now;
+    try { first = await kdp.getPublish(book.id); } catch (e) { first = { error: e }; }
+    if (first.error) return first.error.notFound ? { gone: true } : { error: offline() ? FINISH_OFFLINE : FINISH_FAILED };
+    if (P.notes(first.data).some((n) => n.level === 'error')) {
+      take(first.data);
+      paint();
+      return { refused: refusal };
+    }
     try { res = await kdp.completeBook(book.id); } catch (e) { res = { error: e }; }
     const no = res.error;
     if (no && no.code === 'P0002') return { gone: true };
@@ -578,7 +597,7 @@
      */
     finish: () => (P.check11(book) ? { label: 'Finished', on: false } : { label: 'Finish book', on: state === 'ready' && !errors && !offline() }),
     nextNote: () => (P.check11(book) || state !== 'ready' ? '' : errors),
-    /** Tests and later parts: the last read, the error count and what complete_book() would refuse. */
+    /** Tests only: the last read, the error count and what complete_book() would refuse. */
     _debug: () => ({ state, data, errors, refusal, zip, making: !!job })
   };
 })();

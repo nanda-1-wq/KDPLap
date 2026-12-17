@@ -1,6 +1,7 @@
 // v3 stage 2 Part 7 (designs 98b, 98c): "Finish book" on 11. The two dialogs with their exact words; Cancel, Escape and the
-// page behind it; one complete_book call with this book's id, then one new read; the check, "2 of 2 done", "Finished", the
-// status line; a list of what is left with its Open links; a refusal by the server; a failed call, a lost reply, offline.
+// page behind it; one read, one complete_book call with this book's id, then one new read; the check, "2 of 2 done",
+// "Finished", the status line; a list of what is left with its Open links; a refusal by the server; a file out of date
+// found by the first read, with no call (Part 8a); a failed call, a lost reply, offline.
 // The finished book itself is in t-finish-done.
 const test = async page => {
   const { log, ok } = PU.log();
@@ -77,6 +78,8 @@ const test = async page => {
   ok(calls().length === 1 && JSON.stringify(calls()[0].body) === JSON.stringify({ p_book_id: PU.PBK }) && st.writes.length === 1, `pressed 3 times: one complete_book, with this book's id, and no other write (${JSON.stringify(st.writes)})`);
   const after = st.calls.slice(st.calls.indexOf('POST complete_book') + 1);
   ok(PU.READS.every((r) => after.filter((c) => c === r).length === 1) && after.length === 6, `then the book is read again, once (${after})`);
+  const before = st.calls.slice(0, st.calls.indexOf('POST complete_book'));
+  ok(PU.READS.every((r) => before.filter((c) => c === r).length === 1) && before.length === 6, `and it was read once before the call (${before})`);
   let h = await PU.head(page), r = await PU.row(page, 11);
   ok(h.finish && h.off && h.text === 'Finished' && h.icon && h.note === '', `the header: "Finished", off (${JSON.stringify(h)})`);
   ok(r.check && r.done && r.label === '11 Publish, done' && await PU.group(page) === 'RELEASE2 of 2 done', `11 has its check, ${await PU.group(page)}`);
@@ -160,6 +163,21 @@ const test = async page => {
   await PU.dlgGone(page);
   ok((await PU.head(page)).note === 'Not done yet: 1 error' && await PU.at(page) === 'title', 'the kit shows the new read; the button is off, the focus is on the title');
   s12.status = 'final'; d.marks.print_changed = false;
+  // The cover goes out of date in another tab after 11 was read: Finish reads the book first, so it never asks the server.
+  await fresh();
+  st.hook = null; st.writes.length = 0;
+  await press();
+  d.marks.print_changed = true;
+  await page.click(GO);
+  await PU.dlgOpen(page, 'refuse');
+  g = await PU.dlg(page);
+  ok(calls().length === 0 && st.writes.length === 0 && d.book.status === 'in_progress', `out of date before Finish: no complete_book, the book is not finished (${calls().length}, ${d.book.status})`);
+  ok(JSON.stringify(g.rows) === JSON.stringify([['The print cover PDF is out of date', 'Open in 09', true]]) && g.focus === 'Close', `the error is listed, with its Open link (${JSON.stringify(g.rows)})`);
+  await page.click(CLOSE);
+  await PU.dlgGone(page);
+  h = await PU.head(page);
+  ok(h.text === 'Finish book' && h.off && h.note === 'Not done yet: 1 error' && (await PU.boxes(page))[0].level === 'error' && await PU.at(page) === 'title', `the kit shows the new read, the focus is on the title (${JSON.stringify(h)})`);
+  d.marks.print_changed = false;
 
   /* ── E. A failed call, a lost reply, offline ── */
   const FAILED = 'We couldn’t finish the book. Check your connection, then try again.';
@@ -195,6 +213,20 @@ const test = async page => {
   await page.click(GO);
   await PU.dlgGone(page);
   ok((await PU.head(page)).text === 'Finished' && (await PU.row(page, 11)).check && (await PU.boxes(page))[0].level === 'finished' && !!(await page.$('.pub-main [data-row="title"]')), 'the read after it fails: finished, the kit stays');
+  d.book.status = 'in_progress'; d.book.completed_at = null;
+  // The read before it fails: nothing is asked of the server, and Try again works.
+  await fresh();
+  st.hook = null;
+  await press();
+  modes({ fail: 'cover_json' });
+  await page.click(GO);
+  await page.waitForFunction(() => { const d = document.querySelector('dialog[open]'), e = d && d.querySelector('[data-fin-error]'); return !d || (e && !e.hidden); });
+  g = await PU.dlg(page);
+  ok(g && g.error === FAILED && g.buttons.join('|') === 'Cancel|Try again' && calls().length === 0 && d.book.status === 'in_progress', `the read before it fails: an error in the dialog, no call (${JSON.stringify(g && g.error)}, ${calls().length})`);
+  modes();
+  if (g) await page.click(GO);
+  await PU.dlgGone(page);
+  ok(calls().length === 1 && (await PU.head(page)).text === 'Finished', 'Try again reads the book and finishes it');
   d.book.status = 'in_progress'; d.book.completed_at = null;
   // Offline while the dialog is open.
   await fresh();

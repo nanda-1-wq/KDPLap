@@ -85,6 +85,8 @@ Keep them working. Do not change them unless asked.
   The canvas marks use `--cv-*` tokens defined once at the top of `css/cover.css`: selection blue, fold blue,
   guide green, the magenta lit snap guide, the KDP barcode yellow (plan §3, design D audit point 6). They are
   never used outside the canvas. The barcode box label stays 10 px, because it is drawing on the cover.
+- 11 Publish sizes that have no design token are `--app-pub-*`, named once at the top of `css/publish.css`.
+  "Open KDP Bookshelf" is the only link out of 11: a fixed address with nothing of the book in it.
 - Every screen designs its states: empty, loading or generating, error with retry, locked, needs review.
 - Reference screens: `design/screens/*.html` (open in a browser) and `*.png`. Match them.
   Accepted exception: designs 75 to 77b (E16.1) are PNG only, because they were drawn on the real editor (owner, STOP E1, Nov 18).
@@ -104,10 +106,22 @@ v2 screens built so far: 07 Quality Control (E14), 08 Format with its Export fil
 Kindle preview and the EPUB export in 08 (E13.3; the 08 done mark stays Print PDF only), and
 09 Cover (E16): the cover editor with ready layouts and My layouts, uploads and Pixabay and Unsplash pictures,
 the AI back blurb, the KDP checks, and the export (print wrap PDF, PNG, Kindle JPG).
-v3 screen built so far: 10 Metadata (stage 1, designs 97 and 97b): the KDP details, the description with its
+v3 screens built so far: 10 Metadata (stage 1, designs 97 and 97b): the KDP details, the description with its
 kept versions, keywords, categories, the AI answers, print details, the Ready list and the listing preview.
 Finish locks the title, the subtitle and the author name in 04, 01, Books and Pen Names.
-Step 11 shows "Coming in v3".
+11 Publish (stage 2, designs 98, 98b and 98c; 98c wins where they differ): the upload kit with Copy, the Files
+card with its zip, the notes, Finish book and the A+ Content card (its button is off: not built). The rules of 11:
+- 11 reads only. It asks for nothing, uses no AI, keeps nothing on the computer, sends nothing to KDP, and holds
+  no ASIN and no "Published" state (owner). Only two actions write: Mark as OK and Finish book.
+- The zip holds the files 08 and 09 exported, made again in the browser by the same builders, plus the metadata
+  sheet. It writes nothing and uploads nothing. Only files whose export is current go in, with the copyright year of
+  their export. The book is read again before the work and before the save; if one of those files moved, it stops.
+- Mark as OK writes one `qc_dismissed` row, the one 07 writes. 11 has no Undo: 07 has it.
+- Finish book (98b) calls `complete_book` (0026), the function 06 uses. It is off only for 11's own errors (10 not
+  finished, the Print PDF or the cover missing or out of date, a cover that does not match). It reads the book right
+  before the call: one of those errors stops it there. What `complete_book` refuses shows in a list after the press.
+  11 has its check when the book is completed and 10 is locked.
+- After Finish only a chapter or section change reopens the book (0026), and the finished box says so (owner, Dec 17).
 
 ## 9. Repository map
 | Path | Contents |
@@ -116,7 +130,7 @@ Step 11 shows "Coming in v3".
 | `app/` | Signed-in app pages |
 | `app/generators/` | Parked low-content generators |
 | `js/supabase.js` | Single Supabase client. All data access goes through it (`window.kdp`). |
-| `js/shared/` | Code used by more than one step: `zip.js`, the zip writer and CRC-32 (`kdpZip`, also `kdpCover.zip`), for the 08 EPUB and the 09 Cover zip; `md-grammar.js`, the Markdown grammar the 08 Print PDF and EPUB share (`kdpMdGrammar`) |
+| `js/shared/` | Code used by more than one step: `zip.js`, the zip writer and CRC-32 (`kdpZip`, also `kdpCover.zip`), for the 08 EPUB, the 09 Cover zip and the 11 zip; `md-grammar.js`, the Markdown grammar the 08 Print PDF and EPUB share (`kdpMdGrammar`) |
 | `js/cover/`, `css/cover.css` | 09 Cover editor (E16): model, canvas view, panels, checks, export with the Typst engine; `blurb-dialog.js`, the back blurb dialog's actions (taken out of `editor.js`) |
 | `js/format/epub.js`, `js/format/epub-check.js`, `js/format/kindle-preview.js`, `js/format/kindle-warnings.js` | 08 EPUB (E13.3): the builder, its 3 checks before download, the Kindle preview; kindle-warnings.js, the Kindle Ready box lines |
 | `js/format/build.js` | Makes and checks the Print PDF and the EPUB (`kdpFormatBuild`), for 08 and 11. The copyright year is an input |
@@ -124,6 +138,11 @@ Step 11 shows "Coming in v3".
 | `js/book-metadata.js`, `css/metadata.css` | 10 Metadata (v3 stage 1): the screen, its autosave, Finish, the lock and Needs review |
 | `js/metadata-rules.js` | 10's pure rules (`kdpMetadataRules`): the KDP checks, the Ready list, the AI answers, the description cleaner (`cleanHtml`) |
 | `js/metadata-editor.js`, `js/metadata-keep.js` | 10's description editor; the copy of unsaved 10 fields on this computer, one per user and book (`kdpMetadataKeep`) |
+| `js/book-publish.js`, `css/publish.css` | 11 Publish (v3 stage 2): the kit, Copy, the notes, offline, Mark as OK, the Files card, the finished book |
+| `js/publish-rules.js` | 11's pure rules (`kdpPublishRules`): the kit rows, the notes, what stops Finish, what the zip holds, the metadata sheet. It uses the rules of 08, 09 and 10 and copies none |
+| `js/publish-zip.js` | 11's zip (`kdpPublishZip`): read, make each file, read again, zip. Only reads |
+| `js/publish-finish.js` | 11's two Finish dialogs (98b) |
+| `tests/` | `tests/*.test.js`, the pure rules (Deno); `tests/browser/<suite>/`, the mocked browser checks, one suite per screen (`publish` is 11). How to run them: `tests/README.md` |
 | `tools/epubcheck.mjs`, `tools/print-fingerprint.mjs` | EPUBCheck 5.4.0 runner (tests only, pinned sha256) and the print bytes proof |
 | `supabase/functions/` | Edge Functions: `generate` (AI) and `stock` (Pixabay and Unsplash search and pick, E16) |
 | `tools/cover-*.mjs`, `tools/check-cover-fonts.mjs` | 09 font catalog and sprite, icon set, golden files |
@@ -133,6 +152,10 @@ Step 11 shows "Coming in v3".
 | `kdplapRoadMap/` | Roadmap. `kdp_roadmap_md.md` is the current plan. |
 | `CNAME`, `robots.txt` | Pages custom domain (written by GitHub) and the crawler rules for the site root |
 | `KDP referance/`, `Inspriations/` | Private reference screenshots. Local only: not tracked, ignored by git. Never copy from them. |
+
+Browser tests, when HOME is not the owner's home folder (some sandboxes change it): Playwright looks for its
+browser under HOME and does not find it. Set `PLAYWRIGHT_BROWSERS_PATH=/Users/adnan/Library/Caches/ms-playwright`.
+Keep each browser test file under 30 s: in auto mode the browser can be stopped after that time.
 
 ## 10. Writing style for UI text
 Clear, simple words. Short sentences. Active voice. No em dashes.

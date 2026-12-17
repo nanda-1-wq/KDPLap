@@ -26,7 +26,7 @@ const test = async page => {
       await open(shape);
       await shot(`off-error-${shape}-${w}`);
       d.format.changed = false;
-      modes({ slow: 3000 });
+      modes({ slow: 1000 });   // long enough for the picture; the file stays under 30 s
       await open(shape, 'loading');
       await shot(`loading-${shape}-${w}`);
       await PU.state(page);

@@ -277,6 +277,26 @@ const test = async page => {
   await page.click(copyBtn('keyword2'));
   await page.waitForTimeout(150);
   ok((await page.evaluate(() => window.__clip))[0]['text/plain'] === '<b>bold</b>', 'and copy as that text');
+  await clip('ok');
+  await page.click(copyBtn('description'));
+  await page.waitForTimeout(150);
+  const html = (await page.evaluate(() => window.__clip))[0]['text/html'];
+  ok(/there/.test(html) && !/img|script|href|onerror/i.test(html), `the description copies without them (${html})`);
+  reset();
+  // The same words in every other field, in a section's id and in the file names.
+  const bad = '"><img src=x onerror="window.__v=1"><script>window.__v=2</script>\'&';
+  const s0 = d.qc.data.chapters[0].sections[0];
+  Object.assign(d.book10, { title: bad, subtitle: bad, series_name: bad, pen_name: bad }); d.book.title = bad; d.book.subtitle = bad;
+  Object.assign(d.meta, { author_first: bad, author_last: bad, edition: bad, contributors: [{ first: bad, last: bad, role: 'editor' }], categories: [`Books › ${bad}`], ai_tools: bad, ai_used: 'yes', unsourced: [bad], isbn_choice: 'own' });
+  d.print.isbn = bad;
+  Object.assign(s0, { id: bad, title: bad }); s0.version.content = 'Read more at https://example.com/<img> today.';
+  await open();
+  await page.waitForTimeout(200);
+  const all = await page.evaluate(() => ({ v: window.__v, tags: document.querySelectorAll('.pub img, .pub script, .pub [onerror], .pub [onclick]').length,
+    href: [...document.querySelectorAll('.pub a')].map((a) => a.getAttribute('href')).filter((x) => !/^\?id=[0-9a-f-]{36}&step=\d+(&section=[^"<>&]+)?$/.test(x) && x !== 'https://kdp.amazon.com/en_US/bookshelf'),
+    names: (() => { const z = kdpPublishRules.zipPlan(kdpBookSteps[11]._debug().data); return [z.name, ...z.files.map((f) => f.name)]; })() }));
+  ok(!all.v && !all.tags && !all.href.length, `hostile words in every field: no tag, no handler, only step links and the KDP address (${JSON.stringify({ v: all.v, tags: all.tags, href: all.href })})`);
+  ok(all.names.length === 6 && all.names.every((n) => /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(n)), `and plain file names (${all.names})`);
   reset();
 
   /* ── K. Widths: no sideways scroll, text never cut, 44 px; at 900 the side cards stack under the kit ── */
@@ -284,6 +304,7 @@ const test = async page => {
   d.meta.keywords[0] = 'k'.repeat(50);
   d.meta.keywords = d.meta.keywords.slice(0, 6);
   d.cover.design.layers[0].text = d.book10.title;
+  d.qc.data.chapters[1].sections[0].version.content = 'Read more at https://example.com today.';   // a note with two links
   for (const [w, hh, shapes] of [[1440, 900, ['rail']], [1287, 728, ['rail', 'panel']], [900, 800, ['rail', 'panel']]]) {
     await page.setViewportSize({ width: w, height: hh });
     for (const shape of shapes) {
@@ -293,11 +314,18 @@ const test = async page => {
         const r = (e) => e.getBoundingClientRect(), main = r(document.querySelector('.pub-main')), side = r(document.querySelector('.pub-side'));
         const cut = [...document.querySelectorAll('.pub [data-value], .pub .pub-key, .pub .pub-sub, .pub .pub-note-text, .pub .pub-ban-text, .pub .pub-chip')].filter((e) => e.scrollWidth > e.clientWidth + 1 || r(e).right > innerWidth).map((e) => e.className);
         const small = [...document.querySelectorAll('.pub-main button, .pub-main a')].filter((e) => r(e).height < 44 || r(e).width < 44).map((e) => e.textContent.trim());
-        return { sw: document.documentElement.scrollWidth, cut, small, stacked: side.top >= main.bottom, beside: Math.round(side.top) === Math.round(main.top), left: Math.round(side.left - main.left), sideW: Math.round(side.width), mainW: Math.round(main.width) };
+        // Two targets never share more than a border line.
+        const hit = [...document.querySelectorAll('.pub button, .pub a')], over = [];
+        hit.forEach((a, i) => hit.slice(i + 1).forEach((b) => {
+          const p = r(a), q = r(b), x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+          if (x > 1 && y > 1) over.push(`${a.textContent.trim()} + ${b.textContent.trim()}: ${Math.round(x)} x ${Math.round(y)}`);
+        }));
+        return { sw: document.documentElement.scrollWidth, cut, small, over, ok: !!document.querySelector('.pub-main [data-ok]'), stacked: side.top >= main.bottom, beside: Math.round(side.top) === Math.round(main.top), left: Math.round(side.left - main.left), sideW: Math.round(side.width), mainW: Math.round(main.width) };
       });
       const under = w === 900 || (w === 1287 && shape === 'panel');
       ok(z.sw === w && !z.cut.length && !z.small.length && (under ? z.stacked && z.left === 0 && z.sideW === z.mainW : z.beside),
         `${w} × ${hh}, ${shape}: no sideways scroll, nothing cut, 44 px, ${under ? 'side cards under the kit' : 'two columns'} (${JSON.stringify(z)})`);
+      ok(z.ok && !z.over.length, `${w} × ${hh}, ${shape}: no link or button lies over another (${z.over.join(', ')})`);
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });

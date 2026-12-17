@@ -26,7 +26,6 @@
    E10.2: a step may define confirmLeave(): resolves false to stay (Write
    asks "Stop and leave?" while the AI writes). go, Exit and Back/Forward
    wait for it.
-   Other steps show a "Coming in" placeholder.
    E12 fix batch 3: ctx.setStatus(fields) updates the book's status (Write's
    Mark book as completed); ctx.reloadStatus() reads it again. E16.1 (owner,
    Nov 18): no step shows the "This book is marked completed" strip any more
@@ -44,13 +43,13 @@
    has one (openExport); other steps keep the E11 dialog. The note says what 08 still needs; Next opens 09 (E16).
    ctx.go(n, { focus }) opens a step and asks it to focus one control
    (07 "How to add one" → 08 at the Copyright row).
-   E16 Part 4 (designs 58, 73): 09 Cover is js/cover/editor.js, the last step
-   with a screen. A step may set its own Next:
+   E16 Part 4 (designs 58, 73): 09 Cover is js/cover/editor.js. A step may set
+   its own Next:
    nextOff() (09: off until a current export, Part 10), nextTitle (09: the
    button's title, "10 Metadata"; v3 stage 1: no tip, Next opens 10), and
    nextNote() (09: "Fix 3 problems before export."). exportLabel names the
-   header button; exportInert = N draws it inert ("Comes in Part N").
-   PRODUCE gate 2 G5 (design 95, owner Dec 14): every step 01 to 09 opens with
+   header button.
+   PRODUCE gate 2 G5 (design 95, owner Dec 14): every step, 01 to 11, opens with
    the rail (76 px), and the steps button is on every step. Open or closed is
    one choice for all steps and books, kept on this computer (RAIL_KEY). In the
    rail each row's note and state are its hover title and aria-label.
@@ -86,17 +85,17 @@
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   const STEPS = {
-    1: { group: 'Plan', name: 'Brief', task: 'E7', text: 'Define the reader, their problem, and the promise of the book.' },
-    2: { group: 'Plan', name: 'Research', task: 'E7', text: 'Collect sources and competitor books. The AI quotes facts only from these.' },
-    3: { group: 'Plan', name: 'Positioning', task: 'E8', text: 'Choose and lock the angle that makes this book different.' },
-    4: { group: 'Plan', name: 'Title', task: 'E8', text: 'Pick a title and subtitle that match the positioning.' },
-    5: { group: 'Produce', name: 'Outline', task: 'E9', text: 'Plan the chapters and their word targets.' },
-    6: { group: 'Produce', name: 'Write', task: 'E10', text: 'Write the book one section at a time, with AI help.' },
-    7: { group: 'Produce', name: 'Quality Control', task: 'E14', text: 'Check the whole book before you format it.' },
-    8: { group: 'Package', name: 'Format', task: 'E13', text: 'Choose the look of the pages and export the Print PDF.' },
-    9: { group: 'Package', name: 'Cover', task: 'E16', text: 'Design the cover and export the cover files.' },
-    10: { group: 'Release', name: 'Metadata', task: 'v3', text: 'Prepare what KDP asks for: description, keywords, categories and rights.' },
-    11: { group: 'Release', name: 'Publish', task: 'v3', text: 'Copy everything into KDP in the right order, and check the book files.' }
+    1: { group: 'Plan', name: 'Brief' },
+    2: { group: 'Plan', name: 'Research' },
+    3: { group: 'Plan', name: 'Positioning' },
+    4: { group: 'Plan', name: 'Title' },
+    5: { group: 'Produce', name: 'Outline' },
+    6: { group: 'Produce', name: 'Write' },
+    7: { group: 'Produce', name: 'Quality Control' },
+    8: { group: 'Package', name: 'Format' },
+    9: { group: 'Package', name: 'Cover' },
+    10: { group: 'Release', name: 'Metadata' },
+    11: { group: 'Release', name: 'Publish' }
   };
 
   const nav = document.querySelector('[data-book-nav]');
@@ -472,30 +471,16 @@
     const exportLabel = document.querySelector('[data-export-label]');
     const mod = MODULES[step];
     if (exportLabel) exportLabel.textContent = mod && mod.exportLabel ? mod.exportLabel : step === FORMAT_STEP ? 'Export files' : 'Export';
-    // E16 Part 4: a step can draw Export inert (exportInert = N: "Comes in Part N"). 09's is live since Part 10.
     const exportBtnEl = document.querySelector('[data-export]');
-    if (exportBtnEl) {
-      // E17 N3 (design 78): Export shows from 08 on. Markdown stays in the Books card menu and the 08 Word row.
-      // v3 stage 1 (design 97): not on 10, which makes no files.
-      exportBtnEl.hidden = step < FORMAT_STEP || step > COVER_STEP;
-      if (mod && mod.exportInert) { exportBtnEl.setAttribute('aria-disabled', 'true'); exportBtnEl.title = `Comes in Part ${mod.exportInert}`; }
-      else { exportBtnEl.removeAttribute('aria-disabled'); exportBtnEl.removeAttribute('title'); }
-    }
+    // E17 N3 (design 78): Export shows from 08 on. Markdown stays in the Books card menu and the 08 Word row.
+    // v3 stage 1 (design 97): not on 10, which makes no files.
+    if (exportBtnEl) exportBtnEl.hidden = step < FORMAT_STEP || step > COVER_STEP;
     renderNav();
     showRow();
     if (book.status === 'completed') readStatus();
     markAfterLeave();
-    if (MODULES[step]) {
-      content.classList.add('has-step');
-      MODULES[step].render(content);
-    } else {
-      content.classList.remove('has-step');
-      content.innerHTML = `
-        <div class="step-placeholder">
-          <div class="chip-label">COMING IN ${s.task}</div>
-          <div>${esc(s.text)}</div>
-        </div>`;
-    }
+    content.classList.add('has-step');
+    MODULES[step].render(content);
     setGate();
     document.title = `${s.name} · ${workingTitle(book)} · NicheInk`;
     if (moveFocus) stepTitle.focus();
@@ -570,7 +555,6 @@
   const exportBtn = document.querySelector('[data-export]');
   if (exportBtn) exportBtn.addEventListener('click', () => {
     if (!book) return;
-    if (exportBtn.getAttribute('aria-disabled') === 'true') return;
     // 08 (design 42): "Export files" opens the 08 panel once the step has it.
     if (MODULES[step] && MODULES[step].openExport) { MODULES[step].openExport(exportBtn); return; }
     if (!window.kdpExport) return;
