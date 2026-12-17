@@ -14,7 +14,7 @@
    The banner over the kit (ready, notes, errors, 10 not finished). Each
    note sits under its own row and is tied to it (aria-describedby).
    Part 6: Files and the zip (below).
-   Later: Part 7 the Finish dialogs, the finished book and A+ Content.
+   Part 7: Finish book, the finished book and A+ Content (below).
 
    - Opening 11 waits for what the step before still saves (ctx.settled,
      at most 4 s), so an edit made in 10 right before Next is in the read.
@@ -46,6 +46,17 @@
    - A file that could not be made, or a book that changed meanwhile: a box
      takes the place of the button. After a change the kit shows the new read.
    - Offline the button is off, and comes back with the connection.
+   Part 7 (98b, 98c):
+   - Finish book opens js/publish-finish.js: it asks, or lists what is left
+     (kdpPublishRules.finishRefusal of the last read). It calls the function 06
+     uses (kdp.completeBook, 0026) and then reads the book again. A refusal by
+     the server lists the reasons of that read, or its own words when the read
+     failed. No new rule: the server decides.
+   - A finished book (completed, 10 locked): the green box takes the place of
+     "Ready to upload". Notes and errors keep their box under it, and the kit,
+     Copy, Files and the zip work as before. A book reopened elsewhere loses
+     the box with the next read.
+   - A+ Content is not built: its button is off, and there is no link.
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -71,6 +82,12 @@
   const ZIP_OFFLINE = 'You’re offline. Download waits until you are back online.';
   const NOT_FOR_YOU = 'NicheInk does not publish for you. You upload on KDP and press Publish there.';   // 98
   const BOOKSHELF = 'https://kdp.amazon.com/en_US/bookshelf';   // a fixed address: nothing of the book is in it
+  // Owner, Dec 17: 0026 reopens a book only on a chapter or section change, so 98c's "Any change to the book" is design history.
+  const FINISHED_TEXT = 'Changing a chapter or section moves it back to In progress. Finish it again here after that.';
+  const FINISH_DONE = 'This book is finished.';
+  const FINISH_FAILED = 'We couldn’t finish the book. Check your connection, then try again.';   // not "nothing changed": the reply can be lost
+  const FINISH_OFFLINE = 'You’re offline, so the book was not finished. Try again when you are back online.';
+  const APLUS_TEXT = 'Pictures and text for the From the Publisher part of the book page.';   // 98c
   const CHIP = { pick: 'Pick on KDP', upload: 'Upload' };
   const svg = (body) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const DOWN_ICON = svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'), CIRCLE_ICON = svg('<circle cx="12" cy="12" r="8"/>'), OUT_ICON = svg('<path d="M8 16L16 8M9 8h7v7"/>');
@@ -80,7 +97,7 @@
   let state = 'loading';   // loading | error | ready
   let data = null;         // the kdp.getPublish reply
   let notes = [];          // kdpPublishRules.notes(data)
-  let refusal = [];        // kdpPublishRules.finishRefusal(data): the list of 98b's "This book can't be finished yet" (Part 7)
+  let refusal = [];        // kdpPublishRules.finishRefusal(data): the list of 98b's "This book can’t be finished yet"
   let errors = '';         // the banner's count of 11's own errors, "Not done yet: N error(s)" (98b), '' with none
   let readAt = '';         // the time of the read, for the banner ("10:42 AM")
   let loadSeq = 0;
@@ -102,10 +119,11 @@
         <div class="pub-head"><h2 id="pub-h-${id}" class="pub-label"${id === 'files' ? ' tabindex="-1"' : ''}>${esc(title)}</h2>${from ? `<span class="pub-from">${esc(from)}</span>` : ''}</div>${body}</section>`;
   }
 
-  /** An Open link. A section of 06 opens by its address (06 reads ?section= when it opens); a step through the shell. */
-  function link(l, cls = 'pub-link') {
+  /** An Open link. A section of 06 opens by its address (06 reads ?section= when it opens); a step through the shell.
+      by: the id of the words that say what it is for. */
+  function link(l, cls = 'pub-link', by = '') {
     const href = `?id=${encodeURIComponent(book.id)}&step=${l.step}${l.section ? `&section=${encodeURIComponent(l.section)}` : ''}`;
-    return `<a class="${cls}" href="${esc(href)}"${l.section ? '' : ` data-go="${l.step}"`}>${esc(l.label)}</a>`;
+    return `<a class="${cls}" href="${esc(href)}"${l.section ? '' : ` data-go="${l.step}"`}${by ? ` aria-describedby="${esc(by)}"` : ''}>${esc(l.label)}</a>`;
   }
 
   /** Two texts of a match problem, one under the other, the words that differ marked (98b). */
@@ -151,6 +169,21 @@
         <div class="pub-ban-body"><p class="pub-ban-title">${esc(b.title)}</p><p class="pub-ban-text">${esc(b.text)}</p>${inside ? btn : ''}</div>
         ${inside ? '' : btn}</div>`;
   }
+
+  /** The boxes over the kit. A finished book (98c) has its own box in place of "Ready to upload"; notes and errors still show. */
+  function bannersHtml() {
+    const b = P.banner(notes, readAt);
+    if (!P.check11(book)) return bannerHtml(b);
+    const day = book.completed_at ? ` · ${new Date(book.completed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
+    return `<div class="pub-ban" data-level="finished" data-pub-finished>
+        <span class="pub-ban-icon">${ICON.check(20)}</span>
+        <div class="pub-ban-body"><p class="pub-ban-title">This book is finished${day}</p><p class="pub-ban-text">${FINISHED_TEXT}</p></div></div>${b.level === 'ok' ? '' : bannerHtml(b)}`;
+  }
+
+  /** A+ Content (98c "not built yet"): the button is off. */
+  const aplusHtml = () => `<div class="pub-aplus"><p>${APLUS_TEXT}</p><span class="pub-chip">Optional</span></div>
+      <button type="button" class="btn btn-secondary pub-wide" disabled aria-describedby="pub-aplus-next">Make A+ Content</button>
+      <p class="pub-hint" id="pub-aplus-next">Coming next.</p>`;
 
   /* ── Files (98, 98c) ── */
 
@@ -291,8 +324,8 @@
     const kit = P.kitRows(data).map((c) => card(c.id, c.title, c.from,
       `${c.hint ? `<p class="pub-hint">${esc(c.hint)}</p>` : ''}<div class="pub-rows">${c.rows.map((r) => rowHtml(r, under.get(r.id) || [])).join('')}</div>${c.foot ? `<p class="pub-foot">${esc(c.foot)}</p>` : ''}`));
     const saved = notes.some((n) => n.id === 'metadata') ? `<p class="pub-saved" data-pub-saved>${SAVED_ONLY}</p>` : '';
-    return `<div class="pub-main">${offline() ? offlineHtml() : ''}${bannerHtml(P.banner(notes, readAt))}${saved}${kit.join('')}<p class="pub-kindle">${KINDLE}</p></div>
-      <div class="pub-side">${SIDE.map(([id, title]) => card(id, title, '', id === 'files' ? `<div class="pub-files-body" data-files>${filesHtml()}</div>` : '')).join('')}</div>`;
+    return `<div class="pub-main">${offline() ? offlineHtml() : ''}${bannersHtml()}${saved}${kit.join('')}<p class="pub-kindle">${KINDLE}</p></div>
+      <div class="pub-side">${SIDE.map(([id, title]) => card(id, title, '', id === 'files' ? `<div class="pub-files-body" data-files>${filesHtml()}</div>` : aplusHtml())).join('')}</div>`;
   }
 
   /** 98c: over the kit while the browser is offline. Not a live region: the status line says it. */
@@ -456,6 +489,42 @@
     ctx.say(OK_DONE);
   }
 
+  /* ── Finish book (98b) ── */
+
+  /** "Finish book" in the dialog: one complete_book, then one read of the book, so 11 shows what is true now. */
+  async function finish() {
+    if (offline()) return { error: FINISH_OFFLINE };
+    if (refusal.length) return { refused: refusal };   // a zip that stopped read the book again behind the dialog
+    let res, now;
+    try { res = await kdp.completeBook(book.id); } catch (e) { res = { error: e }; }
+    const no = res.error;
+    if (no && no.code === 'P0002') return { gone: true };
+    if (no && no.code !== 'P0001') return { error: offline() ? FINISH_OFFLINE : FINISH_FAILED };
+    try { now = await kdp.getPublish(book.id); } catch (e) { now = { error: e }; }
+    if (now.error && now.error.notFound) return { gone: true };
+    if (!now.error) take(now.data);
+    else if (!no) take({ ...data, book: { ...data.book, status: 'completed', completed_at: res.data } });   // finished, only the read failed
+    paint();
+    return no ? { refused: P.finishRefusal(data, no) } : { done: true };
+  }
+
+  /** The dialog is closed: the focus goes back to Finish book, or to the step title when that button is off now. */
+  function finishEnded(how) {
+    if (how === 'gone') { ctx.notFound(); return; }
+    const button = document.querySelector('[data-finish-book]');
+    (button.disabled ? document.querySelector('[data-step-title]') : button).focus();
+    if (how !== 'done') return;
+    if (P.check11(book)) { ctx.say(FINISH_DONE); return; }
+    // Another tab unlocked 10, or reopened the book, at the same moment.
+    const left = refusal.length ? ` ${refusal[0].text}.` : '';
+    ctx.say(`${book.status === 'completed' ? 'The book is marked completed.' : 'The book was reopened in another tab.'}${left}`);
+  }
+
+  function openFinish() {
+    if (state !== 'ready') return;
+    kdpPublishFinish.open({ refusal: () => refusal, linkHtml: (l, by) => link(l, 'btn btn-secondary btn-sm', by), go: (n) => ctx.go(n), finish, ended: finishEnded });
+  }
+
   function onClick(e) {
     const t = e.target.closest('a, button');
     if (!t || !host.contains(t)) return;
@@ -494,14 +563,17 @@
       host.addEventListener('click', onClick);
       load();
     },
-    /** Leaving 11 ends a zip that is being made: its engine and its pictures go. */
-    async leave() { endZip(); },
+    /** Leaving 11 (Back too) closes a Finish dialog and ends a zip that is being made: its engine and its pictures go. */
+    async leave() { kdpPublishFinish.close(); endZip(); },
+    /** Finish is on its way: 11 stays until the answer is here. */
+    confirmLeave: async () => !kdpPublishFinish.busy(),
+    openFinish,
     /** The book is completed and 10 is locked (owner, Dec 16). */
     isDone: (b) => P.check11(b),
     /**
      * The header button in Next's place (98). Off only for 11's own errors (98b): 10 not finished, the Print PDF
      * or the cover missing or out of date, a match problem. What complete_book() still needs (a section not Final,
-     * the outline not approved) leaves it on with no note: in Part 7 a press opens 98b's list of it. "Finished"
+     * the outline not approved) leaves it on with no note: a press opens 98b's list of it (openFinish). "Finished"
      * and off once 11 is done (98c).
      */
     finish: () => (P.check11(book) ? { label: 'Finished', on: false } : { label: 'Finish book', on: state === 'ready' && !errors && !offline() }),

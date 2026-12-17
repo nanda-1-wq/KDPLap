@@ -14,6 +14,10 @@
 //   book's last records, and My layouts), and the pinned files of the page engine and the cover fonts (tests/browser/.cache).
 //   store.now pins the server time. store.hook(name): called before each read answers, to change the book meanwhile.
 //   Every Blob the page makes a link for is in window.__blobs.
+// Part 7: rpc complete_book, with the rule and the first reason of 0026 (P0001, message, details), in store.writes. It calls
+//   store.hook('complete_book') first, so a test can be the other tab. __modes: finishSlow (ms), finishFail (how often it
+//   answers 500), finishLost (how often the book is completed but the reply never comes). A books PATCH that reopens clears
+//   completed_at (the books guard of 0026).
 const U = '00000000-0000-4000-8000-000000000001';
 const PA = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const PBK = 'e1e1e1e1-0000-4000-8000-000000000001';   // the book of design 98
@@ -134,6 +138,27 @@ async function setup(page) {
     }
     if (path === '/storage/v1/object/list/covers' && method === 'POST') return json(r, 200, []);   // 09's sweep for old files: there are none
     if (method !== 'GET') store.writes.push({ method, name, body: body() });
+    if (path === '/rest/v1/rpc/complete_book' && method === 'POST') {
+      if (mode('finishSlow')) await page.waitForTimeout(mode('finishSlow'));
+      if (mode('finishFail') > 0) { globalThis.__modes.finishFail--; return json(r, 500, { code: 'XX000', message: 'mock: complete_book down' }); }
+      if (store.hook) await store.hook(name);
+      const b = store.d.book, no = (message, details) => json(r, 400, { code: 'P0001', message, details, hint: null });
+      const count = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+      if (body().p_book_id !== PBK) return json(r, 400, { code: 'P0002', message: 'book_not_found', details: null, hint: null });
+      if (b.status !== 'completed') {
+        const chapters = store.d.qc.data.chapters, s = chapters.flatMap((c) => c.sections);
+        const draft = s.filter((x) => x.status !== 'final').length, blank = s.filter((x) => !x.version || !x.version.content.trim()).length, review = s.filter((x) => x.needs_review).length;
+        if (!b.outline_approved_at) return no('outline_not_approved', 'Approve the outline in 05 first.');
+        if (!s.length) return no('book_empty', 'The book has no sections yet.');
+        if (draft) return no('section_not_final', count(draft, 'section is not Final.', 'sections are not Final.'));
+        if (blank) return no('section_no_text', count(blank, 'section has no text.', 'sections have no text.'));
+        if (review) return no('needs_review', count(review, 'section needs review.', 'sections need review.'));
+        if (chapters.some((c) => c.needs_review)) return no('needs_review', 'Approve the outline in 05 to clear the chapter marks.');
+        Object.assign(b, { status: 'completed', completed_at: now(), updated_at: now() });
+      }
+      if (mode('finishLost') > 0) { globalThis.__modes.finishLost--; return r.abort(); }
+      return json(r, 200, b.completed_at);
+    }
     // Part 6: 08 and 09 record what they exported; the record is the book's last one from then on (0027, 0034, 0030).
     if (path === '/rest/v1/book_exports' && method === 'POST') {
       const b = body(), rec = { id: uid('e', store.writes.length + 10), created_at: now(), page_count: b.page_count || null };
@@ -159,12 +184,24 @@ async function setup(page) {
       const b = body(), row = { id: uid('e', store.writes.length), book_id: PBK, body: b.body, source: b.source, created_at: now() };
       return json(r, 201, one ? row : [row]);
     }
-    if (path === '/rest/v1/books' && method === 'PATCH') { Object.assign(store.d.book, body()); return json(r, 200, [{ id: PBK, updated_at: now() }]); }
+    if (path === '/rest/v1/books' && method === 'PATCH') {
+      const b = Object.assign(store.d.book, body());
+      if (b.status !== 'completed') b.completed_at = null;
+      return json(r, 200, [{ id: PBK, status: b.status, completed_at: b.completed_at, updated_at: now() }]);
+    }
     if (path === '/rest/v1/book_metadata' && method === 'PATCH') {
       if (mode('patchSlow')) await page.waitForTimeout(mode('patchSlow'));
       Object.assign(store.d.meta, body(), { updated_at: now() });
       store.calls.push('SAVED book_metadata');
       return json(r, 200, [{ updated_at: store.d.meta.updated_at, locked_at: store.d.meta.locked_at, needs_review: store.d.meta.needs_review }]);
+    }
+    // Part 7: 06 reads its open section and that version (Reopen book, Open in 06). No row would make it read the outline again and again.
+    if ((path === '/rest/v1/sections' || path === '/rest/v1/section_versions') && method === 'GET') {
+      const all = store.d.qc.data.chapters.flatMap((c) => c.sections), id = (query.match(/(?:^|&)id=eq\.([0-9a-f-]+)/) || [])[1];
+      const s = all.find((x) => x.id === id), v = all.map((x) => x.version).find((x) => x && x.id === id);
+      const row = path.endsWith('sections') ? s && { id, current_version_id: s.version ? s.version.id : null }
+        : v && { id, version_no: v.version_no, content: v.content, word_count: v.content.split(/\s+/).length, source: 'manual', label: null, partial: false, created_at: ago(3) };
+      return json(r, 200, one ? row || null : row ? [row] : []);
     }
     if (path.startsWith('/rest/v1/') && method === 'GET') return json(r, 200, one ? null : []);
     if (path.startsWith('/auth/')) return json(r, 401, { msg: 'mocked: no auth calls' });
@@ -256,5 +293,23 @@ const PU = {
   release: (page) => page.evaluate(() => { kdpPublishZip.test.hold = null; if (window.__rel) window.__rel(); }),
   /** The zip ended: 'done', 'failed' or 'changed'. */
   zipEnd: (page, phase) => page.waitForFunction((p) => { const z = kdpBookSteps[11]._debug().zip; return z && z.phase === p; }, phase, { timeout: 25000 }),
+  /* Part 7: the Finish dialogs */
+  /** The open dialog of 11 ('finish' or 'refuse') as it is drawn, or null. */
+  dlg: (page) => page.evaluate(() => {
+    const all = [...document.querySelectorAll('dialog[open]')], d = all[0];
+    if (!d) return null;
+    const t = (e) => (e ? e.innerText.replace(/\s+/g, ' ').trim() : ''), by = (a) => (d.getAttribute(a) || '').split(' ').filter(Boolean).map((id) => t(document.getElementById(id))).join(' ');
+    const err = d.querySelector('[data-fin-error]'), a = document.activeElement;
+    return { n: all.length, name: d.dataset.pubDialog, title: by('aria-labelledby'), text: by('aria-describedby'), h2: t(d.querySelector('h2')),
+      rows: [...d.querySelectorAll('li')].map((e) => [t(e.querySelector('p')), t(e.querySelector('a')), !!e.querySelector('svg[aria-hidden="true"]')]),
+      buttons: [...d.querySelectorAll('button')].map((b) => t(b)), error: err && !err.hidden ? t(err) : '',
+      focus: d.contains(a) ? t(a) : null, w: Math.round(d.getBoundingClientRect().width), small: [...d.querySelectorAll('a, button')].filter((e) => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length };
+  }),
+  dlgOpen: (page, name) => page.waitForSelector(`dialog[open][data-pub-dialog="${name}"]`, { timeout: 5000 }),
+  dlgGone: (page) => page.waitForFunction(() => !document.querySelector('dialog'), null, { timeout: 5000 }),
+  /** Where the focus is, for the page behind a dialog. */
+  at: (page) => page.evaluate(() => { const a = document.activeElement; return a.matches('[data-finish-book]') ? 'Finish book' : a.matches('[data-step-title]') ? 'title' : a.tagName; }),
+  /** The boxes over the kit, in their order. */
+  boxes: (page) => page.$$eval('.pub-main > .pub-ban', (a) => a.map((e) => ({ level: e.dataset.level, title: e.querySelector('.pub-ban-title').textContent, text: e.querySelector('.pub-ban-text').textContent }))),
   mockErrors: () => globalThis.__store.calls.filter((c) => c.startsWith('ERR'))
 };

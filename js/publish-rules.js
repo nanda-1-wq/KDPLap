@@ -30,7 +30,9 @@
                             errors first, in the order to fix them. row: a kit row, or 'epub' / 'kindle' in Files.
                             ok: what kdp.dismissQcIssue needs. sides: both texts of a match problem
      banner(notes, time)  → { level: 'ok' | 'note' | 'error', title, text, button, count }
-     finishRefusal(data)  → [{ code, text, link }], [] when the book can be finished
+     finishRefusal(data, refused?) → [{ code, text, link }], [] when the book can be finished. refused: the error of
+                            complete_book(), when it said no. Its own reason is in the list only when data shows none
+                            of its reasons (the read after it failed)
      zipPlan(data)        → { ready, button, wait, name, files: [{ id, label, state, text, link, optional, inZip, name, year }] }
                             year: the copyright year the file was exported with, never today's
      metadataSheet(data)  → the .txt of the zip
@@ -397,10 +399,17 @@
     return out;
   }
 
-  function finishRefusal(data) {
+  /** complete_book()'s own refusal { message, details } as a line: its words, and the step that fixes it. */
+  function serverReason({ message, details }) {
+    const in05 = ['outline_not_approved', 'book_empty'].includes(message) || /\b05\b/.test(str(details));   // marks on chapters
+    return { code: str(message), text: line(details).replace(/\.$/, '') || 'The book is not ready yet', link: openIn(in05 ? 5 : 6) };
+  }
+
+  function finishRefusal(data, refused) {
+    const left = completeLeft(parts(data));
     return [
       ...notes(data).filter((n) => n.level === 'error').map((n) => ({ code: n.id, text: n.short, link: openIn(n.links[0].step) })),
-      ...completeLeft(parts(data)),
+      ...(left.length || !refused ? left : [serverReason(refused)]),
     ];
   }
 

@@ -625,7 +625,8 @@ and t-a11y (names, labels, focus, keyboard, 44 px, announcements). `books t-rena
 of a book whose 10 is locked. `t-shots`, `t-shots-p5`, `-p6`, `-p7` and `-p8` are pictures, not checks.
 For v3 stage 2 `publish` (11 Publish, designs 98, 98b and 98c; the mock's replies have the shape of
 `tests/publish-rules.test.js`): t-shell (11 from 10's Next, the rail and the URL, "n of 2 done", the check on 11,
-Finish book on and off: off only for 11's own errors, on with no note when only complete_book() refuses (Part 4b);
+Finish book on and off: off only for 11's own errors, on with no note when only complete_book() refuses (Part 4b), and
+a press asks first (Part 7);
 06 done in the ready book, 07 not run; the one read `kdp.getPublish`, loading, Retry, not found, the status line of the page).
 t-kit (Part 5: the 3 kit cards with every row of the mock in KDP's order and its kind, Copy, Pick on KDP, Upload or
 Empty; Copy writes the exact text, the description as text/html from cleanHtml and text/plain, also through the
@@ -652,11 +653,18 @@ the last read just before it is saved; Stop; leaving 11; a cover picture that do
 pages than the record; the connection; then Try again). t-zip-same (Part 6: the same mock book exported by the real
 08 panel and the real 09 dialog: Print PDF, EPUB and Kindle JPG have the same bytes in the zip, by SHA-256; the cover
 PDF, which holds its own time and ID, the same size and page count; the metadata sheet is `metadataSheet()`).
-These three use `fixture-build.js` (a book that builds: text, 08 settings, a cover with a picture, a zip reader) and
-the real page engine from `tests/browser/.cache` (run.sh fills and checks it).
-`t-shots-p4`, `t-shots-p5` and `t-shots-p6` are pictures, not checks (`tests/browser/shots/publish/p4-*`, `p5-*`,
-`p6-*`; Part 5b adds `p5-ready-view-*`, the window only, `p5-offline-*` and `p5-200-*`; `p6-card-*` is the Files card
-alone).
+These three and t-finish-done use `fixture-build.js` (a book that builds: text, 08 settings, a cover with a picture, a
+zip reader) and the real page engine from `tests/browser/.cache` (run.sh fills and checks it).
+t-finish (Part 7: "Finish this book?" and "This book can't be finished yet" of 98b with their exact words; focus in,
+kept inside and given back, Escape, Cancel, the browser's Back; one `complete_book` with this book's id however often
+it is pressed, then one new read, the check on 11, "2 of 2 done", "Finished", the status line once; the Open links; a
+refusal by the server, also when the read after it fails; a failed call, a lost reply, offline, 10 unlocked meanwhile).
+The mock's `complete_book` has the rule of 0026, and `store.hook` is the other tab.
+t-finish-done (Part 7: the finished box of 98c with the kit, Copy, Files and one real zip under it; notes and errors
+keep their box; Reopen book in 06, then finished again; 24 reasons at 5 sizes with 200%; the A+ card, its button off).
+`t-shots-p4`, `t-shots-p5`, `t-shots-p6` and `t-shots-p7` are pictures, not checks (`tests/browser/shots/publish/p4-*`,
+`p5-*`, `p6-*`, `p7-*`; Part 5b adds `p5-ready-view-*`, the window only, `p5-offline-*` and `p5-200-*`; `p6-card-*` is
+the Files card alone; `p7-dialog-*` and `p7-card-*` are a dialog or a card alone).
 In auto mode something stops the test browser about 30 s after it opens (Dec 15, the cause is not known). Close the
 session before each file. A run that prints no PASS line is no result, never a pass.
 The E11 suites and `pen` share `tests/browser/shared/e11.js`

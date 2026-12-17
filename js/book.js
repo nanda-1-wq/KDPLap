@@ -591,8 +591,8 @@
         .catch(() => {});
     }
   });
-  // Finish book (11) has no click handler yet, so a press does nothing. Part 7 (designs 98b, 98c) adds the Finish
-  // dialogs and kdp.completeBook here.
+  // Finish book (11, design 98b): the step opens its dialog (js/book-publish.js).
+  finishBtn.addEventListener('click', () => { if (book && MODULES[step] && MODULES[step].openFinish) MODULES[step].openFinish(); });
   nav.addEventListener('click', (e) => {
     if (e.target.closest('[data-rail-toggle]')) {
       setPanel(!panelOpen);

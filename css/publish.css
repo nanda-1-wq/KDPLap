@@ -11,6 +11,7 @@
    a match problem's two texts. A card narrower than the row needs puts the
    label over the value (container query), so nothing scrolls sideways.
    Part 6: the Files card: its rows, the zip's step list and its boxes (98c).
+   Part 7: the Finish dialogs (98b), the finished box and the A+ card (98c).
 ═══════════════════════════════════════════════════ */
 
 :root {
@@ -25,6 +26,10 @@
   --app-pub-side-key-w: 110px; /* 98b: "10 Metadata" and "Cover" of a match problem */
   --app-pub-step-h: 36px;      /* 98c: a line of "Making the zip" */
   --app-pub-progress-h: 6px;   /* 98c: its bar */
+  --app-pub-dialog-w: 438px;   /* 98b: the Finish dialogs */
+  --app-pub-dialog-title: 20px;
+  --app-pub-dialog-row-h: 52px; /* 98b: a reason in "can’t be finished yet" */
+  --app-pub-dialog-row-gap: 10px;
 }
 
 .pub {
@@ -258,6 +263,34 @@ button.pub-link[aria-disabled="true"] { color: var(--muted); cursor: not-allowed
 .pub-ban-list { margin: var(--space-2) 0 0; padding-left: var(--space-5); font-size: var(--text-md); color: var(--ink-2); }
 .pub-zip-acts { margin-top: var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
 .pub-ban .pub-zip-acts .btn { margin: 0; }
+
+/* Part 7: a finished book (98c), over the kit */
+.pub-ban[data-level="finished"] { border-color: var(--success); background: var(--success-bg); }
+.pub-ban[data-level="finished"] .pub-ban-icon, .pub-ban[data-level="finished"] .pub-ban-title { color: var(--success); }
+
+/* Part 7: A+ Content, not built yet (98c) */
+.pub-aplus { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.pub-aplus p { margin: 0; font-size: var(--text-md); color: var(--ink-2); }
+.pub-aplus .pub-chip { flex: none; }
+
+/* Part 7: the Finish dialogs (98b). A long list scrolls by itself, so Close stays in view. */
+.pub-dialog { width: min(var(--app-pub-dialog-w), calc(100vw - var(--space-8))); }
+.pub-dialog .dialog-inner { max-height: calc(100vh - var(--space-12)); box-sizing: border-box; padding: var(--space-6); gap: var(--space-4); }
+.pub-dialog h2 { margin: 0; font-size: var(--app-pub-dialog-title); font-weight: 600; }
+.pub-dlg-text { margin: 0; font-size: var(--text-md); color: var(--ink-2); }
+.pub-dialog .dialog-foot { flex-wrap: wrap; }
+.pub-dialog .dialog-inner > :not(.pub-dlg-list) { flex: none; }
+.pub-dlg-error { margin: 0; display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-md); color: var(--danger); }
+.pub-dlg-error[hidden] { display: none; }
+.pub-dlg-error svg { flex: none; margin-top: 2px; }
+/* 4 px of room at the sides: the focus ring of an Open link is not cut by the scroll box */
+.pub-dlg-list { min-height: var(--app-pub-dialog-row-h); margin: 0 calc(-1 * var(--space-1)); padding: 0 var(--space-1); list-style: none; overflow-y: auto; }
+.pub-dlg-list:has(li + li) { min-height: calc(2 * var(--app-pub-dialog-row-h)); }
+.pub-dlg-list li:last-child { border-bottom: 1px solid var(--mist); }
+.pub-dlg-list li { min-height: var(--app-pub-dialog-row-h); display: flex; align-items: center; gap: var(--app-pub-dialog-row-gap); border-top: 1px solid var(--mist); font-size: var(--text-md); }
+.pub-dlg-list p { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.pub-dlg-list .btn { flex: none; min-height: var(--control-h); padding: 0 var(--space-3); }
+.pub-dlg-icon { flex: none; display: flex; color: var(--warning); }
 
 /* Part 5b, 200% zoom (1287 × 728 lays out as 643 × 364): a header narrower than about 600 px puts the step's name
    under Back and Finish book, as 07 and 08 do for their own heads. Panel: 280 + 600; rail: 76 + 600. */

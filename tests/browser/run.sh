@@ -13,7 +13,8 @@
 # metadata (v3 stage 1, 10 Metadata, and its lock seen from 04, 01 and Pen Names),
 # publish (v3 stage 2, 11 Publish: t-shell, the frame; t-kit, the upload kit, Copy and the notes; t-rail, the open
 # row in view; t-offline-ok, offline, Mark as OK and 200%; t-zip, the Files card and the zip; t-zip-stop, what ends a
-# zip; t-zip-same, its files equal what 08 and 09 export; t-shots-p4, t-shots-p5 and t-shots-p6 are pictures;
+# zip; t-zip-same, its files equal what 08 and 09 export; t-finish, the two Finish dialogs and complete_book;
+# t-finish-done, the finished book and the A+ card; t-shots-p4, t-shots-p5, t-shots-p6 and t-shots-p7 are pictures;
 # fixture-build.js, the book that builds).
 # A suite's mock.js defines setup(page); each test file defines test(page).
 set -euo pipefail

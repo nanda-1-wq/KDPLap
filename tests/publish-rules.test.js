@@ -444,6 +444,26 @@ Deno.test("finishRefusal: the reason order is the order of complete_book() (0026
   assertEquals(P.finishRefusal(d).map((r) => r.code), raised.filter((c) => c !== "book_empty"));
 });
 
+Deno.test("finishRefusal: the server refused (Part 7), its own reason only when the read shows none of complete_book()'s", () => {
+  const says = (message, details) => ({ code: "P0001", message, details });
+  const left = (d, refused) => P.finishRefusal(d, refused).map((r) => [r.code, r.text, r.link.label]);
+  // The read after it shows the reason: every section by name, and the server's count is not repeated.
+  const draft = ready((d) => { const s = d.qc.data.chapters[2].sections; s[1].status = "draft"; s[2].status = "reviewed"; });
+  assertEquals(left(draft, says("section_not_final", "2 sections are not Final.")), [["section_not_final", "Section 3.2 is not Final", "Open in 06"], ["section_not_final", "Section 3.3 is not Final", "Open in 06"]]);
+  // A newer read wins over an older reason.
+  assertEquals(left(draft, says("outline_not_approved", "Approve the outline in 05 first.")).map((r) => r[0]), ["section_not_final", "section_not_final"]);
+  // The read failed, or shows nothing: the server's words, in its step. Every reason of 0026.
+  for (const [code, details, step] of [
+    ["outline_not_approved", "Approve the outline in 05 first.", "05"], ["book_empty", "The book has no sections yet.", "05"],
+    ["section_not_final", "1 section is not Final.", "06"], ["section_no_text", "2 sections have no text.", "06"],
+    ["needs_review", "1 section needs review.", "06"], ["needs_review", "Approve the outline in 05 to clear the chapter marks.", "05"],
+  ]) assertEquals(left(ready(), says(code, details)), [[code, details.slice(0, -1), `Open in ${step}`]]);
+  // 11's own errors come first, and do not hide it. A reason without words is never an empty line.
+  assertEquals(left(ready(staleCover), says("section_not_final", "1 section is not Final.")).map((r) => r[1]), ["The print cover PDF is out of date", "1 section is not Final"]);
+  assertEquals(left(ready(), says("new_rule", null)), [["new_rule", "The book is not ready yet", "Open in 06"]]);
+  assertEquals(P.finishRefusal(ready(), null), []);
+});
+
 Deno.test("finishRefusal: a book completed in 06 keeps its own rule, the 11 reasons still count", () => {
   const d = ready((x, m) => { x.book.status = "completed"; x.qc = null; m.locked_at = null; });
   assertEquals(P.finishRefusal(d).map((r) => r.text), ["10 Metadata is not finished"]);

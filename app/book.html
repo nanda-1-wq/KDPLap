@@ -46,7 +46,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </button>
           <!-- 11 Publish (design 98): in Next's place -->
-          <button type="button" class="btn btn-primary" data-finish-book aria-describedby="nextNote" hidden>
+          <button type="button" class="btn btn-primary" data-finish-book aria-haspopup="dialog" aria-describedby="nextNote" hidden>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
             <span data-finish-label>Finish book</span>
           </button>
@@ -177,6 +177,7 @@
   <!-- v3 stage 2 Part 4: 11 Publish (its rules use 10's, 09's checks and names, word-diff.js and epub.js) -->
   <script src="../js/publish-rules.js"></script>
   <script src="../js/publish-zip.js"></script>
+  <script src="../js/publish-finish.js"></script>
   <script src="../js/book-publish.js"></script>
   <script src="../js/book.js"></script>
 </body>

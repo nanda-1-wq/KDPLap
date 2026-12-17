@@ -42,11 +42,13 @@ const test = async page => {
   await page.mouse.move(700, 700);   // the pointer is where Next was: off the button, so no hover color
   await page.waitForTimeout(300);
   ok(await page.$eval('[data-finish-book]', (b) => { const r = b.getBoundingClientRect(), c = getComputedStyle(b); return Math.round(r.height) === 44 && c.backgroundColor === 'rgb(28, 28, 26)'; }), 'Finish book: 44 px, ink');
-  // Part 7 adds the dialogs. Until then a press does nothing.
+  // Part 7: a press asks first (98b). The dialogs are in t-finish.
   const w0 = st.writes.length, c0 = st.calls.length;
   await page.click('[data-finish-book]');
   await page.waitForTimeout(300);
-  ok(/step=11/.test(page.url()) && st.writes.length === w0 && st.calls.length === c0 && !(await page.$('dialog[open], [role="dialog"]')), 'a press writes nothing, calls nothing and opens nothing (Part 7)');
+  const asks = await PU.dlg(page);
+  ok(/step=11/.test(page.url()) && st.writes.length === w0 && st.calls.length === c0 && asks && asks.h2 === 'Finish this book?', `a press asks "Finish this book?"; it writes nothing and calls nothing (${JSON.stringify(asks && asks.h2)})`);
+  if (asks) await page.click('[data-fin-cancel]');
 
   /* ── C. One read, in the shape js/publish-rules.js takes ── */
   st.calls.length = 0; st.writes.length = 0;
@@ -165,14 +167,14 @@ const test = async page => {
   await refused('Not done yet: 1 error', () => { d.format.changed = true; }, () => { d.format.changed = false; });
   await refused('Not done yet: 2 errors', () => { d.format.last_pdf = null; d.marks.print_changed = true; }, () => { d.format.last_pdf = { id: 'e1', created_at: lock, page_count: 48 }; d.marks.print_changed = false; });
   await refused('Not done yet: 1 error', () => { d.cover.design.layers[1].text = 'Ten-minute routines that fit a full work day'; }, () => { d.cover.design.layers[1].text = d.book.subtitle; });
-  // complete_book() reasons (finishRefusal): Finish book stays on with no note. In Part 7 a press lists them (98b).
+  // complete_book() reasons (finishRefusal): Finish book stays on with no note. A press lists them (98b, t-finish).
   const left = async (codes, change, back) => {
     change();
     await PU.open(page);
     await PU.state(page);
     const x = await PU.head(page), dbg = await page.evaluate(() => { const g = kdpBookSteps[11]._debug(); return { errors: g.errors, codes: g.refusal.map((r) => r.code) }; });
     ok(x.finish && !x.off && x.text === 'Finish book' && x.note === '' && dbg.errors === '' && dbg.codes.join() === codes,
-      `Finish book on, no note; the refusal for Part 7 is kept: ${dbg.codes} (${JSON.stringify(x)})`);
+      `Finish book on, no note; a press will list: ${dbg.codes} (${JSON.stringify(x)})`);
     back();
   };
   const s0 = d.qc.data.chapters[1].sections[0], s1 = d.qc.data.chapters[0].sections[0];
