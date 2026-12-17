@@ -132,6 +132,13 @@ insert into public.book_metadata (book_id, user_id) values ('b3000000-0000-4000-
 insert into public.book_description_versions (user_id, book_id, body, source) values
   ('00000000-0000-4000-8000-00000000000a', 'a3000000-0000-4000-8000-000000000001', '<p>Description A, first</p>', 'manual');
 select pg_temp.chk('(0042) setup: A''s 10 is finished', public.finish_metadata('a3000000-0000-4000-8000-000000000001') ->> 'locked_at' is not null);
+-- 0043: A's A+ page with a mark and an earlier version; B's own page (for the move cases).
+insert into public.book_aplus (book_id, user_id, modules, marks) values
+  ('a3000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-00000000000a',
+   '[{"id": "m1", "type": "standard_text", "role": null, "text": {"heading": "A+ of A", "body": ""}, "pics": []}]', '[{"rule": "price", "module": "m1", "hash": "h1"}]');
+insert into public.book_aplus (book_id, user_id) values ('b3000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-00000000000b');
+insert into public.book_aplus_history (id, user_id, book_id, reason, modules) values
+  ('ad000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-00000000000a', 'a3000000-0000-4000-8000-000000000001', 'visit', '[]');
 
 -- The tables under test: every table in public.
 create temp table rls_tables as
@@ -152,7 +159,7 @@ end $$;
 grant execute on function pg_temp.a_digest() to public;
 select pg_temp.a_digest() as d \gset before_
 
-select pg_temp.chk('41 public tables (0042: book_metadata, book_description_versions; 0035: book_parts, book_part_versions, book_part_drafts, book_also_by, part_suggestions; 0030: cover_designs, cover_design_history, cover_assets, cover_my_layouts; book_covers and cover_images dropped; 0031: stock_cache, stock_calls)', (select count(*) from rls_tables) = 41,(select count(*) from rls_tables)::text);
+select pg_temp.chk('43 public tables (0043: book_aplus, book_aplus_history; 0042: book_metadata, book_description_versions; 0035: book_parts, book_part_versions, book_part_drafts, book_also_by, part_suggestions; 0030: cover_designs, cover_design_history, cover_assets, cover_my_layouts; book_covers and cover_images dropped; 0031: stock_cache, stock_calls)', (select count(*) from rls_tables) = 43,(select count(*) from rls_tables)::text);
 select pg_temp.chk('A''s two cover exports recorded', (select count(*) from public.cover_exports) = 2);
 select pg_temp.chk('A''s file is in the bucket', (select count(*) from storage.objects where bucket_id = 'covers') = 1);
 select pg_temp.chk('A''s Print PDF row recorded', (select count(*) from public.book_exports where format = 'pdf') = 1);
@@ -178,11 +185,12 @@ select pg_temp.chk(t || ': B reads 0 of A''s rows',
 -- cover_designs (0030) no delete, cover_design_history (0030) no update and
 -- no delete, cover_assets (0030) no update, book_part_versions (0035) no update
 -- and no delete, book_also_by (0035) no update, book_parts and part_suggestions
--- (0035) no delete, book_metadata (0042) no delete, and
--- book_description_versions (0042) no update: refused, not 0 rows.
-select pg_temp.expect(t || ': B updates 0 of A''s rows', format('update public.%I set user_id = user_id where user_id = %L', t, '00000000-0000-4000-8000-00000000000a'), case when t in ('book_description_versions', 'book_part_versions', 'book_also_by', 'outline_checks', 'section_checks', 'section_versions', 'kept_findings', 'book_exports', 'qc_runs', 'qc_dismissed', 'book_checks', 'cover_blurbs', 'cover_exports', 'cover_design_history', 'cover_assets', 'stock_calls') then '42501%' else 'OK 0' end)
+-- (0035) no delete, book_metadata (0042) no delete,
+-- book_description_versions (0042) no update, book_aplus (0043) no delete, and
+-- book_aplus_history (0043) no update: refused, not 0 rows.
+select pg_temp.expect(t || ': B updates 0 of A''s rows', format('update public.%I set user_id = user_id where user_id = %L', t, '00000000-0000-4000-8000-00000000000a'), case when t in ('book_aplus_history', 'book_description_versions', 'book_part_versions', 'book_also_by', 'outline_checks', 'section_checks', 'section_versions', 'kept_findings', 'book_exports', 'qc_runs', 'qc_dismissed', 'book_checks', 'cover_blurbs', 'cover_exports', 'cover_design_history', 'cover_assets', 'stock_calls') then '42501%' else 'OK 0' end)
   from rls_tables order by t;
-select pg_temp.expect(t || ': B deletes 0 of A''s rows', format('delete from public.%I where user_id = %L', t, '00000000-0000-4000-8000-00000000000a'), case when t in ('book_metadata', 'book_part_versions', 'book_parts', 'part_suggestions', 'outline_checks', 'section_checks', 'section_versions', 'section_runs', 'section_suggestions', 'book_exports', 'book_formats', 'qc_runs', 'book_checks', 'cover_designs', 'cover_design_history', 'cover_blurbs', 'cover_exports', 'stock_calls') then '42501%' else 'OK 0' end)
+select pg_temp.expect(t || ': B deletes 0 of A''s rows', format('delete from public.%I where user_id = %L', t, '00000000-0000-4000-8000-00000000000a'), case when t in ('book_aplus', 'book_metadata', 'book_part_versions', 'book_parts', 'part_suggestions', 'outline_checks', 'section_checks', 'section_versions', 'section_runs', 'section_suggestions', 'book_exports', 'book_formats', 'qc_runs', 'book_checks', 'cover_designs', 'cover_design_history', 'cover_blurbs', 'cover_exports', 'stock_calls') then '42501%' else 'OK 0' end)
   from rls_tables order by t;
 
 -- ── As user B: inserts with A's user id are refused ──
@@ -328,6 +336,22 @@ select pg_temp.expect('(0042) control: B keeps a version of B''s own', $q$insert
 select pg_temp.expect('(0042) control: A''s lock does not hold B''s title', $q$update public.books set title = 'Book B, new' where id = 'b3000000-0000-4000-8000-000000000001'$q$, 'OK 1');
 select pg_temp.expect('(0042) control: …or B''s pen name', $q$update public.pen_names set name = 'Pen B, new' where id = 'b1000000-0000-4000-8000-000000000001'$q$, 'OK 1');
 
+-- 0043: A+ Content. A's first book has a page, A's second has none: B gets the same answer for both.
+select pg_temp.expect('(0043) book_aplus: on A''s book ' || n || ' refused', format('insert into public.book_aplus (book_id) values (%L)', b), '42501%')
+  from (values ('with a page', 'a3000000-0000-4000-8000-000000000001'), ('without one', 'a3000000-0000-4000-8000-000000000002')) v(n, b);
+select pg_temp.expect('(0043) book_aplus: insert as A refused', $q$insert into public.book_aplus (book_id, user_id) values ('a3000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-00000000000a')$q$, '42501%');
+select pg_temp.expect('(0043) book_aplus: B cannot change A''s page', $q$update public.book_aplus set modules = '[]' where book_id = 'a3000000-0000-4000-8000-000000000001'$q$, 'OK 0');
+select pg_temp.expect('(0043) book_aplus: an upsert over A''s row refused', $q$insert into public.book_aplus (book_id, modules) values ('a3000000-0000-4000-8000-000000000001', '[]') on conflict (book_id) do update set modules = excluded.modules$q$, '42501%');
+select pg_temp.expect('(0043) book_aplus: B cannot move B''s row to A''s book', $q$update public.book_aplus set book_id = 'a3000000-0000-4000-8000-000000000002' where book_id = 'b3000000-0000-4000-8000-000000000001'$q$, 'P0001 aplus_fixed%');
+select pg_temp.expect('(0043) book_aplus: B cannot give B''s row to A', $q$update public.book_aplus set user_id = '00000000-0000-4000-8000-00000000000a' where book_id = 'b3000000-0000-4000-8000-000000000001'$q$, 'P0001 aplus_fixed%');
+select pg_temp.expect('(0043) book_aplus_history: on A''s book refused', $q$insert into public.book_aplus_history (book_id, reason, modules) values ('a3000000-0000-4000-8000-000000000001', 'visit', '[]')$q$, '42501%');
+select pg_temp.expect('(0043) book_aplus_history: insert as A refused', $q$insert into public.book_aplus_history (book_id, user_id, reason, modules) values ('a3000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-00000000000a', 'visit', '[]')$q$, '42501%');
+select pg_temp.expect('(0043) aplus_json: A''s book reads as null', $q$select 1 where public.aplus_json('a3000000-0000-4000-8000-000000000001') is null$q$, 'OK 1');
+select pg_temp.expect('(0043) cover_assets: a page picture as A refused', $q$insert into public.cover_assets (id, user_id, source, mime, path, width, height, bytes) values ('bc000000-0000-4000-8000-000000000043', '00000000-0000-4000-8000-00000000000a', 'book', 'image/png', '00000000-0000-4000-8000-00000000000a/assets/bc000000-0000-4000-8000-000000000043.png', 970, 600, 1000)$q$, '42501%');
+select pg_temp.expect('(0043) control: B saves B''s own page, with A''s picture id in it', $q$update public.book_aplus set modules = '[{"id": "m1", "type": "single_left", "role": null, "text": {"heading": "", "body": ""}, "pics": [{"id": "p1", "bg": "#FFFFFF", "layers": [], "made": null, "own": {"asset": "ac000000-0000-4000-8000-000000000001", "no_words_at": null}, "alt": "", "prompt": ""}]}]' where book_id = 'b3000000-0000-4000-8000-000000000001'$q$, 'OK 1');
+select pg_temp.chk('(0043) …and aplus_json gives B nothing of that picture', public.aplus_json('b3000000-0000-4000-8000-000000000001') -> 'assets' = '[]');
+select pg_temp.expect('(0043) control: B keeps a version of B''s own', $q$insert into public.book_aplus_history (book_id, reason, modules) values ('b3000000-0000-4000-8000-000000000001', 'visit', '[]')$q$, 'OK 1');
+
 -- ── As user B: moving own rows to A is refused ──
 select pg_temp.expect('books: B gives a book to A refused', $q$update public.books set user_id = '00000000-0000-4000-8000-00000000000a' where id = 'b3000000-0000-4000-8000-000000000001'$q$, '42501%');
 select pg_temp.expect('books: B points a book at A''s topic refused', $q$update public.books set topic_id = 'a2000000-0000-4000-8000-000000000001' where id = 'b3000000-0000-4000-8000-000000000001'$q$, '42501%');
@@ -354,6 +378,7 @@ select pg_temp.expect('(0034) epub_key: anon refused', $q$select public.epub_key
 select pg_temp.expect('(0034) epub_marks: anon refused', $q$select * from public.epub_marks()$q$, '42501%');
 select pg_temp.expect('(0042) ' || f || ': anon refused', format('select public.%s(%L)', f, 'a3000000-0000-4000-8000-000000000001'), '42501%')
   from unnest(array['metadata_json', 'metadata_missing', 'finish_metadata', 'unlock_metadata', 'mark_metadata_reviewed']) f;
+select pg_temp.expect('(0043) aplus_json: anon refused', $q$select public.aplus_json('a3000000-0000-4000-8000-000000000001')$q$, '42501%');
 
 -- ── A's rows are unchanged ──
 reset role;
@@ -362,4 +387,6 @@ select pg_temp.chk('A''s file is still in the bucket, unchanged', (select count(
   and name = '00000000-0000-4000-8000-00000000000a/assets/ac000000-0000-4000-8000-000000000001.jpg') = 1);
 select pg_temp.chk('A''s picture and its rights tick are still there', (select rights_at is not null from public.cover_assets where id = 'ac000000-0000-4000-8000-000000000001'));
 select pg_temp.chk('(0042) A''s 10 is still finished, with A''s text', (select locked_at is not null and not needs_review and description = '<p>Description A</p>' from public.book_metadata where book_id = 'a3000000-0000-4000-8000-000000000001'));
+select pg_temp.chk('(0043) A''s A+ page is still at rev 1, with A''s text, mark and version', (select rev = 1 and modules #>> '{0,text,heading}' = 'A+ of A' and jsonb_array_length(marks) = 1 from public.book_aplus where book_id = 'a3000000-0000-4000-8000-000000000001')
+  and (select count(*) = 1 from public.book_aplus_history where id = 'ad000000-0000-4000-8000-000000000001'));
 select pg_temp.chk('A''s design is still at rev 1', (select rev from public.cover_designs where book_id = 'a3000000-0000-4000-8000-000000000001') = 1);

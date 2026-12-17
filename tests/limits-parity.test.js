@@ -676,6 +676,45 @@ Deno.test("10 Metadata codes: what Finish still needs, the same codes in the sam
   assertEquals(codesOf("MISSING"), sql);
 });
 
+// v3 stage 3, Part 1: 0043. The screen's own numbers come with Part 2; until then the plan's numbers stand here.
+const M43 = M("0043_book_aplus.sql");
+
+Deno.test("99 A+ limits in 0043: 5 modules, 3 pictures, 60 layers, 512 KB, 100 marks, 10 versions, 600 pictures", () => {
+  const sql = read(M43), CAPS = read("js/cover/model.js").match(/const CAPS = \{([^}]*)\}/)[1];
+  assertEquals(one(M43, String.raw`jsonb_array_length\(p\) > (\d+) then false -- modules`), 5);
+  assertEquals(one(M43, String.raw`jsonb_array_length\(m -> 'pics'\) > (\d+) then false`), 3);
+  assertEquals(one(M43, String.raw`jsonb_array_length\(p -> 'layers'\) > (\d+) then false`), 60);
+  assertEquals(one(M43, String.raw`jsonb_array_length\(p\) > (\d+) then false -- marks`), 100);
+  // one page is at most as large as one cover of 09
+  assertEquals(one(M43, String.raw`octet_length\(p::text\) > (\d+) then false`), 512 * 1024);
+  assertEquals(/bytes: 512 \* 1024/.test(CAPS), true, CAPS);
+  // history: the rule of what is spent, and the sentence for it
+  assertEquals(nums(M43, String.raw`count\(\*\) = (\d+)\s+from \([\s\S]{0,300}?limit (\d+)\)`), [[10, 10]]);
+  // the cap: one constant, and the same number in the words the user reads
+  assertEquals(one(M43, String.raw`c_per_user constant int := (\d+);`), 600);
+  assertEquals(sql.includes("'You have ' || c_per_user || ' pictures, the most you can keep. Remove some in Uploads, then try again.'"), true);
+});
+
+Deno.test("99 A+ limits in 0043: the text caps, and they are over the KDP numbers, so a long text is kept and marked", () => {
+  assertEquals(one(M43, String.raw`char_length\(m #>> '\{text,heading\}'\) > (\d+)`), 500);
+  assertEquals(one(M43, String.raw`char_length\(m #>> '\{text,body\}'\) > (\d+)`), 10000);
+  assertEquals(one(M43, String.raw`char_length\(p ->> 'alt'\) > (\d+)`), 500);
+  assertEquals(one(M43, String.raw`char_length\(p ->> 'prompt'\) > (\d+)`), 1000);
+});
+
+Deno.test("99 A+ codes in 0043: 6 module types, 5 roles, 6 reasons, 10 rules a user can mark as OK", () => {
+  const codes = (re) => {
+    const all = [...read(M43).matchAll(new RegExp(re, "g"))];
+    assertEquals(all.length, 1, `${M43}: ${all.length} matches for ${re}`);
+    return [...all[0][1].matchAll(/'(\w+)'/g)].map((x) => x[1]);
+  };
+  assertEquals(codes(String.raw`m ->> 'type' in \(([^)]*)\)`), ["image_header", "single_left", "single_right", "three_images", "image_overlay", "standard_text"]);
+  assertEquals(codes(String.raw`m ->> 'role' in \(([^)]*)\)`), ["promise", "method", "benefits", "inside", "change"]);
+  assertEquals(codes(String.raw`check \(reason in \(([^)]*)\)`), ["visit", "draft", "remake", "remove", "conflict", "restore"]);
+  assertEquals(codes(String.raw`k ->> 'rule' in \(([^)]*)\)`), ["price", "buy", "reviews", "quotes", "contact", "boast", "health", "other_book", "caps", "time"]);
+  assertEquals(codes(String.raw`check \(source in \(([^)]*)\)`), ["upload", "pdf", "pixabay", "unsplash", "book"]);
+});
+
 // ── v3 stage 1, Part 3: the 4 AI stages use the numbers and the red lists of the screen ──
 const META_STAGES = ["meta_description", "meta_shorten", "meta_keywords", "meta_categories"];
 
