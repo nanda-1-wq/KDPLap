@@ -215,10 +215,19 @@ Status: ✅ done (E1 to E12, both review gates)
 - [x] Live check on the test account passed; security review 0 high, 0 medium, 2 low (plus 3 accepted lows from the Part 1 check of 0042)
 - Plan / reports: plan `docs/reviews/2026-12-15-v3-stage1-plan.md`; find-out `2026-12-15-v3-release-findout.md`; sweep `2026-12-15-v3-stage1-sweep.md`; security review `2026-12-15-v3-stage1-security.md`; live check `2026-12-16-v3-stage1-live.md`
 
+## v3 RELEASE · stage 2 · 11 Publish · ✅ done (Dec 17; main a089642, live on nicheink.com; no migration, no deploy)
+- [x] Upload kit (designs 98, 98b and 98c): every field in KDP's order with Copy
+- [x] Files card and one zip: Print PDF, cover PDF, EPUB, Kindle JPG and the Metadata sheet, rebuilt from the current exports; it writes nothing
+- [x] Finish book (`complete_book`, as 06) and the finished book
+- [x] Price, release date and publication date stay with the author on KDP ("Pick on KDP")
+- [x] Live check on the test account passed (Mark as OK skipped: no test book has a web-link note); security review 0 high, 0 medium; full proof 7,411 browser checks, 0 fails
+- ASIN + Published mark: cancelled by the owner (Dec 16, "the user hates the unwanted steps")
+- Plan / reports: plan `docs/reviews/2026-12-16-v3-stage2-plan.md`; sweep `2026-12-17-v3-stage2-sweep.md`; security review `2026-12-17-v3-stage2-security.md`; live check `2026-12-17-v3-stage2-live.md`
+
 ## Next
-v2 building and v3 stage 1 are done. Live: migrations up to 0042, generate platform version 44 and stock platform version 5 (Dec 16). Publishing the real book stays the owner's choice.
+v2 building and v3 stages 1 and 2 are done. Live: migrations up to 0042, generate platform version 44 and stock platform version 5 (Dec 16). Publishing the real book stays the owner's choice.
 - E22 09 AI cover images: cancelled by the owner (Dec 8).
-- Next: v3 stage 2, 11 Publish (plan first).
+- Next: v3 stage 3, A+ Content.
 
 ## v2 · KDP-ready files
 Scope: owner decisions, v2 step A (Oct 31).
@@ -244,8 +253,8 @@ Parked idea, not v2: book assistant chat (E10.5).
 ## v3 · Publish and open to users
 **v3 RELEASE**
 1. Stage 1: 10 Metadata ✅ done Dec 16 (main 4532dd9)
-2. Stage 2: 11 Publish (preflight; price, ISBN and release date, owner Dec 14). Next, plan first
-3. Stage 3: A+ Content. Later
+2. Stage 2: 11 Publish ✅ done Dec 17 (main a089642); ASIN + Published mark cancelled by the owner Dec 16
+3. Stage 3: A+ Content. Next
 
 **Rest of v3:** new landing page · usage plans and billing · name and trademark check ·
 Google Drive export · browser extension.
