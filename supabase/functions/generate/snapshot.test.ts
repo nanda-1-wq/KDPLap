@@ -13,6 +13,7 @@ import {
   cbid, coverCtx, sgid, suggestCtx, suggestJob, SUGGEST_OUT,
   ptid, partCtx, pdid, partDraftCtx, PREFACE, THANKS, IDEAS, draftReply,
   block, mcid, mdid, META_CAT_OUT, META_DESC_OUT, META_KEY_OUT, META_SHORT_OUT, metaCatCtx, metaCtx, metaShortCtx, mkid, msid,
+  APLUS_OUT, aplusCtx, awid,
 } from "./test_fakes.ts";
 
 /* ── buildRequest: the full provider request for every stage ── */
@@ -438,6 +439,31 @@ Deno.test("snapshot: metadata stages, requests and replies", async (t) => {
     ["meta_categories success", { provider: reply("end_turn", META_CAT_OUT) }, () => post(mcid)],
     ["meta_categories too few", { provider: reply("end_turn", { words: ["chair yoga", "Books > Health"] }) }, () => post(mcid)],
     ["meta_categories not locked", { metaCat: metaCatCtx({ positioning: unlocked }) }, () => post(mcid)],
+  ];
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    for (const [name, s, req] of cases) await assertSnapshot(t, await run(s, req()), { name: `handler ${name}` });
+  } finally { console.warn = warn; }
+});
+
+/* ── A+ Content (v3 stage 3, Part 3): the request, and every reply and error shape ── */
+
+Deno.test("snapshot: aplus_words, the request and the replies", async (t) => {
+  const job = L.stageDef("aplus_words").check(L.parseInput(JSON.stringify(awid))!, aplusCtx()) as L.Job;
+  await assertSnapshot(t, L.buildRequest(job), { name: "buildRequest aplus_words" });
+  const cases: [string, Setup, () => Request][] = [
+    ["aplus_words success", { provider: reply("end_turn", APLUS_OUT) }, () => post(awid)],
+    ["aplus_words dropped lines", { provider: reply("end_turn", { ...APLUS_OUT, promise: { headline: "Buy now", line: "The best book on yoga", alt: "The cover", prompt: "" } }) }, () => post(awid)],
+    ["aplus_words too few roles", { provider: reply("end_turn", { promise: APLUS_OUT.promise, change: APLUS_OUT.change }) }, () => post(awid)],
+    ["aplus_words max_tokens", { provider: reply("max_tokens", '{"promise":{"he') }, () => post(awid)],
+    ["aplus_words refusal", { provider: reply("refusal", "") }, () => post(awid)],
+    ["aplus_words timeout", { provider: timeout }, () => post(awid)],
+    ["aplus_words not locked", { aplus: aplusCtx({ positioning: { ...LOCKED, locked_at: null } }) }, () => post(awid)],
+    ["aplus_words no Brief", { aplus: aplusCtx({ brief: { ...aplusCtx().brief, reader_problem: " " } }) }, () => post(awid)],
+    ["aplus_words two chapters", { aplus: aplusCtx({ outline: outlineRows().slice(0, 3) }) }, () => post(awid)],
+    ["aplus_words not visible", { aplus: null }, () => post(awid)],
+    ["aplus_words extra key", {}, () => post({ ...awid, max_tokens: 9000 })],
   ];
   const warn = console.warn;
   console.warn = () => {};

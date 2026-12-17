@@ -113,8 +113,9 @@ export const OUTLINE_CHECK_SCHEMA = {
 
 const regular = (rows: OutlineRow[]) => rows.filter((c) => c.kind === "chapter");
 
-export function outlineCheckUserMessage(ctx: OutlineCheckContext): string {
-  const chapters = regular(ctx.outline).map((c, i) => [
+/** The chapters in order as tagged data, numbered by the app, without the Introduction and the Conclusion. Also for aplus_words. */
+export function outlineBlock(rows: OutlineRow[]): string {
+  const chapters = regular(rows).map((c, i) => [
     `<chapter number="${i + 1}">`,
     `<title>${asData(str(c.title))}</title>`,
     `<objective>${asData(str(c.objective))}</objective>`,
@@ -123,10 +124,14 @@ export function outlineCheckUserMessage(ctx: OutlineCheckContext): string {
       : "<sections>(not given)</sections>",
     "</chapter>",
   ].join("\n"));
+  return `<outline>\n${chapters.join("\n")}\n</outline>`;
+}
+
+export function outlineCheckUserMessage(ctx: OutlineCheckContext): string {
   return [
     ...briefAndResearch(ctx),
     ...positioningBlock("locked_positioning", positioningValues(ctx.positioning)),
-    `<outline>\n${chapters.join("\n")}\n</outline>`,
+    outlineBlock(ctx.outline),
     "",
     "Check the outline against the locked positioning, the Brief and the research, following the rules.",
   ].join("\n");

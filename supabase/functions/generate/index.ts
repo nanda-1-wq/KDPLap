@@ -40,6 +40,10 @@
    POST { stage: "meta_categories", bookId }     → { stage, words }
                                                   (10 Metadata, v3 stage 1; not streamed; nothing is saved
                                                   but the ai_usage row: the author decides on the screen)
+   POST { stage: "aplus_words", bookId }         → { stage, roles: { promise, method, benefits, inside, change }, angles }
+                                                  each role: { headline, line, items, alt, prompt, unsourced }
+                                                  (A+ Content, v3 stage 3; not streamed; nothing is saved but the
+                                                  ai_usage row; null = dropped, the book's own text stays)
    or { error: <code> }.
    Deploy with verify_jwt ON (the default; never --no-verify-jwt).
    Secret: ANTHROPIC_API_KEY. SUPABASE_URL, SUPABASE_ANON_KEY and
@@ -627,6 +631,22 @@ function openStore(authHeader: string): Store {
       if (!data) return null;
       const meta = one(data.book_metadata) as { description: string | null } | null;
       return { bookId: data.id as string, description: meta?.description ?? null };
+    },
+
+    // aplus_words: the positioning read, the title and subtitle, the pen name and the saved outline
+    // (outline_json, 0016). The pen name and the Research are for the checks: the prompt has neither.
+    async getAplusContext(bookId) {
+      const data = await readBook(bookId, `${POSITIONING_SELECT}, title, subtitle, pen_name:pen_names ( name )`);
+      const ctx = data && positioningContext(data);
+      if (!ctx) return null;
+      const { data: outline, error } = await asUser.rpc("outline_json", { p_book_id: bookId });
+      if (error) throw error;
+      return {
+        ...ctx,
+        book: { title: data.title ?? null, subtitle: data.subtitle ?? null },
+        penName: (one(data.pen_name) as { name: string | null } | null)?.name ?? null,
+        outline: (outline ?? []) as OutlineRow[],
+      };
     },
 
     async getMonthlyLimit() {

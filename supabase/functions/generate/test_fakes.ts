@@ -3,7 +3,7 @@ import { assert } from "jsr:@std/assert@1";
 import { type DriftSave, makeHandler, type OutlineCheckSave, type RunBegin, type RunFinish, type RunSaved, type SavedTitleOption, type PartSuggestionSave, type SectionCheckSave, type Store, type SuggestionSave, type UsageRow } from "./handler.ts";
 import type { PromiseCheckSave } from "./lib/types.ts";
 import { parseInput, stageDef } from "./lib.ts";
-import type { BriefContext, Competitor, CoverBlurbContext, CoverSuggestContext, CoverSuggestJob, MetaCategoryContext, MetaContext, MetaShortenContext, OutlineCheckContext, OutlineContext, OutlineDraft, OutlineRow, PartContext, PartDraftContext, PenRow, PositioningContext, PositioningRow, PromiseContext, ReviewContext, TitleContext, TitleIdea, TopicRow, WriteChapterRow, WriteContext, WriteTiming } from "./lib.ts";
+import type { AplusContext, BriefContext, Competitor, CoverBlurbContext, CoverSuggestContext, CoverSuggestJob, MetaCategoryContext, MetaContext, MetaShortenContext, OutlineCheckContext, OutlineContext, OutlineDraft, OutlineRow, PartContext, PartDraftContext, PenRow, PositioningContext, PositioningRow, PromiseContext, ReviewContext, TitleContext, TitleIdea, TopicRow, WriteChapterRow, WriteContext, WriteTiming } from "./lib.ts";
 export const ID = "3f1c2a9e-8b7d-4c6e-9a5b-1d2e3f4a5b6c";
 export const USER = "11111111-2222-4333-8444-555555555555";
 export const ORIGIN = "http://127.0.0.1:5500";
@@ -381,6 +381,53 @@ export const META_KEY_OUT = {
 export const META_CAT_OUT = { words: ["chair yoga", "senior fitness", "Books › Health › Yoga", "gentle exercise", "healthy aging"] };
 export const metaReply = (out: unknown) => () => Promise.resolve(anthropic("end_turn", out));
 
+/* ── A+ Content: aplus_words (v3 stage 3, Part 3) ── */
+
+/** The chair yoga book as aplus_words reads it: the Brief, the locked Positioning and the saved outline of 8 chapters. */
+export const aplusCtx = (extra: Partial<AplusContext> = {}): AplusContext => ({
+  ...outlineCheckCtx(),
+  book: { title: "Chair Yoga for Seniors Over 60", subtitle: "Gentle 15-Minute Routines" },
+  penName: "Nora Hale",
+  ...extra,
+});
+export const awid = { stage: "aplus_words" as const, bookId: BOOK_ID };
+/** A good reply: 5 roles, every text in its limit, one number with no source and one new angle. */
+export const APLUS_OUT = {
+  promise: {
+    headline: "Move Safely From a Sturdy Chair", line: "Small seated routines for adults over 60 with stiff joints.",
+    alt: "The book cover beside the words Move Safely From a Sturdy Chair",
+    prompt: "A quiet living room in morning light, a wooden chair near a window, soft green tones, empty space on the left. No text, no letters, no logos.",
+  },
+  method: {
+    headline: "Three Gentle Steps", line: "Sit, move and rest, a little more each week.",
+    items: [
+      { title: "Set Up Your Chair", line: "A safe spot in a few minutes." },
+      { title: "Move With Your Breath", line: "Every pose keeps your arms low." },
+      { title: "Grow Week by Week", line: "From 5 to 15 minutes a day." },
+    ],
+    alt: "Three cards: a chair, a breath and a calendar, one for each step", prompt: "Three plain shapes on cream paper, soft shadows, wide landscape.",
+  },
+  benefits: {
+    headline: "What This Book Helps You Do", line: "About 72% of readers feel steadier.",
+    items: [
+      { title: "Move Without a Mat", line: "No floor work at all." }, { title: "Keep Your Balance", line: "Calm moves you can trust." },
+      { title: "Sleep a Little Better", line: "Slow breathing before bed." }, { title: "Stay With It", line: "A plan for busy weeks." },
+    ],
+    alt: "Four cards, each with one benefit of the book", prompt: "A pale green wall with warm light from the side. No text, no letters, no logos.",
+  },
+  inside: {
+    headline: "What’s Inside the Book", line: "Photos, routines and a four-week plan.",
+    items: [{ chapter: 2, line: "Set up a safe spot at home." }, { chapter: 4, line: "Gentle moves for neck and shoulders." }, { chapter: 5, line: "Steady help for hips and knees." }, { chapter: 7, line: "One small step each day." }],
+    alt: "Four cards naming four chapters of the book", prompt: "An open book on a wooden table from above, soft daylight. No text, no letters, no logos.",
+  },
+  change: {
+    headline: "Stand a Little Taller", line: "Small moves, steady days.",
+    alt: "The book as a paperback, on a tablet and on a phone, under the words Stand a Little Taller",
+    prompt: "A bright hallway with a chair and a plant, calm colors, wide landscape. No text, no letters, no logos.",
+  },
+  new_angles: ["Seated stretches for long flights"],
+};
+
 /** One SSE event as Anthropic sends it. */
 export const aev = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 /** A whole Anthropic stream: message_start, the text in chunks, message_delta, message_stop. */
@@ -503,6 +550,8 @@ export type Setup = {
   meta?: MetaContext | null;
   metaCat?: MetaCategoryContext | null;
   metaShort?: MetaShortenContext | null;
+  // aplus_words (v3 stage 3, Part 3)
+  aplus?: AplusContext | null;
   /** cover_suggest's random offer: the handler's seed (default SUGGEST_SEED; E20 Part 3b F2). */
   seed?: number;
 };
@@ -627,6 +676,7 @@ export function setup(s: Setup = {}) {
     getMetaContext: (id) => Promise.resolve(s.meta === undefined ? (id === BOOK_ID ? metaCtx() : null) : s.meta),
     getMetaCategoryContext: (id) => Promise.resolve(s.metaCat === undefined ? (id === BOOK_ID ? metaCatCtx() : null) : s.metaCat),
     getMetaShortenContext: (id) => Promise.resolve(s.metaShort === undefined ? (id === BOOK_ID ? metaShortCtx() : null) : s.metaShort),
+    getAplusContext: (id) => Promise.resolve(s.aplus === undefined ? (id === BOOK_ID ? aplusCtx() : null) : s.aplus),
     getMonthlyLimit: () => Promise.resolve(s.limit === undefined ? 2_000_000 : s.limit),
     sumCountedTokensSince: () => Promise.resolve(s.monthTokens ?? 0),
     countCallsSince: () => Promise.resolve((s.recent ?? 0) + (s.countLogged ? logged.length : 0)),

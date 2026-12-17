@@ -79,6 +79,13 @@ Deno.test("stage table: the 4 metadata stages (v3 stage 1, Part 3) are normal JS
   assertEquals(L.MAX_BODY_BYTES, 262_144);
 });
 
+Deno.test("stage table: aplus_words (v3 stage 3, Part 3) is a normal JSON stage, not streamed, and saves nothing", () => {
+  const d = L.stageDef("aplus_words");
+  assertEquals([d.stream, d.save, d.interpretAlone], [undefined, undefined, undefined]);
+  assertEquals([L.TIMEOUT_MS.aplus_words, L.MAX_TOKENS.aplus_words, L.BODY_BYTES.aplus_words], [90_000, 5000, 2048]);
+  assertEquals(L.MAX_BODY_BYTES, 262_144);
+});
+
 Deno.test("stage table: an unknown stage fails clearly", () => {
   for (const s of ["nope", "", "toString", "__proto__", "constructor"]) {
     assertThrows(() => L.stageDef(s), Error, `generate: unknown stage ${s}`);
@@ -91,7 +98,7 @@ Deno.test("stage table: an unknown stage fails clearly", () => {
 Deno.test("interpretResponse: the stages that need their job throw instead of using the Brief parser", async () => {
   // This reply is a valid Brief answer. Before B1 these three stages fell into the Brief parser.
   const brief = await anthropic("end_turn", { result: "ok", target_reader: "A", reader_problem: "B", promise_draft: "C", stance: "D", standout: "E", missing: "" }).json();
-  for (const s of ["positioning_help", "drift_check", "title_ideas", "competitor_import", "outline_ideas", "outline_check", "section_improve", "part_improve", "section_check", "promise_check", "cover_blurb", "cover_suggest", "meta_description", "meta_shorten", "meta_keywords", "meta_categories"] as const) {
+  for (const s of ["positioning_help", "drift_check", "title_ideas", "competitor_import", "outline_ideas", "outline_check", "section_improve", "part_improve", "section_check", "promise_check", "cover_blurb", "cover_suggest", "meta_description", "meta_shorten", "meta_keywords", "meta_categories", "aplus_words"] as const) {
     assertThrows(() => L.interpretResponse(s, true, brief), Error, `generate: ${s} needs its job, use interpretJob`);
   }
   assertEquals(L.interpretResponse("brief_help", true, brief).code, null);

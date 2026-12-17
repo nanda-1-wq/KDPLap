@@ -202,7 +202,7 @@ const HOSTILE = [
   "This is a bestseller.", "It is the #1 book.", "An award-winning guide.", "A **best**seller for you.", "A best​seller for you.", "The ｂestseller of the year.",
   "Run <script>alert(1)</script> now.", "Run &lt;script&gt;alert(1)&lt;/script&gt; now.", "Run <scr<script>ipt>alert(1)</scr</script>ipt> now.",
   "See <img src=x onerror=alert(1)> here.", 'Go <a href="https://evil.example">here</a> now.', "Read <h1>this</h1> now.", "Note <!-- hidden --> this.", "Say <b onclick=alert(1)>hi</b> now.",
-  "Visit https://evil.example/x today.", "Visit www.evil.example today.", "Look at evil.com today.", "Write to me@evil.org now.", "Call 555-123-4567 today.", "Smile \u{1F600} today.",
+  "Visit https://evil.example/x today.", "Visit www.evil.example today.", "Look at evil.com today.", "Look at shop.evil.com today.", "Look at a.shop.evil-site.org today.", "Write to me@evil.org now.", "Call 555-123-4567 today.", "Smile \u{1F600} today.",
   "Better than Gentle Chair Yoga by far.", "Ask R. Palmer about it.",
 ];
 
@@ -307,7 +307,7 @@ Deno.test("meta_keywords: red words, names and repeats go; a doubtful free stays
   const GOOD = "seated balance moves";
   const bad = [
     "a".repeat(51), "chair <b>moves</b>", "chair &amp; moves", 'chair "calm" moves', "best yoga book", "new release yoga", "kindle unlimited yoga", "free yoga", "get free yoga", "download free yoga", "totally free yoga", "completely free yoga", "absolutely free yoga", "all free yoga", "100% free yoga", "yoga on sale", "#1 yoga",
-    "Gentle Chair Yoga poses", "r palmer moves", "Chair exercise for stiff knee", "evil.com yoga", "me@evil.org", "yoga \u{1F600}", "Books > Health", "seated balance move", "best​seller yoga", " ", 7,
+    "Gentle Chair Yoga poses", "r palmer moves", "Chair exercise for stiff knee", "evil.com yoga", "shop.evil.com yoga", "me@evil.org", "yoga \u{1F600}", "Books > Health", "seated balance move", "best​seller yoga", " ", 7,
   ];
   for (const phrase of bad) assertEquals((await outcome(mkid, metaCtx(), { phrases: [GOOD, phrase] })).metaKeywords, [{ text: GOOD, flags: [] }], String(phrase));
   // Fine as they are, or after the outer quotes are gone.
@@ -334,7 +334,7 @@ Deno.test("meta_categories: 3 to 6 plain words, never a KDP path", async () => {
   assertEquals((await outcome(mcid, metaCatCtx(), META_CAT_OUT)).metaCategories, ["chair yoga", "senior fitness", "gentle exercise", "healthy aging"]);
   const good = ["yoga", "senior fitness", "stretching"];
   for (const bad of ["Health › Yoga", "Health > Yoga", "Health » Yoga", "Health → Yoga", "Health/Yoga", "Health | Yoga", "Health \\ Yoga", "<b>Yoga</b> moves", "bestsellers", "kindle unlimited", "new releases",
-    "Senior Fitness", "a".repeat(41), "one two three four five six", "evil.com", "yoga \u{1F600}", "123", "", null]) {
+    "Senior Fitness", "a".repeat(41), "one two three four five six", "evil.com", "shop.evil.com", "yoga \u{1F600}", "123", "", null]) {
     assertEquals((await outcome(mcid, metaCatCtx(), { words: [...good, bad] })).metaCategories, good, String(bad));
   }
   const eight = ["yoga", "balance", "stretching", "aging", "mobility", "fitness", "wellness", "posture"];

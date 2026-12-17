@@ -79,6 +79,7 @@ export type Setup = {
   failRelease?: boolean; releaseAnswer?: boolean;
   failCacheRead?: boolean; failCacheWrite?: boolean;
   failUpload?: boolean; failInsert?: boolean; failUser?: boolean;
+  insertError?: { code: string; message: string };   // the insert answers this error (0043's cap: P0001 assets_full)
   clock?: Clock; rand?: number;
 };
 /** 0032's constants, for the fake (the real ones live only in SQL). */
@@ -170,6 +171,7 @@ export function setup(s: Setup = {}) {
       removeFile: async (path) => { removed.push(path); },
       insertAsset: async (row) => {
         if (s.failInsert) throw Object.assign(new Error("check"), { code: "23514" });
+        if (s.insertError) throw { ...s.insertError, details: null, hint: null };   // PostgREST's plain object, as index.ts throws it
         inserted.push(row);
         return { ...row, rights_at: null, created_at: "2026-11-16T12:00:00Z" } as AssetRow;
       },

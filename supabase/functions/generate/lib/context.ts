@@ -114,13 +114,28 @@ export function promptSources(ctx: PositioningContext) {
 export const listTag = (tag: string, items: string[]) =>
   items.length ? `<${tag}>\n${items.map((t) => `<item>${asData(t)}</item>`).join("\n")}\n</${tag}>` : `<${tag}>(not given)</${tag}>`;
 
+/** The Brief as tagged data. aplus_words sends it without the voice and the Research. */
+export function briefBlock(ctx: PositioningContext): string[] {
+  const b = ctx.brief;
+  const o = obj(b.options);
+  return [
+    "<brief>",
+    `<topic>${asData(b.topic_text ?? "")}</topic>`,
+    `<book_type>${asData(bookTypeText(b.book_type, b.book_type_label))}</book_type>`,
+    `<target_reader>${asData(b.target_reader ?? "")}</target_reader>`,
+    `<reader_problem>${asData(b.reader_problem ?? "")}</reader_problem>`,
+    `<promise_draft>${asData(b.promise_draft ?? "")}</promise_draft>`,
+    `<stance>${asData(str(o.stance))}</stance>`,
+    `<standout>${asData(str(o.standout))}</standout>`,
+    "</brief>",
+  ];
+}
+
 /**
  * The Brief and the Research as tagged data. Shared by both positioning prompts.
  * citationsOnly (10 Metadata, v3 stage 1 Part 3): each source as its citation, never its text.
  */
 export function briefAndResearch(ctx: PositioningContext, opts: { citationsOnly?: boolean } = {}): string[] {
-  const b = ctx.brief;
-  const o = obj(b.options);
   const v = ctx.pen ? readVoice(ctx.pen.voice) : null;
   const sources = promptSources(ctx);
   const comps = [...ctx.competitors]
@@ -135,15 +150,7 @@ export function briefAndResearch(ctx: PositioningContext, opts: { citationsOnly?
     "</source>",
   ].join(""));
   return [
-    "<brief>",
-    `<topic>${asData(b.topic_text ?? "")}</topic>`,
-    `<book_type>${asData(bookTypeText(b.book_type, b.book_type_label))}</book_type>`,
-    `<target_reader>${asData(b.target_reader ?? "")}</target_reader>`,
-    `<reader_problem>${asData(b.reader_problem ?? "")}</reader_problem>`,
-    `<promise_draft>${asData(b.promise_draft ?? "")}</promise_draft>`,
-    `<stance>${asData(str(o.stance))}</stance>`,
-    `<standout>${asData(str(o.standout))}</standout>`,
-    "</brief>",
+    ...briefBlock(ctx),
     "<voice>",
     `<tones>${asData(v ? v.tones.join(", ") : "")}</tones>`,
     `<reading_level>${asData(v ? v.reading_level : "")}</reading_level>`,

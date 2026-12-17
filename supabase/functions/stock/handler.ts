@@ -4,7 +4,8 @@
 
    POST { action: "search", source, q, page, filters } → { source, q, page, perPage, total, results, cached }
    POST { action: "pick", source, id, bookId? }         → { asset }   (the new cover_assets row)
-   or { error: <code> } (lib.ts ERROR_STATUS); a Pixabay pick that stays busy adds retry_after_s (1 to 120).
+   or { error: <code> } (lib.ts ERROR_STATUS); a Pixabay pick that stays busy adds retry_after_s (1 to 120);
+   a pick over the 600-picture cap (0043) is assets_full and adds message.
 
    The database and fetch come in as dependencies (handler.test.ts runs the
    whole flow with fakes; index.ts passes the real ones). Every database call
@@ -320,7 +321,7 @@ export function makeHandler(deps: Deps) {
     } catch (err) {
       log(`stock: asset row failed: ${errCode(err)}`);
       if (row.path) await store.removeFile(row.path).catch(() => log("stock: file left after a failed row"));
-      throw new Stop("server_error");
+      throw new Stop(L.isAssetsFull(err) ? "assets_full" : "server_error");
     }
   }
 
@@ -368,7 +369,11 @@ export function makeHandler(deps: Deps) {
     const reply = (status: number, body: unknown) =>
       new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
     const fail = (code: L.ErrorCode, retryAfterS: number | null = null) =>
-      reply(L.ERROR_STATUS[code], retryAfterS === null ? { error: code } : { error: code, retry_after_s: retryAfterS });
+      reply(L.ERROR_STATUS[code], {
+        error: code,
+        ...(L.ERROR_WORDS[code] ? { message: L.ERROR_WORDS[code] } : {}),
+        ...(retryAfterS === null ? {} : { retry_after_s: retryAfterS }),
+      });
 
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (req.method !== "POST") return fail("method_not_allowed");

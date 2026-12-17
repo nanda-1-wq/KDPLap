@@ -46,6 +46,7 @@ export const ERROR_STATUS = {
   unauthorized: 401,
   not_found: 404,
   method_not_allowed: 405,
+  assets_full: 409,   // a pick: the user has 600 pictures (0043's trigger cover_assets_cap)
   too_large: 422,
   bad_image: 422,
   rate_limited: 429,
@@ -55,6 +56,12 @@ export const ERROR_STATUS = {
   stock_busy: 503,
 } as const;
 export type ErrorCode = keyof typeof ERROR_STATUS;
+/** The codes whose answer also carries words ("message"). Fixed text, never the database's. */
+export const ERROR_WORDS: Partial<Record<ErrorCode, string>> = {
+  assets_full: "You have 600 pictures, the most you can keep. Remove some in Uploads, then try again.",
+};
+/** True for the refusal of 0043's cap: P0001 with exactly this message. */
+export const isAssetsFull = (err: unknown) => isObj(err) && err.code === "P0001" && err.message === "assets_full";
 
 /* ── CORS (the same list as generate; lib.test.ts holds them equal) ── */
 // E18: github.io removed (plan R6). A rollback to github.io needs a stock redeploy with it back.
@@ -550,5 +557,5 @@ export function parseReserve(v: unknown): Reserved | null {
   if (v.ok === false && (v.code === "rate_limited" || v.code === "stock_busy")) return { ok: false, code: v.code };
   return null;
 }
-/** After a reserved request fails with one of these, its minute slot is given back (stock_release). */
-export const RELEASE_ON: ErrorCode[] = ["stock_busy", "stock_unavailable", "server_error"];
+/** After a reserved request fails with one of these, its minute slot is given back (stock_release). assets_full was server_error before 0043. */
+export const RELEASE_ON: ErrorCode[] = ["stock_busy", "stock_unavailable", "server_error", "assets_full"];

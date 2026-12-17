@@ -790,6 +790,17 @@ Deno.test("10 Metadata AI: other authors, their books and repeats are found by t
   }
 });
 
+Deno.test("10 Metadata AI: a web address is the same on both sides, with a part in front too (v3 stage 3, Part 3b)", () => {
+  const R = globalThis.kdpMetadataRules, P = R.TEXT_PATTERNS;
+  assertEquals([MW.DOMAIN.source, MW.DOMAIN.flags], [P.DOMAIN.source, `g${P.DOMAIN.flags}`]);
+  const web = ["corven.com", "shop.corven-habits.com", "studyhabits.example.com", "a.b.c.corven.net", "See Shop.Corven.ORG now", "www.corven.example", "https://corven.example/x"];
+  const not = ["", "Protect your .com name", "The end.Community starts", "notes.final.docx", "Node.js", "i.e. and e.g.", "3.5 to 4.2", "Wait...com", "me@mail.corven.com", "first.last@corven.com"];
+  for (const [list, want] of [[web, true], [not, false]]) for (const t of list) {
+    assertEquals(R.checkDescription(`<p>${t}</p>`).some((x) => x.code === "web"), want, `page: ${t}`);
+    assertEquals(MW.contactsIn(t).some((x) => !x.includes("@")), want, `server: ${t}`);
+  }
+});
+
 Deno.test("10 Metadata AI: the HTML our server writes is what the screen's cleanHtml gives back, with no red check", () => {
   const R = globalThis.kdpMetadataRules;
   const texts = ["Plain words.", "**Bold** start", "a **b** c *d* ***e***", "**one** **two** *three*", "*x **y*** z", "5 < 10 & 3 > 2", "&lt;b&gt; &amp;amp; &nbsp; x", "one\ntwo\n\n\nthree", " spaced   out ",
@@ -809,4 +820,22 @@ Deno.test("10 Metadata AI: Settings names the 4 stages, and the line says what o
     // the whole output cap is under 2 cents
     assertEquals((L.MAX_TOKENS[s] * price.out) / 1e6 < 0.02, true, s);
   }
+});
+
+// v3 stage 3, Part 3: aplus_words.
+Deno.test("A+ words: Settings names the stage; the output cap costs 5 cents at most; the browser's 3 Brief fields are the server's", () => {
+  const U = globalThis.kdpUsage, price = U.PRICES[L.MODEL_FOR_STAGE.aplus_words];
+  assertEquals(U.STAGE_NAMES.aplus_words, "A+ words");
+  assertEquals((L.MAX_TOKENS.aplus_words * price.out) / 1e6 <= 0.05, true);
+  const required = read("js/book-brief.js").match(/const REQUIRED = \[([\s\S]*?)\n  \];/)[1];
+  assertEquals([...required.matchAll(/\['(\w+)'/g)].map((m) => m[1]), [...L.APLUS.briefFields]);
+  assertEquals([L.APLUS.alt, L.APLUS.roles.length], [globalThis.kdpAplusRules.LIMITS.alt, 5]);
+});
+
+Deno.test("stock: the 600 of 0043 is the 600 in the words of assets_full", async () => {
+  const S = await import("../supabase/functions/stock/lib.ts");
+  assertEquals(S.ERROR_WORDS.assets_full, "You have 600 pictures, the most you can keep. Remove some in Uploads, then try again.");
+  const sql = read(M43);
+  assertEquals(/raise exception 'assets_full'/.test(sql), true);
+  assertEquals(/c_per_user constant int := 600;/.test(sql), true);
 });

@@ -18,6 +18,7 @@ import { type CoverBlurbResult } from "./cover_blurb.ts";
 import { type CoverIdea } from "./cover_suggest.ts";
 import { type PartDraftResult } from "./part_draft.ts";
 import { type MetaDescription, type MetaKeyword } from "./metadata_ai.ts";
+import { type AplusWords } from "./aplus_ai.ts";
 
 const TONES: Record<string, string> = {
   warm: "Warm", encouraging: "Encouraging", practical: "Practical",
@@ -93,6 +94,7 @@ export type Outcome = {
   metaDescription?: MetaDescription;   // meta_description, meta_shorten (v3 stage 1)
   metaKeywords?: MetaKeyword[];        // meta_keywords
   metaCategories?: string[];           // meta_categories
+  aplusWords?: AplusWords;             // aplus_words (v3 stage 3)
 };
 
 

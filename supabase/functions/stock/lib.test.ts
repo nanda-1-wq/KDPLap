@@ -310,7 +310,7 @@ Deno.test("providerError: 429 and an Unsplash 403 with no calls left are busy; 4
     ["stock_busy", "stock_busy", "stock_unavailable", "not_configured", "not_found", "stock_unavailable"]);
 });
 Deno.test("the error codes and their statuses", () => {
-  assertEquals(L.ERROR_STATUS, { bad_request: 400, unauthorized: 401, not_found: 404, method_not_allowed: 405, too_large: 422, bad_image: 422, rate_limited: 429,
+  assertEquals(L.ERROR_STATUS, { bad_request: 400, unauthorized: 401, not_found: 404, method_not_allowed: 405, assets_full: 409, too_large: 422, bad_image: 422, rate_limited: 429,
     server_error: 500, stock_unavailable: 502, not_configured: 503, stock_busy: 503 });
 });
 Deno.test("the caps match 0030 and 0031", () => {
@@ -390,8 +390,8 @@ Deno.test("parseReserve: a slot, a refusal, or null", () => {
   for (const v of [null, undefined, "ok", [], {}, { ok: true }, { ok: true, id: "7" }, { ok: true, id: 0 }, { ok: true, id: -1 }, { ok: true, id: 1.5 },
     { ok: false }, { ok: false, code: "server_error" }, { ok: "true", id: 1 }]) assertEquals(L.parseReserve(v), null, JSON.stringify(v));
 });
-Deno.test("RELEASE_ON: busy, unavailable and server_error only", () => {
-  assertEquals(L.RELEASE_ON, ["stock_busy", "stock_unavailable", "server_error"]);
+Deno.test("RELEASE_ON: busy, unavailable, server_error, and assets_full (it was server_error before 0043)", () => {
+  assertEquals(L.RELEASE_ON, ["stock_busy", "stock_unavailable", "server_error", "assets_full"]);
 });
 
 Deno.test("(E16.3) usableWait: under HEADER_MIN_S (2 s) is no header", () => {

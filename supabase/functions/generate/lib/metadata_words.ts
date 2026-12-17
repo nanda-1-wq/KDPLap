@@ -16,7 +16,7 @@
 
 import { META, META_WORDS } from "./limits.ts";
 
-const SMALL = new Set<string>(META_WORDS.small);
+export const SMALL = new Set<string>(META_WORDS.small);
 const SALES_WORDS = new Set<string>(META_WORDS.salesWords);
 const BEST_OK = new Set<string>(META_WORDS.bestOk);
 const OK_IN_TEXT = new Set<string>(META_WORDS.okInText);
@@ -125,14 +125,15 @@ export const repeatKey = (s: string) => words(s).map((w) => stem(w).replace(/ie?
 // As in checkDescription, each with the whole address, so that two texts can be compared.
 const EMAIL = /[a-z0-9._%+-]{1,64}@[a-z0-9-]+\.[a-z]{2,}/gi;
 const WEB = /(?:https?:\/\/|(?<![\p{L}\p{N}_])www\.)\S*/giu;
-const DOMAIN = /(?<![\p{L}\p{N}_@.-])[a-z0-9-]{1,63}\.(?:com|net|org)(?![\p{L}\p{N}_-])/giu;
+// corven.com and shop.corven.com (v3 stage 3, Part 3b): the same as DOMAIN in js/metadata-rules.js.
+export const DOMAIN = /(?<![\p{L}\p{N}_@.-])(?:[a-z0-9-]{1,63}\.){1,10}(?:com|net|org)(?![\p{L}\p{N}_-])/giu;
 const PHONES = [
   /(?<!\d)(?:\(\d{3}\) ?|\d{3}[ .-])\d{3}[ .-]\d{4}(?!\d)/g,
   /\+\d[\d ().-]{6,20}\d/g,
   /(?<![\d.,-])0\d{9,10}(?!\d)/g,
   /\b(?:call|phone|tel|telephone|mobile|whatsapp|sms|text|fax)\b[^\d\n]{0,15}\d[\d ().-]{5,20}\d/gi,
 ];
-const ISBN = /\bISBN(?:-1[03])?:?\s*[\dXx][\dXx -]{8,20}/gi;
+export const ISBN = /\bISBN(?:-1[03])?:?\s*[\dXx][\dXx -]{8,20}/gi;
 const EMOJI = /\p{RI}\p{RI}|[0-9#*]\ufe0f?\u20e3|\p{Emoji_Presentation}|\p{Extended_Pictographic}\ufe0f/gu;
 
 /** Links, email addresses and phone numbers in a text, in lower case. */

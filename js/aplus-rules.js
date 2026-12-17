@@ -166,10 +166,54 @@
   const VERBS = '(?:leave|miss|skip|forget|ignore|get|tell|fail|promise|assume|say|start|stop|make|give|are|do|don[\'’]t|never|only|won[\'’]t)';
   const fineOwnBooks = ({ before }) => /\b(?:my|our)\s+$/iu.test(before);
 
+  // ── Part 3b: the lines that got through at STOP 3 ──
+  // "Take 20% off your next order" is an offer. "Cut 50 percent off your screen time" and "cut the top half off" are not.
+  const PERCENT = '(?:\\d+|five|ten|fifteen|twenty(?:[\\s-]five)?|thirty|forty|fifty|sixty|seventy(?:[\\s-]five)?|eighty|ninety)\\s*(?:%|percent\\b|per\\s+cent\\b)';
+  const SOLD = `(?:orders?|purchases?|prices?|cop(?:y|ies)|carts?|baskets?|totals?|sets?|bundles?|series|checkout|paperbacks?|hardcovers?|e-?books?|editions?|${BOOKS})`;
+  const fineOff = ({ hit, before, after }) => {
+    if (/\blights?\s+$/iu.test(before)) return true;
+    if (/\bprices?\b/iu.test(before) || new RegExp(`^\\s+(?:[\\p{L}'’]+\\s+){0,3}?${SOLD}\\b`, 'iu').test(after)) return false;
+    const cut = /\b(?:cut|cuts|cutting|trim|slice|saw|snip|chop|shave|scrape|wipe|break)\s+(?:\p{L}+\s+){0,3}$/iu.test(before);
+    if (cut && /^half/i.test(hit)) return !/^\s+(?:today|now|at\s+checkout|this|when)\b/iu.test(after);
+    return (cut || /\b(?:take|takes|taking|knock|leave)\s+(?:\p{L}+\s+){0,3}$/iu.test(before)) && /^\s+(?:your|the|each|every|an?|his|her|their|my|our)\s+\p{L}/iu.test(after);
+  };
+  // "Save ten percent every month", "save 20 percent for taxes": what the reader puts aside
+  const fineSave = ({ after }) => /^\s+(?:(?:each|every|per|a)\s+(?:month|week|year|day|pay\w*)|(?:from|for|towards?)\s+(?:(?:each|every|your|the|an?)\s+)?(?:tax(?:es)?|retirement|savings|emergenc\w+|later|college|pay\w*|rainy|future|goals?|debts?))\b/iu.test(after);
+
+  const BODY = '(?:(?:your|my|the|back|neck|knee|hip|joint|shoulder|foot|tooth|muscle|nerve|lower|chronic|severe|daily|constant|tension|cluster|morning)\\s+){0,3}';
+  // The condition ends the thought. "No more anxiety about money" and "no more ADHD guilt" go on, and are no claim.
+  const ENDS = '(?=\\s*(?:$|\\n|[.,!?;:&\\u2013\\u2014]|\\s\\p{Pd}|(?:and|or|in(?!\\s+the\\s+neck)|after|for|by|ever|tonight|again|with|when|while|at\\s+night)\\b))';
+  const fineRelief = ({ before }) => NOT.test(before) || /\b(?:ask|asks|asking|talk|about|what|which|whether)\b[^.!?\n]{0,40}$/iu.test(before);
+
+  // "what proven by science means", "research backed her up", "is it backed by research?"
+  const fineProof = ({ before, after }) => NOT.test(before) || (/(?:^|[.!?\n])\s*(?:is|are|was|were)\s[^.!?\n]{0,40}$/iu.test(before) && /^[^.!\n]{0,40}\?/u.test(after)) || /\b(?:whether|if|what|which)\b[^.!?\n]{0,40}$/iu.test(before) || /^\s+(?:by|her|him|them|it|me|us|up|the|this|that|an?)\b/iu.test(after);
+
+  // "Students love this plan" is a review, "students love short breaks" is not.
+  const FANS = '(?:readers|customers|buyers|reviewers|students|parents|teachers|learners|families|people|adults|beginners)';
+  const LOVE = '(?:(?:really|all|just|simply|absolutely|still|already)\\s+)?(?:loved?|adored?|rave\\s+about|swear\\s+by|recommend)';
+  const fineLove = ({ before }) => /\b(?:when|if|until|whether)\s+(?:\p{L}+\s+){0,2}$/iu.test(before);
+  const fineLoveIt = (c) => fineLove(c) || /\b(?:your|so|make)\s+$/iu.test(c.before);
+
+  const ANSWER = '(?:plan|method|system|program|routine|approach|strategy|formula|technique|solution|workout|diet)';
+  // "the only plan that works is the one you keep", "the only method you need to learn first", "pick the only routine that works for you"
+  const fineOnly = ({ before, after }) => NOT.test(before) || /^\s+(?:(?:today|tonight|now)\s+)?(?:is|are|to)\b/iu.test(after)
+    || (/^\s+for\s+(?:you|me|us|them|some)\b/iu.test(after) && /\b(?:pick|find|choose|keep)\s+(?:the\s+)?$/iu.test(before));
+
   // Words the keyword lists do not have: KDP names them for A+ (help page G4WB7VPPEAREHAAD), or they only appear in running text.
   const MORE = [
     ['price', rx('\\baffordabl[ey]\\b')], ['price', rx('\\bhalf\\s+price\\b')], ['price', rx('\\bbuy\\s+(?:one|two|1|2),?\\s+get\\b')],
-    ['price', rx('\\d+\\s?%\\s+off\\b')], ['price', rx('\\bsave\\s+(?:up\\s+to\\s+|an?\\s+extra\\s+)?\\d+\\s?%(?!\\s+of\\b)')], ['price', rx('\\b(?:promo|coupon|discount)\\s+codes?\\b')],
+    ['price', rx(`(?<![\\p{L}\\p{N}])${PERCENT}\\s+off\\b`), fineOff], ['price', rx('\\bhalf\\s+off\\b'), fineOff],
+    ['price', rx(`\\bsave\\s+(?:up\\s+to\\s+|over\\s+|more\\s+than\\s+|an?\\s+extra\\s+)?${PERCENT}(?!\\s+of\\b)`), fineSave], ['price', rx('\\b(?:promo|coupon|discount)\\s+codes?\\b')],
+    ['health', rx(`\\bno\\s+more\\s+${BODY}${CONDITIONS}(?:\\s+pain)?\\b${ENDS}`)], ['health', rx(`\\bgood[\\s-]?bye,?\\s+(?:to\\s+)?${BODY}${CONDITIONS}(?:\\s+pain)?\\b${ENDS}`)],
+    ['health', rx(`\\b(?:kiss|wave)\\s+${BODY}${CONDITIONS}\\s+good[\\s-]?bye\\b`)],
+    ['health', rx(`\\b${CONDITIONS}\\s+relief\\b(?=\\s*(?:$|\\n|[.!]|(?:in|that|now|today|tonight|fast|without|at\\s+last|for\\s+good|you\\s+can)\\b))`), fineRelief],
+    ['health', rx(`\\brelief\\s+(?:from|for|of)\\s+${BODY}${CONDITIONS}\\b`), fineRelief],
+    ['boast', rx('\\b(?:proven|backed|supported)\\s+by\\s+(?:(?:real|modern|the)\\s+)?(?:science|research|studies|scientists)\\b'), fineProof],
+    ['boast', rx('\\bscientifically\\s+(?:proven|tested|backed|supported)\\b'), fineProof], ['boast', rx('\\b(?:science|research|evidence)[\\s\\p{Pd}]+(?:backed|proven)\\b'), fineProof],
+    ['boast', rx(`\\bonly\\s+(?!an?\\s)(?:\\p{L}+\\s+){0,2}?(?:${ANSWER}|way|${BOOKS})\\s+(?:that|which)\\s+(?:(?:really|actually|truly|ever)\\s+)?works?\\b`), fineOnly],
+    ['boast', rx(`\\bonly\\s+(?!an?\\s)(?:\\p{L}+\\s+){0,2}?${ANSWER}\\s+(?:that\\s+)?you(?:\\s+will|['’]ll)?(?:\\s+ever)?\\s+need\\b`), fineOnly],
+    ['reviews', rx(`\\b(?:${FANS}\\s+${LOVE}|every(?:one|body)\\s+loves)\\s+(?:this|these|our|my)\\s+(?:\\p{L}+\\s+){0,2}?(?:${ANSWER}s?|${BOOKS}|edition|series)\\b`), fineLove],
+    ['reviews', rx(`\\b(?:readers|customers|buyers|reviewers|students)\\s+${LOVE}\\s+it\\b(?!\\s+(?:when|if|that)\\b)`), fineLoveIt],
     ['buy', rx('\\b(?:get|grab|claim|order|buy|purchase|reserve|pick\\s+up)\\s+(?:your|my|our|this)\\s+(?:own\\s+)?cop(?:y|ies)\\b')],
     ['buy', rx('\\b(?:get|grab|claim|order|buy|purchase|reserve|pick\\s+up)\\s+a\\s+copy\\b(?=\\s*(?:$|[.!]|today\\b|now\\b|here\\b|of\\s+(?:this|the|my|our)\\s+book\\b))')],
     ['buy', rx(`\\b(?:buy|order|purchase)\\s+(?:this|the|my|our|your)\\s+(?:\\p{L}+\\s+)?(?:${BOOKS}|paperback|e-?book|edition)\\b`), fineToBuy],
@@ -189,7 +233,7 @@
     ['reviews', rx('[”"]\\s*(?:\\p{Pd}+|by\\b)?\\s*(?:an?\\s+)?(?:(?:amazon|verified|happy|real|early|satisfied)\\s+)*(?:customer|reader|reviewer|buyer)\\b')],
     ['contact', rx('\\bQR[\\s\\p{Pd}]*(?:bar)?codes?\\b')], ['contact', rx('\\bdot\\s+(?:com|net|org)\\b')], ['contact', rx('\\blink\\s+in\\s+(?:my\\s+|the\\s+)?bio\\b')],
     // .com, .net and .org are in DOMAIN; these ends are only used by addresses
-    ['contact', rx('(?<![\\p{L}\\p{N}_@.-])[a-z0-9-]{2,63}\\.(?:io|co|app|info|shop|store|online|site|xyz|biz|link|edu|gov)(?![\\p{L}\\p{N}_-])')],
+    ['contact', rx('(?<![\\p{L}\\p{N}_@.-])(?:[a-z0-9-]{1,63}\\.){0,10}[a-z0-9-]{2,63}\\.(?:io|co|app|info|shop|store|online|site|xyz|biz|link|edu|gov)(?![\\p{L}\\p{N}_-])')],
     ['contact', rx('(?<![\\p{L}\\p{N}._%+-])@[a-z0-9_.]{3,30}')], ['contact', rx('\\b(?:follow|email|e-mail|contact|message|text)\\s+(?:me|us)\\b')],
     ['contact', rx('\\b(?:find|join|reach|visit|tag)\\s+(?:me|us)\\s+(?:on|at|via)\\s+(?:@|instagram|facebook|tiktok|youtube|twitter|x\\b|linkedin|pinterest|my\\b|our\\b)')],
     ['contact', rx('\\b(?:join|subscribe\\s+to|sign\\s+up\\s+(?:for|to))\\s+(?:my|our|the)\\s+(?:\\p{L}+\\s+)?(?:newsletter|mailing\\s+list|email\\s+list)\\b')],

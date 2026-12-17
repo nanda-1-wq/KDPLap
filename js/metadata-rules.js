@@ -229,8 +229,8 @@
 
   // As in js/qc-rules.js: a character that shows as a picture. ©, ™, ✓ and ★ do not.
   const EMOJI = /\p{RI}\p{RI}|[0-9#*]\ufe0f?\u20e3|\p{Emoji_Presentation}|\p{Extended_Pictographic}\ufe0f/u;
-  // mysite.com. After a letter or a dot it is not the start of an address.
-  const DOMAIN = /(?<![\p{L}\p{N}_@.-])[a-z0-9-]{1,63}\.(?:com|net|org)(?![\p{L}\p{N}_-])/iu;
+  // mysite.com and shop.mysite.com. After a letter or a dot it is not the start of an address.
+  const DOMAIN = /(?<![\p{L}\p{N}_@.-])(?:[a-z0-9-]{1,63}\.){1,10}(?:com|net|org)(?![\p{L}\p{N}_-])/iu;
   const PHONES = [
     /(?<!\d)(?:\(\d{3}\) ?|\d{3}[ .-])\d{3}[ .-]\d{4}(?!\d)/,               // (555) 123-4567
     /\+\d[\d ().-]{6,20}\d/,                                                 // +92 300 1234567

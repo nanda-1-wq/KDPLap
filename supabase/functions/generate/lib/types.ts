@@ -11,6 +11,7 @@ import type { DriftFlag } from "./drift_check.ts";
 import type { TitleContext, TitleIdea } from "./title_ideas.ts";
 import type { OutlineContext, OutlineDraft } from "./outline_ideas.ts";
 import type { OutlineCheckContext, OutlineFinding } from "./outline_check.ts";
+import type { AplusContext } from "./aplus_ai.ts";
 import type { WriteContext } from "./section_write.ts";
 import type { ImproveAction } from "./limits.ts";
 import type { ImproveNotes } from "./section_improve.ts";
@@ -150,6 +151,12 @@ export interface Store {
   getMetaCategoryContext(bookId: string): Promise<MetaCategoryContext | null>;
   /** meta_shorten: the SAVED description of book_metadata, through RLS (null when no row yet). null = not the caller's book. */
   getMetaShortenContext(bookId: string): Promise<MetaShortenContext | null>;
+  /**
+   * aplus_words (v3 stage 3, Part 3): the Brief, Research and positioning (as getPositioningContext), the title
+   * and subtitle, the pen name, and the saved outline (outline_json, 0016), through RLS. The Research and the pen
+   * name are for the checks only and never sent. null = not the caller's book.
+   */
+  getAplusContext(bookId: string): Promise<AplusContext | null>;
   getMonthlyLimit(): Promise<number | null>;          // null = no settings row yet
   sumCountedTokensSince(userId: string, iso: string): Promise<number>;
   countCallsSince(userId: string, iso: string): Promise<number>;

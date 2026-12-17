@@ -5,7 +5,7 @@
      check      pre-checks before any money is spent; the Job, or an error code
      prompt     [system, schema, user message]
      interpret  the provider reply as an Outcome
-     save       optional (the 4 meta_ stages of 10 Metadata save nothing): drift_check, title_ideas, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check and promise_check save their own results
+     save       optional (the 4 meta_ stages of 10 Metadata and aplus_words save nothing): drift_check, title_ideas, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check and promise_check save their own results
                 (cover_blurb saves nothing: the browser saves the version when the writer accepts;
                 cover_suggest saves nothing: the browser builds the covers from the ideas)
      reply      the 200 body
@@ -27,7 +27,7 @@ import { interpretOutlineCheck, OUTLINE_CHECK_SCHEMA, OUTLINE_CHECK_SYSTEM, type
 import { locateSection, mdWords, runIsFresh, WRITE_SYSTEM, type WriteContext, writeAim, writeUserMessage, estimateTokens } from "./section_write.ts";
 import type { WriteJob } from "./write_run.ts";
 import { IMPROVE_SCHEMA, IMPROVE_SYSTEM, improveMaxTokens, improveMaxWords, type ImproveJob, improveUserMessage, improveWords, interpretImprove, selectionInText } from "./section_improve.ts";
-import { CHECK, IMPROVE, META, partCanDraft, partCanImprove, PROMISE, SECTION_MAX_CHARS } from "./limits.ts";
+import { APLUS, CHECK, IMPROVE, META, partCanDraft, partCanImprove, PROMISE, SECTION_MAX_CHARS } from "./limits.ts";
 import { interpretPartImprove, type PartContext, type PartImproveJob, partImproveSystem, partImproveUserMessage } from "./part_improve.ts";
 import { interpretPartDraft, isBlankText, type PartDraftContext, type PartDraftJob, type PartDraftKind, partDraftSchema, partDraftSystem, partDraftUserMessage } from "./part_draft.ts";
 import { checkKeyOf, type CheckJob, checkKnown, checkUserMessage, hasVoice, interpretSectionCheck, SECTION_CHECK_SCHEMA, SECTION_CHECK_SYSTEM, sectionRefs } from "./section_check.ts";
@@ -41,6 +41,7 @@ import {
   type MetaShortenContext, metaShortenUserMessage, type MetaShortenJob,
 } from "./metadata_ai.ts";
 import { size } from "./metadata_words.ts";
+import { APLUS_WORDS_SCHEMA, APLUS_WORDS_SYSTEM, aplusBriefDone, aplusChapters, type AplusContext, type AplusWordsJob, aplusWordsUserMessage, interpretAplusWords } from "./aplus_ai.ts";
 import type { SavedTitleOption, Store } from "./types.ts";
 
 export type Job =
@@ -65,7 +66,8 @@ export type Job =
   | MetaDescriptionJob
   | MetaShortenJob
   | MetaKeywordsJob
-  | MetaCategoriesJob;
+  | MetaCategoriesJob
+  | AplusWordsJob;
 
 /** A pre-check that stops the call: the error code and any extra reply fields. */
 export type StageFail = { fail: ErrorCode; extra?: Record<string, unknown> };
@@ -824,6 +826,24 @@ const metaCategories: StageDef<"meta_categories", MetaCategoryContext> = {
   reply: (_job, out) => ({ stage: "meta_categories", words: out.metaCategories }),
 };
 
+/* ── A+ Content (v3 stage 3, Part 3) ──
+   aplus_words: the words of the 5 pictures, one call, not streamed, nothing saved but ai_usage. As the metadata
+   stages, the request is only { stage, bookId }. Checks before any money is spent: the positioning is locked, the
+   Brief is done and the outline has 3 chapters with a title (not_enough_facts, missing "brief" or "outline").
+   A text that KDP would reject is dropped by our code; fewer than 3 usable pictures is ai_bad_shape. */
+const aplusWords: StageDef<"aplus_words", AplusContext> = {
+  read: (store, input) => store.getAplusContext(input.bookId),
+  check: (_input, ctx) => {
+    if (!ctx.positioning?.locked_at) return { fail: "positioning_not_locked" };
+    if (!aplusBriefDone(ctx)) return { fail: "not_enough_facts", extra: { missing: "brief" } };
+    if (aplusChapters(ctx) < APLUS.minChapters) return { fail: "not_enough_facts", extra: { missing: "outline" } };
+    return { stage: "aplus_words", ctx };
+  },
+  prompt: (job) => [APLUS_WORDS_SYSTEM, APLUS_WORDS_SCHEMA, aplusWordsUserMessage(job.ctx)],
+  interpret: (job, httpOk, body) => metaLogged("aplus_words", interpretAplusWords(job, httpOk, body)),
+  reply: (_job, out) => ({ stage: "aplus_words", ...out.aplusWords! }),
+};
+
 // deno-lint-ignore no-explicit-any
 export const STAGE_TABLE: { [S in Stage]: StageDef<S, any> } = {
   bio,
@@ -848,6 +868,7 @@ export const STAGE_TABLE: { [S in Stage]: StageDef<S, any> } = {
   meta_shorten: metaShorten,
   meta_keywords: metaKeywords,
   meta_categories: metaCategories,
+  aplus_words: aplusWords,
 };
 
 // deno-lint-ignore no-explicit-any
@@ -898,7 +919,7 @@ export function interpretJob(job: Job, httpOk: boolean, body: unknown): Outcome 
 /**
  * Map a reply without the job. Only for bio, amazon_import, brief_help (no
  * sources) and review_insights. positioning_help, drift_check, title_ideas,
- * competitor_import, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check, promise_check, cover_blurb, cover_suggest and the 4 meta_ stages need their job's data: they throw (use interpretJob).
+ * competitor_import, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check, promise_check, cover_blurb, cover_suggest, the 4 meta_ stages and aplus_words need their job's data: they throw (use interpretJob).
  */
 export function interpretResponse(stage: Stage, httpOk: boolean, body: unknown, books: Competitor[] = []): Outcome {
   const def = stageDef(stage);

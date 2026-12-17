@@ -58,7 +58,8 @@
     positioning_help: 'Positioning help', drift_check: 'Drift check', brief_help: 'Brief help',
     review_insights: 'Review insights', amazon_import: 'Amazon import', competitor_import: 'Competitor import',
     bio: 'Pen name bio', promise_check: 'Promise check', cover_blurb: 'Cover blurb', cover_suggest: 'Cover ideas',
-    meta_description: 'Description draft', meta_shorten: 'Shorten description', meta_keywords: 'Keyword ideas', meta_categories: 'Category ideas'
+    meta_description: 'Description draft', meta_shorten: 'Shorten description', meta_keywords: 'Keyword ideas', meta_categories: 'Category ideas',
+    aplus_words: 'A+ words'
   };
   // 10 Metadata (v3 stage 1): the line under each AI button. One call is under 2 cents at most (tests/limits-parity.test.js).
   const META_LINE = '1 AI call, about $0.01, counted in Settings';
@@ -68,7 +69,8 @@
     outline_check: 'outline check', title_ideas: 'titles', positioning_help: 'positioning', drift_check: 'drift',
     brief_help: 'Brief', review_insights: 'reviews', amazon_import: 'Amazon import', competitor_import: 'competitors',
     bio: 'bio', promise_check: 'promise', cover_blurb: 'blurb', cover_suggest: 'cover ideas',
-    meta_description: 'description', meta_shorten: 'shorten', meta_keywords: 'keywords', meta_categories: 'categories'
+    meta_description: 'description', meta_shorten: 'shorten', meta_keywords: 'keywords', meta_categories: 'categories',
+    aplus_words: 'A+ words'
   };
   // Calls with no book: where they ran. Any other stage with no book had its book deleted.
   const NO_BOOK = { bio: 'Pen Names', amazon_import: 'Topic Lab' };

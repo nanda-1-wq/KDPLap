@@ -162,6 +162,13 @@ Deno.test("description: web, email, phone and emoji are red", () => {
   for (const t of ["From 2019-2024, 1,000,000 people", "ISBN 978-0-306-40615-7", "ISBN 0306406152", "Ages 8-12 and 13-18, 10 20 30", "Nicorette® and Lego™ © 2026 ✓", "The end.Community starts", "awww.that is nice"]) assertEquals(desc(`<p>${t}</p>`), [], t);
 });
 
+Deno.test("description: a web address with a part in front is red too (v3 stage 3, Part 3b)", () => {
+  for (const t of ["Go to shop.corven-habits.com today", "See studyhabits.example.com.", "My.Shop.Corven-Habits.NET", "Files at a.b.c.corven.org"]) assertEquals(codes(desc(`<p>${t}</p>`)), ["web:red"], t);
+  for (const t of ["Protect your .com name", "The end.Community starts", "Save it as notes.final.docx", "Use Node.js and i.e. or e.g.", "Pages 3.5 to 4.2", "Wait...com", "One.Two.Commas"]) assertEquals(desc(`<p>${t}</p>`), [], t);
+  // An email address is an email address, not a web address.
+  for (const t of ["Write to me@mail.site.com", "Write to first.last@site.com", "Write to me@site.co.org"]) assertEquals(codes(desc(`<p>${t}</p>`)), ["email:red"], t);
+});
+
 Deno.test("description: price, time words, review quotes and review requests are amber", () => {
   for (const t of ["Only $9.99", "Save 20 dollars", "Get a discount", "Now on sale"]) assertEquals(codes(desc(`<p>${t}</p>`)), ["price:amber"], t);
   for (const t of ["Available now", "For a limited time", "Order now"]) assertEquals(codes(desc(`<p>${t}</p>`)), ["time:amber"], t);

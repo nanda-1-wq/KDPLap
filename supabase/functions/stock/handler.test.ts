@@ -399,6 +399,28 @@ Deno.test("Pixabay pick: a row that fails removes the stored file again", async 
   assertEquals(w.removed, [`${USER}/assets/${NEW_ID}.jpg`]);
   assert(w.logged.includes("stock: asset row failed: 23514"));
 });
+Deno.test("(0043) a pick refused by the 600-picture cap says assets_full with its words; the stored file goes, the slot is given back", async () => {
+  const full = { code: "P0001", message: "assets_full" };
+  const words = { error: "assets_full", message: "You have 600 pictures, the most you can keep. Remove some in Uploads, then try again." };
+  const px = setup({ insertError: full, routes: pixabayRoutes() });
+  const r = await px.handle(post(pxPick()));
+  assertEquals([r.status, await json(r)], [409, words]);
+  assertEquals([px.removed, px.releases, px.inserted], [[`${USER}/assets/${NEW_ID}.jpg`], [1], []]);
+  assertEquals(px.logged, ["stock: asset row failed: P0001"]);
+  const un = setup({ insertError: full, routes: unsplashRoutes() });
+  const u = await un.handle(post(unPick()));
+  assertEquals([u.status, await json(u), un.removed, un.releases], [409, words, [], [1]]);
+});
+Deno.test("(0043) any other database error stays server_error, with no words from the database", async () => {
+  for (const insertError of [
+    { code: "P0001", message: "rights_locked" }, { code: "P0001", message: "assets_full: 600" }, { code: "P0001", message: "" },
+    { code: "23514", message: "assets_full" }, { code: "42501", message: "row-level security" },
+  ]) {
+    const w = setup({ insertError, routes: pixabayRoutes() });
+    const r = await w.handle(post(pxPick()));
+    assertEquals([r.status, await json(r)], [500, { error: "server_error" }], JSON.stringify(insertError));
+  }
+});
 
 /* ── Unsplash pick ── */
 Deno.test("Unsplash pick: the photo by id, then the download ping, then a linked row (no copy)", async () => {

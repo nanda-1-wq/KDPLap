@@ -9,6 +9,7 @@ import "../js/section-check-key.js";
 import "../js/metadata-rules.js";
 import "../js/aplus-rules.js";
 import { BOOK, CLEAN, CLEAN_2, CLEAN_3, COMPETITORS, HOSTILE, NAMED_BY_KDP } from "./fixtures/aplus-corpus.js";
+import { AFTER_KEEP, GAPS_DROP, GAPS_KEEP, KEEP } from "../supabase/functions/generate/fixtures/aplus_words_corpus.ts";
 
 const A = globalThis.kdpAplusRules;
 const MARKABLE = ["price", "buy", "reviews", "quotes", "contact", "boast", "health", "other_book", "caps", "time"];
@@ -94,6 +95,16 @@ Deno.test("corpus: no clean text is red", () => assertEquals(falseReds(CLEAN), [
 Deno.test("corpus: no text of the second clean list is red", () => assertEquals(falseReds(CLEAN_2), []));
 Deno.test("corpus: no text of the third clean list is red, on a picture or under it", () => {
   for (const where of ["heading", "body"]) assertEquals(falseReds(CLEAN_3.map((t) => [where, t])), []);
+});
+for (const rule of ["price", "health", "boast", "reviews", "contact"]) {
+  Deno.test(`corpus, Part 3b: the ${rule} lines that got through at STOP 3 are red, in every place and in any case`, () => {
+    const got = (text, where) => reds(one(text, where)).includes(rule);
+    for (const where of ["heading", "body", "alt"]) assertEquals(GAPS_DROP.filter(([r, t]) => r === rule && !got(t, where)).map(([, t]) => t), [], where);
+    assertEquals(GAPS_DROP.filter(([r, t]) => r === rule && !(got(t.toLowerCase()) && got(t.toUpperCase()))).map(([, t]) => t), []);
+  });
+}
+Deno.test("corpus, Part 3b: no near miss is red, and no clean line of the Part 3 lists", () => {
+  for (const where of ["heading", "body"]) assertEquals(falseReds([...GAPS_KEEP, ...KEEP, ...AFTER_KEEP].map((t) => [where, t])), []);
 });
 Deno.test("corpus: words KDP names stay red in a plain sentence too, and each can be marked as OK", () => {
   for (const [want, text] of NAMED_BY_KDP) assertEquals(one(text).filter((f) => f.level === "red").map((f) => [f.rule, f.markable]), [[want, true]], text);
@@ -394,7 +405,9 @@ Deno.test("pure: no DOM, no network, no clock and no storage in the file; no em 
   assertEquals(/(["'`])[^"'`\n]*—[^"'`\n]*\1/.test(src.replace(/\[-–—\]/g, "")), false);
 });
 Deno.test("fast on long and hostile text: a full page of the largest texts 0043 keeps takes under 2 seconds", () => {
-  const long = ["a".repeat(10000), "free ".repeat(2000), "“".repeat(10000), "@".repeat(10000), "9".repeat(10000), "cure the the the ".repeat(588), "A B ".repeat(2500), "other ".repeat(1666), "$1 ".repeat(3333), "www.".repeat(2500), "a-".repeat(5000), " ".repeat(10000)];
+  const long = ["a".repeat(10000), "free ".repeat(2000), "“".repeat(10000), "@".repeat(10000), "9".repeat(10000), "cure the the the ".repeat(588), "A B ".repeat(2500), "other ".repeat(1666), "$1 ".repeat(3333), "www.".repeat(2500), "a-".repeat(5000), " ".repeat(10000),
+    // Part 3b: the shapes its patterns could be slow on
+    "a.".repeat(5000), "a-a.".repeat(2500), "only the ".repeat(1111), "no more back ".repeat(769), "save up to 9 ".repeat(769), "take half off ".repeat(714), "students really ".repeat(625), "is proven by science ".repeat(476)];
   for (const body of long) {
     const t0 = performance.now();
     run(["m1", "m2", "m3", "m4", "m5"].map((id) => mod(id, { text: { heading: body.slice(0, 500), body } })));
