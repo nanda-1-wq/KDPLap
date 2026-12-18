@@ -1,0 +1,916 @@
+/* ═══════════════════════════════════════════════════
+   NicheInk · A+ Content, the page (design 99; states 99d and 99e; v3 stage 3, Part 5)
+   /js/book-aplus.js   (used by app/book.html; load js/aplus-rules.js and js/aplus/* first)
+
+   A view of step 11: book.html?id=<book>&step=11&view=aplus. js/book-publish.js hands
+   the step area to it (kdpAplusPage.render), and the shell shows "Back to 11 Publish".
+
+   Data (0043): one read, kdp.getAplus (aplus_json). It writes only book_aplus (the page,
+   with the rev it read: 0 rows changed means another tab saved first) and
+   book_aplus_history (the snapshots, with 0043's reasons). Nothing else.
+   - First visit (no row): the row is made, a 'visit' snapshot is kept, then the 5 story
+     pictures are made from the book in the browser (js/aplus/templates.js). No AI, no cost.
+     What the book lacks (cover, locked 03, chapters) is listed with its Open link (99d,
+     card 2); fewer facts make fewer modules. Without a locked 03, nothing of 03 is used.
+   - Module cards in page order: the picture (drawn by js/aplus, the cover from the live
+     cover through its marker), Move up and Move down, the alt text with its counter (red
+     over kdpAplusRules.LIMITS.alt), the prompt, "Text under the picture" (99d card 6) and
+     Remove (99d card 5: a 'remove' snapshot first).
+   - "Your book changed since" (made.key differs; 99d card 4): Remake ('remake' snapshot
+     first) or Keep this picture. A picture that could not be drawn: 99d card 3, Retry.
+   - Save: 700 ms after typing, at once after a move, a remove or a remake. Saving, Saved,
+     Not saved with Retry, Offline (editing goes on, the save waits for the connection).
+     Another tab saved first: "Which version do you want to keep?" (99d card 7); the one
+     not kept becomes a 'conflict' snapshot. Earlier versions: the last 10, and Restore
+     keeps the page as it is first ('restore').
+   - Marks (Mark as OK): read with the page; every save sends them cleaned by
+     kdpAplusRules.applyMarks, which needs the book's facts (02's books for "other books"):
+     the page is never saved before that one read is in (plan, Decided at STOP 2, item 4).
+   Later Parts: the editor (6), own pictures and Change picture (7), Draft A+ words (8), the
+   other modules (9), the rules card, Mark as OK and Download (10). Their buttons are off.
+
+   kdpAplusPage
+     init(book, ctx), render(root), leave() → the last save, busy(), _debug()
+═══════════════════════════════════════════════════ */
+
+(function () {
+  const { esc, ICON } = kdpUi;
+  const A = () => window.kdpAplus, R = () => window.kdpAplusRules, CV = () => window.kdpCover;
+  const MAX = 5;               // KDP's limit, 0043's too
+  const SAVE_MS = 700;         // as 09's autosave
+  const HEAD_MAX = 160, BODY_MAX = 1000;   // 99d card 6
+  const PREVIEW = 0.74;        // design 99: the 970 × 600 picture at 718 × 444
+  const READING = 'Reading your book and its A+ page…';   // 99d card 1
+  const INTRO = '<b>Five modules, one story.</b> NicheInk lays out each picture from your book: your cover, the promise from 03 Positioning and the chapters from 05 Outline, in your cover’s colors and fonts. The short words come from Draft A+ words, and you can edit every one. The pictures themselves use no AI. Edit any picture, or use your own.';
+  const ALT_HINT = 'Says what the picture shows, for people using a screen reader.';
+  const PROMPT_HINT = 'Paste it into an image AI you use, then upload the result with Change picture. Keep words off it: NicheInk adds the words as layers.';
+  const UNDER_HINT = 'Headline and body text under the picture are optional in this module. Leave them empty when the picture holds the words.';
+  const UNDER_OPEN = 'KDP shows these words under the picture. Leave them empty when the picture holds the words.';
+  const LATER = 'Edit picture and Change picture come in a later update.';
+  const FULL = 'A page holds 5 modules, KDP’s limit. Remove one to add another.';
+  const OFFLINE_ACT = 'You’re offline. Try again when you are back online.';
+  const KEEP_FAILED = 'We couldn’t keep a copy in Earlier versions, so nothing was changed. Check your connection, then try again.';
+  const BLOCKED = 'Your browser blocked copying. The text is selected: press Cmd+C (Ctrl+C on Windows).';
+  const ROLE = {
+    promise: ['The core promise', 'Introduces the book and who it’s for'],
+    method: ['The method', 'Explains how the book works'],
+    benefits: ['The major benefits', 'What will this help me do?'],
+    inside: ['What’s inside the book', 'Tools, exercises and chapters'],
+    change: ['The transformation', 'Closes the story with the outcome']
+  };
+  // What a picture's key reads (js/aplus/templates.js READS), in words: "Your book changed since" (99d card 4).
+  const CHANGED = { promise: 'title, reader promise or cover', method: 'approach, selling points or cover', benefits: 'selling points or cover',
+    inside: 'chapters or cover', change: 'reader promise or cover' };
+  const NEED = {
+    cover: ['No cover yet', 9, 'Open 09 Cover'],
+    positioning: ['03 Positioning is not locked', 3, 'Open 03 Positioning'],
+    outline: ['No chapters in the outline', 5, 'Open 05 Outline']
+  };
+  const REASON = { visit: 'first visit', draft: 'before Draft A+ words', remake: 'before a Remake', remove: 'before a Remove',
+    conflict: 'the version not kept', restore: 'before a Restore' };
+  const svg = (body, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const UP = svg('<path d="M12 19V5M6 11l6-6 6 6"/>'), DOWN = svg('<path d="M12 5v14M6 13l6 6 6-6"/>');
+  const EDIT = svg('<path d="M4 20h4L19 9l-4-4L4 16v4z"/>'), SWAP = svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 5 5M14 13l2-2 5 5"/>');
+  const COPY = svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>', 15);
+  const DOT = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16h.01"/>', 20);
+  const two = (i) => String(i + 1).padStart(2, '0');
+  const chars = (s) => [...String(s || '')].length;
+  const offline = () => navigator.onLine === false;
+  const nf = (n) => n.toLocaleString('en-US');
+
+  let book = null, ctx = null, host = null;
+  let state = 'loading', loadSeq = 0;
+  let data = null, facts = null, missing = [];
+  let page = null;                          // { modules, marks, rev, updated_at }
+  let versions = [];                        // the snapshots, newest first, without their pages
+  const sv = { state: 'saved', timer: null, run: null, again: false, dirty: false, waiting: false };
+  const canvases = new Map();               // picture id → its drawn canvas (kept across repaints)
+  const drawn = new Map();                  // picture id → 'ok' | 'failed'
+  let failWhy = '';                         // why the last picture failed (99d card 3)
+  let drawRun = null;
+  const openText = new Set();               // modules whose "Text under the picture" is open
+  let dlg = null, dlgBusy = false;
+
+  /* ── Facts ── */
+
+  /** What the templates read. Nothing of 03 is used before it is locked; chapters are 05's of kind "chapter". */
+  function factsOf(d) {
+    const p = d.positioning && d.positioning.locked_at ? d.positioning : {};
+    const chapters = (d.chapters || []).filter((c) => c.kind === 'chapter').map((c, i) => ({ n: i + 1, title: c.title || '' }));
+    const c = d.cover;
+    const cover = c && Array.isArray(c.layers) && c.layers.length ? CV().model.normalize({ fmt: c.fmt, bg: c.bg, layers: c.layers, layout: null }) : null;
+    return { title: d.book.title || '', subtitle: d.book.subtitle || '', pen: d.book.pen_name || '', promise: p.reader_promise || '',
+      approach: p.approach || '', points: p.selling_points || [], tags: p.focus_tags || [], chapters, cover };
+  }
+
+  function missingOf(d, f) {
+    const out = [];
+    if (!f.cover) out.push('cover');
+    if (!(d.positioning && d.positioning.locked_at)) out.push('positioning');
+    if (!f.chapters.length) out.push('outline');
+    return out;
+  }
+
+  const rulesFacts = () => ({ book: { title: facts.title, pen: facts.pen }, competitors: data.competitors || [], cover: facts.cover ? undefined : false });
+  /** The marks that still match a text of the page (needs the facts of the one read). */
+  const cleanMarks = () => R().applyMarks(R().check(page.modules, rulesFacts()), page.marks).marks;
+
+  const roleOf = (m) => (m.role && ROLE[m.role] ? m.role : null);
+  const picOf = (m) => (m.pics && m.pics[0]) || null;
+  function changed(pic) {
+    if (!pic || pic.own || !pic.made || !ROLE[pic.made.template]) return false;
+    return A().templates.key(pic.made.template, facts) !== pic.made.key;
+  }
+
+  /* ── Data ── */
+
+  async function load() {
+    const seq = ++loadSeq;
+    state = 'loading';
+    data = null;
+    paint();
+    ctx.say(READING);
+    await ctx.settled();
+    let res;
+    // The story pictures use 09's icons: the icon set (js/cover/icon-set.js) is loaded with the read, once.
+    try {
+      const [r] = await Promise.all([kdp.getAplus(book.id), CV().shapesUi.loadIcons().then(() => null, (e) => { throw Object.assign(e, { icons: true }); })]);
+      res = r;
+    } catch (e) { res = { error: e }; }
+    if (!alive(seq)) return;
+    if (res.error) {
+      if (res.error.notFound) { ctx.notFound(); return; }
+      state = 'error';
+      paint();
+      return;
+    }
+    if (!res.data.aplus && !(await firstVisit(seq))) return;
+    if (!alive(seq)) return;
+    if (!res.data.aplus) return;   // firstVisit took it over
+    take(res.data);
+    ready();
+  }
+
+  const alive = (seq) => seq === loadSeq && host && host.isConnected && ctx.isActive(11);
+
+  function take(d) {
+    data = d;
+    facts = factsOf(d);
+    missing = missingOf(d, facts);
+    const a = d.aplus;
+    page = { modules: A().model.readPage(a.modules), marks: Array.isArray(a.marks) ? a.marks : [], rev: a.rev, updated_at: a.updated_at };
+    versions = (d.history || []).slice(0, 10);
+    canvases.clear();
+    drawn.clear();
+    sv.state = 'saved';
+    sv.dirty = false;
+  }
+
+  function ready() {
+    state = 'ready';
+    paint();
+    ctx.say('');
+    drawAll();
+  }
+
+  /**
+   * No row yet: make it, keep a 'visit' snapshot of it, then the story pictures (fonts and the real measure first).
+   * Another tab made the row first: read again. → false when this load is over.
+   */
+  async function firstVisit(seq) {
+    const made = await kdp.createAplus(book.id);
+    if (!alive(seq)) return false;
+    if (made.error && !made.error.exists) { state = 'error'; paint(); return false; }
+    let res = await kdp.getAplus(book.id);
+    if (!alive(seq)) return false;
+    if (res.error || !res.data.aplus) { state = 'error'; paint(); return false; }
+    take(res.data);
+    if (made.error) { ready(); return false; }   // the other tab's page
+    const snap = await kdp.addAplusSnapshot(book.id, 'visit', page.modules);
+    if (!alive(seq)) return false;
+    if (!snap.error && snap.data) versions = [snap.data, ...versions].slice(0, 10);
+    try { await A().export.ready(null, facts.cover); } catch (e) { /* the layout measures with what loaded; drawing says what failed */ }
+    if (!alive(seq)) return false;
+    page.modules = A().templates.page(facts, null).modules;
+    ready();
+    if (page.modules.length) saveNow();
+    return false;
+  }
+
+  /* ── Save ── */
+
+  function setSave(s) {
+    sv.state = s;
+    paintSave();
+  }
+
+  /** A typed change: saved 700 ms later. */
+  function dirty() {
+    sv.dirty = true;
+    clearTimeout(sv.timer);
+    sv.timer = setTimeout(saveNow, SAVE_MS);
+    if (sv.state === 'saved') setSave(offline() ? 'offline' : 'idle');
+  }
+
+  /** Saves the page now (one save at a time; changes made meanwhile go in the next). */
+  async function saveNow() {
+    clearTimeout(sv.timer);
+    sv.dirty = true;
+    if (dlg && dlg.dataset.apDialog === 'conflict') return;
+    if (offline()) { sv.waiting = true; setSave('offline'); return; }
+    if (sv.run) { sv.again = true; return sv.run; }
+    sv.run = (async () => {
+      setSave('saving');
+      sv.dirty = false;
+      const mods = page.modules, sent = JSON.stringify(mods);
+      let res;
+      try { res = await kdp.saveAplus(book.id, page.rev, { modules: mods, marks: cleanMarks() }); } catch (e) { res = { error: e }; }
+      if (res.error) {
+        if (res.error.conflict) { sv.dirty = true; await conflict(); return; }
+        sv.dirty = true;
+        setSave(offline() ? 'offline' : 'error');
+        if (offline()) sv.waiting = true; else ctx.say('Not saved. Check your connection, then press Retry.');
+        return;
+      }
+      page.rev = res.data.rev;
+      page.updated_at = res.data.updated_at;
+      if (JSON.stringify(page.modules) !== sent) sv.dirty = true;
+      setSave(sv.dirty ? 'idle' : 'saved');
+    })();
+    try { await sv.run; } finally { sv.run = null; }
+    if (sv.again || (sv.dirty && sv.state === 'idle')) { sv.again = false; return saveNow(); }
+  }
+
+  function onNetwork() {
+    if (!host || !host.isConnected || state !== 'ready') return;
+    if (offline()) {
+      if (sv.dirty || sv.state === 'idle') setSave('offline');
+      ctx.say('You’re offline. Your changes are saved when you are back online.');
+      return;
+    }
+    if (sv.waiting || sv.state === 'offline') {
+      sv.waiting = false;
+      ctx.say('You’re back online. Saving your changes.');
+      saveNow();
+    } else ctx.say('You’re back online.');
+  }
+
+  /** Another tab saved first (99d card 7). The read fails: Not saved, and Retry asks again. */
+  async function conflict() {
+    let res;
+    try { res = await kdp.getAplus(book.id); } catch (e) { res = { error: e }; }
+    if (res.error || !res.data.aplus) { setSave('error'); return; }
+    setSave('error');
+    const theirs = res.data;
+    const at = new Date(theirs.aplus.updated_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    showDialog('conflict', 'Which version do you want to keep?',
+      `A+ Content was saved in another tab at ${esc(at)}. Your changes here are newer on this computer.`,
+      '<p class="hint">The one you do not keep goes to Earlier versions.</p><p class="ap-dlg-error" data-ap-dlg-error role="alert" hidden></p>',
+      `<button type="button" class="btn btn-secondary" data-ap-use-saved>Use the saved one</button>
+        <button type="button" class="btn btn-primary" data-ap-keep-mine>Keep mine</button>`, '[data-ap-keep-mine]', { theirs });
+    ctx.say('Another tab saved A+ Content first. Choose the version to keep.');
+  }
+
+  async function resolve(keepMine) {
+    const theirs = dlg.__theirs;
+    const lost = keepMine ? A().model.readPage(theirs.aplus.modules) : page.modules;
+    if (!(await keep('conflict', lost))) return;
+    closeDialog();
+    if (keepMine) {
+      page.rev = theirs.aplus.rev;
+      page.marks = Array.isArray(theirs.aplus.marks) ? theirs.aplus.marks : page.marks;
+      ctx.say('Your version is kept. The other one is in Earlier versions.');
+      saveNow();
+      document.querySelector('[data-step-title]').focus();
+      return;
+    }
+    const kept = versions;
+    take(theirs);
+    versions = kept;
+    ready();
+    ctx.say('The saved version is open. Yours is in Earlier versions.');
+    document.querySelector('[data-step-title]').focus();
+  }
+
+  /** A snapshot before a change (0043 reasons). → true when it is kept; the open dialog shows the error. */
+  async function keep(reason, modules) {
+    const err = dlg && dlg.querySelector('[data-ap-dlg-error]');
+    if (err) err.hidden = true;
+    if (offline()) { showDlgError(OFFLINE_ACT); return false; }
+    dlgWait(true);
+    let res;
+    try { res = await kdp.addAplusSnapshot(book.id, reason, modules); } catch (e) { res = { error: e }; }
+    dlgWait(false);
+    if (res.error) { showDlgError(KEEP_FAILED); return false; }
+    if (res.data) versions = [res.data, ...versions].slice(0, 10);
+    paintVersions();
+    return true;
+  }
+
+  function paintVersions() {
+    const el = host && host.querySelector('[data-ap-versions]');
+    if (el) el.outerHTML = versionsHtml();
+  }
+
+  function showDlgError(text) {
+    const err = dlg && dlg.querySelector('[data-ap-dlg-error]');
+    if (err) { err.innerHTML = `${ICON.warn(16)}<span>${esc(text)}</span>`; err.hidden = false; }
+    ctx.say(text);
+  }
+
+  /* ── Pictures ── */
+
+  const scale = () => Math.min(2, window.devicePixelRatio || 1) * PREVIEW;
+
+  /** Draws every picture not drawn yet, one at a time. The cover's own pictures are read once, then let go. */
+  function drawAll() {
+    const run = (async () => {
+      const me = {};
+      drawRun = me;
+      const todo = [];
+      for (const m of page.modules) for (const p of m.pics || []) if (drawn.get(p.id) !== 'ok') todo.push(p);
+      let imgs = null, imgsErr = null;
+      try {
+        for (const pic of todo) {
+          if (drawRun !== me || !host || !host.isConnected) return;
+          try {
+            await A().export.ready(pic, facts.cover);
+            const marker = pic.layers.some((l) => A().model.isMarker(l) && !l.hidden);
+            if (marker && facts.cover && !imgs && !imgsErr) {
+              try { imgs = await CV().images.full({ data: { assets: data.assets || [] } }, facts.cover.layers); } catch (e) { imgsErr = e; }
+            }
+            if (marker && imgsErr) throw imgsErr;
+            const s = scale(), sz = A().model.SIZES.image_header;
+            const cv = document.createElement('canvas');
+            cv.width = Math.round(sz.w * s);
+            cv.height = Math.round(sz.h * s);
+            cv.className = 'ap-canvas';
+            cv.setAttribute('aria-hidden', 'true');
+            A().export.paint(cv.getContext('2d', { alpha: false }), pic, { cover: facts.cover, images: imgs ? imgs.get : () => null, scale: s });
+            canvases.set(pic.id, cv);
+            drawn.set(pic.id, 'ok');
+          } catch (e) {
+            drawn.set(pic.id, 'failed');
+            failWhy = e && e.exKind === 'picture' ? 'The cover picture did not load.' : 'A font or a picture did not load.';
+          }
+          if (drawRun === me) paintPic(pic.id);
+        }
+      } finally { if (imgs) imgs.close(); }
+      if (drawRun === me) {
+        // A failed card says how many others are ready: drawn again once they all are.
+        for (const [id, v] of drawn) if (v === 'failed') paintPic(id);
+        const bad = [...drawn.values()].filter((v) => v === 'failed').length;
+        if (bad) ctx.say(`${bad === 1 ? 'One picture' : `${bad} pictures`} could not be made. ${failWhy}`);
+      }
+    })();
+    return run;
+  }
+
+  /** One picture's place: the drawn canvas, a gray box while it draws, or 99d card 3. */
+  function picHtml(m, i) {
+    const pic = picOf(m);
+    if (!pic) return '';
+    const st = drawn.get(pic.id);
+    if (st === 'failed') {
+      const ok = page.modules.filter((x) => picOf(x) && drawn.get(picOf(x).id) === 'ok').length;
+      return `<div class="ap-ban" data-level="error" data-ap-failed role="alert"><span class="ap-ban-icon">${DOT}</span>
+        <div class="ap-ban-body"><p class="ap-ban-title">Picture ${two(i)} could not be made</p>
+        <p class="ap-ban-text">${esc(failWhy)} ${ok ? `The other ${ok === 1 ? 'picture is' : `${ok} pictures are`} ready.` : ''}</p>
+        <button type="button" class="btn btn-secondary btn-sm" data-ap-redraw>Retry</button></div></div>`;
+    }
+    return `<div class="ap-pic-band"><div class="ap-pic" data-ap-pic="${esc(pic.id)}" data-ap-drawn="${st === 'ok' ? '1' : '0'}"
+      role="img" aria-label="${esc(`Picture ${two(i)}${pic.alt ? `: ${pic.alt}` : ''}`)}"></div></div>`;
+  }
+
+  /** Puts a drawn canvas in its place, or draws the card of that picture again (failed). */
+  function paintPic(id) {
+    if (!host) return;
+    const i = page.modules.findIndex((m) => picOf(m) && picOf(m).id === id);
+    if (i < 0) return;
+    const card = host.querySelector(`[data-ap-module="${CSS.escape(page.modules[i].id)}"]`);
+    if (!card) return;
+    if (drawn.get(id) === 'failed') {
+      const place = card.querySelector('.ap-pic-band, [data-ap-failed]');
+      if (place) place.outerHTML = picHtml(page.modules[i], i);
+      paintChip(card, page.modules[i]);
+      return;
+    }
+    const el = card.querySelector('[data-ap-pic]');
+    const cv = canvases.get(id);
+    if (el && cv && !el.contains(cv)) { el.replaceChildren(cv); el.dataset.apDrawn = '1'; }
+    paintChip(card, page.modules[i]);
+  }
+
+  function chipHtml(m) {
+    const pic = picOf(m);
+    if (pic && changed(pic)) return `<span class="ap-chip" data-level="warn" data-ap-chip>${ICON.warn(13)} Book changed</span>`;
+    if (pic && drawn.get(pic.id) === 'ok') return `<span class="ap-chip" data-level="ok" data-ap-chip>${ICON.check(13)} Ready</span>`;
+    return '';
+  }
+  function paintChip(card, m) {
+    const old = card.querySelector('[data-ap-chip]'), html = chipHtml(m);
+    if (old) old.outerHTML = html || '<span hidden></span>';
+    else if (html) card.querySelector('.ap-mod-title').insertAdjacentHTML('afterend', html);
+  }
+
+  /* ── Drawing the page ── */
+
+  function frame() {
+    if (state === 'loading') {
+      return `<div class="ap-main"><section class="ap-card" data-ap-loading><p class="ap-reading"><span class="spinner" aria-hidden="true"></span>${READING}</p>
+        <div class="ap-bars" aria-hidden="true">${'<div class="skel"></div>'.repeat(4)}</div></section></div>`;
+    }
+    if (state === 'error') {
+      return `<div class="ap-main"><div class="ap-ban" data-level="error" data-ap-error role="alert"><span class="ap-ban-icon">${DOT}</span>
+        <div class="ap-ban-body"><p class="ap-ban-title">We couldn’t load A+ Content</p>
+        <p class="ap-ban-text">Check your connection, then try again. Nothing was changed.</p>
+        <button type="button" class="btn btn-secondary" data-ap-retry>Retry</button></div></div></div>`;
+    }
+    const mods = page.modules;
+    const list = mods.length ? mods.map(moduleHtml).join('') : emptyHtml();
+    return `<div class="ap-main">${missingHtml()}${introHtml()}<div class="ap-modules" data-ap-modules>${list}</div>${mods.length ? footHtml() : ''}</div>
+      <div class="ap-side">${kdpHtml()}${versionsHtml()}</div>`;
+  }
+
+  function introHtml() {
+    const steps = Object.values(ROLE).map(([name], i) => `<li><span class="ap-step-n" aria-hidden="true">${i + 1}</span><span>${name}</span></li>`).join('');
+    return `<section class="ap-card ap-intro" data-ap-intro aria-label="About A+ Content">
+      <div class="ap-intro-text"><span class="ap-intro-icon">${ICON.sparkle}</span><p>${INTRO}</p></div>
+      <ol class="ap-steps">${steps}</ol></section>`;
+  }
+
+  /** 99d card 2: what the book lacks, while a story picture it keeps from being made is not on the page. */
+  function missingHtml() {
+    const on = new Set(page.modules.map(roleOf).filter(Boolean));
+    if (!missing.length || on.size === Object.keys(ROLE).length) return '';
+    const rows = missing.map((k, i) => {
+      const [text, step, open] = NEED[k];
+      return `<li data-ap-need="${k}"><span id="ap-need-${i}">${text}</span> · <a class="ap-link" href="book.html?id=${encodeURIComponent(book.id)}&amp;step=${step}" data-go="${step}" aria-describedby="ap-need-${i}">${open}</a></li>`;
+    }).join('');
+    return `<div class="ap-ban" data-level="warn" data-ap-missing><span class="ap-ban-icon">${ICON.warn(20)}</span>
+      <div class="ap-ban-body"><p class="ap-ban-title">A few things come first</p>
+      <p class="ap-ban-text">A+ pictures are made from your book. Finish these, then come back:</p><ul class="ap-needs">${rows}</ul></div></div>`;
+  }
+
+  function emptyHtml() {
+    const can = makeable().length;
+    return `<section class="ap-card ap-empty" data-ap-empty><h2 class="ap-empty-title" tabindex="-1">No modules yet</h2>
+      <p class="hint">Make the five story pictures from your book, or add one module.</p>
+      <div class="ap-row">${can ? '<button type="button" class="btn btn-primary" data-ap-make>Make the 5 story pictures</button>' : ''}
+      <button type="button" class="btn btn-secondary" data-ap-add aria-haspopup="dialog">${ICON.plus} Add module</button></div></section>`;
+  }
+
+  function footHtml() {
+    const n = page.modules.length, full = n >= MAX;
+    return `<div class="ap-foot"><p class="hint" data-ap-count>${n} of ${MAX} modules. KDP allows up to five on a page.</p>
+      <div class="ap-foot-add"><button type="button" class="btn btn-secondary" data-ap-add aria-haspopup="dialog"${full ? ' aria-disabled="true" aria-describedby="ap-add-full"' : ''}>${ICON.plus} Add module</button>
+      ${full ? `<p class="hint" id="ap-add-full">${FULL}</p>` : ''}</div></div>`;
+  }
+
+  function moduleHtml(m, i) {
+    const role = roleOf(m), pic = picOf(m), sz = A().model.SIZES[m.type];
+    const name = role ? ROLE[role][0] : R().MODULES[m.type].name;
+    const what = [role ? ROLE[role][1] : '', `KDP module: ${R().MODULES[m.type].name}`, sz ? `picture ${sz.w} × ${sz.h}` : ''].filter(Boolean).join(' · ');
+    const n = two(i), last = i === page.modules.length - 1, id = esc(m.id), h = `ap-mod-h-${id}`;
+    const off = (b) => (b ? ' aria-disabled="true"' : '');
+    return `<section class="ap-card ap-mod" data-ap-module="${id}" aria-labelledby="${h}">
+      <div class="ap-mod-head"><span class="ap-mod-num" aria-hidden="true">${n}</span>
+        <div class="ap-mod-title"><h2 id="${h}" tabindex="-1"><span class="sr-only">Module ${n}, </span>${esc(name)}</h2><p class="hint">${esc(what)}</p></div>
+        ${chipHtml(m)}
+        <button type="button" class="btn btn-secondary ap-ib" data-ap-up aria-label="Move module ${n} up"${off(i === 0)}>${UP}</button>
+        <button type="button" class="btn btn-secondary ap-ib" data-ap-down aria-label="Move module ${n} down"${off(last)}>${DOWN}</button>
+        <button type="button" class="btn btn-secondary ap-ib" data-ap-remove aria-label="Remove module ${n}" aria-haspopup="dialog">${ICON.x(16)}</button></div>
+      ${pic ? picHtml(m, i) : ''}
+      ${pic && changed(pic) ? changedHtml(m) : ''}
+      ${pic ? `<div class="ap-mod-acts"><button type="button" class="btn btn-primary" disabled aria-describedby="ap-later-${id}">${EDIT} Edit picture</button>
+        <button type="button" class="btn btn-secondary" disabled aria-describedby="ap-later-${id}">${SWAP} Change picture</button>
+        <span class="hint ap-made">${pic.made && !pic.own ? `${ICON.check(14)}<span>${madeWords(pic)}</span>` : ''}</span>
+        <p class="sr-only" id="ap-later-${id}">${LATER}</p></div>` : ''}
+      <div class="ap-mod-body">${pic ? fieldsHtml(m, pic) : ''}${underHtml(m)}</div></section>`;
+  }
+
+  function madeWords(pic) {
+    const small = pic.layers.some((l) => l.type === 'text' && !l.hidden && A().model.textPx(l) < R().LIMITS.textPx);
+    return small ? 'Made from your book' : 'Made from your book · words on it readable on phones';
+  }
+
+  /** 99d card 4. */
+  function changedHtml(m) {
+    const what = CHANGED[picOf(m).made.template];
+    return `<div class="ap-changed" data-ap-changed><p class="hint">Your ${what} changed after this picture was made. The picture still shows the old ones.</p>
+      <div class="ap-row"><button type="button" class="btn btn-secondary btn-sm" data-ap-remake aria-haspopup="dialog">Remake from the book</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-ap-keep>Keep this picture</button></div></div>`;
+  }
+
+  function countHtml(kind, id, text, cap) {
+    const n = chars(text), over = cap && n > cap;
+    return `<span class="ap-count" data-ap-${kind}-count id="ap-${kind}-n-${id}"${over ? ' data-level="over"' : ''}>${over ? `${ICON.warn(13)} ` : ''}${nf(n)} characters${over ? `, ${nf(cap)} at most` : ''}</span>`;
+  }
+
+  function fieldsHtml(m, pic) {
+    const id = esc(pic.id), alt = R().LIMITS.alt;
+    return `<div class="ap-field"><div class="ap-field-head"><label class="ap-lb" for="ap-alt-${id}">Alt text for the picture</label>${countHtml('alt', id, pic.alt, alt)}</div>
+        <div class="ap-field-row"><textarea class="ap-f" id="ap-alt-${id}" rows="2" maxlength="${A().model.CAPS.alt}" data-ap-alt aria-describedby="ap-alt-n-${id} ap-alt-h-${id}">${esc(pic.alt)}</textarea>
+        <button type="button" class="btn btn-secondary" data-ap-copy="alt" aria-label="Copy the alt text of module ${two(page.modules.indexOf(m))}">${COPY} Copy</button></div>
+        <p class="hint" id="ap-alt-h-${id}">${ALT_HINT}</p></div>
+      <div class="ap-field"><div class="ap-field-head"><label class="ap-lb" for="ap-pr-${id}">Prompt for an outside AI <span class="hint">optional</span></label>${countHtml('prompt', id, pic.prompt, 0)}</div>
+        <div class="ap-field-row"><textarea class="ap-f" id="ap-pr-${id}" rows="3" maxlength="${A().model.CAPS.prompt}" data-ap-prompt aria-describedby="ap-prompt-n-${id} ap-pr-h-${id}">${esc(pic.prompt)}</textarea>
+        <button type="button" class="btn btn-secondary" data-ap-copy="prompt" aria-label="Copy the prompt of module ${two(page.modules.indexOf(m))}">${COPY} Copy</button></div>
+        <p class="hint" id="ap-pr-h-${id}">${PROMPT_HINT}</p></div>`;
+  }
+
+  /** "Text under the picture": closed (99 foot) or open (99d card 6). */
+  function underHtml(m) {
+    const t = m.text || { heading: '', body: '' }, id = esc(m.id);
+    if (!(openText.has(m.id) || t.heading || t.body)) {
+      return `<p class="hint ap-under">${UNDER_HINT} <button type="button" class="link-btn" data-ap-text-open>Add text under the picture</button></p>`;
+    }
+    return `<div class="ap-under-open" data-ap-under>
+      <div class="ap-field"><label class="ap-lb" for="ap-hd-${id}">Headline <span class="hint" data-ap-heading-count>optional · ${nf(chars(t.heading))} / ${HEAD_MAX}</span></label>
+        <input class="ap-f" id="ap-hd-${id}" maxlength="${HEAD_MAX}" data-ap-heading value="${esc(t.heading)}"></div>
+      <div class="ap-field"><label class="ap-lb" for="ap-bd-${id}">Body text <span class="hint" data-ap-body-count>optional · ${nf(chars(t.body))} / ${nf(BODY_MAX)}</span></label>
+        <textarea class="ap-f" id="ap-bd-${id}" rows="3" maxlength="${BODY_MAX}" data-ap-body>${esc(t.body)}</textarea></div>
+      <p class="hint">${UNDER_OPEN}</p>
+      <div class="ap-row"><button type="button" class="btn btn-secondary btn-sm" data-ap-text-remove>Remove text</button></div></div>`;
+  }
+
+  /** Design 99: "Add five Standard Image Header With Text modules". The page's own count (all are that module in this Part). */
+  function kdpCount() {
+    const n = page.modules.length, w = ['one', 'two', 'three', 'four', 'five'][n - 1];
+    const name = R().MODULES.image_header.name;
+    return !n ? 'the modules of this page' : n === 1 ? `one ${name} module` : `${w} ${name} modules`;
+  }
+
+  const kdpHtml = () => `<section class="ap-card" data-ap-kdp aria-labelledby="ap-h-kdp"><h2 id="ap-h-kdp" class="ap-label">Add it on KDP</h2>
+    <ol class="ap-kdp-steps"><li>Wait until the book is live or on pre-order: KDP adds A+ only then.</li>
+    <li>On KDP: Marketing, then Manage A+ Content. Start new content and pick the language.</li>
+    <li>Add ${kdpCount()}, in this order.</li><li>Upload each picture and paste its alt text.</li>
+    <li>Add the book’s ASIN and submit for review.</li></ol></section>`;
+
+  function whenOf(iso) {
+    const d = new Date(iso), now = new Date();
+    const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    if (d.toDateString() === now.toDateString()) return `Today ${time}`;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+
+  function versionsHtml() {
+    const rows = versions.map((v, i) => `<li data-ap-version="${esc(v.id)}"><span id="ap-v-${i}">${esc(whenOf(v.created_at))} · ${esc(REASON[v.reason] || v.reason)}</span>
+      <button type="button" class="btn btn-secondary btn-sm" data-ap-restore aria-describedby="ap-v-${i}">Restore</button></li>`).join('');
+    return `<section class="ap-card" data-ap-versions aria-labelledby="ap-h-versions"><h2 id="ap-h-versions" class="ap-label">Earlier versions</h2>
+      ${rows ? `<ul class="ap-versions">${rows}</ul>` : '<p class="hint">None yet.</p>'}
+      <p class="hint ap-v-msg" data-ap-v-msg role="alert" hidden></p>
+      <p class="hint">The last 10 are kept. Restore keeps the page you have now as a new version first.</p></section>`;
+  }
+
+  /** The header's save state (99: "Saved"). */
+  function paintSave() {
+    const el = ctx && ctx.viewSlot && ctx.viewSlot();
+    if (!el) return;
+    const s = state === 'ready' ? sv.state : '';
+    el.dataset.apSave = s;
+    if (s === 'saving') el.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Saving…</span>';
+    else if (s === 'saved') el.innerHTML = '<span class="hint">Saved</span>';
+    else if (s === 'error') el.innerHTML = `<span class="ap-save-err">${ICON.warn(16)}<span>Not saved</span></span><button type="button" class="link-btn" data-ap-save-retry>Retry</button>`;
+    else if (s === 'offline') el.innerHTML = `<span class="ap-save-off">${ICON.warn(16)}<span>Offline. Saves when you are back online.</span></span>`;
+    else el.innerHTML = '';
+  }
+
+  /** Draws the page again; the focus goes to `focus` (a selector), else stays where it was when it can. */
+  function paint(focus) {
+    if (!host) return;
+    const was = !focus && host.contains(document.activeElement) ? where(document.activeElement) : null;
+    host.dataset.apState = state;
+    host.innerHTML = frame();
+    if (state === 'ready') for (const id of canvases.keys()) paintPic(id);
+    paintSave();
+    const to = focus || was;
+    const el = to && host.querySelector(to);
+    if (el) el.focus({ preventScroll: !focus });
+  }
+
+  /** A selector for the control that has the focus, by its module and its role. */
+  function where(el) {
+    const card = el.closest('[data-ap-module]');
+    const attr = [...el.attributes].map((a) => a.name).find((n) => n.startsWith('data-ap-'));
+    if (!attr) return null;
+    const v = el.getAttribute(attr);
+    const sel = `[${attr}${v ? `="${CSS.escape(v)}"` : ''}]`;
+    return card ? `[data-ap-module="${CSS.escape(card.dataset.apModule)}"] ${sel}` : sel;
+  }
+
+  /* ── Dialogs (stage 2's: Tab stays inside, Escape closes, the focus goes back) ── */
+
+  function showDialog(name, title, text, body, foot, focus, more) {
+    closeDialog();
+    const back = document.activeElement;
+    dlg = document.createElement('dialog');
+    dlg.className = 'dialog ap-dialog';
+    dlg.dataset.apDialog = name;
+    dlg.setAttribute('aria-labelledby', 'ap-dlg-title');
+    dlg.setAttribute('aria-describedby', 'ap-dlg-text');
+    dlg.innerHTML = `<div class="dialog-inner"><h2 id="ap-dlg-title">${title}</h2><p id="ap-dlg-text" class="ap-dlg-text">${text}</p>${body}<div class="dialog-foot">${foot}</div></div>`;
+    Object.assign(dlg, { __back: back }, more ? { __theirs: more.theirs, __module: more.module } : {});
+    dlg.addEventListener('click', onDialogClick);
+    dlg.addEventListener('keydown', onDialogKey);
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); if (!dlgBusy && name !== 'conflict') closeDialog(true); });
+    document.body.append(dlg);
+    dlg.showModal();
+    dlg.querySelector(focus).focus();
+  }
+
+  function closeDialog(returnFocus) {
+    const was = dlg;
+    dlg = null;
+    dlgBusy = false;
+    if (!was) return;
+    was.close();
+    was.remove();
+    if (returnFocus && was.__back && was.__back.isConnected) was.__back.focus();
+  }
+
+  function dlgWait(on) {
+    dlgBusy = on;
+    if (!dlg) return;
+    for (const b of dlg.querySelectorAll('button')) if (on) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+  }
+
+  function onDialogKey(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (!dlgBusy && dlg && dlg.dataset.apDialog !== 'conflict') closeDialog(true);
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const all = [...dlg.querySelectorAll('button:not([disabled])')], first = all[0], last = all.at(-1);
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
+  function onDialogClick(e) {
+    const t = e.target.closest('button');
+    if (!t) { if (e.target === dlg && !dlgBusy && dlg.dataset.apDialog !== 'conflict' && e.detail < 2) closeDialog(true); return; }
+    if (dlgBusy || t.getAttribute('aria-disabled') === 'true') return;
+    if (t.matches('[data-ap-dlg-cancel]')) { closeDialog(true); return; }
+    if (t.matches('[data-ap-keep-mine]')) { resolve(true); return; }
+    if (t.matches('[data-ap-use-saved]')) { resolve(false); return; }
+    if (t.matches('[data-ap-dlg-go]')) {
+      const name = dlg.dataset.apDialog, id = dlg.__module;
+      if (name === 'remove') doRemove(id);
+      if (name === 'remake') doRemake(id);
+      return;
+    }
+    if (t.dataset.apAddRole) addRole(t.dataset.apAddRole);
+  }
+
+  const errLine = '<p class="ap-dlg-error" data-ap-dlg-error role="alert" hidden></p>';
+  const cancelGo = (go) => `<button type="button" class="btn btn-secondary" data-ap-dlg-cancel>Cancel</button><button type="button" class="btn btn-primary" data-ap-dlg-go>${go}</button>`;
+
+  /* ── Actions ── */
+
+  const modIndex = (id) => page.modules.findIndex((m) => m.id === id);
+
+  function move(id, by) {
+    const i = modIndex(id), j = i + by;
+    if (i < 0 || j < 0 || j >= page.modules.length) return;
+    const list = page.modules.slice();
+    [list[i], list[j]] = [list[j], list[i]];
+    page.modules = list;
+    paint(`[data-ap-module="${CSS.escape(id)}"] [data-ap-${by < 0 ? 'up' : 'down'}]`);
+    ctx.say(`Module ${two(i)} moved ${by < 0 ? 'up' : 'down'}. It is module ${two(j)} now.`);
+    saveNow();
+  }
+
+  function askRemove(id) {
+    const i = modIndex(id);
+    showDialog('remove', `Remove module ${two(i)}?`, 'Its picture, words and alt text leave this page. You can get it back from Earlier versions.',
+      errLine, cancelGo('Remove module'), '[data-ap-dlg-cancel]', { module: id });
+  }
+
+  async function doRemove(id) {
+    if (!(await keep('remove', page.modules))) return;
+    const i = modIndex(id);
+    closeDialog();
+    if (i < 0) return;
+    page.modules = page.modules.filter((m) => m.id !== id);
+    openText.delete(id);
+    const next = page.modules[i] || page.modules[i - 1];
+    paint(next ? `[data-ap-module="${CSS.escape(next.id)}"] h2` : '.ap-empty-title');
+    ctx.say(`Module ${two(i)} removed. You can get it back from Earlier versions.`);
+    saveNow();
+  }
+
+  function askRemake(id) {
+    showDialog('remake', 'Remake this picture from your book?', 'Your edits on this picture are replaced. The old picture is kept in Earlier versions, so you can get it back.',
+      errLine, cancelGo('Remake'), '[data-ap-dlg-cancel]', { module: id });
+  }
+
+  async function doRemake(id) {
+    const m = page.modules[modIndex(id)], old = m && picOf(m);
+    if (!old) { closeDialog(); return; }
+    const r = A().templates.make(old.made.template, facts, null, { ids: { picture: () => old.id } });
+    if (!r.pic) { showDlgError('Your book no longer has what this picture needs. Open the steps listed at the top of this page.'); return; }
+    if (!(await keep('remake', page.modules))) return;
+    closeDialog();
+    const i = modIndex(id);
+    if (i < 0) return;
+    r.pic.alt = old.alt;
+    r.pic.prompt = old.prompt;
+    page.modules = page.modules.map((x) => (x.id === id ? Object.assign({}, x, { pics: [r.pic, ...x.pics.slice(1)] }) : x));
+    canvases.delete(old.id);
+    drawn.delete(old.id);
+    paint(`[data-ap-module="${CSS.escape(id)}"] h2`);
+    ctx.say(`Picture ${two(i)} remade from your book.`);
+    saveNow();
+    drawAll();
+  }
+
+  function keepPicture(id) {
+    const m = page.modules[modIndex(id)], pic = m && picOf(m);
+    if (!pic || !pic.made) return;
+    pic.made = { template: pic.made.template, key: A().templates.key(pic.made.template, facts) };
+    paint(`[data-ap-module="${CSS.escape(id)}"] h2`);
+    ctx.say(`Picture ${two(modIndex(id))} kept as it is.`);
+    saveNow();
+  }
+
+  /** The story pictures the book can make that are not on the page (the 17 modules come in Part 9). */
+  function makeable() {
+    const on = new Set(page.modules.map(roleOf).filter(Boolean));
+    return A().model.ROLES.filter((r) => !on.has(r) && A().templates.make(r, facts, null).pic);
+  }
+
+  function askAdd() {
+    if (page.modules.length >= MAX) { ctx.say(FULL); return; }
+    const can = makeable();
+    const rows = can.map((r) => `<li><button type="button" class="btn btn-secondary ap-add-row" data-ap-add-role="${r}">${ROLE[r][0]}<span class="hint">${ROLE[r][1]}</span></button></li>`).join('');
+    showDialog('add', 'Add module', can.length ? 'A story picture made from your book. More kinds of modules come later.' : 'Every story picture your book can make is on this page. More kinds of modules come later.',
+      rows ? `<ul class="ap-add-list">${rows}</ul>` : '', '<button type="button" class="btn btn-secondary" data-ap-dlg-cancel>Close</button>',
+      rows ? '[data-ap-add-role]' : '[data-ap-dlg-cancel]');
+  }
+
+  /** In story order among the story modules; after the last one when none comes later. */
+  function addRole(role) {
+    const r = A().templates.make(role, facts, null);
+    closeDialog();
+    if (!r.pic || page.modules.length >= MAX) return;
+    const m = A().model.module({ type: 'image_header', role });
+    m.pics.push(r.pic);
+    const order = A().model.ROLES, at = page.modules.findIndex((x) => roleOf(x) && order.indexOf(roleOf(x)) > order.indexOf(role));
+    const list = page.modules.slice();
+    list.splice(at < 0 ? list.length : at, 0, m);
+    page.modules = list;
+    paint(`[data-ap-module="${CSS.escape(m.id)}"] h2`);
+    ctx.say(`${ROLE[role][0]} added as module ${two(modIndex(m.id))}.`);
+    saveNow();
+    drawAll();
+  }
+
+  async function makeAll() {
+    page.modules = A().templates.page(facts, null).modules;
+    if (!page.modules.length) return;
+    paint(`[data-ap-module="${CSS.escape(page.modules[0].id)}"] h2`);
+    ctx.say(`${page.modules.length} story pictures made from your book.`);
+    saveNow();
+    drawAll();
+  }
+
+  async function restore(btn) {
+    const id = btn.closest('[data-ap-version]').dataset.apVersion, msg = host.querySelector('[data-ap-v-msg]');
+    const say = (t) => { msg.textContent = t; msg.hidden = false; ctx.say(t); };
+    msg.hidden = true;
+    if (offline()) { say(OFFLINE_ACT); return; }
+    btn.setAttribute('aria-disabled', 'true');
+    let snap;
+    try { snap = await kdp.getAplusSnapshot(id); } catch (e) { snap = { error: e }; }
+    if (snap.error) { btn.removeAttribute('aria-disabled'); say('We couldn’t open that version. Check your connection, then try again.'); return; }
+    let kept;
+    try { kept = await kdp.addAplusSnapshot(book.id, 'restore', page.modules); } catch (e) { kept = { error: e }; }
+    if (kept.error) { btn.removeAttribute('aria-disabled'); say(KEEP_FAILED); return; }
+    const label = `${whenOf(snap.data.created_at)} · ${REASON[snap.data.reason] || snap.data.reason}`;
+    versions = [kept.data, ...versions].slice(0, 10);
+    page.modules = A().model.readPage(snap.data.modules);
+    canvases.clear();
+    drawn.clear();
+    paint('[data-step-title]');
+    document.querySelector('[data-step-title]').focus();
+    ctx.say(`Restored the version of ${label}. The page you had is in Earlier versions.`);
+    saveNow();
+    drawAll();
+  }
+
+  async function copy(btn) {
+    const box = btn.closest('.ap-field').querySelector('textarea');
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(box.value);
+      ctx.say(btn.dataset.apCopy === 'alt' ? 'Alt text copied.' : 'Prompt copied.');
+    } catch (e) {
+      box.focus();
+      box.select();
+      ctx.say(BLOCKED);
+    }
+  }
+
+  function onClick(e) {
+    const t = e.target.closest('a, button');
+    if (!t || !host.contains(t)) return;
+    if (t.getAttribute('aria-disabled') === 'true') {
+      if (t.matches('[data-ap-add]')) ctx.say(FULL);
+      return;
+    }
+    const card = t.closest('[data-ap-module]'), id = card && card.dataset.apModule;
+    if (t.matches('[data-ap-retry]')) { document.querySelector('[data-step-title]').focus(); load(); return; }
+    if (t.matches('[data-ap-up]')) { move(id, -1); return; }
+    if (t.matches('[data-ap-down]')) { move(id, 1); return; }
+    if (t.matches('[data-ap-remove]')) { askRemove(id); return; }
+    if (t.matches('[data-ap-remake]')) { askRemake(id); return; }
+    if (t.matches('[data-ap-keep]')) { keepPicture(id); return; }
+    if (t.matches('[data-ap-redraw]')) {
+      for (const [k, v] of drawn) if (v === 'failed') drawn.delete(k);
+      paint(`[data-ap-module="${CSS.escape(id)}"] h2`);
+      drawAll();
+      return;
+    }
+    if (t.matches('[data-ap-add]')) { askAdd(); return; }
+    if (t.matches('[data-ap-make]')) { makeAll(); return; }
+    if (t.matches('[data-ap-copy]')) { copy(t); return; }
+    if (t.matches('[data-ap-restore]')) { restore(t); return; }
+    if (t.matches('[data-ap-text-open]')) { openText.add(id); paint(`[data-ap-module="${CSS.escape(id)}"] [data-ap-heading]`); return; }
+    if (t.matches('[data-ap-text-remove]')) {
+      const m = page.modules[modIndex(id)];
+      m.text = { heading: '', body: '' };
+      openText.delete(id);
+      paint(`[data-ap-module="${CSS.escape(id)}"] [data-ap-text-open]`);
+      ctx.say('Text under the picture removed.');
+      saveNow();
+      return;
+    }
+    if (t.dataset.go && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) { e.preventDefault(); ctx.go(Number(t.dataset.go)); }
+  }
+
+  function onInput(e) {
+    const t = e.target, card = t.closest('[data-ap-module]');
+    if (!card) return;
+    const m = page.modules[modIndex(card.dataset.apModule)];
+    if (!m) return;
+    const pic = picOf(m);
+    if (t.matches('[data-ap-alt]') && pic) {
+      pic.alt = t.value;
+      card.querySelector('[data-ap-alt-count]').outerHTML = countHtml('alt', esc(pic.id), pic.alt, R().LIMITS.alt);
+      const box = card.querySelector('[data-ap-pic]');
+      if (box) box.setAttribute('aria-label', `Picture ${two(modIndex(m.id))}${pic.alt ? `: ${pic.alt}` : ''}`);
+    } else if (t.matches('[data-ap-prompt]') && pic) {
+      pic.prompt = t.value;
+      card.querySelector('[data-ap-prompt-count]').outerHTML = countHtml('prompt', esc(pic.id), pic.prompt, 0);
+    } else if (t.matches('[data-ap-heading], [data-ap-body]')) {
+      const k = t.matches('[data-ap-heading]') ? 'heading' : 'body';
+      m.text = Object.assign({ heading: '', body: '' }, m.text, { [k]: t.value });
+      card.querySelector(`[data-ap-${k}-count]`).textContent = `optional · ${nf(chars(t.value))} / ${nf(k === 'heading' ? HEAD_MAX : BODY_MAX)}`;
+    } else return;
+    dirty();
+  }
+
+  function onSaveClick(e) {
+    if (e.target.closest('[data-ap-save-retry]')) { ctx.say('Saving your changes.'); saveNow(); }
+  }
+
+  window.addEventListener('online', onNetwork);
+  window.addEventListener('offline', onNetwork);
+
+  window.kdpAplusPage = {
+    init(b, c) {
+      book = b;
+      ctx = c;
+      const slot = ctx.viewSlot && ctx.viewSlot();
+      if (slot) slot.addEventListener('click', onSaveClick);
+    },
+    viewHead: () => ({ label: 'RELEASE · STEP 11 PUBLISH', title: 'A+ Content', back: 'Back to 11 Publish', backShort: 'Back to 11' }),
+    render(root) {
+      root.innerHTML = '<div class="ap" data-ap></div>';
+      host = root.querySelector('[data-ap]');
+      host.addEventListener('click', onClick);
+      host.addEventListener('input', onInput);
+      load();
+    },
+    /** Leaving the page: the dialog goes, and what is not saved yet is saved (the shell waits at most 4 s). */
+    async leave() {
+      closeDialog();
+      drawRun = null;
+      const was = host;
+      host = null;
+      loadSeq++;
+      if (!was || state !== 'ready' || !page) return;
+      if (sv.dirty || sv.run) {
+        clearTimeout(sv.timer);
+        if (sv.run) await sv.run;
+        if (sv.dirty && !offline()) {
+          try { await kdp.saveAplus(book.id, page.rev, { modules: page.modules, marks: cleanMarks() }); } catch (e) { /* the page is gone: nothing to show */ }
+        }
+      }
+    },
+    busy: () => dlgBusy,
+    /** Tests only. */
+    _debug: () => ({ state, page, versions, missing, facts, save: sv.state, dirty: sv.dirty, drawn: Object.fromEntries(drawn), marks: page && data ? cleanMarks() : null })
+  };
+})();

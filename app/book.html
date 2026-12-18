@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="../css/cover.css" />
   <link rel="stylesheet" href="../css/metadata.css" />
   <link rel="stylesheet" href="../css/publish.css" />
+  <link rel="stylesheet" href="../css/aplus.css" />
 </head>
 <body>
   <div class="book-layout">
@@ -29,7 +30,7 @@
       <header class="book-head" data-book-head hidden>
         <button type="button" class="btn btn-secondary" data-back>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-          Back
+          <span data-back-label>Back</span>
         </button>
         <div class="book-head-center">
           <div class="book-head-label" data-step-label></div>
@@ -41,6 +42,8 @@
             <span data-export-label>Export</span>
           </button>
           <span class="next-note" id="nextNote" data-next-note hidden></span>
+          <!-- v3 stage 3 Part 5: a view of a step (A+ Content, design 99) shows its save state in Next's place -->
+          <div class="view-save" data-view-save hidden></div>
           <button type="button" class="btn btn-primary" data-next aria-describedby="nextNote">
             Next
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
@@ -174,6 +177,13 @@
   <script src="../js/metadata-editor.js"></script>
   <script src="../js/metadata-keep.js"></script>
   <script src="../js/book-metadata.js"></script>
+  <!-- v3 stage 3 Part 5: A+ Content, a view of 11 (its rules use 10's; the pictures use 09's model, fonts and render) -->
+  <script src="../js/aplus-rules.js"></script>
+  <script src="../js/aplus/model.js"></script>
+  <script src="../js/aplus/templates.js"></script>
+  <script src="../js/aplus/cover-part.js"></script>
+  <script src="../js/aplus/export.js"></script>
+  <script src="../js/book-aplus.js"></script>
   <!-- v3 stage 2 Part 4: 11 Publish (its rules use 10's, 09's checks and names, word-diff.js and epub.js) -->
   <script src="../js/publish-rules.js"></script>
   <script src="../js/publish-zip.js"></script>

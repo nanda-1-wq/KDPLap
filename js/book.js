@@ -123,6 +123,11 @@
   const params = new URLSearchParams(location.search);
   const bookId = params.get('id') || '';
   let step = readStep(params.get('step'));
+  // v3 stage 3 Part 5: a view of a step, in the step's place (&view=aplus: A+ Content, a view of 11). null: the step itself.
+  const readView = (v, n) => (v === 'aplus' && n === PUBLISH_STEP ? 'aplus' : null);
+  let view = readView(params.get('view'), step);
+  const viewSave = document.querySelector('[data-view-save]');
+  const backLabel = document.querySelector('[data-back-label]');
   let book = null;
   const saves = {};   // step number → its last save state { state, message, canRetry, at }
   const layout = document.querySelector('.book-layout');
@@ -398,6 +403,14 @@
     const own = !!(m && m.nextOff);
     nextBtn.disabled = own ? !!m.nextOff() : left > 0;
     if (m && m.nextTitle) nextBtn.title = m.nextTitle; else nextBtn.removeAttribute('title');
+    // v3 stage 3 Part 5 (99): a view has no Next and no Finish; its save state is in their place.
+    if (view) {
+      nextBtn.hidden = true;
+      finishBtn.hidden = true;
+      nextNote.textContent = '';
+      nextNote.hidden = true;
+      return;
+    }
     // v3 stage 2 (98): 11 has "Finish book" in Next's place.
     const finish = m && m.finish ? m.finish() : null;
     nextBtn.hidden = !!finish;
@@ -426,9 +439,15 @@
     refresh(opts) {
       renderNav();
       setGate();
-      document.title = `${STEPS[step].name} · ${workingTitle(book)} · NicheInk`;
+      document.title = `${viewHead() ? viewHead().title : STEPS[step].name} · ${workingTitle(book)} · NicheInk`;
       if (step === 6 && !(opts && opts.draft)) markSoon();
     },
+    /** v3 stage 3 Part 5: the open view of the step ('aplus' on 11), or null. */
+    view: () => view,
+    /** Opens a view of this step (or the step itself with null), as a link does: a new history entry. */
+    setView: (v) => setView(v),
+    /** The header's place for a view's save state (design 99: "Saved"). */
+    viewSlot: () => viewSave,
     /** The 07 mark: { checked_at, current }, or null before the first run. */
     qcMark: () => qcMark,
     readQcMark: () => readMark(),
@@ -461,13 +480,25 @@
     go: (n, opts) => go(n, true, opts)
   };
 
+  /** The header of the open view (its label, title and Back), from the step's module; null outside a view. */
+  function viewHead() {
+    const m = view && MODULES[step];
+    return m && m.viewHead ? m.viewHead(view) : null;
+  }
+
   function renderStep(moveFocus) {
-    const s = STEPS[step];
-    stepLabel.textContent = `${s.group.toUpperCase()} · STEP ${step} OF ${TOTAL_STEPS}`;
-    stepTitle.textContent = s.name;
+    const s = STEPS[step], vh = viewHead();
+    stepLabel.textContent = vh ? vh.label : `${s.group.toUpperCase()} · STEP ${step} OF ${TOTAL_STEPS}`;
+    stepTitle.textContent = vh ? vh.title : s.name;
+    // 99e card 20: "Back to 11" when the header is narrow (css/aplus.css).
+    backLabel.innerHTML = vh ? `<span class="back-long">${vh.back}</span><span class="back-short" aria-hidden="true">${vh.backShort || vh.back}</span>` : 'Back';
+    if (vh) backBtn.setAttribute('aria-label', vh.back); else backBtn.removeAttribute('aria-label');
+    viewSave.hidden = !vh;
+    if (!vh) viewSave.innerHTML = '';
+    head.classList.toggle('is-view', !!vh);
     // A step opened by a link: the focus on its title says it. On load, Back and Forward the focus stays.
-    ctx.say(moveFocus ? '' : `Step ${step} of ${TOTAL_STEPS}, ${s.name}`);
-    backBtn.disabled = step === 1;
+    ctx.say(moveFocus ? '' : vh ? `${vh.title}, a page of step ${step}` : `Step ${step} of ${TOTAL_STEPS}, ${s.name}`);
+    backBtn.disabled = step === 1 && !vh;
     const exportLabel = document.querySelector('[data-export-label]');
     const mod = MODULES[step];
     if (exportLabel) exportLabel.textContent = mod && mod.exportLabel ? mod.exportLabel : step === FORMAT_STEP ? 'Export files' : 'Export';
@@ -482,9 +513,12 @@
     content.classList.add('has-step');
     MODULES[step].render(content);
     setGate();
-    document.title = `${s.name} · ${workingTitle(book)} · NicheInk`;
+    document.title = `${vh ? vh.title : s.name} · ${workingTitle(book)} · NicheInk`;
     if (moveFocus) stepTitle.focus();
   }
+
+  /** The address of the open step (and view). */
+  const here = () => `?id=${encodeURIComponent(bookId)}&step=${step}${view ? `&view=${view}` : ''}`;
 
   function renderLoading() {
     head.hidden = true;
@@ -539,17 +573,31 @@
   }
 
   async function go(n, moveFocus = true, opts) {
-    if (n < 1 || n > LAST_STEP || n === step) return;
+    // A link to the open step closes its view (the rail's 11 on the A+ page).
+    if (n < 1 || n > LAST_STEP || (n === step && !view)) return;
     if (!(await mayLeave())) return;
     // Write keeps the typed text as a draft; leaving makes it a version. Errors show on the save line.
     if (MODULES[step] && MODULES[step].leave) leaving = MODULES[step].leave().catch(() => {});
     step = n;
-    history.pushState({ step }, '', `?id=${encodeURIComponent(bookId)}&step=${step}`);
+    view = null;
+    history.pushState({ step }, '', here());
     renderStep(moveFocus);
     if (opts && opts.focus && MODULES[n] && MODULES[n].focusOn) MODULES[n].focusOn(opts.focus);
   }
 
-  backBtn.addEventListener('click', () => go(step - 1));
+  /** v3 stage 3 Part 5: opens a view of the open step, or closes it (null), with a new history entry. */
+  async function setView(v) {
+    const to = readView(v, step);
+    if (to === view) return;
+    if (!(await mayLeave())) return;
+    if (MODULES[step] && MODULES[step].leave) leaving = MODULES[step].leave().catch(() => {});
+    view = to;
+    history.pushState({ step, view }, '', here());
+    renderStep(true);
+  }
+
+  // In a view, Back closes it ("Back to 11 Publish", design 99).
+  backBtn.addEventListener('click', () => (view ? setView(null) : go(step - 1)));
   // Export (design 24b): on every step. Typed text is saved as a draft first;
   // the dialog exports saved versions and says when a section has unsaved edits.
   const exportBtn = document.querySelector('[data-export]');
@@ -601,14 +649,15 @@
     });
   });
   window.addEventListener('popstate', async () => {
-    const to = readStep(new URLSearchParams(location.search).get('step'));
-    if (book && to !== step && !(await mayLeave())) {
+    const q = new URLSearchParams(location.search), to = readStep(q.get('step')), toView = readView(q.get('view'), to);
+    if (book && (to !== step || toView !== view) && !(await mayLeave())) {
       // Stay: put this step's address back.
-      history.pushState({ step }, '', `?id=${encodeURIComponent(bookId)}&step=${step}${step === 6 && MODULES[6] && MODULES[6].sectionQuery ? MODULES[6].sectionQuery() : ''}`);
+      history.pushState({ step }, '', `${here()}${step === 6 && MODULES[6] && MODULES[6].sectionQuery ? MODULES[6].sectionQuery() : ''}`);
       return;
     }
     if (book && MODULES[step] && MODULES[step].leave) leaving = MODULES[step].leave().catch(() => {});
     step = to;
+    view = toView;
     if (book) renderStep(false);
   });
 
@@ -629,7 +678,7 @@
     const section = step === 6 ? params.get('section') : null;
     const part = step === 6 && !section ? params.get('part') : null;
     const keep = section && UUID.test(section) ? `&section=${encodeURIComponent(section)}` : part && UUID.test(part) ? `&part=${encodeURIComponent(part)}` : '';
-    history.replaceState({ step }, '', `?id=${encodeURIComponent(bookId)}&step=${step}${keep}`);
+    history.replaceState({ step }, '', `${here()}${keep}`);
     renderStep(false);
   }
 

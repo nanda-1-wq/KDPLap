@@ -2136,6 +2136,59 @@ window.kdp = {
   },
 
   /**
+   * A+ Content (0043): everything the A+ page reads, in one call (aplus_json): the book, its page row (aplus, or
+   * null before the first visit), the snapshots without their pages (history, newest first), 03, 05's chapters,
+   * 02's books, the live cover and the user's pictures. null: not the user's book.
+   */
+  async getAplus(bookId) {
+    const { data, error } = await window.sb.rpc('aplus_json', { p_book_id: bookId });
+    if (error) return { data: null, error };
+    if (!data) return { data: null, error: notFound('Book not found.') };
+    return { data, error: null };
+  },
+
+  /** The first visit: the empty page row (0043 sets rev 1). Another tab made it first: error.exists. → { rev, updated_at }. */
+  async createAplus(bookId) {
+    const { data, error } = await window.sb.from('book_aplus').insert({ book_id: bookId, modules: [], marks: [] }).select('rev, updated_at');
+    if (error) return { data: null, error: error.code === '23505' ? Object.assign(error, { exists: true }) : error };
+    return { data: data[0], error: null };
+  },
+
+  /**
+   * Saves the page only while it is still at `rev` (0043 then sets rev + 1). → { data: { rev, updated_at } }.
+   * 0 rows: another tab saved first (or the book is gone): error.conflict. fields: modules and marks only.
+   */
+  async saveAplus(bookId, rev, { modules, marks }) {
+    const { data, error } = await window.sb
+      .from('book_aplus')
+      .update({ modules, marks })
+      .eq('book_id', bookId)
+      .eq('rev', rev)
+      .select('rev, updated_at');
+    if (error) return { data: null, error };
+    if (!data.length) return { data: null, error: Object.assign(new Error('A+ Content changed in another tab.'), { conflict: true }) };
+    return { data: data[0], error: null };
+  },
+
+  /** A snapshot of the page (book_aplus_history; 0043 keeps the newest 10). reason: visit, draft, remake, remove, conflict or restore. */
+  async addAplusSnapshot(bookId, reason, modules) {
+    const { data, error } = await window.sb
+      .from('book_aplus_history')
+      .insert({ book_id: bookId, reason, modules })
+      .select('id, reason, created_at');
+    return { data: error ? null : (data && data[0]) || null, error };
+  },
+
+  /** One snapshot with its page. 0 rows is an error. */
+  async getAplusSnapshot(id) {
+    const { data, error } = await window.sb
+      .from('book_aplus_history')
+      .select('id, reason, modules, created_at')
+      .eq('id', id);
+    return oneRow(data, error, 'Snapshot not found.');
+  },
+
+  /**
    * The user's settings row. Created with defaults on first visit. One read
    * per page: the sidebar, Books and Settings share it (a failed read is
    * not kept, so the next call tries again).

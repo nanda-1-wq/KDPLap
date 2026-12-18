@@ -17,7 +17,8 @@ const AUTH = ["login.html", "signup.html", "forgot-password.html", "reset-passwo
 const PAGES = ["index.html", ...AUTH, "landing/index.html",
   ...list("app/", ".html").filter((p) => p !== "app/editor.html"), ...list("app/generators/", ".html")];
 // E16 Part 4: the 09 Cover editor (js/cover/) is served on the book page too.
-const SCRIPTS = [...list("js/", ".js"), ...list("js/cover/", ".js")];
+// v3 stage 3 Part 5: the A+ page serves js/aplus/ on the book page too.
+const SCRIPTS = [...list("js/", ".js"), ...list("js/cover/", ".js"), ...list("js/aplus/", ".js")];
 const STYLES = [...list("css/", ".css"), "landing/landing.css", "design/design-tokens.css"];
 const SERVED = [...PAGES, ...SCRIPTS, ...STYLES];
 
@@ -31,7 +32,7 @@ const LEGAL_LANDING = "Kindle Direct Publishing (KDP) is a trademark of Amazon. 
 Deno.test("the scan covers every served page, script and style", () => {
   assertEquals(PAGES.length, 15);
   assert(SCRIPTS.length >= 40 && SCRIPTS.includes("js/shell.js"), String(SCRIPTS.length));
-  assertEquals(STYLES.length, 7);   // E16 Part 4: css/cover.css; v3 stage 1 Part 4: css/metadata.css; v3 stage 2 Part 4: css/publish.css
+  assertEquals(STYLES.length, 8);   // E16 Part 4: css/cover.css; v3 stage 1 Part 4: css/metadata.css; v3 stage 2 Part 4: css/publish.css; v3 stage 3 Part 5: css/aplus.css
 });
 
 Deno.test("no \"KDP Lab\" where a user sees it", () => {

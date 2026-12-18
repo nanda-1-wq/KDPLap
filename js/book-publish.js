@@ -575,17 +575,26 @@
       ctx = c;
       window.addEventListener('online', onNetwork);
       window.addEventListener('offline', onNetwork);
+      if (window.kdpAplusPage) window.kdpAplusPage.init(b, c);
     },
     render(root) {
+      // v3 stage 3 Part 5: &view=aplus is the A+ page (js/book-aplus.js), in 11's place.
+      if (ctx.view() === 'aplus') { loadSeq++; endZip(); window.kdpAplusPage.render(root); return; }
       root.innerHTML = '<div class="pub" data-pub></div>';
       host = root.querySelector('[data-pub]');
       host.addEventListener('click', onClick);
       load();
     },
-    /** Leaving 11 (Back too) closes a Finish dialog and ends a zip that is being made: its engine and its pictures go. */
-    async leave() { kdpPublishFinish.close(); endZip(); },
-    /** Finish is on its way: 11 stays until the answer is here. */
-    confirmLeave: async () => !kdpPublishFinish.busy(),
+    /** The header of a view of 11 (design 99): its label, title and Back. */
+    viewHead: (v) => (v === 'aplus' && window.kdpAplusPage ? window.kdpAplusPage.viewHead() : null),
+    /** Leaving 11 (Back too) closes a Finish dialog and ends a zip that is being made: its engine and its pictures go. The A+ page saves. */
+    async leave() {
+      kdpPublishFinish.close();
+      endZip();
+      if (window.kdpAplusPage) await window.kdpAplusPage.leave();
+    },
+    /** Finish is on its way, or an A+ snapshot is being kept: 11 stays until the answer is here. */
+    confirmLeave: async () => !kdpPublishFinish.busy() && !(window.kdpAplusPage && window.kdpAplusPage.busy()),
     openFinish,
     /** The book is completed and 10 is locked (owner, Dec 16). */
     isDone: (b) => P.check11(b),

@@ -15,7 +15,9 @@
 # row in view; t-offline-ok, offline, Mark as OK and 200%; t-zip, the Files card and the zip; t-zip-stop, what ends a
 # zip; t-zip-same, its files equal what 08 and 09 export; t-finish, the two Finish dialogs and complete_book;
 # t-finish-done, the finished book and the A+ card; t-shots-p4, t-shots-p5, t-shots-p6 and t-shots-p7 are pictures;
-# fixture-build.js, the book that builds).
+# fixture-build.js, the book that builds),
+# aplus (v3 stage 3, A+ Content: t-page-*, the page of Part 5; t-shots-p5 is pictures; t-templates-real.mjs runs
+# with node, not here).
 # A suite's mock.js defines setup(page); each test file defines test(page).
 set -euo pipefail
 HERE=${0:A:h}
@@ -53,7 +55,7 @@ GOT="sha384-$(openssl dgst -sha384 -binary "$DX" | base64)"
 [[ $GOT == "$WANT" ]] || { rm -f "$DX"; echo "run.sh: docx hash mismatch"; exit 1; }
 
 # E13.2: the format suite serves the print engine's pinned files from the cache (each checked against its sha384).
-if [[ $SUITE == format || $SUITE == cover || $SUITE == publish ]]; then   # E16 Part 10: the cover export builds with the same engine; v3 stage 2 Part 6: the zip of 11 too
+if [[ $SUITE == format || $SUITE == cover || $SUITE == publish || $SUITE == aplus ]]; then   # E16 Part 10: the cover export builds with the same engine; v3 stage 2 Part 6: the zip of 11 too; v3 stage 3 Part 5: the A+ page's fonts
   node "$HERE/format/cache-files.mjs" >/dev/null || { echo "run.sh: format engine cache failed"; exit 1; }
 fi
 
