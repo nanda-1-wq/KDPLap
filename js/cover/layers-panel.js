@@ -53,31 +53,36 @@
     return `<span class="cv-lr-sh" aria-hidden="true">${C.shapesUi.layerSvg(l)}</span>`;
   }
 
-  function html(E) {
+  /** v3 stage 3 Part 6: o (optional, the A+ editor) = { warn(l) → words for an amber mark on the row, or null;
+      empty: the words when there is no layer; help: the words under the list; wrap: true = a name wraps to 2 lines,
+      then ends with "…" (Part 6b, design 99b) }. Without o the markup is 09's. */
+  function html(E, o) {
+    const p = o || {};
     const L = E.cover.layers, n = L.length;
     const rows = L.slice().reverse().map((l, di) => {
       const name = C.names.layerName(l), on = E.sel === l.id || E.multi.includes(l.id);
+      const warn = p.warn ? p.warn(l) : null;
       const drag = E.rowDrag && E.rowDrag.id === l.id ? E.rowDrag.dy : 0;
       const kind = l.type === 'text' ? 'Text' : l.type === 'image' ? 'Picture' : 'Shape';
-      return `<div role="listitem" class="cv-lrow${on ? ' is-sel' : ''}${l.hidden ? ' is-hidden' : ''}${drag ? ' is-drag' : ''}" data-row="${esc(l.id)}" data-di="${di}"${drag ? ` style="transform:translateY(${drag}px)"` : ''}>
+      return `<div role="listitem" class="cv-lrow${p.wrap ? ' is-wrap' : ''}${on ? ' is-sel' : ''}${l.hidden ? ' is-hidden' : ''}${drag ? ' is-drag' : ''}" data-row="${esc(l.id)}" data-di="${di}"${drag ? ` style="transform:translateY(${drag}px)"` : ''}>
         <button type="button" class="cv-lr-grip" data-k="grip-${esc(l.id)}" data-grip="${esc(l.id)}" aria-label="Move ${esc(name)} up or down: drag, or press the arrow keys" title="Drag to reorder">${I.grip}</button>
         ${mark(l, E)}
         ${E.renaming === l.id
           ? `<input type="text" class="cv-lr-in" data-k="rename-${esc(l.id)}" data-rename="${esc(l.id)}" aria-label="Layer name" value="${esc(l.label || name)}" maxlength="${C.model.CAPS.label}">`
-          : `<button type="button" class="cv-lr-name" data-k="row-${esc(l.id)}" data-pick="${esc(l.id)}" aria-pressed="${on}" aria-label="${esc(`${kind}: ${name}${l.hidden ? ', hidden' : ''}${l.lock ? ', locked' : ''}`)}">${esc(name)}</button>`}
-        <button type="button" class="cv-lr-b" data-k="eye-${esc(l.id)}" data-eye="${esc(l.id)}" aria-label="${l.hidden ? 'Show' : 'Hide'} ${esc(name)}" title="${l.hidden ? 'Show' : 'Hide'} ${esc(name)}">${l.hidden ? I.eyeOff : I.eye}</button>
+          : `<button type="button" class="cv-lr-name" data-k="row-${esc(l.id)}" data-pick="${esc(l.id)}" aria-pressed="${on}" aria-label="${esc(`${kind}: ${name}${l.hidden ? ', hidden' : ''}${l.lock ? ', locked' : ''}${warn ? `, ${warn}` : ''}`)}">${p.wrap ? `<span class="cv-lr-nt">${esc(name)}</span>` : esc(name)}</button>`}
+        ${warn ? `<span class="cv-lr-warn" data-ape-warn title="${esc(warn)}" aria-hidden="true">${p.warnIcon || '!'}</span>` : ''}<button type="button" class="cv-lr-b" data-k="eye-${esc(l.id)}" data-eye="${esc(l.id)}" aria-label="${l.hidden ? 'Show' : 'Hide'} ${esc(name)}" title="${l.hidden ? 'Show' : 'Hide'} ${esc(name)}">${l.hidden ? I.eyeOff : I.eye}</button>
         <button type="button" class="cv-lr-b" data-k="lk-${esc(l.id)}" data-lk="${esc(l.id)}" aria-label="${l.lock ? 'Unlock' : 'Lock'} ${esc(name)}" title="${l.lock ? 'Unlock' : 'Lock'} ${esc(name)}">${l.lock ? I.lock : I.unlock}</button>
         <button type="button" class="cv-lr-b cv-lr-more" data-k="mn-${esc(l.id)}" data-lmenu="${esc(l.id)}" aria-label="More for this layer" aria-haspopup="menu" aria-expanded="${!!E.layerMenu && E.layerMenu.id === l.id}">⋮</button>
       </div>`;
     }).join('');
     return `
       <div class="cv-lhead"><span class="cv-cap">LAYERS</span><span class="cv-mono cv-lcount">${n} layer${n === 1 ? '' : 's'}</span></div>
-      ${n ? '<div class="cv-lnote">Top of the list = in front</div>' : '<p class="cv-help">Nothing on the cover yet. Add text, images or shapes, and they show here.</p>'}
+      ${n ? '<div class="cv-lnote">Top of the list = in front</div>' : `<p class="cv-help">${p.empty || 'Nothing on the cover yet. Add text, images or shapes, and they show here.'}</p>`}
       <div role="list" class="cv-lrows" aria-label="Layers, front first">${rows}
         <div class="cv-lrow cv-lrow-bg"><span class="cv-swatch" style="--sw:${E.cover.bg}" aria-hidden="true"></span><span class="cv-lr-bgname">Background</span>
           <button type="button" class="cv-sbtn" data-k="bg-color" data-bgcolor>Color</button></div>
       </div>
-      <p class="cv-help cv-help-sm">Click a row to select. Shift-click for several. Double-click a name to rename. Hidden layers are left out of your files.</p>`;
+      <p class="cv-help cv-help-sm">${p.help || 'Click a row to select. Shift-click for several. Double-click a name to rename. Hidden layers are left out of your files.'}</p>`;
   }
 
   /** Selection changed, the list did not: mark the rows in place (a redraw under the pointer would lose a double-click). */

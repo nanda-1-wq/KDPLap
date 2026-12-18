@@ -587,6 +587,8 @@
     },
     /** The header of a view of 11 (design 99): its label, title and Back. */
     viewHead: (v) => (v === 'aplus' && window.kdpAplusPage ? window.kdpAplusPage.viewHead() : null),
+    /** v3 stage 3 Part 6: Back or Forward changed only &module= (the picture editor of one module). */
+    moduleChanged: () => { if (ctx.view() === 'aplus' && window.kdpAplusPage) window.kdpAplusPage.moduleChanged(); },
     /** Leaving 11 (Back too) closes a Finish dialog and ends a zip that is being made: its engine and its pictures go. The A+ page saves. */
     async leave() {
       kdpPublishFinish.close();

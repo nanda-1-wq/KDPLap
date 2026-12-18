@@ -17,6 +17,7 @@
 
    kdpCover.text.panelHtml(E) / barHtml(E) / bindPanel(el, E) / bindBar(el, E)
    kdpCover.text.fontRows(q, cat)   → [{ family, group, row }] for the list
+   kdpCover.text.fontsHtml(E, l)    the font list popover (v3 stage 3 Part 6: the A+ text panel shows it too)
    ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -187,5 +188,6 @@
     });
   }
 
-  C.text = { panelHtml, barHtml, bindPanel, bindBar, fontRows, WEIGHT };
+  // v3 stage 3 Part 6: fontsHtml for the A+ editor's text panel (the same font list in its right panel).
+  C.text = { panelHtml, barHtml, bindPanel, bindBar, fontRows, fontsHtml, WEIGHT };
 })(globalThis);

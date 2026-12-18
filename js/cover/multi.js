@@ -59,7 +59,7 @@
       const b = e.target.closest('[data-mact]');
       if (!b || b.getAttribute('aria-disabled') === 'true') return;
       const a = b.dataset.mact, ids = E.multi.slice();
-      const g = C.geo.geo(E.cover.fmt);
+      const g = C.board.geo(E);   // v3 stage 3 Part 6: the A+ editor's board; 09 as before
       if (a === 'align') E.commitLayers(C.model.align(E.cover.layers, ids, b.dataset.v, E.alignTo, g, E.textH));
       else if (a === 'dist') E.commitLayers(C.model.distribute(E.cover.layers, ids, b.dataset.v, E.textH));
       else if (a === 'dup') { const r = dupMany(E.cover.layers, ids, C.model.nextId(E.cover.layers)); if (E.commitLayers(r.layers)) E.selectIds(r.ids); }

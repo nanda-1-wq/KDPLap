@@ -126,6 +126,9 @@
   // v3 stage 3 Part 5: a view of a step, in the step's place (&view=aplus: A+ Content, a view of 11). null: the step itself.
   const readView = (v, n) => (v === 'aplus' && n === PUBLISH_STEP ? 'aplus' : null);
   let view = readView(params.get('view'), step);
+  // v3 stage 3 Part 6: &module=<id> in the A+ view is the picture editor of that module (the page checks the id).
+  const readModule = (m, v) => (v === 'aplus' && /^[A-Za-z0-9_-]{1,64}$/.test(m || '') ? m : null);
+  let viewModule = readModule(params.get('module'), view);
   const viewSave = document.querySelector('[data-view-save]');
   const backLabel = document.querySelector('[data-back-label]');
   let book = null;
@@ -448,6 +451,16 @@
     setView: (v) => setView(v),
     /** The header's place for a view's save state (design 99: "Saved"). */
     viewSlot: () => viewSave,
+    /** v3 stage 3 Part 6: the module in the address (&module=, the A+ picture editor), or null. */
+    viewModule: () => viewModule,
+    /** Puts a module in the address, or takes it out (null): a new history entry, or opts.replace. The header is drawn again. */
+    setViewModule(m, opts) {
+      viewModule = readModule(m, view);
+      history[opts && opts.replace ? 'replaceState' : 'pushState']({ step, view, module: viewModule }, '', here());
+      paintHead();
+    },
+    /** The header again (the view's label, title and Back changed). */
+    refreshHead: () => paintHead(),
     /** The 07 mark: { checked_at, current }, or null before the first run. */
     qcMark: () => qcMark,
     readQcMark: () => readMark(),
@@ -486,7 +499,8 @@
     return m && m.viewHead ? m.viewHead(view) : null;
   }
 
-  function renderStep(moveFocus) {
+  /** The header's label, title and Back (a view's own, from its module), and the tab title. */
+  function paintHead() {
     const s = STEPS[step], vh = viewHead();
     stepLabel.textContent = vh ? vh.label : `${s.group.toUpperCase()} · STEP ${step} OF ${TOTAL_STEPS}`;
     stepTitle.textContent = vh ? vh.title : s.name;
@@ -496,6 +510,12 @@
     viewSave.hidden = !vh;
     if (!vh) viewSave.innerHTML = '';
     head.classList.toggle('is-view', !!vh);
+    if (book) document.title = `${vh ? vh.title : s.name} · ${workingTitle(book)} · NicheInk`;
+  }
+
+  function renderStep(moveFocus) {
+    const s = STEPS[step], vh = viewHead();
+    paintHead();
     // A step opened by a link: the focus on its title says it. On load, Back and Forward the focus stays.
     ctx.say(moveFocus ? '' : vh ? `${vh.title}, a page of step ${step}` : `Step ${step} of ${TOTAL_STEPS}, ${s.name}`);
     backBtn.disabled = step === 1 && !vh;
@@ -512,13 +532,12 @@
     markAfterLeave();
     content.classList.add('has-step');
     MODULES[step].render(content);
-    setGate();
-    document.title = `${vh ? vh.title : s.name} · ${workingTitle(book)} · NicheInk`;
+    setGate();   // the tab title: paintHead (Part 6)
     if (moveFocus) stepTitle.focus();
   }
 
   /** The address of the open step (and view). */
-  const here = () => `?id=${encodeURIComponent(bookId)}&step=${step}${view ? `&view=${view}` : ''}`;
+  const here = () => `?id=${encodeURIComponent(bookId)}&step=${step}${view ? `&view=${view}` : ''}${view && viewModule ? `&module=${encodeURIComponent(viewModule)}` : ''}`;
 
   function renderLoading() {
     head.hidden = true;
@@ -580,6 +599,7 @@
     if (MODULES[step] && MODULES[step].leave) leaving = MODULES[step].leave().catch(() => {});
     step = n;
     view = null;
+    viewModule = null;
     history.pushState({ step }, '', here());
     renderStep(moveFocus);
     if (opts && opts.focus && MODULES[n] && MODULES[n].focusOn) MODULES[n].focusOn(opts.focus);
@@ -592,12 +612,17 @@
     if (!(await mayLeave())) return;
     if (MODULES[step] && MODULES[step].leave) leaving = MODULES[step].leave().catch(() => {});
     view = to;
+    viewModule = null;
     history.pushState({ step, view }, '', here());
     renderStep(true);
   }
 
-  // In a view, Back closes it ("Back to 11 Publish", design 99).
-  backBtn.addEventListener('click', () => (view ? setView(null) : go(step - 1)));
+  // In a view, Back closes it ("Back to 11 Publish", design 99). A view may have its own Back (the A+ picture editor).
+  backBtn.addEventListener('click', () => {
+    const vh = viewHead();
+    if (vh && vh.onBack) { vh.onBack(); return; }
+    if (view) setView(null); else go(step - 1);
+  });
   // Export (design 24b): on every step. Typed text is saved as a draft first;
   // the dialog exports saved versions and says when a section has unsaved edits.
   const exportBtn = document.querySelector('[data-export]');
@@ -650,6 +675,14 @@
   });
   window.addEventListener('popstate', async () => {
     const q = new URLSearchParams(location.search), to = readStep(q.get('step')), toView = readView(q.get('view'), to);
+    const toModule = readModule(q.get('module'), toView);
+    // Only &module= changed (the A+ picture editor opened or closed): the step stays, its module is told.
+    if (book && to === step && toView === view && toModule !== viewModule) {
+      viewModule = toModule;
+      if (MODULES[step] && MODULES[step].moduleChanged) MODULES[step].moduleChanged();
+      paintHead();
+      return;
+    }
     if (book && (to !== step || toView !== view) && !(await mayLeave())) {
       // Stay: put this step's address back.
       history.pushState({ step }, '', `${here()}${step === 6 && MODULES[6] && MODULES[6].sectionQuery ? MODULES[6].sectionQuery() : ''}`);
@@ -658,6 +691,7 @@
     if (book && MODULES[step] && MODULES[step].leave) leaving = MODULES[step].leave().catch(() => {});
     step = to;
     view = toView;
+    viewModule = toModule;
     if (book) renderStep(false);
   });
 

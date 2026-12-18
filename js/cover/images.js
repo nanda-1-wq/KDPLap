@@ -222,7 +222,7 @@
         return;
       }
     }
-    const L = C.model.newImage(img, C.geo.geo(E.cover.fmt), C.model.nextId(E.cover.layers));
+    const L = C.model.newImage(img, C.board.geo(E), C.model.nextId(E.cover.layers));   // Part 6: the A+ board too
     E.addLayer(L);
     E.refreshPanel();
   }

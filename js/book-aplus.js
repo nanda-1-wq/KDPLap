@@ -26,11 +26,15 @@
    - Marks (Mark as OK): read with the page; every save sends them cleaned by
      kdpAplusRules.applyMarks, which needs the book's facts (02's books for "other books"):
      the page is never saved before that one read is in (plan, Decided at STOP 2, item 4).
-   Later Parts: the editor (6), own pictures and Change picture (7), Draft A+ words (8), the
-   other modules (9), the rules card, Mark as OK and Download (10). Their buttons are off.
+   - Part 6: Edit picture opens the picture editor (js/aplus/editor.js, design 99b) in the page's place, at
+     &module=<id>. The header shows the module, Undo, Redo and Done after the save state; Back and Done return
+     to the page with the focus on that card's Edit picture. Each edit goes back into the page (layers and
+     background, made.key kept) and is saved by the same path, with the rev; the card is drawn again.
+   Later Parts: own pictures and Change picture (7), Draft A+ words (8), the other modules (9), the rules
+   card, Mark as OK and Download (10). Their buttons are off.
 
    kdpAplusPage
-     init(book, ctx), render(root), leave() → the last save, busy(), _debug()
+     init(book, ctx), render(root), leave() → the last save, busy(), viewHead(), moduleChanged(), _debug()
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -46,7 +50,7 @@
   const PROMPT_HINT = 'Paste it into an image AI you use, then upload the result with Change picture. Keep words off it: NicheInk adds the words as layers.';
   const UNDER_HINT = 'Headline and body text under the picture are optional in this module. Leave them empty when the picture holds the words.';
   const UNDER_OPEN = 'KDP shows these words under the picture. Leave them empty when the picture holds the words.';
-  const LATER = 'Edit picture and Change picture come in a later update.';
+  const LATER = 'Change picture comes in a later update.';
   const FULL = 'A page holds 5 modules, KDP’s limit. Remove one to add another.';
   const OFFLINE_ACT = 'You’re offline. Try again when you are back online.';
   const KEEP_FAILED = 'We couldn’t keep a copy in Earlier versions, so nothing was changed. Check your connection, then try again.';
@@ -73,6 +77,7 @@
   const EDIT = svg('<path d="M4 20h4L19 9l-4-4L4 16v4z"/>'), SWAP = svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 5 5M14 13l2-2 5 5"/>');
   const COPY = svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>', 15);
   const DOT = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16h.01"/>', 20);
+  const UNDO = svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>', 18), REDO = svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/>', 18);
   const two = (i) => String(i + 1).padStart(2, '0');
   const chars = (s) => [...String(s || '')].length;
   const offline = () => navigator.onLine === false;
@@ -90,6 +95,7 @@
   let drawRun = null;
   const openText = new Set();               // modules whose "Text under the picture" is open
   let dlg = null, dlgBusy = false;
+  let edHost = null, ed = null, editing = null;   // Part 6: the picture editor (js/aplus/editor.js) of module `editing`
 
   /* ── Facts ── */
 
@@ -171,7 +177,79 @@
     paint();
     ctx.say('');
     drawAll();
+    // Part 6: the address names a module (&module=): its picture editor. An unknown one: the page, and the address drops it.
+    const want = ctx.viewModule && ctx.viewModule();
+    if (want) openEditor(want, false);
   }
+
+  /* ── The picture editor (Part 6, design 99b) ── */
+
+  /** Opens the editor of one module's picture in the page's place. push: a new history entry (Edit picture). */
+  function openEditor(id, push) {
+    const i = modIndex(id), m = page.modules[i], pic = m && picOf(m);
+    if (!pic || state !== 'ready') { if (ctx.viewModule()) ctx.setViewModule(null, { replace: true }); return; }
+    if (ed) closeEditor(null, true);
+    editing = id;
+    if (push) ctx.setViewModule(id); else ctx.refreshHead();
+    host.hidden = true;
+    edHost.hidden = false;
+    ed = A().editor.open(edHost, {
+      module: m, index: i, name: moduleName(m), pic, data, facts, look: A().templates.look(facts.cover),
+      rulesFacts,
+      hooks: {
+        changed: (next, uploads) => edited(id, next, uploads),
+        say: (t) => ctx.say(t),
+        saveState: () => sv.state,
+        retry: () => { ctx.say('Saving your changes.'); saveNow(); },
+        back: () => back()
+      }
+    });
+    paintSave();
+  }
+
+  /** Back to the page, the focus on that card's Edit picture. silent: no focus and no address change (another one opens). */
+  function closeEditor(focusId, silent) {
+    if (!ed) return;
+    ed.close();
+    ed = null;
+    editing = null;
+    edHost.hidden = true;
+    edHost.replaceChildren();
+    host.hidden = false;
+    if (silent) return;
+    ctx.refreshHead();
+    paint(focusId ? `[data-ap-module="${CSS.escape(focusId)}"] [data-ap-edit]` : null);
+    drawAll();
+  }
+
+  /** The header's Back and Done: a new history entry for the page, so the browser's Back opens the editor again. */
+  function back() {
+    const id = editing;
+    if (!id) return;
+    closeEditor(id);
+    ctx.setViewModule(null);
+    ctx.say('Back on the A+ page.');
+  }
+
+  /** The editor changed the picture: its layers and background go in the page, saved with the rev (Part 5's path). */
+  function edited(id, next, uploads) {
+    const m = page.modules[modIndex(id)], pic = m && picOf(m);
+    if (!pic) return;
+    pic.layers = next.layers;
+    pic.bg = next.bg;
+    // A picture picked in Upload: its row joins the page's assets, so the card can draw it.
+    const have = new Set((data.assets || []).map((r) => r.id));
+    for (const l of next.layers) {
+      if (l.type !== 'image' || !l.asset || have.has(l.asset)) continue;
+      const row = Array.isArray(uploads) ? uploads.find((r) => r.id === l.asset) : null;
+      if (row) { data.assets = (data.assets || []).concat([row]); have.add(row.id); }
+    }
+    canvases.delete(pic.id);
+    drawn.delete(pic.id);
+    dirty();
+  }
+
+  const moduleName = (m) => (roleOf(m) ? ROLE[roleOf(m)][0] : R().MODULES[m.type].name);
 
   /**
    * No row yet: make it, keep a 'visit' snapshot of it, then the story pictures (fonts and the real measure first).
@@ -285,6 +363,7 @@
       return;
     }
     const kept = versions;
+    if (ed) closeEditor(null, true);   // ready() opens it again on the saved picture (the address still names the module)
     take(theirs);
     versions = kept;
     ready();
@@ -482,7 +561,7 @@
         <button type="button" class="btn btn-secondary ap-ib" data-ap-remove aria-label="Remove module ${n}" aria-haspopup="dialog">${ICON.x(16)}</button></div>
       ${pic ? picHtml(m, i) : ''}
       ${pic && changed(pic) ? changedHtml(m) : ''}
-      ${pic ? `<div class="ap-mod-acts"><button type="button" class="btn btn-primary" disabled aria-describedby="ap-later-${id}">${EDIT} Edit picture</button>
+      ${pic ? `<div class="ap-mod-acts"><button type="button" class="btn btn-primary" data-ap-edit>${EDIT} Edit picture</button>
         <button type="button" class="btn btn-secondary" disabled aria-describedby="ap-later-${id}">${SWAP} Change picture</button>
         <span class="hint ap-made">${pic.made && !pic.own ? `${ICON.check(14)}<span>${madeWords(pic)}</span>` : ''}</span>
         <p class="sr-only" id="ap-later-${id}">${LATER}</p></div>` : ''}
@@ -563,17 +642,29 @@
       <p class="hint">The last 10 are kept. Restore keeps the page you have now as a new version first.</p></section>`;
   }
 
-  /** The header's save state (99: "Saved"). */
+  /** The header's save state (99: "Saved"). In the picture editor (99b) Undo, Redo and Done come after it. */
   function paintSave() {
     const el = ctx && ctx.viewSlot && ctx.viewSlot();
     if (!el) return;
     const s = state === 'ready' ? sv.state : '';
     el.dataset.apSave = s;
-    if (s === 'saving') el.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Saving…</span>';
-    else if (s === 'saved') el.innerHTML = '<span class="hint">Saved</span>';
-    else if (s === 'error') el.innerHTML = `<span class="ap-save-err">${ICON.warn(16)}<span>Not saved</span></span><button type="button" class="link-btn" data-ap-save-retry>Retry</button>`;
-    else if (s === 'offline') el.innerHTML = `<span class="ap-save-off">${ICON.warn(16)}<span>Offline. Saves when you are back online.</span></span>`;
-    else el.innerHTML = '';
+    const words = s === 'saving' ? '<span class="spinner" aria-hidden="true"></span><span>Saving…</span>'
+      : s === 'saved' ? '<span class="hint">Saved</span>'
+        : s === 'error' ? `<span class="ap-save-err">${ICON.warn(16)}<span>Not saved</span></span> <button type="button" class="link-btn" data-ap-save-retry>Retry</button>`
+          : s === 'offline' ? `<span class="ap-save-off">${ICON.warn(16)}<span>Offline. Saves when you are back online.</span></span>` : '';
+    if (!ed) { el.innerHTML = words; return; }
+    let line = el.querySelector('[data-ape-saveline]');
+    if (!line) {
+      el.innerHTML = `<span class="ape-saveline" data-ape-saveline></span>
+        <button type="button" class="ape-hbtn" data-ape-undo aria-label="Undo" title="Undo (Cmd+Z)" aria-disabled="${!ed.canUndo()}">${UNDO}</button>
+        <button type="button" class="ape-hbtn" data-ape-redo aria-label="Redo" title="Redo (Shift+Cmd+Z)" aria-disabled="${!ed.canRedo()}">${REDO}</button>
+        <button type="button" class="btn btn-primary ape-done" data-ape-done>Done</button>`;
+      line = el.querySelector('[data-ape-saveline]');
+    }
+    const keep = line.contains(document.activeElement);
+    line.innerHTML = words;
+    if (keep) { const r = line.querySelector('[data-ap-save-retry]'); if (r) r.focus(); }
+    ed.saveState(s);
   }
 
   /** Draws the page again; the focus goes to `focus` (a selector), else stays where it was when it can. */
@@ -821,6 +912,7 @@
     }
     const card = t.closest('[data-ap-module]'), id = card && card.dataset.apModule;
     if (t.matches('[data-ap-retry]')) { document.querySelector('[data-step-title]').focus(); load(); return; }
+    if (t.matches('[data-ap-edit]')) { openEditor(id, true); return; }
     if (t.matches('[data-ap-up]')) { move(id, -1); return; }
     if (t.matches('[data-ap-down]')) { move(id, 1); return; }
     if (t.matches('[data-ap-remove]')) { askRemove(id); return; }
@@ -872,7 +964,12 @@
   }
 
   function onSaveClick(e) {
-    if (e.target.closest('[data-ap-save-retry]')) { ctx.say('Saving your changes.'); saveNow(); }
+    if (e.target.closest('[data-ap-save-retry]')) { ctx.say('Saving your changes.'); saveNow(); return; }
+    const b = e.target.closest('[data-ape-undo], [data-ape-redo], [data-ape-done]');
+    if (!b || !ed || b.getAttribute('aria-disabled') === 'true') return;
+    if (b.matches('[data-ape-undo]')) ed.undo();
+    else if (b.matches('[data-ape-redo]')) ed.redo();
+    else back();
   }
 
   window.addEventListener('online', onNetwork);
@@ -885,10 +982,27 @@
       const slot = ctx.viewSlot && ctx.viewSlot();
       if (slot) slot.addEventListener('click', onSaveClick);
     },
-    viewHead: () => ({ label: 'RELEASE · STEP 11 PUBLISH', title: 'A+ Content', back: 'Back to 11 Publish', backShort: 'Back to 11' }),
+    viewHead() {
+      const i = editing ? modIndex(editing) : -1;
+      if (i >= 0) {
+        const m = page.modules[i], sz = A().model.SIZES[m.type];
+        return { label: `A+ CONTENT · MODULE ${two(i)} · ${sz.w} × ${sz.h}`, title: moduleName(m), back: 'Back to A+ Content', backShort: 'Back to A+', onBack: back };
+      }
+      return { label: 'RELEASE · STEP 11 PUBLISH', title: 'A+ Content', back: 'Back to 11 Publish', backShort: 'Back to 11' };
+    },
+    /** Part 6: Back or Forward changed only &module=: the editor opens or closes. */
+    moduleChanged() {
+      if (!host || state !== 'ready') return;
+      const want = ctx.viewModule();
+      if (want && want !== editing) openEditor(want, false);
+      else if (!want && editing) closeEditor(editing);
+    },
     render(root) {
-      root.innerHTML = '<div class="ap" data-ap></div>';
+      root.innerHTML = '<div class="ap" data-ap></div><div class="ape-host" data-ape-host hidden></div>';
       host = root.querySelector('[data-ap]');
+      edHost = root.querySelector('[data-ape-host]');
+      ed = null;
+      editing = null;
       host.addEventListener('click', onClick);
       host.addEventListener('input', onInput);
       load();
@@ -896,6 +1010,7 @@
     /** Leaving the page: the dialog goes, and what is not saved yet is saved (the shell waits at most 4 s). */
     async leave() {
       closeDialog();
+      if (ed) closeEditor(null, true);
       drawRun = null;
       const was = host;
       host = null;
@@ -911,6 +1026,7 @@
     },
     busy: () => dlgBusy,
     /** Tests only. */
-    _debug: () => ({ state, page, versions, missing, facts, save: sv.state, dirty: sv.dirty, drawn: Object.fromEntries(drawn), marks: page && data ? cleanMarks() : null })
+    _debug: () => ({ state, page, versions, missing, facts, save: sv.state, dirty: sv.dirty, drawn: Object.fromEntries(drawn), marks: page && data ? cleanMarks() : null,
+      editor: ed ? Object.assign(ed.debug(), { forgetUploads: () => A().editor.forgetUploads() }) : null })
   };
 })();

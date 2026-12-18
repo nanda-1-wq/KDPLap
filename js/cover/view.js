@@ -1,6 +1,8 @@
 /* ═══════════════════════════════════════════════════
    NicheInk · 09 Cover: the canvas view (E16 Part 4, plan §3 "Canvas view")
-   /js/cover/view.js   (browser; needs geo, textlayout, model, render, fonts)
+   /js/cover/view.js   (browser; needs geo, board, textlayout, model, render, fonts)
+   v3 stage 3 Part 6: the board's size and lines come from kdpCover.board.geo(E), and its layers are painted by
+   kdpCover.board.paint, so the A+ editor can use this view on its flat 970 × 600 picture. 09 is unchanged.
 
    The workspace of design 58: the gray area, the cover at zoom z with its
    top left at (px, py) in workspace px. Ported from the design's
@@ -124,7 +126,7 @@
     const snapEl = ws.querySelector('[data-snapline]'), snapElH = ws.querySelector('[data-snapline-h]'), tplPop = ws.querySelector('[data-tplpop]'), mqEl = ws.querySelector('[data-marquee]');
     let tplKey = '', drag = null, pressed = null;
 
-    const g = () => C.geo.geo(E.cover.fmt);
+    const g = () => C.board.geo(E);   // v3 stage 3 Part 6: the A+ editor's flat board; 09: geo.geo(fmt) as before
     const sel = () => E.cover.layers.find((l) => l.id === E.sel) || null;
 
     /* ── Painting ── */
@@ -147,13 +149,13 @@
       const ids = E.cover.layers.filter((l) => !l.hidden && l.id !== E.editing).map((l) => l.id);
       const view = { scale: z * dpr, x0: -px / z, y0: -py / z, bg: false, screen: true, images: (l) => C.images.source(E, l) };
       const cl = E.cropping != null ? E.cover.layers.find((l) => l.id === E.cropping && !l.hidden) : null;
-      if (!cl) C.render.paint(ctx, E.cover, Object.assign(view, { ids }));
+      if (!cl) C.board.paint(E, ctx, E.cover, Object.assign(view, { ids }));
       else {
         // Crop mode: the layers under the picture, its ghost (the whole picture at 35 %), then the picture and the rest.
         const at = E.cover.layers.indexOf(cl);
-        C.render.paint(ctx, E.cover, Object.assign({}, view, { ids: ids.filter((id) => E.cover.layers.findIndex((l) => l.id === id) < at) }));
+        C.board.paint(E, ctx, E.cover, Object.assign({}, view, { ids: ids.filter((id) => E.cover.layers.findIndex((l) => l.id === id) < at) }));
         ghost(ctx, cl, z * dpr, px * dpr, py * dpr);
-        C.render.paint(ctx, E.cover, Object.assign({}, view, { ids: ids.filter((id) => E.cover.layers.findIndex((l) => l.id === id) >= at) }));
+        C.board.paint(E, ctx, E.cover, Object.assign({}, view, { ids: ids.filter((id) => E.cover.layers.findIndex((l) => l.id === id) >= at) }));
       }
       E.painted = (E.painted || 0) + 1;
     }
@@ -179,7 +181,7 @@
       for (const b of [back, tplBoard, front]) { b.style.transform = t; b.style.width = G.W + 'px'; b.style.height = G.H + 'px'; b.style.setProperty('--z', z); }
       paper.style.background = E.cover.bg;
       const key = JSON.stringify(G.f);
-      if (key !== tplKey) { tpl.innerHTML = templateHtml(G); tplKey = key; }
+      if (key !== tplKey) { tpl.innerHTML = G.flat ? '' : templateHtml(G); tplKey = key; }
       tpl.hidden = !!E.tpl.hide;
       tpl.style.opacity = String(E.tpl.op / 100);
     }
@@ -319,7 +321,8 @@
       syncTplPop();
       const S = sel(), G = g();
       const what = E.multi.length > 1 ? `Selected: ${E.multi.length} layers.` : S ? `Selected: ${E.layerName(S)}.` : 'Nothing selected.';
-      canvas.setAttribute('aria-label', `Cover, full wrap ${(G.W / 70).toFixed(3)} × ${(G.H / 70).toFixed(2)} in. ${what} Tab moves through the layers, front first.`);
+      canvas.setAttribute('aria-label', G.flat ? `Picture, ${G.W} × ${G.H} px. ${what} Tab moves through the layers, front first.`
+        : `Cover, full wrap ${(G.W / 70).toFixed(3)} × ${(G.H / 70).toFixed(2)} in. ${what} Tab moves through the layers, front first.`);
       paint();
     }
 

@@ -53,7 +53,8 @@
       s.onerror = () => { s.remove(); reject(new Error('icon set did not load')); };
       document.head.append(s);
     });
-    iconsP.catch(() => { iconsP = null; });
+    // Settled, the promise goes (09 never asks again once C.iconSet is there; an A+ Retry after a failed load asks anew).
+    iconsP.then(() => { iconsP = null; }, () => { iconsP = null; });
     return iconsP;
   }
   let ORDER = null;
@@ -92,16 +93,21 @@
   }
 
   /* ── Panel ── */
-  function panelHtml(E) {
+  /** The Shapes panel: the shapes, then the icons. v3 stage 3 Part 6: o (optional, the A+ editor) =
+      { part: 'shapes' | 'icons' (that block alone), shapesHelp (its help words), iconsHelp (its help, HTML) }.
+      Without o the markup is exactly 09's. */
+  function panelHtml(E, o) {
+    const p = o || {};
     const st = E.icons;
     const rows = st === 'ready' ? iconRows(E.iconQ) : [];
     const shown = rows.slice(0, E.iconN);
     const count = C.iconSet ? C.iconSet.rows.length : 1019;
-    return `
+    const shapes = `
       <div class="cv-cap">SHAPES</div>
       <div class="cv-tiles">${C.shapes.LIST.map(([kind, label]) => `<button type="button" class="cv-tile" data-k="sh-${kind}" data-add-shape="${kind}">${shapeSvg(kind)}<span>${label}</span></button>`).join('')}</div>
-      <p class="cv-help">The shape drops in the middle of the front. Use shapes for color bands, frames behind the title, badges and dividers.</p>
-      <div class="cv-rule"></div>
+      <p class="cv-help">${p.shapesHelp || 'The shape drops in the middle of the front. Use shapes for color bands, frames behind the title, badges and dividers.'}</p>`;
+    if (p.part === 'shapes') return shapes;
+    const icons = `
       <div class="cv-cap">ICONS</div>
       <input type="search" class="cv-input" data-k="icon-q" data-icon-q aria-label="Search icons" placeholder="Search ${count.toLocaleString('en-US')} icons" value="${esc(E.iconQ)}">
       ${st === 'loading' ? '<p class="cv-help" role="status">Loading icons…</p>' : ''}
@@ -109,13 +115,18 @@
       ${st === 'ready' ? `<div class="cv-tiles cv-tiles-icons" data-icon-grid>${shown.map((r) => `<button type="button" class="cv-tile cv-tile-icon" data-k="ic-${r[0]}" data-add-icon="${r[0]}" title="${esc(C.shapes.iconLabel(r[0]))}">${iconSvg(r[3], 26)}<span>${esc(C.shapes.iconLabel(r[0]))}</span></button>`).join('')}</div>
         ${!rows.length ? `<p class="cv-help">No icon matches "${esc(E.iconQ)}".</p>` : ''}
         ${rows.length > shown.length ? `<button type="button" class="cv-sbtn cv-more" data-k="icons-more" data-icons-more>Show more (${(rows.length - shown.length).toLocaleString('en-US')} more)</button>` : ''}` : ''}
-      <p class="cv-help cv-help-sm">Tabler Icons, free to use on books you sell (MIT licence). An icon drops in the middle of the front. Recolor it with Fill and Border, like a shape.</p>
-      <p class="cv-help cv-help-sm">Photos and clipart without a background are in Images, Pixabay, "No background only".</p>`;
+      ${p.iconsHelp || `<p class="cv-help cv-help-sm">Tabler Icons, free to use on books you sell (MIT licence). An icon drops in the middle of the front. Recolor it with Fill and Border, like a shape.</p>
+      <p class="cv-help cv-help-sm">Photos and clipart without a background are in Images, Pixabay, "No background only".</p>`}`;
+    if (p.part === 'icons') return icons;
+    return `${shapes}
+      <div class="cv-rule"></div>${icons}`;
   }
 
+  // Part 6: the A+ editor shows the shapes and the icons as two panels ('shapes', 'icons').
+  const ours = (E) => E.panel === 'shapes' || E.panel === 'icons';
   function bindPanel(el, E) {
     el.addEventListener('click', (e) => {
-      if (E.panel !== 'shapes') return;
+      if (!ours(E)) return;
       const s = e.target.closest('[data-add-shape]');
       if (s) { E.addShape(s.dataset.addShape); return; }
       const i = e.target.closest('[data-add-icon]');
@@ -124,7 +135,7 @@
       if (e.target.closest('[data-icons-retry]')) E.openIcons();
     });
     el.addEventListener('input', (e) => {
-      if (E.panel !== 'shapes' || !e.target.matches('[data-icon-q]')) return;
+      if (!ours(E) || !e.target.matches('[data-icon-q]')) return;
       E.iconQ = e.target.value; E.iconN = PAGE;
       E.refreshPanel();
     });

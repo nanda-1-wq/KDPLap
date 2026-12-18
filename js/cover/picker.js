@@ -12,6 +12,8 @@
    kdpCover.picker.remember(recent, hex) → the last 5, newest first
    kdpCover.picker.html(p, o)         → the popover's inner HTML
         p = { hue, sat, val, hexDraft, recent }, o = { title, cur, note, embed (no title or close: inside another popover) }
+        p.rgbOnly (v3 stage 3 Part 6, the A+ editor only): no CMYK line and note, no ready-made swatches, a preview
+        swatch beside the eyedropper. 09 never sets it, so its picker is as before.
    kdpCover.picker.bind(el, p, api)   → wires the square, hue, hex, eyedropper, presets
         api.set(hex, keep)  (keep: a deliberate pick, kept in Recent)
         api.hsv(hue, sat, val) (the square or the hue moved)
@@ -55,11 +57,13 @@
       <label class="cv-field">Hue<input type="range" min="0" max="360" value="${p.hue}" data-k="pk-hue" data-pk-hue></label>
       <div class="cv-hexrow">
         <label class="cv-field">Hex<input type="text" class="cv-hex" value="${esc(p.hexDraft)}" spellcheck="false" autocomplete="off" data-k="pk-hex" data-pk-hex></label>
-        <button type="button" class="cv-drop" data-k="pk-drop" data-pk-drop aria-label="Pick a color from the screen"${root.EyeDropper ? '' : ' aria-disabled="true" title="Your browser cannot pick a color from the screen"'}>${DROP}</button>
-      </div>
+        <button type="button" class="cv-drop" data-k="pk-drop" data-pk-drop aria-label="Pick a color from the screen"${root.EyeDropper ? '' : ' aria-disabled="true" title="Your browser cannot pick a color from the screen"'}>${DROP}</button>${p.rgbOnly ? `
+        <span class="cv-pk-preview" data-ape-preview aria-hidden="true" style="--sw:${cur}"></span>` : ''}
+      </div>${p.rgbOnly ? `
+      <div class="cv-readout"><span>RGB ${r}, ${g}, ${b}</span></div>` : `
       <div class="cv-readout"><span>RGB ${r}, ${g}, ${b}</span><span>CMYK ${k.join(' ')}</span></div>
       <p class="cv-note">CMYK is shown for reference. Your files stay sRGB, the color space KDP accepted.</p>
-      <div class="cv-sws">${PRESETS.map((h) => swatch(h, cur, 'pk')).join('')}</div>
+      <div class="cv-sws">${PRESETS.map((h) => swatch(h, cur, 'pk')).join('')}</div>`}
       ${p.recent && p.recent.length ? `<div class="cv-recent">Recent${p.recent.map((h) => swatch(h, cur, 'pkr')).join('')}</div>` : ''}
       ${o.note ? `<p class="cv-note cv-note-2">${esc(o.note)}</p>` : ''}`;
   }
@@ -115,6 +119,8 @@
     const [r, g, b] = hexToRgb(cur), k = cmyk(cur);
     const ro = el.querySelectorAll('.cv-readout span');
     if (ro.length === 2) { ro[0].textContent = `RGB ${r}, ${g}, ${b}`; ro[1].textContent = `CMYK ${k.join(' ')}`; }
+    else if (ro.length === 1) ro[0].textContent = `RGB ${r}, ${g}, ${b}`;   // p.rgbOnly (A+)
+    const pv = el.querySelector('[data-ape-preview]'); if (pv) pv.style.setProperty('--sw', cur);
     el.querySelectorAll('[data-hex]').forEach((s) => { const on = s.dataset.hex === cur; s.classList.toggle('is-on', on); s.setAttribute('aria-pressed', String(on)); });
   }
 

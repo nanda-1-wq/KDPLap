@@ -13,6 +13,8 @@
 //   snapshot answers 500), picDown (the cover picture's file answers 500), insertExists (the POST answers 23505 and
 //   the other tab's row is there).
 // store.hook(name): called before aplus_json or the PATCH answers (another tab, a changed book).
+// Part 6 (the picture editor): d.uploads (the rows GET cover_assets lists: Uploads), d.pictures (how many the user
+// has, else d.assets.length), __modes.iconsDown (the icon set's file answers 500).
 const U = '00000000-0000-4000-8000-000000000001';
 const PA = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const ABK = 'a1a1a1a1-0000-4000-8000-000000000001';
@@ -40,7 +42,7 @@ async function setup(page) {
       chapters: [{ id: uid('c', 99), position: 0, kind: 'intro', title: 'Introduction' }, ...CHAPTERS.map((t, i) => ({ id: uid('c', i + 1), position: i + 1, kind: 'chapter', title: t }))],
       competitors: [{ title: 'Make It Stick', author: 'Peter Brown' }],
       cover: { fmt, bg: '#14213D', rev: 4, key: 'k', layers: [text(1, 'title', W.title, 120, 30), text(2, 'subtitle', W.subtitle, 330, 14), text(3, 'pen', W.pen.toUpperCase(), 560, 12)] },
-      assets: []
+      assets: [], uploads: [], pictures: null
     },
     calls: [], writes: [], rpcs: [], seq: 0
   };
@@ -67,7 +69,7 @@ async function setup(page) {
       aplus: d.row && { book_id: ABK, modules: copy(d.row.modules), marks: copy(d.row.marks), rev: d.row.rev, created_at: d.row.created_at, updated_at: d.row.updated_at },
       history: d.history.slice().sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map((h) => ({ id: h.id, reason: h.reason, created_at: h.created_at })),
       positioning: copy(d.positioning), chapters: copy(d.chapters), competitors: copy(d.competitors), cover: copy(d.cover), assets: copy(d.assets),
-      pictures: d.assets.length, now: new Date().toISOString()
+      pictures: d.pictures == null ? d.assets.length : d.pictures, now: new Date().toISOString()
     };
   };
 
@@ -130,6 +132,8 @@ async function setup(page) {
       const id = (query.match(/id=eq\.([0-9a-f-]+)/) || [])[1], h = store.d.history.find((x) => x.id === id);
       return json(r, 200, h ? [copy(h)] : []);
     }
+    // Part 6: Uploads (kdp.listCoverAssets, a read).
+    if (path === '/rest/v1/cover_assets' && method === 'GET') return json(r, 200, copy(store.d.uploads));
     const file = method === 'GET' && path.match(/^\/storage\/v1\/object\/(?:authenticated\/)?covers\/(.+)$/);
     if (file) {
       if (mode('picDown')) return json(r, 500, { statusCode: '500', error: 'mock', message: 'mock: storage down' });
@@ -152,6 +156,7 @@ async function setup(page) {
     const headers = { 'access-control-allow-origin': '*' }, contentType = TYPES[m[2].split('.').pop()] || 'application/octet-stream';
     try { return await r.fulfill({ path: `${CACHE}/cover-fonts/${m[1]}/${m[2]}`, contentType, headers }); } catch (e) { return r.fulfill({ path: `${CACHE}/format/${m[1]}/${m[2]}`, contentType, headers }); }
   });
+  await ctx.route('**/js/cover/icon-set.js', (r) => (mode('iconsDown') ? r.fulfill({ status: 500, body: '' }) : r.fallback()));
   await ctx.route('**/supabase-js@2.49.4/dist/umd/supabase.js', (r) => r.fulfill({ path: `${CACHE}/supabase-2.49.4.js`, contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
   if (!globalThis.__withFonts) await ctx.route('**/fonts.googleapis.com/**', (r) => r.abort());
   const session = {
@@ -163,6 +168,16 @@ async function setup(page) {
   await ctx.addInitScript((s) => { try { localStorage.setItem('sb-hmtxnbgfzwqawfulwwrg-auth-token', s); } catch (e) {} }, JSON.stringify(session));
 }
 
+// Part 6: a point on a layer box where that box is the one on top (runs in the page).
+const ON_TOP = (e) => {
+  const r = e.getBoundingClientRect();
+  for (const [fx, fy] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85], [0.5, 0.1], [0.5, 0.9], [0.1, 0.5], [0.9, 0.5], [0.05, 0.05], [0.95, 0.95]]) {
+    const x = r.left + r.width * fx, y = r.top + r.height * fy;
+    if (document.elementFromPoint(x, y) === e) return { x, y };
+  }
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};
+
 // Shared helpers for the aplus tests.
 const AP = {
   ABK, base: 'http://localhost:5500',
@@ -172,8 +187,9 @@ const AP = {
   READS: ['aplus_json', 'outline_json', 'book_parts_json', 'pdf_marks', 'cover_marks', 'qc_mark', 'metadata_json', 'format_json', 'cover_json', 'qc_json'],
   log() { const log = globalThis.__log = []; return { log, ok: (c, m) => { log.push(`${c ? 'PASS' : 'FAIL'} ${m}`); return c; } }; },
   /** Opens the A+ page by its address and waits for the title (and for 'ready' unless told otherwise). */
-  async open(page, { wait = 'ready', drawn = true } = {}) {
-    await page.goto(`${AP.base}/app/book.html?id=${ABK}&step=11&view=aplus`, { waitUntil: 'domcontentloaded' });
+  async open(page, { wait = 'ready', drawn = true, module = null } = {}) {
+    await page.goto(`${AP.base}/app/book.html?id=${ABK}&step=11&view=aplus${module ? `&module=${module}` : ''}`, { waitUntil: 'domcontentloaded' });
+    if (module) { await AP.edReady(page); return; }   // Part 6: the address of one module's editor
     await AP.title(page, 'A+ Content');
     if (wait) await AP.state(page, wait);
     if (wait === 'ready' && drawn) await AP.drawn(page);
@@ -204,5 +220,61 @@ const AP = {
   },
   writes: (name, method) => globalThis.__store.writes.filter((w) => w.name === name && (!method || w.method === method)),
   /** A page row as 0043 keeps it, from the page's own templates (the test book in the browser). */
-  reset() { globalThis.__modes = {}; const st = globalThis.__store; st.hook = null; st.writes.length = 0; }
+  reset() { globalThis.__modes = {}; const st = globalThis.__store; st.hook = null; st.writes.length = 0; },
+
+  // ── Part 6: the picture editor (99b) ──
+  /** Opens the page (the first visit saves the 5 pictures), lets fn change the saved modules, then opens it again. */
+  async prep(page, fn) {
+    await AP.open(page);
+    await AP.saved(page);
+    if (!fn) return;
+    fn(globalThis.__store.d.row.modules);
+    await AP.open(page);
+  },
+  /** Opens module n's editor with its card's Edit picture, and waits until it is ready. */
+  async edit(page, n = 1) {
+    await page.click(`[data-ap-module]:nth-child(${n}) [data-ap-edit]`);
+    await AP.edReady(page);
+  },
+  edReady: (page) => page.waitForSelector('[data-ape][data-ape-state="ready"]', { timeout: 10000 }),
+  /** The editor's state: { module, pic, panel, sel, multi, menu, bg, layers, canUndo, canRedo, state }. */
+  ed: (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.kdpAplusPage._debug().editor))),
+  tool: (page, k) => page.click(`[data-ape-tool="${k}"]`),
+  /** A point on a layer's box where that layer is the one on top (its middle may be under an icon or a text). */
+  /** Two frames: the selection bar that came or went has resized the board, and 09's ResizeObserver has moved the
+      layer boxes (about 53 px), before a box is measured. */
+  settle: (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))),
+  async at(page, id) { await AP.settle(page); return page.$eval(`[data-hit="${id}"]`, ON_TOP); },
+  /** Clicks a layer's box where it is on top (sel: its [data-hit] selector). o: { modifiers: ['Shift'] }, dbl. */
+  async pick(page, sel, o = {}) {
+    const shift = (o.modifiers || []).includes('Shift'), id = (/data-hit="([^"]+)"/.exec(sel) || [])[1];
+    const picked = async () => { const e = await AP.ed(page); return [e.sel, ...e.multi].map(String).includes(id); };
+    const before = shift && id ? await picked() : null;
+    for (let tries = 0; tries < 2; tries++) {
+      await AP.settle(page);
+      const p = await page.$eval(sel, ON_TOP);
+      if (shift) await page.keyboard.down('Shift');
+      if (o.dbl) await page.mouse.dblclick(p.x, p.y); else await page.mouse.click(p.x, p.y);
+      if (shift) await page.keyboard.up('Shift');
+      // A plain click selects the layer; a Shift-click adds it or takes it away. If neither happened, the box moved
+      // under the pointer (counted in __pickRetries for the report): measure again and click once more.
+      if (!id || o.dbl || (shift ? (await picked()) !== before : await picked())) return;
+      globalThis.__pickRetries = (globalThis.__pickRetries || 0) + 1;
+      if (globalThis.__log) globalThis.__log.push(`NOTE pick retried: ${sel} was not picked by the first click`);
+    }
+  },
+  pick2: (page, sel) => AP.pick(page, sel, { dbl: true }),
+  /** Selects a layer from its Layers row (a layer under others). */
+  async row(page, id) {
+    if ((await page.getAttribute('[data-ape-tool="layers"]', 'aria-pressed')) !== 'true') await AP.tool(page, 'layers');
+    await page.click(`[data-ape-panel] [data-pick="${id}"]`);
+  },
+  /** The bar's button names, as a person reads them: the aria-label, else the words ("Opacity 100%" reads "Opacity",
+      "Shape: Circle" reads "Shape", "Order ▾" reads "Order"). */
+  bar: (page) => page.$$eval('[data-ape-bar] > button, [data-ape-bar] > .cv-shname', (a) => a.map((b) => (b.getAttribute('aria-label') || b.innerText.trim()).replace(/\s*▾$/, '').replace(/ \d+%$/, '').replace(/: .*$/, ''))),
+  /** A saved picture of module i (0 first), as the mock holds it. */
+  pic: (i) => globalThis.__store.d.row.modules[i].pics[0],
+  /** An upload row (0030 cover_assets) for d.uploads. */
+  asset: (n, source, name) => ({ id: `e${n}e${n}e${n}e${n}-0000-4000-8000-00000000000${n}`, source, mime: 'image/png', path: `${U}/assets/e${n}.png`, remote: null, width: 600, height: 400,
+    bytes: 4000, transparent: false, rights_at: new Date(Date.now() - 86400e3).toISOString(), credit: null, origin_book_id: ABK, name, created_at: new Date(Date.now() - n * 3600e3).toISOString() })
 };

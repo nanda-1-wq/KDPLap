@@ -20,6 +20,14 @@
   --app-ap-dialog-w: 460px;    /* 99d: the confirm boxes */
   --app-ap-dialog-title: 18px;
   --app-ap-row-h: 48px;        /* 99d card 7: a version row */
+  /* Part 6, the picture editor (99b, 99f, 99e) */
+  --app-ape-aside-w: 300px;    /* 99b: the right panel */
+  --app-ape-panel-w: 280px;    /* 99b, 99f: the left panel, wider than 09's 240 so a layer's name has room for 2 lines */
+  --app-ape-phone-w: 262px;    /* 99b: the phone view, 262 × 162 */
+  --app-ape-phone-h: 162px;
+  --app-ape-cover-h: 88px;     /* 99f Book: the two cover tiles */
+  --app-ape-chip-pad: 3px 10px;
+  --app-ape-mark: 2px;         /* the phone view's mark around small text */
 }
 
 .ap {
@@ -225,3 +233,120 @@
 .ap-dlg-error { margin: 0; display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-md); color: var(--danger); }
 .ap-add-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
 .ap-add-row { width: 100%; height: auto; min-height: var(--control-h); padding: var(--space-2) var(--space-4); flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; text-align: left; }
+
+/* ── Part 6: the picture editor (99b; panels 99f; states and 900 wide 99e cards 17, 18, 20) ──
+   The editor is a .cv-root, so 09's parts (bars, popovers, Layers, the picker) keep their look, their 44 px click
+   areas and their ring. Its frame: tools | panel | the picture | the right panel; under 1100 px one column. */
+.ap[hidden], .ape-host[hidden] { display: none; }
+.ape-host { flex-grow: 1; min-width: 0; min-height: 0; display: flex; }
+.ape.cv-root {
+  display: grid;
+  grid-template-columns: var(--cv-tools-w) var(--app-ape-panel-w) minmax(0, 1fr) var(--app-ape-aside-w);
+  align-items: stretch;
+  min-height: 0;
+}
+.ape .ape-main { min-height: 0; display: flex; flex-direction: column; }
+.ape-wswrap { flex-grow: 1; min-height: 0; position: relative; }
+.ape-loading { grid-column: 1 / -1; align-self: center; justify-self: center; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-10); font-size: var(--text-md); color: var(--ink-2); }
+.ape-tool svg { flex-shrink: 0; }
+
+/* The chips under the picture (99b) */
+.ape-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-top: 1px solid var(--stone); background: var(--surface); }
+.ape-chip { padding: var(--app-ape-chip-pad); border: 1px solid var(--stone); border-radius: var(--radius-pill); font-size: var(--text-xs); color: var(--ink-2); background: var(--surface); }
+
+/* The banners (99e card 18): offline and Not saved are amber, a load error red; each with an icon and words */
+.ape-banners:empty { display: none; }
+.ape-banners { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-4); background: var(--surface); border-bottom: 1px solid var(--stone); }
+.ape-ban { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--warning); border-radius: var(--radius-lg); background: var(--warning-bg); font-size: var(--text-sm); color: var(--ink-2); }
+.ape-ban > svg { flex-shrink: 0; margin-top: 2px; color: var(--warning); }
+.ape-ban[data-level="error"] { border-color: var(--danger); background: var(--danger-bg); }
+.ape-ban[data-level="error"] > svg, .ape-ban[data-level="error"] .ape-ban-t { color: var(--danger); }
+.ape-ban p { margin: 0; line-height: 1.45; }
+.ape-ban > div { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.ape-ban-t { font-weight: 600; color: var(--warning); }
+
+/* The panels (99f) */
+.ape-panel { overflow-y: auto; }
+.ape .ape-panel { width: auto; }   /* fills its grid column (--app-ape-panel-w) in place of 09's 240 px */
+/* Part 6b (99b): in the A+ Layers list a name wraps to 2 lines, then ends with "…". 09's rows stay on one line. */
+.ape .cv-lrow.is-wrap { height: auto; min-height: var(--control-h); }
+.ape .cv-lrow.is-wrap .cv-lr-name { height: auto; min-height: calc(var(--control-h) - 2px); white-space: normal; }   /* inside the row's 1 px border */
+.ape .cv-lr-nt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.3; overflow-wrap: break-word; }
+.ape-cap2 { font-family: var(--font-label); font-size: var(--text-xs); letter-spacing: 0.08em; color: var(--graphite); }
+.ape-covers { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.ape-cover { min-height: var(--app-ape-cover-h); padding: var(--space-2); border: 1px solid var(--stone); border-radius: var(--radius-lg); background: var(--mist); color: var(--ink); font-size: var(--text-xs); display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: var(--space-1); text-align: center; }
+/* Part 6b: the live cover, drawn in the tile's look (the canvas is the cover itself, so it keeps the cover's colors) */
+.ape-cover-cv { display: block; width: 100%; height: var(--app-ape-cover-h); }
+.ape-cover-n { display: block; }
+.cv-root .ape-cover::after { width: 100%; height: 100%; }
+.ape-cover[aria-disabled="true"] { background: var(--mist); color: var(--muted); cursor: default; }
+.ape-bookrows { display: flex; flex-direction: column; }
+.ape-bookrow { min-height: var(--control-h); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); border-top: 1px solid var(--mist); font-size: var(--text-sm); }
+.ape-bookrow-t { min-width: 0; overflow-wrap: anywhere; }
+.ape-bookrow-w { color: var(--graphite); }
+.ape-count { margin: 0; font-size: var(--text-xs); color: var(--graphite); }
+.ape-upgroup { display: flex; flex-direction: column; gap: var(--space-2); }
+.ape-uph { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.ape-upload { min-height: var(--control-h); border: 0; border-radius: var(--radius-md); background: var(--mist); color: var(--muted); font-weight: 600; }
+.cv-root .ape-upload[aria-disabled="true"] { cursor: not-allowed; }
+.ape-pk { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--stone); border-radius: var(--radius-xl); background: var(--surface); }
+/* The panel is narrower than 09's popover: the Hex box shrinks, so the eyedropper and the preview stay inside. */
+.ape-pk .cv-hexrow .cv-field { min-width: 0; }
+.ape-pk .cv-hex { width: 100%; min-width: 0; padding: 0 var(--space-2); }
+.cv-pk-preview { width: var(--cv-btn); height: var(--cv-btn); flex-shrink: 0; align-self: flex-end; box-sizing: border-box; border: 1px solid var(--stone); border-radius: var(--radius-md); background: var(--sw); }
+
+/* The right panel (99b): the text layer and the phone view */
+.ape-aside { min-width: 0; overflow-y: auto; box-sizing: border-box; padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-5); border-left: 1px solid var(--stone); background: var(--surface); }
+.ape-textpanel { display: flex; flex-direction: column; gap: var(--space-4); }
+.ape-cap { margin: 0; font-family: var(--font-label); font-size: var(--text-xs); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--graphite); }
+.ape-field { position: relative; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.ape-fl { font-size: var(--text-xs); color: var(--graphite); }
+.ape-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.ape-fontbtn { min-height: var(--control-h); padding: 0 var(--space-3); border: 1px solid var(--stone); border-radius: var(--radius-md); background: var(--surface); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ape-aside .cv-pop-fonts { position: static; width: auto; max-height: none; margin-top: var(--space-1); box-shadow: none; }
+.ape-size { height: var(--control-h); display: flex; align-items: center; border: 1px solid var(--stone); border-radius: var(--radius-md); background: var(--surface); }
+.ape-size[data-small] { border-color: var(--warning); background: var(--warning-bg); }
+.ape-size-b { width: var(--cv-btn); height: 100%; border: 0; background: transparent; font-size: var(--text-lg); }
+.ape-size-v { flex-grow: 1; text-align: center; font-family: var(--font-label); font-size: var(--text-sm); }
+.ape-aside .cv-selwrap { height: var(--control-h); }
+.ape-note { display: flex; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--warning); border-radius: var(--radius-lg); background: var(--warning-bg); font-size: var(--text-sm); color: var(--ink-2); }
+.ape-note > svg { flex-shrink: 0; color: var(--warning); }
+.ape-note p { margin: 0; line-height: 1.45; }
+.ape-note > div { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.ape-note-t { font-weight: 600; color: var(--warning); }
+.ape-note-b { margin-top: var(--space-1); }
+.ape-seg { display: flex; border: 1px solid var(--stone); border-radius: var(--radius-md); overflow: hidden; }
+.ape-segb { flex: 1 1 0; min-height: var(--control-h); border: 0; background: var(--surface); font-size: var(--text-sm); }
+.ape-segb + .ape-segb { border-left: 1px solid var(--stone); }
+.ape-segb[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.ape-sws { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ape-finds { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
+.ape-find { display: flex; gap: var(--space-2); font-size: var(--text-sm); line-height: 1.45; color: var(--ink-2); }
+.ape-find > svg { flex-shrink: 0; margin-top: 2px; color: var(--warning); }
+.ape-find[data-level="red"] > svg, .ape-find[data-level="red"] strong { color: var(--danger); }
+.ape-phone-wrap { display: flex; flex-direction: column; gap: var(--space-2); }
+.ape-ah { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.ape-phone { position: relative; box-sizing: content-box; width: var(--app-ape-phone-w); height: var(--app-ape-phone-h); border: 1px solid var(--stone); border-radius: var(--radius-sm); overflow: hidden; }
+.ape-phone-cv { display: block; width: 100%; height: 100%; }
+.ape-phone-marks { position: absolute; inset: 0; pointer-events: none; }
+.ape-phone-mark { position: absolute; box-sizing: border-box; outline: var(--app-ape-mark) dashed var(--warning); outline-offset: 1px; }
+
+/* The header in the editor (99b): the save state, Undo, Redo and Done */
+.ape-saveline { display: inline-flex; align-items: center; gap: var(--space-2); }
+.ape-hbtn { position: relative; width: var(--control-h); height: var(--control-h); padding: 0; border: 1px solid var(--stone); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.ape-hbtn[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.view-save :is(button):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* 99e card 20: under 1100 px the picture fits the width, then the tools as a row of pills, the panel, the right panel */
+@media (max-width: 1099.98px) {
+  .book-layout:has(.ape) { height: auto; overflow: visible; }
+  .book-layout:has(.ape) .book-main { height: auto; }
+  .book-content.has-step:has(.ape) { overflow: visible; }
+  .ape.cv-root { display: flex; flex-direction: column; }
+  .ape .ape-main { order: 0; }
+  .ape .ape-tools { order: 1; width: auto; flex-direction: row; flex-wrap: wrap; border-right: 0; border-top: 1px solid var(--stone); }
+  .ape .ape-tool { height: var(--control-h); flex-direction: row; padding: 0 var(--space-3); border: 1px solid var(--stone); border-radius: var(--radius-pill); }
+  .ape .ape-panel { order: 2; width: auto; border-right: 0; border-top: 1px solid var(--stone); overflow: visible; }
+  .ape .ape-aside { order: 3; border-left: 0; border-top: 1px solid var(--stone); overflow: visible; }
+  .ape-wswrap { flex-grow: 0; }
+}
