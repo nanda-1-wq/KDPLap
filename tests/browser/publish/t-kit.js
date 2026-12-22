@@ -293,7 +293,7 @@ const test = async page => {
   await open();
   await page.waitForTimeout(200);
   const all = await page.evaluate(() => ({ v: window.__v, tags: document.querySelectorAll('.pub img, .pub script, .pub [onerror], .pub [onclick]').length,
-    href: [...document.querySelectorAll('.pub a')].map((a) => a.getAttribute('href')).filter((x) => !/^\?id=[0-9a-f-]{36}&step=\d+(&section=[^"<>&]+)?$/.test(x) && x !== 'https://kdp.amazon.com/en_US/bookshelf'),
+    href: [...document.querySelectorAll('.pub a')].map((a) => a.getAttribute('href')).filter((x) => !/^\?id=[0-9a-f-]{36}&step=\d+(&section=[^"<>&]+)?$/.test(x) && !/^\?id=[0-9a-f-]{36}&step=11&view=aplus$/.test(x) && x !=='https://kdp.amazon.com/en_US/bookshelf'),
     names: (() => { const z = kdpPublishRules.zipPlan(kdpBookSteps[11]._debug().data); return [z.name, ...z.files.map((f) => f.name)]; })() }));
   ok(!all.v && !all.tags && !all.href.length, `hostile words in every field: no tag, no handler, only step links and the KDP address (${JSON.stringify({ v: all.v, tags: all.tags, href: all.href })})`);
   ok(all.names.length === 6 && all.names.every((n) => /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(n)), `and plain file names (${all.names})`);

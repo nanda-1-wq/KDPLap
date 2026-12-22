@@ -515,6 +515,7 @@
 
   function renderStep(moveFocus) {
     const s = STEPS[step], vh = viewHead();
+    head.hidden = false;   // "Book not found" hid it (renderMessage); the browser's Back can still open a step
     paintHead();
     // A step opened by a link: the focus on its title says it. On load, Back and Forward the focus stays.
     ctx.say(moveFocus ? '' : vh ? `${vh.title}, a page of step ${step}` : `Step ${step} of ${TOTAL_STEPS}, ${s.name}`);
@@ -677,7 +678,8 @@
     const q = new URLSearchParams(location.search), to = readStep(q.get('step')), toView = readView(q.get('view'), to);
     const toModule = readModule(q.get('module'), toView);
     // Only &module= changed (the A+ picture editor opened or closed): the step stays, its module is told.
-    if (book && to === step && toView === view && toModule !== viewModule) {
+    // Not after "Book not found" (the header is hidden): the step is gone from the page, so it is drawn again below.
+    if (book && !head.hidden && to === step && toView === view && toModule !== viewModule) {
       viewModule = toModule;
       if (MODULES[step] && MODULES[step].moduleChanged) MODULES[step].moduleChanged();
       paintHead();
@@ -706,7 +708,6 @@
     if (!res.data) { renderNotFound(); return; }
     book = res.data;
     Object.values(MODULES).forEach((m) => m.init && m.init(book, ctx));
-    head.hidden = false;
     // Normalise the URL (for example a missing or bad step) without a new history entry.
     // Step 06 keeps the open section (?section=, js/book-write.js) or book part (?part=, E17).
     const section = step === 6 ? params.get('section') : null;

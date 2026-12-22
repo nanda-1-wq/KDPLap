@@ -19,6 +19,8 @@
 //   store.hook('complete_book') first, so a test can be the other tab. __modes: finishSlow (ms), finishFail (how often it
 //   answers 500), finishLost (how often the book is completed but the reply never comes). A books PATCH that reopens clears
 //   completed_at (the books guard of 0026).
+// v3 stage 3 Part 10 (99d card 19): rpc aplus_json, the A+ card's own read, once each time 11 opens. store.d.aplus is the
+//   page row ({ modules, marks, rev }) or null. __modes: fail 'aplus_json', aplusSlow (ms).
 const U = '00000000-0000-4000-8000-000000000001';
 const PA = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const PBK = 'e1e1e1e1-0000-4000-8000-000000000001';   // the book of design 98
@@ -64,6 +66,10 @@ async function setup(page) {
     },
     calls: [], writes: []
   };
+  store.d.aplus = null;
+  store.aplusReply = () => ({ book: { id: PBK, title: words.title, subtitle: words.subtitle, pen_name_id: PA, pen_name: words.pen_name, bio_text: null },
+    aplus: store.d.aplus && { book_id: PBK, marks: [], rev: 1, created_at: ago(1), updated_at: ago(1), ...store.d.aplus },
+    history: [], positioning: null, chapters: [], competitors: [], cover: null, assets: [], pictures: 0, now: now() });
   globalThis.__modes = globalThis.__modes || {};
   const mode = (k) => globalThis.__modes[k];
   const cors = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range' };
@@ -119,6 +125,13 @@ async function setup(page) {
       globalThis.__modes.failTimes--;
       return true;
     };
+    // v3 stage 3 Part 10: the A+ card's own read (0043 aplus_json). store.d.aplus: the row, or null before the first visit.
+    if (path === '/rest/v1/rpc/aplus_json' && method === 'POST') {
+      if (mode('aplusSlow')) await page.waitForTimeout(mode('aplusSlow'));
+      if (down()) return json(r, 500, { message: 'mock: aplus_json down' });
+      if (store.hook) await store.hook(name);
+      return json(r, 200, copy(store.aplusReply()));
+    }
     if (path === '/rest/v1/books' && method === 'GET') {
       if (down()) return json(r, 500, { message: 'mock: books down' });
       const mine = decodeURIComponent(query).includes(`id=eq.${PBK}`);

@@ -1,5 +1,5 @@
 // v3 stage 3 Part 5: the A+ page opens at &step=11&view=aplus in the book shell (design 99): the header (RELEASE ·
-// STEP 11 PUBLISH, A+ Content, Back to 11 Publish), the rail with 11 open, Back to 11, 11's A+ button still off.
+// STEP 11 PUBLISH, A+ Content, Back to 11 Publish), the rail with 11 open, Back to 11.
 // The first visit: the row is made, a 'visit' snapshot of the empty page is kept, then the 5 story pictures are
 // made in the browser and saved (no AI: no generate call). Loading, Could not load and Retry (99d card 1).
 const test = async page => {
@@ -60,12 +60,11 @@ const test = async page => {
   await AP.title(page, 'Publish');
   const back = await page.evaluate(() => ({ url: location.search, label: document.querySelector('[data-back]').innerText.trim(), save: document.querySelector('[data-view-save]').hidden }));
   ok(!/view=/.test(back.url) && /step=11/.test(back.url) && back.label === 'Back' && back.save, `Back to 11 opens 11 and drops the view (${JSON.stringify(back)})`);
-  // 11 itself draws (this mock answers its reads with nothing; publish/t-finish-done checks its A+ card, still off).
-  const pub = await page.waitForSelector('[data-pub]', { timeout: 8000 }).then(() => true, () => false);
+  // 11 itself draws, with the mock's book (publish/t-aplus-card checks its A+ card; t-head-back a book that is gone).
+  const pub = await page.waitForSelector('[data-pub-state="ready"]', { timeout: 8000 }).then(() => true, () => false);
   ok(pub && !(await page.$('[data-ap]')), '11 draws its own page again');
-  const off = await page.evaluate(() => /disabled aria-describedby="pub-aplus-next">Make A\+ Content<\/button>\s*<p class="pub-hint" id="pub-aplus-next">Coming next\.<\/p>/.test(document.documentElement.outerHTML)
-    || fetch('../js/book-publish.js').then((r) => r.text()).then((t) => /disabled aria-describedby="pub-aplus-next">Make A\+ Content<\/button>\s*<p class="pub-hint" id="pub-aplus-next">Coming next\.<\/p>/.test(t)));
-  ok(off, "11's A+ button stays off in this Part (Make A+ Content, disabled, Coming next.)");
+  const next = await page.evaluate(() => fetch('../js/book-publish.js').then((r) => r.text()).then((t) => /pub-aplus-next|Coming next/.test(t)));
+  ok(!next, "11's A+ button is on since Part 10: nothing in 11 says Coming next");
   // The browser's Back goes to the A+ page again.
   await page.goBack();
   await AP.title(page, 'A+ Content');

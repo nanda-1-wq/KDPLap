@@ -14,11 +14,12 @@
 # publish (v3 stage 2, 11 Publish: t-shell, the frame; t-kit, the upload kit, Copy and the notes; t-rail, the open
 # row in view; t-offline-ok, offline, Mark as OK and 200%; t-zip, the Files card and the zip; t-zip-stop, what ends a
 # zip; t-zip-same, its files equal what 08 and 09 export; t-finish, the two Finish dialogs and complete_book;
-# t-finish-done, the finished book and the A+ card; t-shots-p4, t-shots-p5, t-shots-p6 and t-shots-p7 are pictures;
+# t-finish-done, the finished book; t-aplus-card, the A+ card's states; t-shots-p4, t-shots-p5, t-shots-p6 and t-shots-p7 are pictures;
 # fixture-build.js, the book that builds),
 # aplus (v3 stage 3, A+ Content: t-page-*, the page of Part 5; t-editor-*, the picture editor of Part 6; t-own-*, own
 # pictures and Change picture of Part 7; t-draft-*, Draft A+ words of Part 8, with a mocked AI answer; t-mods-*, Add
-# module and the other module types of Part 9; t-shots-p5 to t-shots-p9 are pictures; t-templates-real.mjs runs with node, not here).
+# module and the other module types of Part 9; t-rules*, KDP's A+ rules and Mark as OK, and t-download*, the zip, of
+# Part 10 (fixture-zip.js reads it); t-head-back, the header after "Book not found" (Part 10b); t-shots-p5 to t-shots-p10 are pictures; t-templates-real.mjs runs with node, not here).
 # A suite's mock.js defines setup(page); each test file defines test(page).
 set -euo pipefail
 HERE=${0:A:h}

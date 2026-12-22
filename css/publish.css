@@ -274,10 +274,13 @@ button.pub-link[aria-disabled="true"] { color: var(--muted); cursor: not-allowed
 .pub-ban[data-level="finished"] { border-color: var(--success); background: var(--success-bg); }
 .pub-ban[data-level="finished"] .pub-ban-icon, .pub-ban[data-level="finished"] .pub-ban-title { color: var(--success); }
 
-/* Part 7: A+ Content, not built yet (98c) */
+/* A+ Content (98c; its states: 99d card 19) */
 .pub-aplus { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
 .pub-aplus p { margin: 0; font-size: var(--text-md); color: var(--ink-2); }
-.pub-aplus .pub-chip { flex: none; }
+.pub-aplus .pub-chip { flex: none; gap: var(--space-1); }
+.pub-chip[data-level="error"] { border-color: var(--danger-bg); background: var(--danger-bg); color: var(--danger); }
+.pub-chip[data-level="ok"] { border-color: var(--success-bg); background: var(--success-bg); color: var(--success); }
+.pub-chip[data-level="none"] { border-color: var(--mist); background: var(--mist); color: var(--ink-2); }
 
 /* Part 7: the Finish dialogs (98b). A long list scrolls by itself, so Close stays in view. */
 .pub-dialog { width: min(var(--app-pub-dialog-w), calc(100vw - var(--space-8))); }

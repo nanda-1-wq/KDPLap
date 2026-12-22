@@ -13,7 +13,8 @@
    modules = book_aplus.modules, as 0043 and 0044 store it. facts = what the page knows, every part optional:
      book         { title, pen }        your own names are never "another book"
      competitors  [{ title, author }]   from 02 (aplus_json)
-     sources      text                  kdpTextChecks.knownOf(brief, research, chapters)
+     sources      text                  kdpTextChecks.knownOf(brief, research, chapters). null: they could not be read,
+                                        so no number is called unsourced
      missing      Set or array          the asset ids that are no longer in Uploads
      cover        false                 when the book has no cover
      pictures     { [picture id]: { bytes, ext, px: { [layer id]: n }, contrast: { [layer id]: n }, key } }
@@ -26,8 +27,10 @@
      check(modules, facts)      → [{ rule, level: 'red' | 'amber', module, picture, layer, text, words, markable, hash }],
                                   red first, then the order of the page. module, picture and layer are ids (null when
                                   it is not about one). text: the whole text that broke the rule. hash: its key, only when
-                                  it can be marked as OK. One finding for each rule and text
+                                  it can be marked as OK. One finding for each rule and text.
+                                  field: 'heading', 'body' or 'alt', only when it is about that field of the page
      addMark(marks, finding)    → the marks with this one, or null when it cannot be marked (or 100 are kept already)
+     dropMark(marks, finding)   → the marks without this one (Undo)
      applyMarks(findings, marks)→ { open, marked, marks }: marks without the ones that match nothing any more. Save
                                   those only when all facts were read
      verdict(modules, findings, marks) → { canDownload, red, marked, amber, rules, card: { state, text, button, hint } }
@@ -54,7 +57,10 @@
     ['text_small', 'Words readable on phones'], ['time_word', 'New, now and yet'], ['digits', 'Numbers under 10 spelled out'],
     ['quote_source', 'Quotes are from known publications'], ['contrast', 'Words easy to read'], ['unsourced', 'Numbers have a source'],
     ['book_changed', 'Pictures match the book'], ['alt_weak', 'Alt text says what the picture shows'], ['emoji', 'No emojis'],
+    ['page_picture', 'Book pages readable on phones'],
   ];
+  // A picture made from pages of the book (js/aplus/page-picture.js KINDS): the rules cannot read its words.
+  const PAGE_PICTURE = /^page_(?:spread|contents|chapter)$/;
   const table = (list, level, markable) => list.map(([code, title]) => Object.freeze({ code, level, markable, title }));
   const RULES = Object.freeze([...table(RED, 'red', true), ...table(FIX, 'red', false), ...table(NOTE, 'amber', false)]);
   const RULE = new Map(RULES.map((r) => [r.code, r]));
@@ -402,9 +408,9 @@
   function check(modules, facts) {
     const f = facts || {}, gone = new Set(f.missing || []), names = namesOf(f), list = known(modules);
     const found = list.map(() => []), quotes = [];
-    const add = (i, rule, words, { picture = null, layer = null, text = '' } = {}) => {
+    const add = (i, rule, words, { picture = null, layer = null, text = '', field } = {}) => {
       const { level, markable } = RULE.get(rule);
-      found[i].push({ rule, level, module: list[i].id, picture, layer, text, words, markable, hash: markable ? keyOf(text) : null });
+      found[i].push({ rule, level, module: list[i].id, picture, layer, text, words, markable, hash: markable ? keyOf(text) : null, ...(field ? { field } : {}) });
     };
 
     /** What to do about these words. A word of a certification has its own answer (Part 9); with another boast, both. */
@@ -427,8 +433,8 @@
       const digits = smallDigits(t).slice(0, 3);
       if (digits.length) say('digits', `${quoted(digits.map((d) => d.shown))}. KDP asks for ${quoted(digits.map((d) => d.word))}.`);
       if (M().TEXT_PATTERNS.EMOJI.test(str(raw))) say('emoji', 'an emoji. KDP does not allow emojis in the description, so leave them out here too.');
-      if (at.alt) return;   // alt text repeats what is on the picture: its numbers and quotes are checked there
-      for (const s of unsourced(raw, str(f.sources))) say('unsourced', `“${clip(s, 120)}” Verify: no source.`);
+      if (at.field === 'alt') return;   // alt text repeats what is on the picture: its numbers and quotes are checked there
+      for (const s of f.sources === null ? [] : unsourced(raw, str(f.sources))) say('unsourced', `“${clip(s, 120)}” Verify: no source.`);
       const n = quotesIn(t);
       if (n) quotes.push({ i, n, place, at, text: raw });
     };
@@ -451,21 +457,22 @@
           if (typeof ratio === 'number' && ratio < LIMITS.contrast) add(i, 'contrast', `${place}: ${name} is hard to read (${Math.floor(ratio * 10) / 10} : 1). Aim for ${LIMITS.contrast} : 1.`, { ...here, text: l.text });
         }
         if (!p.own && p.made && fact.key && fact.key !== p.made.key) add(i, 'book_changed', `${place}: your book changed after it was made.`, at);
+        if (!p.own && p.made && PAGE_PICTURE.test(p.made.template)) add(i, 'page_picture', `${place} shows a page of your book. Its small text can be hard to read on phones, and KDP may reject it.`, at);
 
         if (many && p.text) {   // 0044: Three Images has a headline and a text under each picture
-          words(i, `${mod} headline ${j + 1}`, p.text.heading, at);
-          words(i, `${mod} body text ${j + 1}`, p.text.body, at);
+          words(i, `${mod} headline ${j + 1}`, p.text.heading, { ...at, field: 'heading' });
+          words(i, `${mod} body text ${j + 1}`, p.text.body, { ...at, field: 'body' });
         }
 
-        const alt = line(p.alt), altPlace = `${mod} alt text${many ? ` ${j + 1}` : ''}`;
-        if (!alt) { add(i, 'alt_missing', `${place} has no alt text.`, at); return; }
-        if (size(alt) > LIMITS.alt) add(i, 'alt_long', `${altPlace} has ${size(alt)} characters. Keep it to ${LIMITS.alt}.`, { ...at, text: p.alt });
-        if (weakAlt(alt)) add(i, 'alt_weak', `${altPlace}: “${clip(alt)}”. Say what the picture shows.`, { ...at, text: p.alt });
-        words(i, altPlace, p.alt, { ...at, alt: true });
+        const alt = line(p.alt), altPlace = `${mod} alt text${many ? ` ${j + 1}` : ''}`, inAlt = { ...at, field: 'alt' };
+        if (!alt) { add(i, 'alt_missing', `${place} has no alt text.`, inAlt); return; }
+        if (size(alt) > LIMITS.alt) add(i, 'alt_long', `${altPlace} has ${size(alt)} characters. Keep it to ${LIMITS.alt}.`, { ...inAlt, text: p.alt });
+        if (weakAlt(alt)) add(i, 'alt_weak', `${altPlace}: “${clip(alt)}”. Say what the picture shows.`, { ...inAlt, text: p.alt });
+        words(i, altPlace, p.alt, inAlt);
       });
       const text = m.text || {};
-      words(i, `${mod} headline`, text.heading, {});
-      words(i, `${mod} body text`, text.body, {});
+      words(i, `${mod} headline`, text.heading, { field: 'heading' });
+      words(i, `${mod} body text`, text.body, { field: 'body' });
     });
 
     // KDP counts the quotes of the whole page. The finding stands where the limit is passed, and its mark holds all of them.
@@ -491,6 +498,11 @@
     const { rule, module, hash } = finding, key = markKey(finding);
     if (list.some((k) => isMark(k) && markKey(k) === key)) return list;
     return list.length >= LIMITS.marks ? null : [...list, { rule, module, hash }];
+  }
+
+  function dropMark(marks, finding) {
+    const key = markKey(finding);
+    return (Array.isArray(marks) ? marks : []).filter((k) => !k || markKey(k) !== key);
   }
 
   function applyMarks(findings, marks) {
@@ -539,5 +551,5 @@
     return blocks.length ? `${blocks.join('\n\n')}\n` : '';
   }
 
-  root.kdpAplusRules = Object.freeze({ LIMITS, RULES, MODULES, moduleName, check, addMark, applyMarks, verdict, fileName, textFile });
+  root.kdpAplusRules = Object.freeze({ LIMITS, RULES, MODULES, moduleName, check, addMark, dropMark, applyMarks, verdict, fileName, textFile });
 })(typeof window !== 'undefined' ? window : globalThis);

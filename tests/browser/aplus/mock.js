@@ -23,6 +23,9 @@
 // store.reply (AP.genReply(): generate's shape { stage, roles, angles }), or __modes.genError { status, error, missing? },
 // or __modes.genDown (the connection breaks); __modes.genSlow (ms) waits first.
 // store.exp and store.fmt (AP.buildBook): export_json and format_json of a book the print engine can build.
+// Part 10b: 11 has a book here too, so a test that goes back to 11 never meets "Book not found" by chance: store.d.pub
+//   holds the replies of its reads (metadata_json, format_json, cover_json, cover_marks, qc_json), the ready book of
+//   publish/mock.js with this book's words. __modes.gone: metadata_json answers null, so 10 and 11 say "Book not found".
 const U = '00000000-0000-4000-8000-000000000001';
 const PA = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const ABK = 'a1a1a1a1-0000-4000-8000-000000000001';
@@ -53,6 +56,34 @@ async function setup(page) {
       assets: [], uploads: [], pictures: null
     },
     calls: [], writes: [], rpcs: [], seq: 0, files: {}, storage: [], exp: null, fmt: null, gen: [], reply: AP.genReply()
+  };
+  // Part 10b: the ready book of 11 (publish/mock.js): 10 locked, the Print PDF, the EPUB and both cover files current.
+  const names = { title: W.title, subtitle: W.subtitle, pen_name: W.pen };
+  const record = (id, more) => ({ id, created_at: ago(2), settings_key: 'k', snapshot: { ...names, trim: '6x9', paper: 'white', page_count: 120, layout: 'stack', rev: 4 }, ...more });
+  const words11 = (id, src, t) => ({ id, type: 'text', src, text: t, x: 900, y: 100 + id * 60, w: 300, size: 20, color: '#000000' });
+  store.d.pub = {
+    metadata_json: {
+      book: { id: ABK, ...names, series_name: null, series_number: null, pen_name_id: PA },
+      metadata: { book_id: ABK, author_first: 'Sam', author_last: 'Rivers', language: 'en', edition: null, contributors: [], description: '<p><b>Study in ten minutes a day.</b></p>', unsourced: [],
+        keywords: ['study habits for adults', 'learning while working full time', 'time management for students', 'adult education study skills', 'how to focus when studying', 'spaced repetition', 'night shift study'],
+        categories: ['Books › Education & Teaching › Studying & Workbooks › Study Skills'], explicit: false, age_min: null, age_max: null, rights: 'own',
+        ai_used: 'yes', ai_text: 'some_extensive', ai_images: 'none', ai_translations: 'none', ai_tools: 'Claude (Anthropic), inside NicheInk', isbn_choice: 'kdp',
+        locked_at: ago(1), needs_review: false, review_reasons: [], created_at: ago(5), updated_at: ago(1) },
+      print: { trim: '6x9', paper: 'white', isbn: null, pdf: { pages: 120, created_at: ago(2), current: true } },
+      ai: { sections: 6, sections_ai: 2, parts_ai: 0, back_cover_ai: false }, missing: []
+    },
+    format_json: { book: { title: W.title, trim: '6x9' }, settings: {}, key: 'k', changed: false, epub_key: 'e', epub_changed: false, last_pdf: { id: 'e1', created_at: ago(2), page_count: 120 }, last_epub: { id: 'e2', created_at: ago(2), page_count: null } },
+    cover_json: {
+      book: { ...names }, fmt, key: 'c', assets: [], blurb: null, my_layouts: [],
+      design: { fmt, bg: '#FFFFFF', rev: 4, layers: [words11(1, 'title', W.title), words11(2, 'subtitle', W.subtitle), words11(3, 'pen', W.pen)] },
+      last: { print: record('c1', { page_count: 120, width_in: 12.52, height_in: 9.25, spine_in: 0.27 }), image: null, kindle: record('c2') }
+    },
+    cover_marks: [{ book_id: ABK, pdf_current: true, print_at: ago(2), print_changed: false, image_at: null, image_changed: null, kindle_at: ago(2), kindle_changed: false, thumb: null }],
+    qc_json: {
+      book: { id: ABK, title: W.title, subtitle: W.subtitle }, dismissed: [], last_run: null,
+      data: { chapters: CHAPTERS.map((t, i) => ({ id: uid('c', i + 1), kind: 'chapter', title: t, needs_review: false,
+        sections: [{ id: uid('a', i + 1), title: `Section ${i + 1}.1`, status: 'final', needs_review: false, version: { id: uid('b', i + 1), version_no: 1, content: `Plain words of section ${i + 1}.1.` } }] })) }
+    }
   };
   globalThis.__modes = globalThis.__modes || {};
   const mode = (k) => globalThis.__modes[k];
@@ -199,6 +230,14 @@ async function setup(page) {
     }
     if (path === '/rest/v1/rpc/export_json' && store.exp) return json(r, 200, copy(store.exp));
     if (path === '/rest/v1/rpc/format_json' && store.fmt) return json(r, 200, copy(store.fmt));
+    // Part 10b: 10's description is kept as a version already, so leaving 10 writes nothing.
+    if (path === '/rest/v1/book_description_versions' && method === 'GET') return json(r, 200, [{ id: uid('e', 1), book_id: ABK, body: store.d.pub.metadata_json.metadata.description, source: 'manual', created_at: ago(1) }]);
+    // Part 10b: the reads of 11 (and of 10).
+    if (path.startsWith('/rest/v1/rpc/') && store.d.pub[name]) {
+      if (body().p_book_id !== ABK || (name === 'metadata_json' && mode('gone'))) return json(r, 200, null);
+      const reply = copy(store.d.pub[name]);
+      return json(r, 200, Array.isArray(reply) ? reply : { ...reply, now: new Date().toISOString() });
+    }
     const file = method === 'GET' && path.match(/^\/storage\/v1\/object\/(?:authenticated\/)?covers\/(.+)$/);
     if (file) {
       if (mode('picDown')) return json(r, 500, { statusCode: '500', error: 'mock', message: 'mock: storage down' });
@@ -231,6 +270,13 @@ async function setup(page) {
     if (!m) return r.fallback();
     const headers = { 'access-control-allow-origin': '*' }, contentType = TYPES[m[2].split('.').pop()] || 'application/octet-stream';
     try { return await r.fulfill({ path: `${CACHE}/cover-fonts/${m[1]}/${m[2]}`, contentType, headers }); } catch (e) { return r.fulfill({ path: `${CACHE}/format/${m[1]}/${m[2]}`, contentType, headers }); }
+  });
+  // Part 10: every Blob the page makes a link for, so a test can read the zip (fixture-zip.js).
+  await ctx.addInitScript(() => {
+    if (window.__blobs) return;
+    window.__blobs = [];
+    const make = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (b) => { if (b instanceof Blob && b.type === 'application/zip') window.__blobs.push(b); return make(b); };
   });
   await ctx.route('**/js/cover/icon-set.js', (r) => (mode('iconsDown') ? r.fulfill({ status: 500, body: '' }) : r.fallback()));
   await ctx.route('**/supabase-js@2.49.4/dist/umd/supabase.js', (r) => r.fulfill({ path: `${CACHE}/supabase-2.49.4.js`, contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
@@ -457,6 +503,28 @@ const AP = {
   },
   /** The database's answer on the saved page (kdpAplus.model.pageOk, the same as 0044's aplus_modules_ok). */
   storedOk: (page) => page.evaluate((m) => window.kdpAplus.model.pageOk(m), globalThis.__store.d.row.modules),
+
+  // ── Part 10: the rules card and Download (99; 99d cards 8 and 9) ──
+  /** The rows with something to say, as drawn: [kind, rule title, words, link, button]. */
+  found: (page) => page.$$eval('[data-ap-found] > li', (a) => a.map((e) => { const t = (s) => { const x = e.querySelector(s); return x ? x.textContent.trim() : ''; }; return [e.dataset.apKind, t('.ap-rule-t'), t('.ap-rule-w'), t('[data-ap-go]'), t('[data-ap-mark], [data-ap-unmark]')]; })),
+  verdict: (page) => page.$eval('[data-ap-verdict]', (e) => `${e.dataset.level}: ${e.textContent.trim()}`).catch(() => ''),
+  /** Waits until the rules card's head says t. */
+  verdictIs: (page, t) => page.waitForFunction((x) => { const e = document.querySelector('[data-ap-verdict]'); return e && e.textContent.trim() === x; }, t, { timeout: 5000 }),
+  /** The focus, as the data- attribute and its value (or the id, or the tag). */
+  focused: (page) => page.evaluate(() => { const a = document.activeElement, d = [...a.attributes].find((x) => /^data-(ap|step)/.test(x.name)); return d ? `${d.name}${d.value ? `=${d.value}` : ''}` : a.id || a.tagName; }),
+  /** A picture with something on it and an alt text: no rule has anything to say about it. */
+  good: (w, h, more) => Object.assign({ bg: '#FFFFFF', layers: [AP.fill(w, h)], alt: 'A plain blue square' }, more),
+  /** The Download card: its state, the button, why it is off, the links. */
+  dl: (page) => page.evaluate(() => {
+    const c = document.querySelector('[data-ap-dl]'), b = c.querySelector('[data-ap-dl-start]'), w = c.querySelector('#ap-dl-wait'), x = c.querySelector('[data-ap-dl-box]');
+    const t = (e) => (e ? e.innerText.replace(/\s+/g, ' ').trim() : '');
+    return { state: c.dataset.apDl, button: t(b), on: !!b && b.getAttribute('aria-disabled') !== 'true', wait: t(w), links: [...c.querySelectorAll('.ap-dl-links button')].map((e) => e.firstChild.textContent), files: [...c.querySelectorAll('.ap-dl-files li')].map(t), box: t(x), buttons: [...c.querySelectorAll('button')].map(t) };
+  }),
+  /** The zip waits before a file (kdpAplus.download.test.hold), until release. */
+  hold: (page, id) => page.evaluate((id) => { window.__held = null; window.kdpAplus.download.test.hold = (f) => (f === id ? new Promise((r) => { window.__held = f; window.__rel = r; }) : null); }, id),
+  held: (page, id) => page.waitForFunction((id) => window.__held === id, id, { timeout: 15000 }),
+  release: (page) => page.evaluate(() => { window.kdpAplus.download.test.hold = null; if (window.__rel) window.__rel(); }),
+  zipEnd: (page, s) => page.waitForSelector(`[data-ap-dl="${s}"]`, { timeout: 20000 }),
 
   /** What the A+ rules find for the page as it is (rule names of module i, 0 first). */
   rules: (page, i) => page.evaluate((n) => window.kdpAplusPage._debug().findings.filter((f) => f.module === window.kdpAplusPage._debug().page.modules[n].id).map((f) => f.rule), i),

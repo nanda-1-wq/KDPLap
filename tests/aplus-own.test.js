@@ -99,6 +99,19 @@ Deno.test("aplus own: the covers are one marker on the board, for every module s
   }
 });
 
+Deno.test("Part 10: a text on a picture has no contrast, on a card over it it has", () => {
+  const text = { id: "t", type: "text", text: "Words", x: 10, y: 10, w: 100, size: 20, color: "#FFFFFF", font: "Inter", weight: 400 };
+  const photo = { id: "i", type: "image", asset: "a", x: 0, y: 0, w: 500, h: 500 }, card = { id: "c", type: "shape", kind: "rect", fillMode: "solid", fill: "#000000", x: 0, y: 0, w: 500, h: 500 };
+  const of = (layers, more) => T.contrasts({ bg: "#FFFFFF", own: null, layers, ...more });
+  assertEquals(of([text]), { t: 1 });
+  assertEquals(of([photo, text]), {});
+  assertEquals(of([{ ...photo, hidden: true }, text]), { t: 1 });
+  assertEquals(of([{ ...photo, x: 300 }, text]), { t: 1 });
+  assertEquals(of([photo, card, text]), { t: 21 });
+  assertEquals(of([text], { own: { asset: "a", no_words_at: "t" } }), {});
+  assertEquals(of([card, text], { own: { asset: "a", no_words_at: "t" } }), { t: 21 });
+});
+
 Deno.test("aplus page pictures: the contents, the first chapter, and two facing pages after it", async () => {
   const model = { chapters: [{ kind: "introduction" }, { kind: "chapter" }, { kind: "chapter" }] };
   const text = (n) => Promise.resolve(n === 5 ? "Contents Introduction 1" : `page ${n}`);

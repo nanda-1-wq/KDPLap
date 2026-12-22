@@ -39,6 +39,9 @@
   --app-ap-obox-h: 84%;
   --app-ap-add-w: 600px;       /* Add module: a name, what it is and its button on one row */
   --app-ap-off-w: 220px;       /* "Make this one on KDP" and why */
+  /* Part 10, the rules and Download (99, 99d cards 8 and 9). The bar and the lines of a run are 11's (publish.css). */
+  --app-ap-rule-pad: 10px;     /* above and below a rule */
+  --app-ap-rule-nudge: 2px;    /* a 16 px icon on the first line of its text */
 }
 
 .ap {
@@ -194,6 +197,41 @@
 }
 .ap-chip[data-level="ok"] { background: var(--success-bg); color: var(--success); }
 .ap-chip[data-level="warn"] { background: var(--warning-bg); color: var(--warning); }
+.ap-chip[data-level="error"] { background: var(--danger-bg); color: var(--danger); }
+.ap-chip[data-level="none"] { background: var(--mist); color: var(--ink-2); }
+
+/* Part 10: the side cards KDP's A+ rules and Download (99; 99d cards 8 and 9) */
+.ap-side-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.ap-side .ap-chip { margin-top: 0; }
+.ap-side h2:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ap-side :is(ul, ol) { padding: 0; list-style: none; }
+.ap-rules-h { margin: var(--space-2) 0 0; font-size: var(--text-md); font-weight: 600; }
+.ap-rule { padding: var(--app-ap-rule-pad) 0; display: flex; align-items: flex-start; gap: var(--space-3); border-top: 1px solid var(--mist); }
+.ap-rule-icon { flex: none; display: flex; margin-top: var(--app-ap-rule-nudge); }
+.ap-rule[data-ap-kind="red"] .ap-rule-icon { color: var(--danger); }
+.ap-rule[data-ap-kind="note"] .ap-rule-icon { color: var(--warning); }
+.ap-rule[data-ap-kind="clear"] .ap-rule-icon { color: var(--success); }
+.ap-rule[data-ap-kind="marked"] .ap-rule-icon { color: var(--graphite); }
+.ap-rule-body { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ap-rule-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-1) var(--space-2); }
+.ap-rule-t { font-size: var(--text-md); font-weight: 500; }
+.ap-rule-w { font-size: var(--text-sm); color: var(--graphite); }
+.ap-rule[data-ap-kind="red"] .ap-rule-w { color: var(--danger); }
+.ap .ap-rule-full { margin-top: var(--space-2); display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-sm); color: var(--danger); }
+.ap-rule-full svg { flex: none; margin-top: var(--app-ap-rule-nudge); }
+.ap-rule-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--space-3); }
+.ap-rule-acts .btn { min-height: var(--control-h); }
+.ap-side .link-btn { min-height: var(--control-h); margin: 0; padding: 0; font-size: var(--text-md); font-weight: 600; text-align: left; text-underline-offset: var(--app-ap-underline); overflow-wrap: anywhere; }
+.ap-side .ap-dl-wait { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-md); font-weight: 600; }
+.ap-dl-wait svg, .ap-dl-done svg { flex: none; margin-top: var(--app-ap-rule-nudge); }
+.ap-dl-wait[data-level="error"] { color: var(--danger); }
+.ap-dl-wait[data-level="warn"] { color: var(--warning); }
+.ap-dl-done { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-md); color: var(--ink-2); overflow-wrap: anywhere; }
+.ap-dl-done svg { color: var(--success); }
+.ap-dl-done b { font-weight: 500; }
+.ap-dl-files { font-family: var(--font-label); font-size: var(--text-sm); line-height: 1.7; color: var(--ink-2); overflow-wrap: anywhere; }
+.ap-dl-steps .pub-step { min-height: var(--app-ap-row-h); border-top: 1px solid var(--mist); }
+.ap-dl-steps .pub-step-name { overflow-wrap: anywhere; }
 
 .ap-pic-band { padding: var(--space-5); display: flex; justify-content: center; background: var(--mist); }
 .ap-pic { width: min(100%, var(--app-ap-pic-w)); aspect-ratio: 970 / 600; border-radius: var(--radius-sm); overflow: hidden; background: var(--stone); }

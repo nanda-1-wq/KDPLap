@@ -27,6 +27,7 @@
      look(cover)                         → the colors and fonts of the pictures
      fit({ text, font, weight, w, maxH, start })   → { text, px, size, lines, h, cut } | null
      contrasts(pic)                      → { layerId: ratio } of each text on the card or background under it
+                                           (no ratio for a text on a picture)
    facts: { title, subtitle, pen, bio, promise, approach, points: [], tags: [], chapters: [{ n, title }], cover }
    ═══════════════════════════════════════════════════ */
 (function (root) {
@@ -364,19 +365,21 @@
     return { modules, notes, missing };
   }
 
-  /** Each text's contrast on the topmost card or block under its middle, else on the background. */
+  /** Each text's contrast on the topmost card or block under its middle, else on the background. A text on a picture
+      has none: its colors are not known. */
   function contrasts(pic) {
     const out = {};
     pic.layers.forEach((l, i) => {
       if (l.type !== 'text' || l.hidden || l.noExport) return;
       const cx = l.x + l.w / 2, cy = l.y + C.textlayout.height(l) / 2;
-      let under = pic.bg;
+      let under = pic.own ? null : pic.bg;
       for (let j = i - 1; j >= 0; j--) {
         const u = pic.layers[j];
-        if (u.type === 'shape' && (u.kind === 'rect' || u.kind === 'rounded') && u.fillMode === 'solid' && !u.hidden && !u.noExport
-          && cx >= u.x && cx <= u.x + u.w && cy >= u.y && cy <= u.y + u.h) { under = u.fill; break; }
+        if (u.hidden || u.noExport || !(cx >= u.x && cx <= u.x + u.w && cy >= u.y && cy <= u.y + u.h)) continue;
+        if (u.type === 'image') { under = null; break; }
+        if (u.type === 'shape' && (u.kind === 'rect' || u.kind === 'rounded') && u.fillMode === 'solid') { under = u.fill; break; }
       }
-      out[l.id] = Math.round(P.contrast(l.color, under) * 100) / 100;
+      if (under) out[l.id] = Math.round(P.contrast(l.color, under) * 100) / 100;
     });
     return out;
   }

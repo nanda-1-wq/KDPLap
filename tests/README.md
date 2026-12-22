@@ -113,6 +113,7 @@ deno test --allow-read tests/pdf-check.test.js
 deno test --allow-read tests/format-rules.test.js
 deno test --allow-read tests/md-grammar.test.js
 deno test --allow-read tests/aplus-rules.test.js
+deno test --allow-read tests/aplus-download.test.js
 ```
 
 - Rename to NicheInk (design 40): `brand-name.test.js` scans every served
@@ -663,7 +664,14 @@ Open links; a refusal by the server, also when the read after it fails; Part 8a:
 or a failed read before Finish, sends no call; a failed call, a lost reply, offline, 10 unlocked meanwhile).
 The mock's `complete_book` has the rule of 0026, and `store.hook` is the other tab.
 t-finish-done (Part 7: the finished box of 98c with the kit, Copy, Files and one real zip under it; notes and errors
-keep their box; Reopen book in 06, then finished again; 24 reasons at 5 sizes with 200%; the A+ card, its button off).
+keep their box; Reopen book in 06, then finished again; 24 reasons at 5 sizes with 200%; the A+ card before its page is made).
+t-aplus-card (v3 stage 3 Part 10: the A+ card's states, no page yet, pictures left, rules to fix, ready, a read that
+failed; its one read is its own and 11 does not wait for it; the button opens `&step=11&view=aplus`; nothing written).
+`t-shots-p10-aplus` is its pictures.
+The A+ Content page has its own suite, `aplus`; run.sh says what each file holds. Part 10: `t-rules`, `t-rules-mark` and
+`t-rules-go` (KDP's A+ rules, Mark as OK, the links), `t-download`, `t-download-stop` and `t-download-net` (the zip, read
+back by `fixture-zip.js`), `t-shots-p10` (pictures). Part 10b: `t-head-back` (after "Book not found" the browser's Back
+opens a step or a view with its header); the mock has a book for 11 too (`store.d.pub`), so going back to 11 is not a race.
 `t-shots-p4`, `t-shots-p5`, `t-shots-p6` and `t-shots-p7` are pictures, not checks (`tests/browser/shots/publish/p4-*`,
 `p5-*`, `p6-*`, `p7-*`; Part 5b adds `p5-ready-view-*`, the window only, `p5-offline-*` and `p5-200-*`; `p6-card-*` is
 the Files card alone; `p7-dialog-*` and `p7-card-*` are a dialog or a card alone).

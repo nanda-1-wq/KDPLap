@@ -1,6 +1,6 @@
 // v3 stage 2 Part 7 (design 98c): a finished book on 11 (its box, and the kit, Copy, Files and the zip that still work), a
-// book reopened in 06 and finished again, long lists and 200% in the Finish dialogs, and the A+ Content card with its
-// button off. The dialogs themselves are in t-finish.
+// book reopened in 06 and finished again, long lists and 200% in the Finish dialogs, and the A+ Content card
+// before its page is made. The dialogs themselves are in t-finish.
 const test = async page => {
   const { log, ok } = PU.log();
   const st = globalThis.__store, d = st.d;
@@ -66,16 +66,17 @@ const test = async page => {
   ok((await PU.head(page)).text === 'Finished' && d.book.status === 'completed', 'and it can be finished again');
   finish(false);
 
-  /* ── E. The A+ Content card (98c): words, the button off, no link ── */
+  /* ── E. The A+ Content card (98c): words, the button on since v3 stage 3 Part 10 (its states: t-aplus-card) ── */
   await PU.open(page); await PU.state(page);
+  await page.waitForSelector('[data-aplus-state="none"]', { timeout: 8000 });
   const CARD = '.pub-card:has(#pub-h-aplus)';
   const a = await page.$eval(CARD, (e) => {
-    const t = (s) => e.querySelector(s).textContent.trim(), btn = e.querySelector('button');
-    return { text: e.innerText.replace(/\s+/g, ' ').trim(), chip: t('.pub-chip'), btn: btn.textContent.trim(), off: btn.disabled, by: document.getElementById(btn.getAttribute('aria-describedby')).textContent, links: e.querySelectorAll('a').length, h: Math.round(btn.getBoundingClientRect().height), full: Math.round(btn.getBoundingClientRect().width) === Math.round(e.getBoundingClientRect().width) - 50 };
+    const t = (s) => e.querySelector(s).textContent.trim(), btn = e.querySelector('[data-aplus]');
+    return { text: e.innerText.replace(/\s+/g, ' ').trim(), chip: t('.pub-chip'), btn: btn.textContent.trim(), off: btn.hasAttribute('aria-disabled'), links: e.querySelectorAll('a').length, h: Math.round(btn.getBoundingClientRect().height), full: Math.round(btn.getBoundingClientRect().width) === Math.round(e.getBoundingClientRect().width) - 50 };
   });
-  ok(a.text.toLowerCase() === 'a+ content pictures and text for the from the publisher part of the book page. optional make a+ content coming next.', `its words (${a.text})`);
-  ok(a.chip === 'Optional' && a.btn === 'Make A+ Content' && a.off && a.by === 'Coming next.' && a.h === 44 && a.full, `the button is off and says why (${JSON.stringify(a)})`);
-  ok(a.links === 0, 'no link to an A+ page');
+  ok(a.text.toLowerCase() === 'a+ content pictures and text for the from the publisher part of the book page. optional make a+ content', `its words (${a.text})`);
+  ok(a.chip === 'Optional' && a.btn === 'Make A+ Content' && !a.off && a.h === 44 && a.full, `the button is on (${JSON.stringify(a)})`);
+  ok(a.links === 1, 'one link, to the A+ page');
 
   /* ── F. Many reasons, a small window and 200%: the list scrolls, Close stays, nothing runs out ── */
   for (const c of d.qc.data.chapters) for (const s of c.sections) s.status = 'draft';

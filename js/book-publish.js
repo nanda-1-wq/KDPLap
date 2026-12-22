@@ -57,7 +57,11 @@
      "Ready to upload". Notes and errors keep their box under it, and the kit,
      Copy, Files and the zip work as before. A book reopened elsewhere loses
      the box with the next read.
-   - A+ Content is not built: its button is off, and there is no link.
+   v3 stage 3 Part 10 (99d card 19):
+   - A+ Content: the card says how far the A+ page is (none yet, N of M pictures, N rules to fix, ready to download)
+     and opens it (&view=aplus). It has its own read (kdp.getAplus), once each time 11 opens, after the rest is
+     drawn: 11 never waits for it, and when it fails only this card says so. The rules are the A+ page's own
+     (kdpAplusPage.card). The card writes nothing, and it stops nothing: A+ Content is optional.
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -90,6 +94,7 @@
   const FINISH_FAILED = 'We couldn’t finish the book. Check your connection, then try again.';   // not "nothing changed": the reply can be lost
   const FINISH_OFFLINE = 'You’re offline, so the book was not finished. Try again when you are back online.';
   const APLUS_TEXT = 'Pictures and text for the From the Publisher part of the book page.';   // 98c
+  const APLUS_FAILED = 'We couldn’t read its state. Open it to see your page.';
   const CHIP = { pick: 'Pick on KDP', upload: 'Upload' };
   const svg = (body) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const DOWN_ICON = svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'), CIRCLE_ICON = svg('<circle cx="12" cy="12" r="8"/>'), OUT_ICON = svg('<path d="M8 16L16 8M9 8h7v7"/>');
@@ -109,6 +114,7 @@
   // What the Files card shows of the zip, null for nothing: { phase: 'run', i, list } | { phase: 'done', name, count }
   // | { phase: 'failed', title, text, checks, link } | { phase: 'changed', text, links }
   let zip = null;
+  let aplus = null;        // the A+ card: null while it reads, { failed: true }, or kdpAplusPage.card's { state, text, button, hint }
 
   const offline = () => navigator.onLine === false;
 
@@ -182,10 +188,31 @@
         <div class="pub-ban-body"><p class="pub-ban-title">This book is finished${day}</p><p class="pub-ban-text">${FINISHED_TEXT}</p></div></div>${b.level === 'ok' ? '' : bannerHtml(b)}`;
   }
 
-  /** A+ Content (98c "not built yet"): the button is off. */
-  const aplusHtml = () => `<div class="pub-aplus"><p>${APLUS_TEXT}</p><span class="pub-chip">Optional</span></div>
-      <button type="button" class="btn btn-secondary pub-wide" disabled aria-describedby="pub-aplus-next">Make A+ Content</button>
-      <p class="pub-hint" id="pub-aplus-next">Coming next.</p>`;
+  /** A+ Content (99d card 19): how far its page is, and the way in. The button is on in every state. */
+  function aplusHtml() {
+    const c = aplus && !aplus.failed ? aplus : null;
+    const chip = { started: ['none', ''], fix: ['error', ICON.x(13)], ready: ['ok', ICON.check(13)] }[c && c.state];
+    const right = chip ? `<span class="pub-chip" data-level="${chip[0]}" id="pub-aplus-state">${chip[1]}${esc(c.text)}</span>` : '<span class="pub-chip">Optional</span>';
+    const line = !aplus ? '<p class="pub-hint" data-aplus-line>Reading its state…</p>' : aplus.failed ? `<p class="pub-hint" data-aplus-line>${APLUS_FAILED}</p>` : '';
+    return `<div class="pub-aplus" data-aplus-state="${!aplus ? 'reading' : aplus.failed ? 'failed' : aplus.state}"><p>${APLUS_TEXT}</p>${right}</div>
+      <a class="btn btn-secondary pub-wide" href="?id=${esc(encodeURIComponent(book.id))}&amp;step=${STEP}&amp;view=aplus" data-aplus${chip ? ' aria-describedby="pub-aplus-state"' : ''}>${c ? esc(c.button) : 'Open A+ Content'}</a>${line}`;
+  }
+
+  /** The A+ card's own read. Only this card is drawn again: a "Copied", a selection and the focus stay. */
+  async function loadAplus(seq) {
+    let got = { failed: true };
+    try {
+      const res = await kdp.getAplus(book.id);
+      if (!res.error) got = window.kdpAplusPage.card(res.data);
+    } catch (e) { /* this card says it */ }
+    if (seq !== loadSeq || !ctx.isActive(STEP) || state !== 'ready') return;
+    aplus = got;
+    const body = host.querySelector('[data-aplus-body]');
+    if (!body) return;
+    const mine = body.contains(document.activeElement);
+    body.innerHTML = aplusHtml();
+    if (mine) body.querySelector('[data-aplus]').focus({ preventScroll: true });
+  }
 
   /* ── Files (98, 98c) ── */
 
@@ -327,7 +354,7 @@
       `${c.hint ? `<p class="pub-hint">${esc(c.hint)}</p>` : ''}<div class="pub-rows">${c.rows.map((r) => rowHtml(r, under.get(r.id) || [])).join('')}</div>${c.foot ? `<p class="pub-foot">${esc(c.foot)}</p>` : ''}`));
     const saved = notes.some((n) => n.id === 'metadata') ? `<p class="pub-saved" data-pub-saved>${SAVED_ONLY}</p>` : '';
     return `<div class="pub-main">${offline() ? offlineHtml() : ''}${bannersHtml()}${saved}${kit.join('')}<p class="pub-kindle">${KINDLE}</p></div>
-      <div class="pub-side">${SIDE.map(([id, title]) => card(id, title, '', id === 'files' ? `<div class="pub-files-body" data-files>${filesHtml()}</div>` : aplusHtml())).join('')}</div>`;
+      <div class="pub-side">${SIDE.map(([id, title]) => card(id, title, '', id === 'files' ? `<div class="pub-files-body" data-files>${filesHtml()}</div>` : `<div class="pub-files-body" data-aplus-body>${aplusHtml()}</div>`)).join('')}</div>`;
   }
 
   /** 98c: over the kit while the browser is offline. Not a live region: the status line says it. */
@@ -383,6 +410,7 @@
     const seq = ++loadSeq;
     waiting = false;
     zip = null;
+    aplus = null;
     state = 'loading';
     data = null;
     notes = [];
@@ -401,6 +429,7 @@
     }
     take(res.data);
     paint();
+    loadAplus(seq);
   }
 
   /* ── Copy ── */
@@ -560,6 +589,11 @@
       const stopped = endZip();
       paintFiles(START);
       ctx.say(stopped ? 'Stopped. No zip was saved.' : '');
+      return;
+    }
+    if (t.matches('[data-aplus]') && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+      e.preventDefault();
+      ctx.setView('aplus');
       return;
     }
     if (t.dataset.go && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {

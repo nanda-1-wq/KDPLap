@@ -45,10 +45,15 @@
      the picture), the overlay (dark or light words on its box, saved as look) and Standard Text (no picture).
      A picture's key is its module's id, or its own id when the module has three: in the address (&module=), in the
      editor and in every action. spot(key) reads it.
-   Later Parts: the rules card, Mark as OK and Download (10). Their buttons are off.
+   - Part 10: the side cards KDP's A+ rules (js/aplus/rules-card.js; 99, 99d card 8) and Download
+     (js/aplus/download-card.js; 99d card 9). judge() reads the live page once for both; they are drawn again 300 ms
+     after typing, alone, so the page does not move and the focus stays. Mark as OK and Undo save the marks with the
+     rev, by the same path. "Keep mine" after a conflict keeps the marks of this tab too. The one read is joined by
+     02's research (kdp.listResearch), for "Verify: no source"; when it fails, no number is called unsourced. card()
+     gives 11 the state of the page (99d card 19) from one aplus_json reply.
 
    kdpAplusPage
-     init(book, ctx), render(root), leave() → the last save, busy(), viewHead(), moduleChanged(), _debug()
+     init(book, ctx), render(root), leave() → the last save, busy(), viewHead(), moduleChanged(), card(reply), _debug()
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -56,6 +61,7 @@
   const A = () => window.kdpAplus, R = () => window.kdpAplusRules, CV = () => window.kdpCover;
   const MAX = 5;               // KDP's limit, 0043's too
   const SAVE_MS = 700;         // as 09's autosave
+  const SIDE_MS = 300;         // Part 10: the rules are read again this long after the last key
   const HEAD_MAX = 160, BODY_MAX = 1000, TEXT_MAX = 6000;   // 99d card 6; Standard Text: 99e card 15
   const PREVIEW = 0.74;        // design 99: the 970 × 600 picture at 718 × 444
   const READING = 'Reading your book and its A+ page…';   // 99d card 1
@@ -139,6 +145,10 @@
   let chg = null;                           // Part 7: what is in the open Change picture dialog
   let edHost = null, ed = null, editing = null;   // Part 6: the picture editor (js/aplus/editor.js) of module `editing`
   let draft = null;                         // Part 8: Draft A+ words (js/aplus/draft-card.js), one for this book
+  let rulesCard = null, dlCard = null;      // Part 10: the two side cards, one of each for this book
+  let research = null;                      // 02's reply (kdp.listResearch), null when it could not be read
+  let sources = null;                       // the author's sources as one text, null with no `research`
+  const side = { timer: null, html: ['', ''], said: '' };   // the side cards as drawn, and the last verdict the status line said
 
   /* ── Facts ── */
 
@@ -160,9 +170,30 @@
     return out;
   }
 
-  const rulesFacts = () => ({ book: { title: facts.title, pen: facts.pen }, competitors: data.competitors || [], cover: facts.cover ? undefined : false, missing: goneIds() });
+  /** What the red rules read. d: an aplus_json reply, f: factsOf(d). */
+  const redFacts = (d, f, modules) => ({ book: { title: f.title, pen: f.pen }, competitors: d.competitors || [], cover: f.cover ? undefined : false, missing: goneIds(modules, d.assets) });
+  /** And what the notes read: the sources, and of each picture its text sizes, contrast and today's key. */
+  const rulesFacts = () => Object.assign(redFacts(data, facts, page.modules), { sources, pictures: Object.fromEntries(page.modules.flatMap(picsOf).map((p) => [p.id, pictureFacts(p)])) });
+  function pictureFacts(pic) {
+    const out = { px: Object.fromEntries(pic.layers.filter((l) => l.type === 'text').map((l) => [l.id, A().model.textPx(l)])) };
+    try { out.contrast = A().templates.contrasts(pic); } catch (e) { /* the fonts are not measured yet: drawAll asks again */ }
+    if (pic.made && CHANGED[pic.made.template]) out.key = A().templates.key(pic.made.template, facts);
+    return out;
+  }
+  /** What a number may come from, as the server reads it for Draft A+ words (generate's outlineCheckKnown), and the
+      words the writer gave the book: its title, subtitle and bio. */
+  function sourcesOf(d) {
+    if (!research) return null;
+    const b = Array.isArray(book.book_briefs) ? book.book_briefs[0] : book.book_briefs, chapters = (d.chapters || []).filter((c) => c.kind === 'chapter');
+    return [window.kdpTextChecks.knownOf(b, research, d.chapters), chapters.map((_, i) => i + 1).join(' '), d.book.title, d.book.subtitle, d.book.bio_text].filter(Boolean).join('\n');
+  }
   /** The marks that still match a text of the page (needs the facts of the one read). */
   const cleanMarks = () => R().applyMarks(R().check(page.modules, rulesFacts()), page.marks).marks;
+  /** Part 10: what the rules say about the page now: every finding, the open red ones, the marked ones, the notes. */
+  function judge() {
+    const found = A().rulesCard.keysOf(R().check(page.modules, rulesFacts())), { open, marked } = R().applyMarks(found, page.marks);
+    return { found, red: open.filter((f) => f.level === 'red'), marked, notes: open.filter((f) => f.level === 'amber'), verdict: R().verdict(page.modules, found, page.marks) };
+  }
 
   const roleOf = (m) => (m.role && ROLE[m.role] ? m.role : null);
   const sizeOf = (m) => A().model.SIZES[m.type];
@@ -190,9 +221,9 @@
     ...pic.layers.filter((l) => l.type === 'image' && !l.hidden && !A().model.isMarker(l) && l.asset).map((l) => l.asset)];
   const kept = () => new Set((data.assets || []).map((r) => r.id));
   /** The page's pictures that are no longer in Uploads. */
-  function goneIds() {
-    const have = kept();
-    return [...new Set(page.modules.flatMap((m) => (m.pics || []).flatMap(assetsOf)).filter((id) => !have.has(id)))];
+  function goneIds(modules, assets) {
+    const have = new Set((assets || []).map((r) => r.id));
+    return [...new Set(modules.flatMap((m) => (m.pics || []).flatMap(assetsOf)).filter((id) => !have.has(id)))];
   }
   const isGone = (pic) => { const have = kept(); return assetsOf(pic).some((id) => !have.has(id)); };
   /** The "no words" time this page has for an upload, as a picture or as a layer (0043 and 0044 keep the first one of each). */
@@ -229,7 +260,9 @@
     let res;
     // The story pictures use 09's icons: the icon set (js/cover/icon-set.js) is loaded with the read, once.
     try {
-      const [r] = await Promise.all([kdp.getAplus(book.id), CV().shapesUi.loadIcons().then(() => null, (e) => { throw Object.assign(e, { icons: true }); })]);
+      const [r, , from] = await Promise.all([kdp.getAplus(book.id), CV().shapesUi.loadIcons().then(() => null, (e) => { throw Object.assign(e, { icons: true }); }),
+        kdp.listResearch(book.id).then((x) => (x.error ? null : x.data), () => null)]);
+      if (seq === loadSeq) research = from;
       res = r;
     } catch (e) { res = { error: e }; }
     if (!alive(seq)) return;
@@ -252,6 +285,7 @@
     data = d;
     facts = factsOf(d);
     missing = missingOf(d, facts);
+    sources = sourcesOf(d);
     const a = d.aplus;
     page = { modules: A().model.readPage(a.modules), marks: Array.isArray(a.marks) ? a.marks : [], rev: a.rev, updated_at: a.updated_at };
     versions = (d.history || []).slice(0, 10);
@@ -382,6 +416,18 @@
     clearTimeout(sv.timer);
     sv.timer = setTimeout(saveNow, SAVE_MS);
     if (sv.state === 'saved') setSave(offline() ? 'offline' : 'idle');
+    clearTimeout(side.timer);
+    side.timer = setTimeout(() => { rulesCard.forget(); paintSide(null, true); }, SIDE_MS);
+  }
+
+  /** Download makes the zip from the saved page. → 'saved', 'asked' (another tab saved first: the question is open) or 'failed'. */
+  async function saveAll() {
+    for (let n = 0; n < 5 && (sv.dirty || sv.run); n++) {
+      await (sv.dirty ? saveNow() : sv.run);
+      if (dlg && dlg.dataset.apDialog === 'conflict') return 'asked';
+      if (sv.state === 'error' || sv.state === 'offline') return 'failed';
+    }
+    return sv.dirty || sv.run ? 'failed' : 'saved';
   }
 
   /** Saves the page now (one save at a time; changes made meanwhile go in the next). */
@@ -416,6 +462,7 @@
   function onNetwork() {
     if (!host || !host.isConnected || state !== 'ready') return;
     draft.paint();
+    paintSide();
     if (offline()) {
       if (sv.dirty || sv.state === 'idle') setSave('offline');
       ctx.say('You’re offline. Your changes are saved when you are back online.');
@@ -450,8 +497,7 @@
     if (!(await keep('conflict', lost))) return;
     closeDialog();
     if (keepMine) {
-      page.rev = theirs.aplus.rev;
-      page.marks = Array.isArray(theirs.aplus.marks) ? theirs.aplus.marks : page.marks;
+      page.rev = theirs.aplus.rev;   // the marks of this tab stay: they are part of "mine" (Part 10)
       ctx.say('Your version is kept. The other one is in Earlier versions.');
       saveNow();
       document.querySelector('[data-step-title]').focus();
@@ -546,6 +592,7 @@
         }
       } finally { if (imgs) imgs.close(); }
       if (drawRun === me) {
+        paintSide();   // the fonts are measured now
         // A failed card says how many others are ready: drawn again once they all are.
         for (const [id, v] of drawn) if (v === 'failed') paintPic(id);
         const bad = [...drawn.values()].filter((v) => v === 'failed').length;
@@ -639,7 +686,78 @@
     const mods = page.modules;
     const list = mods.length ? mods.map(moduleHtml).join('') : emptyHtml();
     return `<div class="ap-main">${missingHtml()}${introHtml()}${draft.boxHtml()}<div class="ap-modules" data-ap-modules>${list}</div>${mods.length ? footHtml() : ''}</div>
-      <div class="ap-side">${kdpHtml()}${versionsHtml()}</div>`;
+      <div class="ap-side">${sideHtml(judge()).join('')}${kdpHtml()}${versionsHtml()}</div>`;
+  }
+
+  /* ── Part 10: KDP's A+ rules and Download ── */
+
+  const sideHtml = (j) => { side.said = j.verdict.card.text; side.html = [dlCard.html(j), rulesCard.html(j)]; return side.html; };
+
+  /**
+   * Draws the two cards again and nothing else, each only when it says something new. The focus stays on the same
+   * control; when that one is gone it goes to its card's title. focus: a selector in a card. tell: the status line says
+   * a new count of rules.
+   */
+  function paintSide(focus, tell) {
+    if (!host || !host.isConnected || state !== 'ready') return;
+    const was = side.html, said = side.said, next = sideHtml(judge());
+    ['[data-ap-dl]', '[data-ap-rules]'].forEach((sel, i) => {
+      const el = host.querySelector(sel);
+      if (!el || was[i] === next[i]) return;
+      const at = el.contains(document.activeElement) ? where(document.activeElement) : null;
+      el.outerHTML = next[i];
+      if (at && !focus) (host.querySelector(at) || host.querySelector(`${sel} h2`)).focus({ preventScroll: true });
+    });
+    const to = focus && host.querySelector(focus);
+    if (to) to.focus();
+    if (tell && !ed && side.said !== said && side.said) ctx.say(`KDP’s A+ rules: ${side.said}.`);
+  }
+
+  /** The link of a rule: the focus goes to its field, or to the button that opens its picture. */
+  function goTo(f) {
+    const s = f.picture ? spot(f.picture) : null, box = s ? boxOf(s) : `[data-ap-module="${CSS.escape(f.module)}"]`;
+    const el = (f.field && host.querySelector(`${box} [data-ap-${f.field}]`))
+      || (s && host.querySelector(`${box} [data-ap-${f.layer ? 'edit' : f.rule === 'book_changed' ? 'remake' : 'change'}]`))
+      || host.querySelector(s ? titleOf(s) : `${box} h2`);
+    if (!el) return;
+    // The picture and its buttons are read together: the picture comes into view first.
+    const pic = f.field ? null : host.querySelector(`${box} [data-ap-place]`);
+    if (pic) pic.scrollIntoView({ block: 'center' });
+    el.focus();
+  }
+
+  /** Mark as OK. → false when the page keeps 100 already (0043). */
+  function markOk(f) {
+    const next = R().addMark(cleanMarks(), f);
+    if (!next) return false;
+    setMarks(next, 'Marked as OK.');
+    return true;
+  }
+  function setMarks(marks, words) {
+    page.marks = marks;
+    paintSide();
+    ctx.say(`${words} ${side.said}.`);
+    saveNow();
+  }
+
+  /** Download read a newer page or book. Shown at once, unless something here is not saved or is open. → true when shown. */
+  function takeNew(d) {
+    if (!d.aplus || sv.dirty || sv.run || ed || dlg || !host || state !== 'ready') return false;
+    draft.replaced();
+    take(d);
+    paint();
+    drawAll();
+    return true;
+  }
+
+  function sideCards() {
+    rulesCard = A().rulesCard.make({ nameOf: moduleName, modules: () => page.modules, go: goTo, mark: markOk,
+      undo: (f) => setMarks(R().dropMark(cleanMarks(), f), 'Undone.'), focus: (sel) => paintSide(sel), say: (t) => ctx.say(t) });
+    dlCard = A().downloadCard.make({
+      bookId: book.id, host: () => (host && host.isConnected ? host : null), page: () => ({ modules: page.modules, marks: page.marks, rev: page.rev }),
+      data: () => data, facts: () => facts, judge, save: saveAll, take: takeNew, go: goTo, edit: (key) => openEditor(key, true),
+      rules: () => host.querySelector('[data-ap-rules-title]').focus(), nameOf: moduleName, paint: (sel) => paintSide(sel), say: (t) => ctx.say(t)
+    });
   }
 
   function introHtml() {
@@ -1211,9 +1329,10 @@
     if (!t || !host.contains(t)) return;
     if (t.getAttribute('aria-disabled') === 'true') {
       if (t.matches('[data-ap-add]')) ctx.say(FULL);
+      if (t.matches('[data-ap-dl-start]')) ctx.say(dlCard.why());
       return;
     }
-    if (state === 'ready' && draft.click(t)) return;
+    if (state === 'ready' && (draft.click(t) || rulesCard.click(t) || dlCard.click(t))) return;
     const card = t.closest('[data-ap-module]'), id = card && card.dataset.apModule;
     const one = t.closest('[data-ap-picture]'), key = one ? one.dataset.apPicture : id;   // the picture the button is about
     if (t.matches('[data-ap-retry]')) { document.querySelector('[data-step-title]').focus(); load(); return; }
@@ -1292,6 +1411,7 @@
       book = b;
       ctx = c;
       draft = newDraft();
+      sideCards();
       const slot = ctx.viewSlot && ctx.viewSlot();
       if (slot) slot.addEventListener('click', onSaveClick);
     },
@@ -1324,6 +1444,8 @@
     async leave() {
       closeDialog();
       draft.left();
+      dlCard.left();
+      clearTimeout(side.timer);
       if (ed) closeEditor(null, true);
       drawRun = null;
       const was = host;
@@ -1339,10 +1461,15 @@
       }
     },
     busy: () => dlgBusy,
+    /** Part 10: 11's A+ card (99d card 19) from an aplus_json reply: { state, text, button, hint }. It reads and writes nothing. */
+    card(d) {
+      const modules = d.aplus ? A().model.readPage(d.aplus.modules) : [];
+      return R().verdict(modules, R().check(modules, redFacts(d, factsOf(d), modules)), d.aplus ? d.aplus.marks : []).card;
+    },
     /** Tests only. */
     _debug: () => ({ state, page, versions, missing, facts, save: sv.state, dirty: sv.dirty, drawn: Object.fromEntries(drawn), marks: page && data ? cleanMarks() : null,
       crop: chg ? chg.debug().crop : null, assets: (data && data.assets) || [], findings: page && data ? R().check(page.modules, rulesFacts()) : [],
-      draft: draft.debug(),
+      draft: draft.debug(), download: dlCard.debug(),
       editor: ed ? Object.assign(ed.debug(), { forgetUploads: () => A().editor.forgetUploads() }) : null })
   };
 })();

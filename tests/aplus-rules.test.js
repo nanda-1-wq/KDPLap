@@ -14,7 +14,7 @@ import { AFTER_KEEP, GAPS_DROP, GAPS_KEEP, KEEP } from "../supabase/functions/ge
 const A = globalThis.kdpAplusRules;
 const MARKABLE = ["price", "buy", "reviews", "quotes", "contact", "boast", "health", "other_book", "caps", "time"];
 const MUST_FIX = ["alt_missing", "alt_long", "picture_missing", "no_words", "file_size", "text_on_picture"];
-const AMBER = ["text_small", "time_word", "digits", "quote_source", "contrast", "unsourced", "book_changed", "alt_weak", "emoji"];
+const AMBER = ["text_small", "time_word", "digits", "quote_source", "contrast", "unsourced", "book_changed", "alt_weak", "emoji", "page_picture"];
 
 // ── builders: the shapes 0043 stores ──
 const layer = (id, text, more) => ({ id, type: "text", text, caps: false, hidden: false, noExport: false, ...more });
@@ -371,6 +371,44 @@ Deno.test("11's card: the four states and words of design 99d, card 19", () => {
   assertEquals(verdict([mod("m1")]).card, open("ready", "Ready to download"));
   assertEquals(verdict([mod("m1", { text: { heading: "Buy now", body: "A cheap clock" } })]).card, open("fix", "2 rules to fix"));
   assertEquals(verdict([mod("m1", { text: { heading: "Buy now", body: "" } })]).card, open("fix", "1 rule to fix"));
+});
+
+// ── Part 10: the rules card ──
+Deno.test("Part 10: Undo takes one mark away and leaves the others; the rule is open again", () => {
+  const page = [mod("m1", { text: { heading: "Buy now", body: "Only $5." } })], list = run(page), [buy, price] = [rule(list, "buy")[0], rule(list, "price")[0]];
+  const both = A.addMark(A.addMark([], buy), price);
+  assertEquals(both.length, 2);
+  assertEquals(A.dropMark(both, buy), [both.find((m) => m.rule === "price")]);
+  assertEquals(both.length, 2);   // the list it got is not changed
+  assertEquals(A.verdict(page, list, A.dropMark(both, buy)).red, 1);
+  assertEquals(A.dropMark(both, { rule: "buy", module: "m2", hash: buy.hash }).length, 2);   // the same words in another module
+  assertEquals(A.dropMark(null, buy), []);
+});
+Deno.test("Part 10: a finding says which field it is about, and only then", () => {
+  const list = run([mod("m1", { text: { heading: "Buy now", body: "Only $5." }, pics: [pic("p1", { layers: [layer("t1", "Order today")], alt: "Buy now" })] })]).filter((f) => f.level === "red");
+  assertEquals(list.map((f) => [f.words.split(":")[0], f.field, "field" in f]).sort(), [
+    ["Module 01 alt text", "alt", true], ["Module 01 body text", "body", true], ["Module 01 headline", "heading", true], ["Module 01 picture", undefined, false],
+  ]);
+  assertEquals(rule(run([mod("m1", { pics: [pic("p1", { alt: "" })] })]), "alt_missing")[0].field, "alt");
+  const three = run([threeOf([{ heading: "Buy now", body: "" }, { heading: "", body: "Buy now" }, null])]);
+  assertEquals(three.map((f) => [f.picture, f.field]), [["p1", "heading"], ["p2", "body"]]);
+});
+Deno.test("Part 10: a picture of the book's own pages has a note, in any module, and no Mark as OK", () => {
+  const made = (template, more) => ({ made: { template, key: "0" }, layers: [{ id: "i", type: "image", asset: "a1" }], ...more });
+  for (const template of ["page_spread", "page_contents", "page_chapter"]) {
+    const list = run([mod("m1", { pics: [pic("p1", made(template))] })]);
+    assertEquals(list.map((f) => [f.rule, f.level, f.markable, f.picture, f.words]), [["page_picture", "amber", false, "p1",
+      "Module 01 picture shows a page of your book. Its small text can be hard to read on phones, and KDP may reject it."]], template);
+  }
+  for (const template of ["promise", "author", "cover_flat", "page_other"]) assertEquals(run([mod("m1", { pics: [pic("p1", made(template))] })]), [], template);
+  assertEquals(run([mod("m1", { pics: [pic("p1", { ...made("page_spread"), ...own() })] })]), []);   // the writer's own picture took its place
+  assert(run([threeOf([null, null, null], { pics: ["a", "b", "c"].map((id) => pic(id, id === "b" ? made("page_chapter") : { layers: [], ...own() })) })])[0].words.startsWith("Module 01 picture 2 shows a page"));
+});
+Deno.test("Part 10: with the sources not read (null), no number is called unsourced; with none, it is", () => {
+  const page = [mod("m1", { text: { heading: "", body: "80% of readers finish the plan." } })];
+  assertEquals(ambers(run(page, { sources: null })), []);
+  assertEquals(ambers(run(page, { sources: "" })), ["unsourced"]);
+  assertEquals(ambers(run(page, { sources: "80% of readers finish the plan." })), []);
 });
 
 // ── Part 9: the words of Dec 22 ──
