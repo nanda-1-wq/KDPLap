@@ -51,9 +51,12 @@
      rev, by the same path. "Keep mine" after a conflict keeps the marks of this tab too. The one read is joined by
      02's research (kdp.listResearch), for "Verify: no source"; when it fails, no number is called unsourced. card()
      gives 11 the state of the page (99d card 19) from one aplus_json reply.
+   - Part 11a: leaving with changes that are not saved saves them first; when that fails (or takes 4 s) a dialog asks
+     to stay or to leave without saving. Closing the tab then asks too.
 
    kdpAplusPage
-     init(book, ctx), render(root), leave() → the last save, busy(), viewHead(), moduleChanged(), card(reply), _debug()
+     init(book, ctx), render(root), mayLeave() → false to stay, leave() → the last save, viewHead(), moduleChanged(),
+     card(reply), _debug()
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -61,7 +64,10 @@
   const A = () => window.kdpAplus, R = () => window.kdpAplusRules, CV = () => window.kdpCover;
   const MAX = 5;               // KDP's limit, 0043's too
   const SAVE_MS = 700;         // as 09's autosave
-  const SIDE_MS = 300;         // Part 10: the rules are read again this long after the last key
+  const LEAVE_MS = 4000;       // leaving waits this long for the save, as Exit does
+  const LEAVE_FAILED = 'We couldn’t save them. If you leave this page now, they are lost.';
+  const LEAVE_OFFLINE = 'You’re offline, so they can’t be saved now. If you leave this page, they are lost.';
+  const SIDE_MS = 300;        // Part 10: the rules are read again this long after the last key
   const HEAD_MAX = 160, BODY_MAX = 1000, TEXT_MAX = 6000;   // 99d card 6; Standard Text: 99e card 15
   const PREVIEW = 0.74;        // design 99: the 970 × 600 picture at 718 × 444
   const READING = 'Reading your book and its A+ page…';   // 99d card 1
@@ -142,6 +148,7 @@
   let drawRun = null;
   const openText = new Set();               // modules whose "Text under the picture" is open
   let dlg = null, dlgBusy = false;
+  let asking = null;                        // Part 11a: mayLeave's answer on its way
   let chg = null;                           // Part 7: what is in the open Change picture dialog
   let edHost = null, ed = null, editing = null;   // Part 6: the picture editor (js/aplus/editor.js) of module `editing`
   let draft = null;                         // Part 8: Draft A+ words (js/aplus/draft-card.js), one for this book
@@ -440,9 +447,10 @@
     sv.run = (async () => {
       setSave('saving');
       sv.dirty = false;
-      const mods = page.modules, sent = JSON.stringify(mods);
+      const from = page, mods = page.modules, sent = JSON.stringify(mods);
       let res;
       try { res = await kdp.saveAplus(book.id, page.rev, { modules: mods, marks: cleanMarks() }); } catch (e) { res = { error: e }; }
+      if (page !== from) return;   // left and opened again meanwhile: this answer is not about the page on screen
       if (res.error) {
         if (res.error.conflict) { sv.dirty = true; await conflict(); return; }
         sv.dirty = true;
@@ -457,6 +465,30 @@
     })();
     try { await sv.run; } finally { sv.run = null; }
     if (sv.again || (sv.dirty && sv.state === 'idle')) { sv.again = false; return saveNow(); }
+  }
+
+  /** Changes that are not saved yet, on the open page. */
+  const unsaved = () => !!host && host.isConnected && state === 'ready' && !!page && (sv.dirty || !!sv.run);
+
+  /** Part 11a: may the shell leave this page? What is not saved is saved first. What can't be saved is asked about, so
+      nothing is lost without a word. Two presses share one answer. */
+  function mayLeave() {
+    if (dlgBusy) return Promise.resolve(false);
+    if (!unsaved()) return Promise.resolve(true);
+    if (!asking) asking = askLeave().finally(() => { asking = null; });
+    return asking;
+  }
+  async function askLeave() {
+    const got = await Promise.race([saveAll(), new Promise((r) => setTimeout(() => r('failed'), LEAVE_MS))]);
+    if (got === 'saved') return true;
+    if (got === 'asked' || !host || dlgBusy) return false;
+    const go = await new Promise((done) => {
+      showDialog('leave', 'Your last changes are not saved', offline() ? LEAVE_OFFLINE : LEAVE_FAILED, '',
+        '<button type="button" class="btn btn-secondary" data-ap-dlg-go>Leave without saving</button><button type="button" class="btn btn-primary" data-ap-dlg-cancel>Stay on this page</button>',
+        '[data-ap-dlg-cancel]', { done });
+    });
+    if (go) { clearTimeout(sv.timer); sv.dirty = sv.again = sv.waiting = false; }   // leave() sends nothing then
+    return go;
   }
 
   function onNetwork() {
@@ -479,8 +511,8 @@
   async function conflict() {
     let res;
     try { res = await kdp.getAplus(book.id); } catch (e) { res = { error: e }; }
-    if (res.error || !res.data.aplus) { setSave('error'); return; }
     setSave('error');
+    if (!host || res.error || !res.data.aplus) return;   // no host: the page was left while a slow save ran
     const theirs = res.data;
     const at = new Date(theirs.aplus.updated_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
     showDialog('conflict', 'Which version do you want to keep?',
@@ -1011,7 +1043,7 @@
     dlg.setAttribute('aria-labelledby', 'ap-dlg-title');
     if (text) dlg.setAttribute('aria-describedby', 'ap-dlg-text');
     dlg.innerHTML = `<div class="dialog-inner"><h2 id="ap-dlg-title">${title}</h2>${text ? `<p id="ap-dlg-text" class="ap-dlg-text">${text}</p>` : ''}${body}<div class="dialog-foot">${foot}</div></div>`;
-    Object.assign(dlg, { __back: back }, more ? { __theirs: more.theirs, __module: more.module } : {});
+    Object.assign(dlg, { __back: back }, more ? { __theirs: more.theirs, __module: more.module, __done: more.done } : {});
     dlg.addEventListener('click', onDialogClick);
     dlg.addEventListener('keydown', onDialogKey);
     // Closing the computer's file window without a file also sends "cancel", from the file field: not for the dialog.
@@ -1032,6 +1064,7 @@
     was.close();
     was.remove();
     if (returnFocus && was.__back && was.__back.isConnected) was.__back.focus();
+    if (was.__done) was.__done(false);   // closed in any way but its own button: stay
   }
 
   function dlgWait(on) {
@@ -1063,6 +1096,7 @@
       const name = dlg.dataset.apDialog, id = dlg.__module;
       if (name === 'remove') doRemove(id);
       if (name === 'remake') doRemake(id);
+      if (name === 'leave') { dlg.__done(true); closeDialog(); }
       if (name === 'draft' || name === 'draft-use') { closeDialog(true); draft.sure(name); }
       return;
     }
@@ -1405,6 +1439,8 @@
 
   window.addEventListener('online', onNetwork);
   window.addEventListener('offline', onNetwork);
+  // Closing the tab or a reload while a change is not saved: the browser asks, as in 09.
+  window.addEventListener('beforeunload', (e) => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 
   window.kdpAplusPage = {
     init(b, c) {
@@ -1460,7 +1496,7 @@
         }
       }
     },
-    busy: () => dlgBusy,
+    mayLeave,
     /** Part 10: 11's A+ card (99d card 19) from an aplus_json reply: { state, text, button, hint }. It reads and writes nothing. */
     card(d) {
       const modules = d.aplus ? A().model.readPage(d.aplus.modules) : [];

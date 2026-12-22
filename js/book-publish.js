@@ -629,8 +629,9 @@
       endZip();
       if (window.kdpAplusPage) await window.kdpAplusPage.leave();
     },
-    /** Finish is on its way, or an A+ snapshot is being kept: 11 stays until the answer is here. */
-    confirmLeave: async () => !kdpPublishFinish.busy() && !(window.kdpAplusPage && window.kdpAplusPage.busy()),
+    /** Finish is on its way, or an A+ snapshot is being kept: 11 stays until the answer is here. A+ changes that are not
+        saved are saved first, or asked about. */
+    confirmLeave: async () => !kdpPublishFinish.busy() && (!window.kdpAplusPage || (await window.kdpAplusPage.mayLeave())),
     openFinish,
     /** The book is completed and 10 is locked (owner, Dec 16). */
     isDone: (b) => P.check11(b),

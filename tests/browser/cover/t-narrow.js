@@ -152,7 +152,7 @@ const test = async page => {
     await CV.open(page, { design: 'band' });
     const L = await page.evaluate(() => ({ status: window.kdpBookSteps[9]._debug().status, narrow: document.querySelector('[data-cover]').classList.contains('cv-narrow'), note: getComputedStyle(document.querySelector('[data-next-note]')).display, next: (() => { const r = document.querySelector('[data-next]').getBoundingClientRect(); return r.right <= innerWidth && r.left >= 0; })(), tiny: !!document.querySelector('[data-tiny]') }));
     ok(L.status === 'locked' && L.narrow && L.note === 'none' && L.next && !L.tiny && await CV.noScroll(page), `Locked at ${w}: ${JSON.stringify(L)}, no sideways scroll`);
-    if (w === 1024) await page.screenshot({ path: SHOTS.replace(/tests\/browser\/shots\/cover$/, 'docs/reviews/e16-stop9') + '/73-locked-1024.png' });
+    if (w === 1024) await page.screenshot({ path: `${SHOTS}/73-locked-1024.png` });   // the tracked T8 picture of E16 Part 9 stays as it is
   }
   st.pdf = { export_id: 'e0000001-0000-4000-8000-000000000000', page_count: 54, created_at: new Date().toISOString(), current: true };
   // Loading at 1024: the reason line hides from the first frame.

@@ -16,10 +16,13 @@
 # zip; t-zip-same, its files equal what 08 and 09 export; t-finish, the two Finish dialogs and complete_book;
 # t-finish-done, the finished book; t-aplus-card, the A+ card's states; t-shots-p4, t-shots-p5, t-shots-p6 and t-shots-p7 are pictures;
 # fixture-build.js, the book that builds),
-# aplus (v3 stage 3, A+ Content: t-page-*, the page of Part 5; t-editor-*, the picture editor of Part 6; t-own-*, own
-# pictures and Change picture of Part 7; t-draft-*, Draft A+ words of Part 8, with a mocked AI answer; t-mods-*, Add
-# module and the other module types of Part 9; t-rules*, KDP's A+ rules and Mark as OK, and t-download*, the zip, of
-# Part 10 (fixture-zip.js reads it); t-head-back, the header after "Book not found" (Part 10b); t-shots-p5 to t-shots-p10 are pictures; t-templates-real.mjs runs with node, not here).
+# aplus (v3 stage 3, A+ Content; what each file checks is in tests/README.md. The page: t-page-first,
+# -cards, -save, -versions, -remake, -remove, -narrow. The picture editor: t-editor-open, -text, -bars, -layers, -panels,
+# -save, -upload, -narrow. Own pictures: t-own-page, -list, -upload, -editor, -keys, -missing, -fail, -book. Draft A+ words,
+# with a mocked AI answer: t-draft-run, -confirm, -notes, -save, -errors, -a11y. The other modules: t-mods-add, -kinds,
+# -three, -tick, -900. The rules: t-rules, t-rules-mark, t-rules-go. The zip, read by fixture-zip.js: t-download,
+# t-download-stop, t-download-net. The whole page: t-head-back, t-leave, t-leave-tabs, t-safe. t-shots-p5 to t-shots-p10
+# are pictures. t-templates-real.mjs runs with node, not here; it uses harness.js and engine.html).
 # A suite's mock.js defines setup(page); each test file defines test(page).
 set -euo pipefail
 HERE=${0:A:h}

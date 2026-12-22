@@ -2,22 +2,28 @@
 // at 900 x 800 and 1287 x 728, rail and panel: 11, 10 and 09 opened by their address, 10 → 11 and 09 → 10 by Next,
 // and after the window grows and shrinks again (the shell's resize, js/book.js rowSeen). A sidebar the writer scrolled
 // stays where it is. 09 draws a stub here: the cover suite checks the editor.
-const test = async page => {
+// playwright-cli keeps an init script for as long as the browser is open, so the next test file gets the stub too. It
+// acts only while this tab holds the flag, and test() below takes the flag away, also when a check stops the test.
+const RAIL_STUB = 'nicheink.test.rail09';
+const railChecks = async page => {
   const { log, ok } = PU.log();
   const seen = () => page.evaluate(() => {
     const nav = document.querySelector('.book-nav'), row = nav.querySelector('a[aria-current="step"]'), line = nav.querySelector('[data-saved-line]');
     const r = row.getBoundingClientRect(), top = parseFloat(getComputedStyle(nav, '::before').height), l = line.getBoundingClientRect().top;
     return { step: row.dataset.step, in: r.top >= top - 0.5 && r.bottom <= l + 0.5 && r.bottom <= innerHeight, top: Math.round(r.top), bottom: Math.round(r.bottom), line: Math.round(l), pin: Math.round(top), st: Math.round(nav.scrollTop) };
   });
-  const stub9 = () => page.addInitScript(() => {
+  const stub9 = () => page.addInitScript((flag) => {
     // The cover editor has its own suite: 09 draws a stub, with the Next of a done 09.
+    let on = false;
+    try { on = sessionStorage.getItem(flag) === 'on'; } catch (e) { /* about:blank has no storage */ }
+    if (!on) return;
     const at = setInterval(() => {
       const m = window.kdpBookSteps && window.kdpBookSteps[9];
       if (!m) return;
       clearInterval(at);
       Object.assign(m, { render: (root) => { root.innerHTML = '<p data-stub9>09</p>'; }, nextOff: () => false, nextNote: () => '' });
     }, 1);
-  });
+  }, RAIL_STUB);
   const opened = async (n, title) => {
     await PU.open(page, n, title);
     if (n === 11) await PU.state(page);
@@ -33,6 +39,7 @@ const test = async page => {
   };
   await stub9();
   await PU.open(page);   // the page's own address, so this test can set the sidebar's shape
+  await page.evaluate((flag) => sessionStorage.setItem(flag, 'on'), RAIL_STUB);
 
   for (const [w, h] of [[900, 800], [1287, 728]]) {
     for (const shape of ['rail', 'panel']) {
@@ -74,8 +81,14 @@ const test = async page => {
   await page.waitForTimeout(150);
   const s = await seen();
   ok(!s.in && s.st === 0, `the writer scrolled the sidebar up: a resize leaves it there (${JSON.stringify(s)})`);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.evaluate(() => localStorage.removeItem('nicheink.steps.panel'));
   ok(PU.mockErrors().length === 0, `no mock errors (${PU.mockErrors().join(' | ')})`);
   return log.join('\n');
+};
+const test = async page => {
+  try {
+    return await railChecks(page);
+  } finally {
+    await page.evaluate((flag) => { sessionStorage.removeItem(flag); localStorage.removeItem('nicheink.steps.panel'); }, RAIL_STUB);
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
 };

@@ -42,7 +42,19 @@
   /* Part 10, the rules and Download (99, 99d cards 8 and 9). The bar and the lines of a run are 11's (publish.css). */
   --app-ap-rule-pad: 10px;     /* above and below a rule */
   --app-ap-rule-nudge: 2px;    /* a 16 px icon on the first line of its text */
+  /* Part 11a: the gaps and pads of designs 99 to 99f that are between two --space steps */
+  --app-ap-card-x: 22px;       /* left and right inside a module card */
+  --app-ap-gap: 10px;          /* between the buttons and boxes of a row */
+  --app-ap-gap-s: 6px;         /* an icon and its word, a label and its field */
+  --app-ap-pad-y: 10px;        /* above and below the words of a step and of a field */
+  --app-ap-lines-gap: 2px;     /* a name and the line under it */
+  --app-ap-step-w: 140px;      /* a step of the intro wraps under this */
+  --app-ap-chip-gap: 5px;
+  --app-ap-tag-pad: 1px var(--space-2);
+  --app-apc-small-pad: 2px;    /* "Too small" on a picture of Uploads */
 }
+/* Raw px that stay: 1 px lines, a mark's 1 px offset, the 2 px ring and its 2 px offset (CLAUDE.md §7), a row's two 1 px borders in a calc,
+   and the 1100 px widths of @media, where a custom property does not work. */
 
 .ap {
   width: 100%;
@@ -119,16 +131,16 @@
 
 /* The intro (99) */
 .ap-intro-text { display: flex; gap: var(--space-3); align-items: flex-start; }
-.ap-intro-icon { display: flex; margin-top: 2px; }
+.ap-intro-icon { display: flex; margin-top: var(--app-ap-rule-nudge); }
 .ap-intro-text p { font-size: var(--text-base); line-height: 1.55; color: var(--ink-2); }
 .ap-intro-text b { color: var(--ink); }
-.ap-steps { padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 10px; }
+.ap-steps { padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--app-ap-gap); }
 .ap-steps li {
-  flex: 1 1 140px;
+  flex: 1 1 var(--app-ap-step-w);
   display: flex;
-  gap: 10px;
+  gap: var(--app-ap-gap);
   align-items: center;
-  padding: 10px var(--space-3);
+  padding: var(--app-ap-pad-y) var(--space-3);
   border: 1px solid var(--mist);
   border-radius: var(--radius-lg);
   background: var(--surface-2);
@@ -151,7 +163,7 @@
 /* Part 8, Draft A+ words: the button in the intro (99), the card under it (99d cards 11 and 12) */
 .ap-draft-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-5); }
 .ap-draft-words { flex: 1 1 var(--app-ap-draft-hint); min-width: 0; max-width: var(--app-ap-draft-hint-max); display: flex; flex-direction: column; gap: var(--space-1); }
-.ap-ai-tag { padding: 1px var(--space-2); border-radius: var(--radius-pill); background: var(--mist); color: var(--ink); font-family: var(--font-label); font-size: var(--text-xs); font-weight: 600; }
+.ap-ai-tag { padding: var(--app-ap-tag-pad); border-radius: var(--radius-pill); background: var(--mist); color: var(--ink); font-family: var(--font-label); font-size: var(--text-xs); font-weight: 600; }
 .ap-draft { min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
 .ap-draft[hidden] { display: none; }
 .ap-draft-title { font-size: var(--text-xl); font-weight: 600; }
@@ -175,7 +187,7 @@
 
 /* A module (99) */
 .ap-mod { padding: 0; gap: 0; overflow: hidden; }
-.ap-mod-head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4) 22px; border-bottom: 1px solid var(--mist); }
+.ap-mod-head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4) var(--app-ap-card-x); border-bottom: 1px solid var(--mist); }
 .ap-mod-num { margin-top: var(--space-1); font: 500 var(--text-xs) var(--font-label); letter-spacing: 0.08em; color: var(--graphite); }
 .ap-mod-title { flex: 1 1 auto; min-width: 0; }
 .ap-mod-title h2 { font-size: var(--text-xl); font-weight: 600; }
@@ -187,7 +199,7 @@
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--app-ap-chip-gap);
   margin-top: var(--space-2);
   padding: var(--app-ap-chip-pad);
   border-radius: var(--radius-pill);
@@ -240,35 +252,35 @@
 .ap-pic[data-ap-drawn="0"] { animation: skel-pulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ap-pic[data-ap-drawn="0"] { animation: none; } }
 .ap-canvas { display: block; width: 100%; height: 100%; }
-.ap-mod > [data-ap-failed], .ap-gone > .ap-ban { margin: var(--space-4) 22px 0; }
+.ap-mod > [data-ap-failed], .ap-gone > .ap-ban { margin: var(--space-4) var(--app-ap-card-x) 0; }
 /* 99e card 14: the file is gone. 99c: an own picture's answers. */
 .ap-pic-none { display: grid; place-items: center; border: 1px dashed var(--stone-2); font-size: var(--text-md); color: var(--graphite); }
-.ap-own { padding: var(--space-3) 22px 0; display: flex; flex-direction: column; gap: var(--space-2); overflow-wrap: anywhere; }
+.ap-own { padding: var(--space-3) var(--app-ap-card-x) 0; display: flex; flex-direction: column; gap: var(--space-2); overflow-wrap: anywhere; }
 .ap-own-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .ap-own-chips .ap-chip { margin-top: 0; white-space: normal; }
-.ap-alt-need { display: flex; gap: 6px; align-items: center; font-size: var(--text-sm); font-weight: 600; color: var(--warning); }
+.ap-alt-need { display: flex; gap: var(--app-ap-gap-s); align-items: center; font-size: var(--text-sm); font-weight: 600; color: var(--warning); }
 .ap-alt-need[hidden] { display: none; }
-.ap-changed { margin: var(--space-4) 22px 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.ap-changed { margin: var(--space-4) var(--app-ap-card-x) 0; display: flex; flex-direction: column; gap: var(--space-3); }
 
-.ap-mod-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: var(--space-4) 22px 0; }
-.ap-made { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.ap-mod-acts { display: flex; flex-wrap: wrap; gap: var(--app-ap-gap); align-items: center; padding: var(--space-4) var(--app-ap-card-x) 0; }
+.ap-made { margin-left: auto; display: flex; gap: var(--app-ap-gap-s); align-items: center; }
 .ap .ap-made { color: var(--success); }
 .ap-mod:has([data-ap-failed]) .ap-made { visibility: hidden; }
-.ap-mod-body { padding: var(--space-4) 22px var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); }
-.ap-field { display: flex; flex-direction: column; gap: 6px; }
+.ap-mod-body { padding: var(--space-4) var(--app-ap-card-x) var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); }
+.ap-field { display: flex; flex-direction: column; gap: var(--app-ap-gap-s); }
 .ap-field-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
 .ap-lb { font-size: var(--text-md); font-weight: 600; }
 .ap-lb .hint { font-weight: 400; }
 .ap-count { display: inline-flex; gap: var(--space-1); align-items: center; font-family: var(--font-label); font-size: var(--text-sm); color: var(--graphite); white-space: nowrap; }
 .ap-count[data-level="over"] { color: var(--danger); }
-.ap-field-row { display: flex; gap: 10px; align-items: flex-start; }
+.ap-field-row { display: flex; gap: var(--app-ap-gap); align-items: flex-start; }
 .ap-f {
   flex: 1 1 auto;
   min-width: 0;
   width: 100%;
   min-height: var(--control-h);
   box-sizing: border-box;
-  padding: 10px var(--space-3);
+  padding: var(--app-ap-pad-y) var(--space-3);
   border: 1px solid var(--stone);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -282,15 +294,15 @@
 .ap-under-open { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--mist); }
 
 /* Part 9 (99e card 15). A single picture, the words beside it; Right has the words first. */
-.ap-mod-note { padding: var(--space-4) 22px 0; }
+.ap-mod-note { padding: var(--space-4) var(--app-ap-card-x) 0; }
 .ap-beside { display: grid; align-items: stretch; }
 .ap-beside[data-ap-beside="left"] { grid-template-columns: minmax(0, var(--app-ap-beside-w)) minmax(0, 1fr); }
 .ap-beside[data-ap-beside="right"] { grid-template-columns: minmax(0, 1fr) minmax(0, var(--app-ap-beside-w)); }
 .ap-beside-pic { min-width: 0; display: flex; flex-direction: column; justify-content: center; background: var(--mist); }
 .ap-beside-pic [data-ap-failed], .ap-beside-pic .ap-ban { margin: var(--space-4); }
-.ap-beside-words { min-width: 0; padding: var(--space-5) 22px; display: flex; flex-direction: column; gap: var(--space-3); }
+.ap-beside-words { min-width: 0; padding: var(--space-5) var(--app-ap-card-x); display: flex; flex-direction: column; gap: var(--space-3); }
 /* Three pictures in a row, each with its own buttons, words and alt text */
-.ap-three { padding: var(--space-4) 22px var(--space-5); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.ap-three { padding: var(--space-4) var(--app-ap-card-x) var(--space-5); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
 .ap-three-one { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .ap-three-h { margin: 0; font-size: var(--text-md); font-weight: 600; }
 .ap-three-h:focus { outline: none; }
@@ -301,7 +313,7 @@
 .ap-three .ap-gone { display: flex; flex-direction: column; gap: var(--space-3); }
 .ap-three .ap-mod-acts .btn { flex: 1 1 100%; }
 .ap-three .ap-made { margin-left: 0; }
-.ap-three .ap-field-head, .ap-three .ap-field-row { flex-wrap: wrap; gap: 6px; }
+.ap-three .ap-field-head, .ap-three .ap-field-row { flex-wrap: wrap; gap: var(--app-ap-gap-s); }
 /* The overlay: KDP lays the box over the picture. Its words are the fields under it. */
 .ap-over { position: relative; width: min(100%, var(--app-ap-pic-w)); }
 .ap-over .ap-pic-none { align-items: start; padding-top: var(--space-4); box-sizing: border-box; }   /* above the box */
@@ -317,7 +329,7 @@
 .ap-empty-title:focus { outline: none; }
 .ap-empty .ap-row { justify-content: center; }
 .ap-foot { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-1) var(--space-1) 0; }
-.ap-foot-add { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 100%; }
+.ap-foot-add { display: flex; flex-direction: column; align-items: flex-end; gap: var(--app-ap-gap-s); max-width: 100%; }
 .ap-foot-add .btn[aria-disabled="true"] { background: var(--paper); border-color: var(--mist); color: var(--muted); cursor: not-allowed; }
 
 /* The side cards */
@@ -330,7 +342,7 @@
 .view-save { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); white-space: nowrap; }
 .view-save .hint { font-size: var(--text-sm); color: var(--graphite); }
 .view-save .link-btn { min-height: var(--control-h); font-weight: 600; }
-.ap-save-err, .ap-save-off { display: inline-flex; align-items: center; gap: 6px; }
+.ap-save-err, .ap-save-off { display: inline-flex; align-items: center; gap: var(--app-ap-gap-s); }
 .ap-save-err { color: var(--danger); font-weight: 600; }
 .ap-save-off { color: var(--warning); white-space: normal; }
 .back-short { display: none; }
@@ -345,14 +357,14 @@
 .ap-dialog .dialog-foot { flex-wrap: wrap; margin-top: var(--space-2); }
 .ap-dlg-error { margin: 0; display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-md); color: var(--danger); }
 .ap-add-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
-.ap-add-row { width: 100%; height: auto; min-height: var(--control-h); padding: var(--space-2) var(--space-4); flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; text-align: left; }
+.ap-add-row { width: 100%; height: auto; min-height: var(--control-h); padding: var(--space-2) var(--space-4); flex-direction: column; align-items: flex-start; gap: var(--app-ap-lines-gap); white-space: normal; text-align: left; }
 
 /* Part 9, 99e card 16: KDP's 17 modules. The dialog scrolls when the window is short. */
 .ap-dialog[data-ap-dialog="add"] { width: min(var(--app-ap-add-w), calc(100vw - var(--space-8))); }
 .ap-dialog h3 { margin: var(--space-2) 0 0; }
 .ap-kdp-list { margin: 0; padding: 0; list-style: none; }
 .ap-kdp-row { min-height: var(--app-ap-row-h); padding: var(--space-1) 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); border-top: 1px solid var(--mist); font-size: var(--text-base); }
-.ap-kdp-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ap-kdp-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--app-ap-lines-gap); }
 .ap-kdp-row .btn { flex-shrink: 0; }
 .ap-dialog .ap-kdp-off { flex-shrink: 0; max-width: var(--app-ap-off-w); text-align: right; }
 
@@ -375,7 +387,7 @@
 .apc-drop .btn { align-self: center; }
 .apc-drop-t { font-size: var(--text-md); font-weight: 600; }
 .apc-ticks { display: flex; flex-direction: column; }
-.ap-tick { min-height: var(--control-h); padding: var(--space-1) 0; display: flex; align-items: center; gap: 10px; font-size: var(--text-md); line-height: 1.4; color: var(--ink); cursor: pointer; }
+.ap-tick { min-height: var(--control-h); padding: var(--space-1) 0; display: flex; align-items: center; gap: var(--app-ap-gap); font-size: var(--text-md); line-height: 1.4; color: var(--ink); cursor: pointer; }
 .ap-tick input { width: var(--app-checkbox); height: var(--app-checkbox); margin: 0; flex-shrink: 0; accent-color: var(--ink); cursor: pointer; }
 .apc-busy { margin: 0; display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-md); color: var(--ink-2); overflow-wrap: anywhere; }
 .apc-list { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -385,7 +397,7 @@
 .apc-asset img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .apc-asset[aria-disabled="true"] { cursor: not-allowed; }
 .apc-asset[aria-disabled="true"] img { opacity: 0.4; }
-.apc-small { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px; background: var(--surface); color: var(--ink-2); }
+.apc-small { position: absolute; left: 0; right: 0; bottom: 0; padding: var(--app-apc-small-pad); background: var(--surface); color: var(--ink-2); }
 .apc-picked { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-md); overflow-wrap: anywhere; }
 .apc-picked .apc-asset { width: var(--app-apc-asset); flex-shrink: 0; display: grid; place-items: center; cursor: default; }
 .apc-frame { display: block; width: 100%; height: auto; aspect-ratio: var(--apc-ratio); border-radius: var(--radius-sm); background: var(--stone); cursor: grab; touch-action: none; }
@@ -417,7 +429,7 @@
 .ape-banners:empty { display: none; }
 .ape-banners { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-4); background: var(--surface); border-bottom: 1px solid var(--stone); }
 .ape-ban { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--warning); border-radius: var(--radius-lg); background: var(--warning-bg); font-size: var(--text-sm); color: var(--ink-2); }
-.ape-ban > svg { flex-shrink: 0; margin-top: 2px; color: var(--warning); }
+.ape-ban > svg { flex-shrink: 0; margin-top: var(--app-ap-rule-nudge); color: var(--warning); }
 .ape-ban[data-level="error"] { border-color: var(--danger); background: var(--danger-bg); }
 .ape-ban[data-level="error"] > svg, .ape-ban[data-level="error"] .ape-ban-t { color: var(--danger); }
 .ape-ban p { margin: 0; line-height: 1.45; }
@@ -487,10 +499,10 @@
 .ape-segb { flex: 1 1 0; min-height: var(--control-h); border: 0; background: var(--surface); font-size: var(--text-sm); }
 .ape-segb + .ape-segb { border-left: 1px solid var(--stone); }
 .ape-segb[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
-.ape-sws { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ape-sws { display: flex; flex-wrap: wrap; align-items: center; gap: var(--app-ap-gap-s); }
 .ape-finds { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
 .ape-find { display: flex; gap: var(--space-2); font-size: var(--text-sm); line-height: 1.45; color: var(--ink-2); }
-.ape-find > svg { flex-shrink: 0; margin-top: 2px; color: var(--warning); }
+.ape-find > svg { flex-shrink: 0; margin-top: var(--app-ap-rule-nudge); color: var(--warning); }
 .ape-find[data-level="red"] > svg, .ape-find[data-level="red"] strong { color: var(--danger); }
 .ape-phone-wrap { display: flex; flex-direction: column; gap: var(--space-2); }
 .ape-ah { margin: 0; font-size: var(--text-sm); font-weight: 600; }

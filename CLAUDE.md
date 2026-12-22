@@ -87,6 +87,9 @@ Keep them working. Do not change them unless asked.
   never used outside the canvas. The barcode box label stays 10 px, because it is drawing on the cover.
 - 11 Publish sizes that have no design token are `--app-pub-*`, named once at the top of `css/publish.css`.
   "Open KDP Bookshelf" is the only link out of 11: a fixed address with nothing of the book in it.
+- A+ Content (v3 stage 3) sizes that have no design token are `--app-ap-*` (the page), `--app-ape-*` (the picture editor)
+  and `--app-apc-*` (Change picture), named once at the top of `css/aplus.css`. The A+ pictures are content, not UI: their
+  fonts and colors are the user's, drawn on a canvas. The editor uses 09's canvas marks (`--cv-*`) and the 09 exceptions above.
 - Every screen designs its states: empty, loading or generating, error with retry, locked, needs review.
 - Reference screens: `design/screens/*.html` (open in a browser) and `*.png`. Match them.
   Accepted exception: designs 75 to 77b (E16.1) are PNG only, because they were drawn on the real editor (owner, STOP E1, Nov 18).
@@ -110,7 +113,7 @@ v3 screens built so far: 10 Metadata (stage 1, designs 97 and 97b): the KDP deta
 kept versions, keywords, categories, the AI answers, print details, the Ready list and the listing preview.
 Finish locks the title, the subtitle and the author name in 04, 01, Books and Pen Names.
 11 Publish (stage 2, designs 98, 98b and 98c; 98c wins where they differ): the upload kit with Copy, the Files
-card with its zip, the notes, Finish book and the A+ Content card (its button is off: not built). The rules of 11:
+card with its zip, the notes, Finish book and the A+ Content card, which opens the A+ page. The rules of 11:
 - 11 reads only. It asks for nothing, uses no AI, keeps nothing on the computer, sends nothing to KDP, and holds
   no ASIN and no "Published" state (owner). Only two actions write: Mark as OK and Finish book.
 - The zip holds the files 08 and 09 exported, made again in the browser by the same builders, plus the metadata
@@ -122,6 +125,19 @@ card with its zip, the notes, Finish book and the A+ Content card (its button is
   before the call: one of those errors stops it there. What `complete_book` refuses shows in a list after the press.
   11 has its check when the book is completed and 10 is locked.
 - After Finish only a chapter or section change reopens the book (0026), and the finished box says so (owner, Dec 17).
+A+ Content (stage 3, designs 99 to 99f): a view inside 11 (`&step=11&view=aplus`; the picture editor is `&module=`), not
+a step of its own. Up to 5 modules with their pictures, texts and alt texts, Draft A+ words, own pictures, KDP's A+ rules
+with Mark as OK, Earlier versions and Download. The rules of the A+ page:
+- 11 itself still only reads. The A+ page writes only `book_aplus`, its history (the last 10 versions) and uploads
+  (`cover_assets`, 600 pictures for each user). It never changes the book, and it works after Finish without reopening it.
+- Still no ASIN, no "Published", and no link out except KDP Bookshelf. The zip is made in the browser, and nothing is uploaded.
+- Draft A+ words is one call (`aplus_words`): it sends only the book id, saves nothing by itself, and changes only the 5
+  story pictures. The prompt has the title, the Brief, the locked Positioning and the Outline. Never the sources, the pen
+  name or the bio.
+- An own picture needs both ticks: the rights and "no words on it". A page keeps its version before Draft, Remake, Remove,
+  Restore and a two-tab choice.
+- A save goes only on the `rev` it read. Leaving with changes that are not saved saves them first, or asks (Part 11a).
+- The modules have KDP's own names. Read them with `kdpAplusRules.moduleName(m)`.
 
 ## 9. Repository map
 | Path | Contents |
@@ -130,7 +146,7 @@ card with its zip, the notes, Finish book and the A+ Content card (its button is
 | `app/` | Signed-in app pages |
 | `app/generators/` | Parked low-content generators |
 | `js/supabase.js` | Single Supabase client. All data access goes through it (`window.kdp`). |
-| `js/shared/` | Code used by more than one step: `zip.js`, the zip writer and CRC-32 (`kdpZip`, also `kdpCover.zip`), for the 08 EPUB, the 09 Cover zip and the 11 zip; `md-grammar.js`, the Markdown grammar the 08 Print PDF and EPUB share (`kdpMdGrammar`) |
+| `js/shared/` | Code used by more than one step: `zip.js`, the zip writer and CRC-32 (`kdpZip`, also `kdpCover.zip`), for the 08 EPUB, the 09 Cover zip, the 11 zip and the A+ zip; `md-grammar.js`, the Markdown grammar the 08 Print PDF and EPUB share (`kdpMdGrammar`) |
 | `js/cover/`, `css/cover.css` | 09 Cover editor (E16): model, canvas view, panels, checks, export with the Typst engine; `blurb-dialog.js`, the back blurb dialog's actions (taken out of `editor.js`) |
 | `js/format/epub.js`, `js/format/epub-check.js`, `js/format/kindle-preview.js`, `js/format/kindle-warnings.js` | 08 EPUB (E13.3): the builder, its 3 checks before download, the Kindle preview; kindle-warnings.js, the Kindle Ready box lines |
 | `js/format/build.js` | Makes and checks the Print PDF and the EPUB (`kdpFormatBuild`), for 08 and 11. The copyright year is an input |
@@ -142,7 +158,14 @@ card with its zip, the notes, Finish book and the A+ Content card (its button is
 | `js/publish-rules.js` | 11's pure rules (`kdpPublishRules`): the kit rows, the notes, what stops Finish, what the zip holds, the metadata sheet. It uses the rules of 08, 09 and 10 and copies none |
 | `js/publish-zip.js` | 11's zip (`kdpPublishZip`): read, make each file, read again, zip. Only reads |
 | `js/publish-finish.js` | 11's two Finish dialogs (98b) |
-| `tests/` | `tests/*.test.js`, the pure rules (Deno); `tests/browser/<suite>/`, the mocked browser checks, one suite per screen (`publish` is 11). How to run them: `tests/README.md` |
+| `js/book-aplus.js`, `css/aplus.css` | A+ Content (v3 stage 3), a view of 11 (`kdpAplusPage`): the page, its save with `rev`, the dialogs, Earlier versions, and the question before it is left |
+| `js/aplus-rules.js` | A+'s pure rules (`kdpAplusRules`): KDP's A+ rules, the marks, the verdict, KDP's module names, the file names and the text file |
+| `js/aplus/model.js`, `js/aplus/templates.js`, `js/aplus/cover-part.js`, `js/aplus/export.js` | The page model (the shape 0043 and 0044 store), the 5 story pictures, the cover on a picture, a picture to a file at KDP's size |
+| `js/aplus/editor.js`, `js/cover/board.js` | The A+ picture editor (99b), made of 09's parts; `board.js` gives 09 and A+ each their board |
+| `js/aplus/own.js`, `js/aplus/change-picture.js`, `js/aplus/page-picture.js` | Own pictures: the rules and words, the Change picture dialog, a picture of a page of the book |
+| `js/aplus/draft.js`, `js/aplus/draft-card.js` | Draft A+ words: the rules, the card |
+| `js/aplus/rules-card.js`, `js/aplus/download.js`, `js/aplus/download-card.js` | The rules card, the A+ zip (only reads), the Download card |
+| `tests/` | `tests/*.test.js`, the pure rules (Deno); `tests/browser/<suite>/`, the mocked browser checks, one suite per screen (`publish` is 11, `aplus` is the A+ page). How to run them: `tests/README.md` |
 | `tools/epubcheck.mjs`, `tools/print-fingerprint.mjs` | EPUBCheck 5.4.0 runner (tests only, pinned sha256) and the print bytes proof |
 | `supabase/functions/` | Edge Functions: `generate` (AI) and `stock` (Pixabay and Unsplash search and pick, E16) |
 | `tools/cover-*.mjs`, `tools/check-cover-fonts.mjs` | 09 font catalog and sprite, icon set, golden files |

@@ -113,6 +113,11 @@ deno test --allow-read tests/pdf-check.test.js
 deno test --allow-read tests/format-rules.test.js
 deno test --allow-read tests/md-grammar.test.js
 deno test --allow-read tests/aplus-rules.test.js
+deno test --allow-read tests/aplus-parity.test.js
+deno test --allow-read tests/aplus-model.test.js
+deno test --allow-read tests/aplus-templates.test.js
+deno test --allow-read tests/aplus-own.test.js
+deno test --allow-read tests/aplus-draft.test.js
 deno test --allow-read tests/aplus-download.test.js
 ```
 
@@ -668,10 +673,32 @@ keep their box; Reopen book in 06, then finished again; 24 reasons at 5 sizes wi
 t-aplus-card (v3 stage 3 Part 10: the A+ card's states, no page yet, pictures left, rules to fix, ready, a read that
 failed; its one read is its own and 11 does not wait for it; the button opens `&step=11&view=aplus`; nothing written).
 `t-shots-p10-aplus` is its pictures.
-The A+ Content page has its own suite, `aplus`; run.sh says what each file holds. Part 10: `t-rules`, `t-rules-mark` and
-`t-rules-go` (KDP's A+ rules, Mark as OK, the links), `t-download`, `t-download-stop` and `t-download-net` (the zip, read
-back by `fixture-zip.js`), `t-shots-p10` (pictures). Part 10b: `t-head-back` (after "Book not found" the browser's Back
-opens a step or a view with its header); the mock has a book for 11 too (`store.d.pub`), so going back to 11 is not a race.
+t-rail (the open step's row is in view) puts a stub in the place of 09. playwright-cli keeps an init script for as long
+as the browser is open, so the stub acts only while a flag in sessionStorage is set, and t-rail takes the flag away at its
+end, also after an error (v3 stage 3 Part 11a). A test that adds an init script must do the same.
+
+The A+ Content page (v3 stage 3) has its own suite, `aplus`. Its mock has a book for 11 too (`store.d.pub`), so going back
+to 11 is not a race. The files:
+- The page: `t-page-first` (the first visit makes 5 pictures), `t-page-cards` (a card and its fields), `t-page-save` (save
+  states, two tabs), `t-page-versions` (Earlier versions, marks), `t-page-remake` (the book changed), `t-page-remove`
+  (Remove, no modules), `t-page-narrow` (900 wide, the keyboard).
+- The picture editor: `t-editor-open` (its frame, Back, Done), `t-editor-text`, `t-editor-bars`, `t-editor-layers`,
+  `t-editor-panels`, `t-editor-save`, `t-editor-upload`, `t-editor-narrow` (900 wide, 44 px, the keyboard).
+- Own pictures: `t-own-page` (a page of the book), `t-own-book` (the cover, About the author), `t-own-list` (from Uploads),
+  `t-own-upload` (the ticks, the crop), `t-own-editor` (Upload in the editor), `t-own-keys`, `t-own-missing`, `t-own-fail`.
+- Draft A+ words, with a mocked AI answer: `t-draft-run`, `t-draft-confirm`, `t-draft-notes`, `t-draft-save`,
+  `t-draft-errors`, `t-draft-a11y`.
+- The other modules: `t-mods-add`, `t-mods-kinds`, `t-mods-three`, `t-mods-tick`, `t-mods-900`.
+- KDP's A+ rules and the zip: `t-rules`, `t-rules-mark`, `t-rules-go`; `t-download`, `t-download-stop`, `t-download-net`.
+- The whole page: `t-head-back` (the header after "Book not found"), `t-leave` and `t-leave-tabs` (leaving with changes that
+  are not saved), `t-safe` (markup in every text stays text; 44 px).
+- Helpers: `mock.js`, `fixture-zip.js` (reads the zip). `t-templates-real.mjs` runs with node: it draws the 5 story pictures
+  and compares them with the goldens (`harness.js`, `engine.html`, `tools/aplus-page.mjs`).
+- Pictures, not checks: `t-shots-p5`, `t-shots-p6`, `t-shots-p7`, `t-shots-p8`, `t-shots-p9`, `t-shots-p10`.
+In a test of leaving, go into the page by 11's own button. The browser's Back out of the app opens the browser's real
+"Leave site?" question, and that stops playwright-cli.
+The cover suite has two files for A+: `t-aplus-use` (removing a picture that A+ uses) and `t-assets-full` (600 pictures).
+The database: `supabase/tests/sql/t0043.sql`, `t0043_f8_nofn.sql`, `t0043_model.sql`, `t0043_up.sql`, `t0044.sql`, `t0044_up.sql`.
 `t-shots-p4`, `t-shots-p5`, `t-shots-p6` and `t-shots-p7` are pictures, not checks (`tests/browser/shots/publish/p4-*`,
 `p5-*`, `p6-*`, `p7-*`; Part 5b adds `p5-ready-view-*`, the window only, `p5-offline-*` and `p5-200-*`; `p6-card-*` is
 the Files card alone; `p7-dialog-*` and `p7-card-*` are a dialog or a card alone).
