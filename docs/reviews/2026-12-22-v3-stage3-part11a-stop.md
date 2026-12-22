@@ -1,6 +1,6 @@
 # v3 stage 3, Part 11a: STOP report (Dec 22, 2026)
 
-The whole-stage check. Branch `claude/v3-stage3-aplus`, on 559844a. Not committed. No apply, no deploy, no push. Part 11b is
+The whole-stage check. Branch `claude/v3-stage3-aplus`, on 559844a. Committed db76a4a. No apply, no deploy, no push. Part 11b is
 not started. Book 919ca117 was not touched. All checks ran on the mock.
 
 **`supabase/functions` did not change:** still `e02f670b`. No finding needs a change there or in the database.
