@@ -1,5 +1,5 @@
--- 0043 and the A+ page model (v3 stage 3, Part 4): every shared case of tests/lib/aplus-cases.js (what the
--- 5 templates write, the edges that pass, one broken rule each) gets the same answer from
+-- 0043, 0044 and the A+ page model (v3 stage 3, Part 4): every shared case of tests/lib/aplus-cases.js (what
+-- the 5 templates write, the edges that pass, one broken rule each) gets the same answer from
 -- public.aplus_modules_ok as from kdpAplus.model.pageOk (tests/aplus-model.test.js).
 -- The cases come from tools/aplus-page.mjs (Deno), so the two sides never hold their own copies.
 -- Run: supabase/tests/sql/run.sh t0043_model.sql

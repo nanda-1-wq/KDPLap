@@ -385,10 +385,23 @@ Deno.test("text file: module name, file name, alt text, heading and body in page
     "Module 01: Standard Image Header With Text", "Picture: 01-core-promise.png", "Alt text: Cover beside a headline", "Headline: (leave empty)", "Body text: (leave empty)", "",
     "Module 02: Standard Image Header With Text", "Picture: 02-method.jpg", "Alt text: A desk with a lamp and an open notebook", "Headline: The Method", "Body text:", "Line one", "Line two", "Line three", "",
     "Module 03: Standard Text", "Headline: About", "Body text: One paragraph.", "",
-    "Module 04: Standard Three Images and Text", "Picture 1: 04-three-images-1.png", "Alt text 1: One", "Picture 2: 04-three-images-2.png", "Alt text 2: Two lines",
+    "Module 04: Standard Three Images & Text", "Picture 1: 04-three-images-1.png", "Alt text 1: One", "Picture 2: 04-three-images-2.png", "Alt text 2: Two lines",
     "Picture 3: 04-three-images-3.png", "Alt text 3: (missing)", "Headline: (leave empty)", "Body text: (leave empty)", "",
   ].join("\n"));
   assertEquals(A.textFile([]), "");
+});
+Deno.test("module names: as KDP writes them (Dec 22); an overlay has two names, one for each look", () => {
+  const names = (type, more) => A.moduleName(mod("m1", { type, ...more }));
+  assertEquals(["image_header", "single_left", "single_right", "three_images", "standard_text"].map((t) => names(t)),
+    ["Standard Image Header With Text", "Standard Single Left Image", "Standard Single Right Image", "Standard Three Images & Text", "Standard Text"]);
+  assertEquals(["dark", "light"].map((look) => names("image_overlay", { look })), ["Standard Image & Dark Text Overlay", "Standard Image & Light Text Overlay"]);
+  assertEquals(names("image_overlay"), "Standard Image & Dark Text Overlay");   // no look: what the model makes
+  assertEquals(names("standard_text", { look: "light" }), "Standard Text");      // a look says nothing on another type
+  // KDP has no plain overlay, so no name in the table is one
+  assertEquals(JSON.stringify(A.MODULES).includes("Standard Image & Text Overlay"), false);
+  assertEquals(A.MODULES.image_overlay.names, { dark: "Standard Image & Dark Text Overlay", light: "Standard Image & Light Text Overlay" });
+  const file = A.textFile(["dark", "light"].map((look, i) => mod(`m${i}`, { type: "image_overlay", look }))).split("\n").filter((x) => x.startsWith("Module"));
+  assertEquals(file, ["Module 01: Standard Image & Dark Text Overlay", "Module 02: Standard Image & Light Text Overlay"]);
 });
 Deno.test("file names: the five story names of design 99d, a name by type without a role, never twice", () => {
   const roles = ["promise", "method", "benefits", "inside", "change"];

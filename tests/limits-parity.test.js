@@ -678,17 +678,20 @@ Deno.test("10 Metadata codes: what Finish still needs, the same codes in the sam
   assertEquals(codesOf("MISSING"), sql);
 });
 
-// v3 stage 3: 0043 (Part 1) and js/aplus-rules.js (Part 2).
-const M43 = M("0043_book_aplus.sql");
+// v3 stage 3: 0043 (Part 1) and js/aplus-rules.js (Part 2). 0044 holds the picture and module checks of today.
+const M43 = M("0043_book_aplus.sql"), M44 = M("0044_aplus_fixes.sql");
 
-Deno.test("99 A+ limits in 0043: 5 modules, 3 pictures, 60 layers, 512 KB, 100 marks, 10 versions, 600 pictures", () => {
+Deno.test("99 A+ limits in 0043 and 0044: 5 modules, 3 pictures, 60 layers, 512 KB, 100 marks, 10 versions, 600 pictures", () => {
   const sql = read(M43), CAPS = read("js/cover/model.js").match(/const CAPS = \{([^}]*)\}/)[1];
-  assertEquals(one(M43, String.raw`jsonb_array_length\(p\) > (\d+) then false -- modules`), 5);
-  assertEquals(one(M43, String.raw`jsonb_array_length\(m -> 'pics'\) > (\d+) then false`), 3);
-  assertEquals(one(M43, String.raw`jsonb_array_length\(p -> 'layers'\) > (\d+) then false`), 60);
+  // 0044 replaces two checks of 0043 and keeps their numbers
+  for (const f of [M43, M44]) {
+    assertEquals(one(f, String.raw`jsonb_array_length\(p\) > (\d+) then false -- modules`), 5);
+    assertEquals(one(f, String.raw`jsonb_array_length\(m -> 'pics'\) > (\d+) then false`), 3);
+    assertEquals(one(f, String.raw`jsonb_array_length\(p -> 'layers'\) > (\d+) then false`), 60);
+    // one page is at most as large as one cover of 09
+    assertEquals(one(f, String.raw`octet_length\(p::text\) > (\d+) then false`), 512 * 1024);
+  }
   assertEquals(one(M43, String.raw`jsonb_array_length\(p\) > (\d+) then false -- marks`), 100);
-  // one page is at most as large as one cover of 09
-  assertEquals(one(M43, String.raw`octet_length\(p::text\) > (\d+) then false`), 512 * 1024);
   assertEquals(/bytes: 512 \* 1024/.test(CAPS), true, CAPS);
   // history: the rule of what is spent, and the sentence for it
   assertEquals(nums(M43, String.raw`count\(\*\) = (\d+)\s+from \([\s\S]{0,300}?limit (\d+)\)`), [[10, 10]]);
@@ -697,19 +700,43 @@ Deno.test("99 A+ limits in 0043: 5 modules, 3 pictures, 60 layers, 512 KB, 100 m
   assertEquals(sql.includes("'You have ' || c_per_user || ' pictures, the most you can keep. Remove some in Uploads, then try again.'"), true);
 });
 
-Deno.test("99 A+ limits in 0043: the text caps, and they are over the KDP numbers, so a long text is kept and marked", () => {
-  assertEquals(one(M43, String.raw`char_length\(m #>> '\{text,heading\}'\) > (\d+)`), 500);
-  assertEquals(one(M43, String.raw`char_length\(m #>> '\{text,body\}'\) > (\d+)`), 10000);
-  assertEquals(one(M43, String.raw`char_length\(p ->> 'alt'\) > (\d+)`), 500);
-  assertEquals(one(M43, String.raw`char_length\(p ->> 'prompt'\) > (\d+)`), 1000);
+Deno.test("99 A+ limits in 0043 and 0044: the text caps, and they are over the KDP numbers, so a long text is kept and marked", () => {
+  for (const f of [M43, M44]) {
+    assertEquals(one(f, String.raw`char_length\(m #>> '\{text,heading\}'\) > (\d+)`), 500);
+    assertEquals(one(f, String.raw`char_length\(m #>> '\{text,body\}'\) > (\d+)`), 10000);
+    assertEquals(one(f, String.raw`char_length\(p ->> 'alt'\) > (\d+)`), 500);
+    assertEquals(one(f, String.raw`char_length\(p ->> 'prompt'\) > (\d+)`), 1000);
+    assertEquals(one(f, String.raw`char_length\(p #>> '\{own,no_words_at\}'\) <= (\d+)`), 40);
+  }
+  // 0044: the text of one picture has the caps of the module's text, a layer's tick those of own.no_words_at
+  assertEquals(one(M44, String.raw`char_length\(p #>> '\{text,heading\}'\) <= (\d+)`), 500);
+  assertEquals(one(M44, String.raw`char_length\(p #>> '\{text,body\}'\) <= (\d+)`), 10000);
+  assertEquals(one(M44, String.raw`char_length\(l ->> 'no_words_at'\) <= (\d+)`), 40);
+  // the model of the page (js/aplus/model.js) holds the same caps
+  const caps = read("js/aplus/model.js").match(/const CAPS = Object\.freeze\(\{([^}]*)\}/)[1];
+  for (const [k, n] of Object.entries({ modules: 5, pics: 3, layers: 60, bytes: 524288, heading: 500, body: 10000, alt: 500, prompt: 1000, noWordsAt: 40 })) {
+    assertEquals(new RegExp(String.raw`\b${k}: ${n}\b`).test(caps), true, `${k}: ${n}`);
+  }
 });
 
-Deno.test("99 A+ codes in 0043: 6 module types, 5 roles, 6 reasons, 10 rules a user can mark as OK", () => {
-  const codes = (re) => {
-    const all = [...read(M43).matchAll(new RegExp(re, "g"))];
-    assertEquals(all.length, 1, `${M43}: ${all.length} matches for ${re}`);
+Deno.test("99 A+ checks: 0044 is the last word on aplus_picture_ok, aplus_modules_ok and aplus_stamp, and touches nothing else", () => {
+  const names = (f) => [...read(f).matchAll(/create or replace function public\.(\w+)/g)].map((m) => m[1]);
+  assertEquals(names(M44), ["aplus_picture_ok", "aplus_modules_ok", "aplus_stamp"]);
+  const later = [...Deno.readDirSync(new URL("../supabase/migrations/", import.meta.url))].map((f) => f.name).filter((n) => n > "0044_aplus_fixes.sql");
+  for (const n of later) assertEquals(names(M(n)).filter((x) => names(M44).includes(x)), [], `${n} replaces a function these tests read in 0044`);
+  const sql = read(M44).replace(/--.*$/gm, "");
+  assertEquals(sql.match(/\b(?:grant|revoke|definer|drop|alter|create table|create policy|create trigger|insert|update|delete)\b/gi), null);
+});
+
+Deno.test("99 A+ codes in 0043 and 0044: 6 module types, 5 roles, 2 overlay looks, 6 reasons, 10 rules a user can mark as OK", () => {
+  const codes = (re, f = M43) => {
+    const all = [...read(f).matchAll(new RegExp(re, "g"))];
+    assertEquals(all.length, 1, `${f}: ${all.length} matches for ${re}`);
     return [...all[0][1].matchAll(/'(\w+)'/g)].map((x) => x[1]);
   };
+  // 0044 keeps the types and the roles, and knows the two overlays KDP has
+  for (const re of [String.raw`m ->> 'type' in \(([^)]*)\)`, String.raw`m ->> 'role' in \(([^)]*)\)`]) assertEquals(codes(re, M44), codes(re));
+  assertEquals(codes(String.raw`m ->> 'look' in \(([^)]*)\)`, M44), Object.keys(globalThis.kdpAplusRules.MODULES.image_overlay.names));
   assertEquals(codes(String.raw`m ->> 'type' in \(([^)]*)\)`), ["image_header", "single_left", "single_right", "three_images", "image_overlay", "standard_text"]);
   assertEquals(codes(String.raw`m ->> 'role' in \(([^)]*)\)`), ["promise", "method", "benefits", "inside", "change"]);
   assertEquals(codes(String.raw`check \(reason in \(([^)]*)\)`), ["visit", "draft", "remake", "remove", "conflict", "restore"]);

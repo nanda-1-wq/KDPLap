@@ -2,9 +2,13 @@
    NicheInk · A+ Content: the page model (v3 stage 3, Part 4)
    /js/aplus/model.js   (pure, no DOM; tested by tests/aplus-model.test.js)
 
-   A page is book_aplus.modules exactly as 0043 stores it (supabase/migrations/0043_book_aplus.sql):
+   A page is book_aplus.modules exactly as the database stores it (0043_book_aplus.sql, and 0044_aplus_fixes.sql
+   for the three parts marked 0044):
      module  { id, type, role, text: { heading, body }, pics: [picture] }
+             0044: an image_overlay has one more key, look: 'dark' | 'light' (KDP's Dark Text and Light Text Overlay)
      picture { id, bg, layers, made: { template, key } | null, own: { asset, no_words_at } | null, alt, prompt }
+             0044: a picture of three_images may have its own text: { heading, body }
+     0044: a picture layer may have no_words_at, the time of its "no words" tick (the server's, as own.no_words_at)
    Layers are 09's layers (text, image, shape; an icon is a shape), read by 09's own normalizer
    (kdpCover.model.normalizeLayer). No groups. The one A+ layer is the cover marker: an image layer
    { part: 'cover', look } that the picture draws from the live cover, so nothing of the cover is copied.
@@ -14,12 +18,12 @@
 
    kdpAplus.model
      SIZES { type: { w, h } | null }   the board and file size of each module's picture (one table, plan section 4)
-     ROLES, TYPES, LOOKS, CAPS, ID, MIN_PT
+     ROLES, TYPES, LOOKS (the cover marker), OVERLAY_LOOKS (an image_overlay module), CAPS, ID, MIN_PT
      newId()                           → a new module or picture id
-     module(o) / picture(o)            → exactly 0043's keys, with empty defaults
+     module(o) / picture(o)            → exactly 0043's keys, with empty defaults; an image_overlay also gets its look
      marker(id, look, box) / isMarker(l)
-     readLayer(l) / readPicture(p) / readModule(m) / readPage(list)
-                                       → what 0043 takes; a part it cannot take is dropped (never a whole page)
+     readLayer(l) / readPicture(p, type) / readModule(m) / readPage(list)
+                                       → what 0043 and 0044 take; type: the picture's module type; a part it cannot take is dropped (never a whole page)
      pageOk(list)                      → the same answer as public.aplus_modules_ok (tests/lib/aplus-cases.js)
      fits(list)                        → { ok, bytes, reason }: 512 KB of the page as Postgres counts it
      textPx(l)                         → a text layer's size in px on the board (pt at 70 px per inch)
@@ -41,7 +45,9 @@
   const TYPES = Object.keys(SIZES);
   const ROLES = Object.freeze(['promise', 'method', 'benefits', 'inside', 'change']);
   const LOOKS = Object.freeze(['flat', 'standing', 'devices']);
-  // 0043's caps (aplus_modules_ok, aplus_picture_ok) and 0030's (cover_layers_ok); limits-parity reads 0043 for them.
+  const OVERLAY_LOOKS = Object.freeze(['dark', 'light']);
+  // 0044's caps (aplus_modules_ok, aplus_picture_ok) and 0030's (cover_layers_ok); limits-parity compares them.
+  // heading and body are the caps of a module's text and of one picture's text.
   const CAPS = Object.freeze({ modules: 5, pics: 3, layers: 60, bytes: 524288, heading: 500, body: 10000, alt: 500, prompt: 1000,
     noWordsAt: 40, layerCap: 200, text: 2000 });
   const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -65,7 +71,11 @@
   function module(o) {
     const x = o || {};
     return { id: x.id || newId(), type: x.type, role: x.role === undefined ? null : x.role,
-      text: { heading: x.heading || '', body: x.body || '' }, pics: Array.isArray(x.pics) ? x.pics : [] };
+      text: { heading: x.heading || '', body: x.body || '' }, pics: Array.isArray(x.pics) ? x.pics : [], ...lookOf(x) };
+  }
+  /** { look } for an image_overlay (dark when it says none), nothing for any other type. */
+  function lookOf(m) {
+    return m.type === 'image_overlay' ? { look: OVERLAY_LOOKS.includes(m.look) ? m.look : 'dark' } : {};
   }
   function picture(o) {
     const x = o || {};
@@ -96,8 +106,12 @@
   function readLayer(l) {
     if (isObj(l) && Object.hasOwn(l, 'part')) return readMarker(l);
     const o = C.model.normalizeLayer(l);
-    return o && okLayerId(o.id) ? o : null;
+    if (!o || !okLayerId(o.id)) return null;
+    // 09 does not know the tick, so its normalizer dropped it
+    if (o.type === 'image' && okTick(l.no_words_at)) o.no_words_at = l.no_words_at;
+    return o;
   }
+  const okTick = (t) => typeof t === 'string' && chars(t) <= CAPS.noWordsAt;
 
   function readMade(v) {
     return exact(v, ['template', 'key']) && typeof v.template === 'string' && ID.test(v.template) && typeof v.key === 'string' && ID.test(v.key)
@@ -105,10 +119,11 @@
   }
   function readOwn(v) {
     if (!isObj(v) || typeof v.asset !== 'string' || !UUID.test(v.asset)) return null;
-    const t = v.no_words_at;
-    return { asset: v.asset, no_words_at: typeof t === 'string' && chars(t) <= CAPS.noWordsAt ? t : null };
+    return { asset: v.asset, no_words_at: okTick(v.no_words_at) ? v.no_words_at : null };
   }
-  function readPicture(p) {
+  const readText = (v) => ({ heading: str(v.heading, CAPS.heading), body: str(v.body, CAPS.body) });
+  /** type: the module's. A picture keeps its own text in three_images only. */
+  function readPicture(p, type) {
     if (!isObj(p) || typeof p.id !== 'string' || !ID.test(p.id)) return null;
     const bg = typeof p.bg === 'string' && /^#[0-9A-Fa-f]{6}$/.test(p.bg) ? p.bg.toUpperCase() : '#FFFFFF';
     const seen = new Set(), layers = [];
@@ -118,21 +133,23 @@
       seen.add(l.id); layers.push(l);
       if (layers.length >= CAPS.layers) break;
     }
-    return { id: p.id, bg, layers, made: readMade(p.made), own: readOwn(p.own), alt: str(p.alt, CAPS.alt), prompt: str(p.prompt, CAPS.prompt) };
+    const out = { id: p.id, bg, layers, made: readMade(p.made), own: readOwn(p.own), alt: str(p.alt, CAPS.alt), prompt: str(p.prompt, CAPS.prompt) };
+    if (type === 'three_images' && isObj(p.text)) out.text = readText(p.text);
+    return out;
   }
   function readModule(m, picIds) {
     if (!isObj(m) || typeof m.id !== 'string' || !ID.test(m.id) || !TYPES.includes(m.type)) return null;
-    const t = isObj(m.text) ? m.text : {}, pics = [];
+    const pics = [];
     for (const raw of Array.isArray(m.pics) ? m.pics : []) {
-      const p = readPicture(raw);
+      const p = readPicture(raw, m.type);
       if (!p || picIds.has(p.id)) continue;
       picIds.add(p.id); pics.push(p);
       if (pics.length >= CAPS.pics) break;
     }
     return { id: m.id, type: m.type, role: ROLES.includes(m.role) ? m.role : null,
-      text: { heading: str(t.heading, CAPS.heading), body: str(t.body, CAPS.body) }, pics };
+      text: readText(isObj(m.text) ? m.text : {}), pics, ...lookOf(m) };
   }
-  /** A stored or copied page, as 0043 takes it: unknown modules and parts are left out, the order is kept. */
+  /** A stored or copied page, as 0043 and 0044 take it: unknown modules and parts are left out, the order is kept. */
   function readPage(list) {
     const out = [], ids = new Set(), picIds = new Set();
     for (const raw of Array.isArray(list) ? list : []) {
@@ -144,7 +161,7 @@
     return out;
   }
 
-  // ── The database's answer, branch for branch (0043 aplus_picture_ok and aplus_modules_ok, 0030 cover_layers_ok) ──
+  // ── The database's answer, branch for branch (0044 aplus_picture_ok and aplus_modules_ok, 0030 cover_layers_ok) ──
   const bytes = (v) => C.model.pgBytes(v);
 
   function layersOk(list) {   // cover_layers_ok
@@ -156,8 +173,14 @@
   // e ->> 'text' of a non-string is its JSON text
   const textOf = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
 
+  const textOk = (t) => exact(t, ['heading', 'body']) && typeof t.heading === 'string' && chars(t.heading) <= CAPS.heading
+    && typeof t.body === 'string' && chars(t.body) <= CAPS.body;
+  const tickOk = (l) => l.type === 'image' && !Object.hasOwn(l, 'part') && (l.no_words_at === null || okTick(l.no_words_at));
+
   function pictureOk(p) {
-    if (!exact(p, ['id', 'bg', 'layers', 'made', 'own', 'alt', 'prompt'])) return false;
+    const hasText = isObj(p) && Object.hasOwn(p, 'text');   // moduleOk: in three_images only
+    if (!exact(p, ['id', 'bg', 'layers', 'made', 'own', 'alt', 'prompt', ...(hasText ? ['text'] : [])])) return false;
+    if (hasText && !textOk(p.text)) return false;
     if (typeof p.id !== 'string' || !ID.test(p.id)) return false;
     if (typeof p.bg !== 'string' || !HEX.test(p.bg)) return false;
     if (typeof p.alt !== 'string' || chars(p.alt) > CAPS.alt) return false;
@@ -168,17 +191,19 @@
       && (p.own.no_words_at === null || (typeof p.own.no_words_at === 'string' && chars(p.own.no_words_at) <= CAPS.noWordsAt)))) return false;
     if (!Array.isArray(p.layers) || p.layers.length > CAPS.layers || !layersOk(p.layers)) return false;
     return !p.layers.some((l) => Object.keys(l).some((k) => /^group/i.test(k) || k.toLowerCase() === 'layers')
-      || (Object.hasOwn(l, 'part') && !(l.type === 'image' && l.part === 'cover' && typeof l.look === 'string' && LOOK.test(l.look))));
+      || (Object.hasOwn(l, 'part') && !(l.type === 'image' && l.part === 'cover' && typeof l.look === 'string' && LOOK.test(l.look)))
+      || (Object.hasOwn(l, 'no_words_at') && !tickOk(l)));
   }
 
   function moduleOk(m) {
-    if (!exact(m, ['id', 'type', 'role', 'text', 'pics'])) return false;
+    const overlay = isObj(m) && m.type === 'image_overlay';
+    if (!exact(m, ['id', 'type', 'role', 'text', 'pics', ...(overlay ? ['look'] : [])])) return false;
     if (typeof m.id !== 'string' || !ID.test(m.id) || !TYPES.includes(m.type)) return false;
+    if (overlay && !OVERLAY_LOOKS.includes(m.look)) return false;
     if (m.role !== null && !(typeof m.role === 'string' && ROLES.includes(m.role))) return false;
-    if (!exact(m.text, ['heading', 'body'])) return false;
-    if (typeof m.text.heading !== 'string' || chars(m.text.heading) > CAPS.heading) return false;
-    if (typeof m.text.body !== 'string' || chars(m.text.body) > CAPS.body) return false;
-    return Array.isArray(m.pics) && m.pics.length <= CAPS.pics && m.pics.every(pictureOk);
+    if (!textOk(m.text)) return false;
+    return Array.isArray(m.pics) && m.pics.length <= CAPS.pics && m.pics.every(pictureOk)
+      && (m.type === 'three_images' || !m.pics.some((p) => Object.hasOwn(p, 'text')));
   }
 
   function pageOk(list) {
@@ -195,6 +220,6 @@
 
   const textPx = (l) => l.size * PT;
 
-  A.model = { SIZES, TYPES, ROLES, LOOKS, CAPS, ID, MIN_PT, PT, newId, module, picture, marker, isMarker,
+  A.model = { SIZES, TYPES, ROLES, LOOKS, OVERLAY_LOOKS, CAPS, ID, MIN_PT, PT, newId, module, picture, marker, isMarker,
     readLayer, readPicture, readModule, readPage, pictureOk, moduleOk, pageOk, fits, textPx };
 })(globalThis);

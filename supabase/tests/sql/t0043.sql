@@ -148,7 +148,8 @@ insert into shapes values
   ('an own picture without an id', pg_temp.one('{"own": {"no_words_at": null}}'), false), ('a path for an own picture', pg_temp.one('{"own": {"asset": "../b/assets/x.png", "no_words_at": null}}'), false), ('own with one more key', pg_temp.one(jsonb_build_object('own', jsonb_build_object('asset', :PIC1, 'no_words_at', null, 'url', 'x'))), false),
   ('512 KB exactly', pg_temp.sized(524288), true), ('512 KB and one byte', pg_temp.sized(524289), false),
   ('bytes are counted, not characters', pg_temp.one(jsonb_build_object('layers', pg_temp.lay(1, jsonb_build_object('pad', repeat('é', 262144))))), false);
-insert into shapes select 'module type ' || t, jsonb_build_array(pg_temp.mod('m1', jsonb_build_object('type', t))), true from unnest(array['image_header', 'single_left', 'single_right', 'three_images', 'image_overlay', 'standard_text']) t
+-- since 0044 an overlay says its look (t0044.sql)
+insert into shapes select 'module type ' || t, jsonb_build_array(pg_temp.mod('m1', jsonb_build_object('type', t) || case t when 'image_overlay' then '{"look": "dark"}' else '{}' end::jsonb)), true from unnest(array['image_header', 'single_left', 'single_right', 'three_images', 'image_overlay', 'standard_text']) t
   union all select 'role ' || r, jsonb_build_array(pg_temp.mod('m1', jsonb_build_object('role', r))), true from unnest(array['promise', 'method', 'benefits', 'inside', 'change']) r;
 select pg_temp.chk('the 512 KB sample is exact', octet_length(pg_temp.sized(524288)::text) = 524288, octet_length(pg_temp.sized(524288)::text)::text);
 select pg_temp.chk('modules: ' || name || ' → ' || case when ok then 'ok' else 'refused' end, public.aplus_modules_ok(j) is not distinct from ok, public.aplus_modules_ok(j)::text) from shapes;

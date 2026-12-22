@@ -10,7 +10,7 @@
    js/sentences.js and js/text-checks.js (numbers with no source), js/section-check-key.js (the hash).
    Load them first. Where an A+ text needs another answer than a keyword, IN_A_SENTENCE says why.
 
-   modules = book_aplus.modules, as 0043 stores it. facts = what the page knows, every part optional:
+   modules = book_aplus.modules, as 0043 and 0044 store it. facts = what the page knows, every part optional:
      book         { title, pen }        your own names are never "another book"
      competitors  [{ title, author }]   from 02 (aplus_json)
      sources      text                  kdpTextChecks.knownOf(brief, research, chapters)
@@ -22,6 +22,7 @@
 
    kdpAplusRules
      LIMITS, RULES [{ code, level, markable, title }], MODULES { type: { name, pics } }
+     moduleName(module)         → KDP's own name of it; an image_overlay has two, by its look (0044)
      check(modules, facts)      → [{ rule, level: 'red' | 'amber', module, picture, layer, text, words, markable, hash }],
                                   red first, then the order of the page. module, picture and layer are ids (null when
                                   it is not about one). text: the whole text that broke the rule. hash: its key, only when
@@ -64,15 +65,20 @@
     other_book: 'KDP rejects other authors and their books.', time: 'KDP rejects words about time.',
   };
 
+  // KDP has two overlay modules and no plain one (names checked in KDP, Dec 22): the look of 0044 says which.
+  const OVERLAY = Object.freeze({ dark: 'Standard Image & Dark Text Overlay', light: 'Standard Image & Light Text Overlay' });
   // pics: how many pictures KDP's module takes. slug: the file name of a module that has no story role.
+  // Read a module's name with moduleName(m), never from this table: an overlay has two.
   const MODULES = Object.freeze({
     image_header: { name: 'Standard Image Header With Text', pics: 1, slug: 'image-header' },
     single_left: { name: 'Standard Single Left Image', pics: 1, slug: 'left-image' },
     single_right: { name: 'Standard Single Right Image', pics: 1, slug: 'right-image' },
-    three_images: { name: 'Standard Three Images and Text', pics: 3, slug: 'three-images', noText: 'Put the words in the caption.' },
-    image_overlay: { name: 'Standard Image & Text Overlay', pics: 1, slug: 'image-overlay', noText: 'Put the words in the overlay box.' },
+    three_images: { name: 'Standard Three Images & Text', pics: 3, slug: 'three-images', noText: 'Put the words in the caption.' },
+    image_overlay: { name: OVERLAY.dark, names: OVERLAY, pics: 1, slug: 'image-overlay', noText: 'Put the words in the overlay box.' },
     standard_text: { name: 'Standard Text', pics: 0, slug: 'text' },
   });
+  /** KDP's name of this module, to find it in KDP's "Add module" list. An overlay's name depends on its look. */
+  const moduleName = (m) => { const M0 = MODULES[m.type]; return M0.names && Object.hasOwn(M0.names, m.look) ? M0.names[m.look] : M0.name; };
   const ROLE_SLUG = { promise: 'core-promise', method: 'method', benefits: 'benefits', inside: 'inside', change: 'transformation' };
 
   const T = () => root.kdpTitleChecks;
@@ -497,7 +503,7 @@
   function textFile(modules, facts) {
     const made = (facts && facts.pictures) || {}, EMPTY = '(leave empty)';
     const blocks = known(modules).map((m, i) => {
-      const { name, pics } = MODULES[m.type], out = [`Module ${two(i)}: ${name}`], text = m.text || {};
+      const { pics } = MODULES[m.type], out = [`Module ${two(i)}: ${moduleName(m)}`], text = m.text || {};
       for (let j = 0; j < pics; j++) {
         const p = (m.pics || [])[j] || {}, n = pics > 1 ? ` ${j + 1}` : '';
         out.push(`Picture${n}: ${fileName(m, i, j, (made[p.id] || {}).ext)}`, `Alt text${n}: ${line(plainLines(p.alt)) || '(missing)'}`);
@@ -509,5 +515,5 @@
     return blocks.length ? `${blocks.join('\n\n')}\n` : '';
   }
 
-  root.kdpAplusRules = Object.freeze({ LIMITS, RULES, MODULES, check, addMark, applyMarks, verdict, fileName, textFile });
+  root.kdpAplusRules = Object.freeze({ LIMITS, RULES, MODULES, moduleName, check, addMark, applyMarks, verdict, fileName, textFile });
 })(typeof window !== 'undefined' ? window : globalThis);

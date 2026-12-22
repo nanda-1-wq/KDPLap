@@ -47,7 +47,7 @@ Deno.test("aplus model: the cover marker is a picture layer that names the live 
   for (const look of M.LOOKS) assert(/^[a-z0-9_]{1,20}$/.test(look));
 });
 
-Deno.test("aplus model: pageOk answers as 0043's aplus_modules_ok on every shared case", () => {
+Deno.test("aplus model: pageOk answers as aplus_modules_ok (0043, 0044) on every shared case", () => {
   const list = cases();
   assert(list.length >= 50, `${list.length} cases`);
   for (const c of list) assertEquals(M.pageOk(c.page), c.ok, c.name);
@@ -85,6 +85,40 @@ Deno.test("aplus model: readPage keeps what 0043 takes and drops the rest, in pl
   assertEquals(out[2].role, null);
   assertEquals(M.readPage(null), []);
   assertEquals(M.readPage("x"), []);
+});
+
+Deno.test("aplus model: 0044, an overlay is made with a look, no other module has one", () => {
+  const over = M.module({ id: "m1", type: "image_overlay" }), light = M.module({ id: "m2", type: "image_overlay", look: "light" });
+  assertEquals([over.look, light.look], ["dark", "light"]);
+  assert(M.pageOk([over, light]));
+  assertEquals(M.OVERLAY_LOOKS, ["dark", "light"]);
+  for (const type of M.TYPES.filter((t) => t !== "image_overlay")) assertEquals("look" in M.module({ id: "m1", type, look: "light" }), false, type);
+});
+
+Deno.test("aplus model: 0044, readPage keeps a picture's text, a layer's tick and an overlay's look, and drops them where they do not belong", () => {
+  const AT = "2026-12-22T10:00:00.000Z", asset = "ac000000-0000-4000-8000-000000000001";
+  const image = (id, more) => ({ ...K.model.normalizeLayer({ id, type: "image", asset, x: 0, y: 0, w: 100, h: 100 }), ...more });
+  const pic = (id, more) => ({ ...M.picture({ id }), ...more });
+  const good = [
+    { ...M.module({ id: "m1", type: "three_images" }), pics: [pic("a", { text: { heading: "One", body: "First\nline" } }), pic("b"), pic("c", { layers: [image(1, { no_words_at: AT })] })] },
+    { ...M.module({ id: "m2", type: "image_overlay", look: "light" }), pics: [pic("d", { layers: [image(1, { no_words_at: AT }), image(2)] })] },
+  ];
+  assert(M.pageOk(good));
+  assertEquals(M.readPage(clone(good)), good);   // unchanged: a picture without a text gets no text key
+
+  const bad = clone(good);
+  bad[0].look = "dark";                                                  // a look on another type
+  bad[0].pics[0].text = { heading: "h".repeat(600), body: 7, note: 1 };  // cut, emptied, the third key gone
+  bad[0].pics[1].text = "Text";                                          // no text at all
+  bad[0].pics[2].layers = [image(1, { no_words_at: 5 }), image(2, { no_words_at: null }), image(3, { no_words_at: "x".repeat(41) }),
+    { ...M.marker(4, "flat", { x: 0, y: 0, w: 10, h: 10 }), no_words_at: AT }];
+  bad[1].look = "blue";                                                  // 0044 knows dark and light: dark
+  bad[1].pics[0].text = { heading: "H", body: "B" };                     // only Three Images has it
+  const out = M.readPage(bad);
+  assert(M.pageOk(out));
+  assertEquals(["look" in out[0], out[1].look, "text" in out[1].pics[0], "text" in out[0].pics[1]], [false, "dark", false, false]);
+  assertEquals([out[0].pics[0].text.heading.length, out[0].pics[0].text.body, keys(out[0].pics[0].text)], [500, "", ["body", "heading"]]);
+  assertEquals(out[0].pics[2].layers.map((l) => "no_words_at" in l), [false, false, false, false]);
 });
 
 Deno.test("aplus model: readPage caps at 5 modules, 3 pictures and 60 layers, and one id once", () => {
