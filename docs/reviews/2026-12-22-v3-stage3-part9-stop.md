@@ -8,7 +8,8 @@
   No other place tied dark to a dark box (editor, templates, the p9 script).
 - **The prompt** (`lib/aplus_ai.ts`) now lists the certification words, "Kindle Unlimited" and "Kindle+" under "never write".
   One test checks the line and that our own rules drop each of its words. The prompt snapshot has the new line and hash.
-- Functions tree: **dd26b2f17c13964754dc8c93f8988d4c3a4e5888** (was 4dde623f). Not deployed.
+- Functions tree: **e02f670bc9dbcdc34dc5f58af547eb9351f0d003** (was 4dde623f). Not deployed.
+- The id dd26b2f1 given at STOP 9b was a whole-repository tree (zsh quoting slip); the functions tree is e02f670b.
 - Failing first: 7 overlay checks and the prompt test. The Add module check had a mistake of mine in its first run, so it
   was not seen failing on the old lines.
 - After: aplus 34 files 677 pass, 1 fail (t-mods 112/0); Deno 2,819/0; generate 591/0.
