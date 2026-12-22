@@ -15,6 +15,11 @@
 // store.hook(name): called before aplus_json or the PATCH answers (another tab, a changed book).
 // Part 6 (the picture editor): d.uploads (the rows GET cover_assets lists: Uploads), d.pictures (how many the user
 // has, else d.assets.length), __modes.iconsDown (the icon set's file answers 500).
+// Part 7 (own pictures): POST cover_assets (0030's checks, the server's rights time, and 0043's cap: at 600 pictures or
+// with __modes.assetsFull it answers P0001 "assets_full"), the bucket "covers" (store.files, store.storage: every write
+// to it), rowFail and uploadFail (how often), uploadSlow (ms). A save stamps own.no_words_at as aplus_stamp does: the
+// time kept for the same picture and file, else the server's. aplus_json's assets hold the rows the modules use.
+// store.exp and store.fmt (AP.buildBook): export_json and format_json of a book the print engine can build.
 const U = '00000000-0000-4000-8000-000000000001';
 const PA = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const ABK = 'a1a1a1a1-0000-4000-8000-000000000001';
@@ -44,7 +49,7 @@ async function setup(page) {
       cover: { fmt, bg: '#14213D', rev: 4, key: 'k', layers: [text(1, 'title', W.title, 120, 30), text(2, 'subtitle', W.subtitle, 330, 14), text(3, 'pen', W.pen.toUpperCase(), 560, 12)] },
       assets: [], uploads: [], pictures: null
     },
-    calls: [], writes: [], rpcs: [], seq: 0
+    calls: [], writes: [], rpcs: [], seq: 0, files: {}, storage: [], exp: null, fmt: null
   };
   globalThis.__modes = globalThis.__modes || {};
   const mode = (k) => globalThis.__modes[k];
@@ -62,13 +67,26 @@ async function setup(page) {
     positioning: { ...copy(store.d.positioning), drift_flags: [], drift_checked_at: null, updated_at: ago(8) },
     book_metadata: { locked_at: ago(1), needs_review: false, review_reasons: [], updated_at: ago(1) }
   });
+  /** The picture files a page uses: own pictures and picture layers (0043 aplus_json). */
+  const used = (modules) => new Set((modules || []).flatMap((m) => m.pics).flatMap((p) => [p.own && p.own.asset, ...p.layers.map((l) => l.asset)]).filter(Boolean));
+  /** 0043 aplus_stamp: "no words" keeps its first time for the same picture and file; a new tick gets the server's. */
+  const stampOwn = (next, old) => {
+    const was = new Map((old || []).flatMap((m) => m.pics).filter((p) => p.own && p.own.no_words_at).map((p) => [`${p.id}|${p.own.asset}`, p.own.no_words_at]));
+    for (const p of next.flatMap((m) => m.pics)) if (p.own && p.own.no_words_at) p.own.no_words_at = was.get(`${p.id}|${p.own.asset}`) || stamp();
+    return next;
+  };
+  const badAsset = (p) => (!['upload', 'pdf', 'book'].includes(p.source) ? 'source' : !['image/jpeg', 'image/png'].includes(p.mime) ? 'mime'
+    : !new RegExp(`^${U}/assets/${p.id}\\.(jpg|png)$`).test(p.path || '') ? 'path' : !(p.bytes > 0 && p.bytes <= 10485760) ? 'bytes'
+      : !(p.width >= 1 && p.width <= 12000 && p.height >= 1 && p.height <= 12000) ? 'size' : (p.source !== 'book' && !p.rights_at) ? 'rights' : p.credit ? 'credit' : null);
   const aplusJson = () => {
     const d = store.d;
+    const ids = used(d.row && d.row.modules), have = new Set(d.assets.map((a) => a.id));
+    const assets = d.assets.concat(d.uploads.filter((a) => ids.has(a.id) && !have.has(a.id)));
     return {
       book: copy(d.book),
       aplus: d.row && { book_id: ABK, modules: copy(d.row.modules), marks: copy(d.row.marks), rev: d.row.rev, created_at: d.row.created_at, updated_at: d.row.updated_at },
       history: d.history.slice().sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map((h) => ({ id: h.id, reason: h.reason, created_at: h.created_at })),
-      positioning: copy(d.positioning), chapters: copy(d.chapters), competitors: copy(d.competitors), cover: copy(d.cover), assets: copy(d.assets),
+      positioning: copy(d.positioning), chapters: copy(d.chapters), competitors: copy(d.competitors), cover: copy(d.cover), assets: copy(assets),
       pictures: d.pictures == null ? d.assets.length : d.pictures, now: new Date().toISOString()
     };
   };
@@ -113,7 +131,7 @@ async function setup(page) {
       const rev = Number((query.match(/rev=eq\.(\d+)/) || [])[1]), row = store.d.row;
       if (!row || !query.includes(`book_id=eq.${ABK}`) || row.rev !== rev) return json(r, 200, []);
       const b = body();
-      if (b.modules) row.modules = copy(b.modules);
+      if (b.modules) row.modules = stampOwn(copy(b.modules), row.modules);
       if (b.marks) row.marks = copy(b.marks);
       row.rev += 1;
       row.updated_at = stamp();
@@ -134,9 +152,51 @@ async function setup(page) {
     }
     // Part 6: Uploads (kdp.listCoverAssets, a read).
     if (path === '/rest/v1/cover_assets' && method === 'GET') return json(r, 200, copy(store.d.uploads));
+    // Part 7: a new picture row, and the bucket.
+    if (path === '/rest/v1/cover_assets' && method === 'POST') {
+      const p = body();
+      if (times('rowFail')) return json(r, 500, { message: 'mock: asset row down' });
+      if (mode('assetsFull') || (store.d.pictures == null ? store.d.uploads.length : store.d.pictures) >= 600) return json(r, 400, { code: 'P0001', message: 'assets_full', details: null, hint: null });
+      const bad = badAsset(p);
+      if (bad) return json(r, 400, { code: '23514', message: `mock: cover_assets check: ${bad}` });
+      const row = Object.assign({ remote: null, credit: null, name: null }, p, { rights_at: p.rights_at ? stamp() : null, created_at: stamp() });
+      store.d.uploads.unshift(row);
+      if (store.d.pictures != null) store.d.pictures += 1;
+      return json(r, 201, [copy(row)]);
+    }
+    const put = path.match(/^\/storage\/v1\/object\/covers\/(.+)$/);
+    if (put && method === 'POST') {
+      const key = decodeURIComponent(put[1]);
+      store.storage.push({ method, name: key });
+      if (mode('uploadSlow')) await page.waitForTimeout(mode('uploadSlow'));
+      if (times('uploadFail')) return json(r, 500, { statusCode: '500', error: 'mock', message: 'mock: storage down' });
+      // supabase-js sends a Blob as multipart form data: the part with a file name is the file (as cover/mock.js).
+      const buf = req.postDataBuffer(), bd = '--' + ((req.headers()['content-type'] || '').match(/boundary=([^;]+)/) || [])[1];
+      let at = buf.indexOf(bd), got = null;
+      while (at >= 0) {
+        const next = buf.indexOf(bd, at + bd.length);
+        if (next < 0) break;
+        const part = buf.subarray(at + bd.length + 2, next - 2), he = part.indexOf('\r\n\r\n'), head = part.subarray(0, he).toString('latin1');
+        if (/filename=/.test(head)) got = { type: ((head.match(/content-type:\s*([^\r\n;]+)/i) || [])[1] || '').trim(), buf: part.subarray(he + 4) };
+        at = next;
+      }
+      if (!got) return json(r, 400, { statusCode: '400', error: 'mock', message: 'no file part' });
+      if (!key.startsWith(`${U}/assets/`)) return json(r, 403, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' });
+      store.files[key] = got;
+      return json(r, 200, { Key: `covers/${key}`, Id: uid('f', ++store.seq) });
+    }
+    if (path === '/storage/v1/object/covers' && method === 'DELETE') {
+      const list = (body() || {}).prefixes || [];
+      for (const n of list) { store.storage.push({ method, name: n }); delete store.files[n]; }
+      return json(r, 200, list.map((n) => ({ name: n })));
+    }
+    if (path === '/rest/v1/rpc/export_json' && store.exp) return json(r, 200, copy(store.exp));
+    if (path === '/rest/v1/rpc/format_json' && store.fmt) return json(r, 200, copy(store.fmt));
     const file = method === 'GET' && path.match(/^\/storage\/v1\/object\/(?:authenticated\/)?covers\/(.+)$/);
     if (file) {
       if (mode('picDown')) return json(r, 500, { statusCode: '500', error: 'mock', message: 'mock: storage down' });
+      const kept = store.files[decodeURIComponent(file[1])];
+      if (kept) return r.fulfill({ status: 200, contentType: kept.type, headers: cors, body: kept.buf });
       // A real PNG of the app (no Buffer in run-code): 08's style picture stands in for the cover's photo.
       return r.fulfill({ status: 200, contentType: 'image/png', headers: cors, path: `${CACHE}/../../../app/format/style-classic.png` });
     }
@@ -184,7 +244,7 @@ const AP = {
   ALLOWED: ['book_aplus', 'book_aplus_history'],
   // The rpcs that only read: aplus_json (the page), the shell's own (the rail's marks, 05's outline, 06's parts) and
   // 11's (kdp.getPublish) when a test goes back to 11.
-  READS: ['aplus_json', 'outline_json', 'book_parts_json', 'pdf_marks', 'cover_marks', 'qc_mark', 'metadata_json', 'format_json', 'cover_json', 'qc_json'],
+  READS: ['aplus_json', 'outline_json', 'book_parts_json', 'pdf_marks', 'cover_marks', 'qc_mark', 'metadata_json', 'format_json', 'cover_json', 'qc_json', 'export_json'],
   log() { const log = globalThis.__log = []; return { log, ok: (c, m) => { log.push(`${c ? 'PASS' : 'FAIL'} ${m}`); return c; } }; },
   /** Opens the A+ page by its address and waits for the title (and for 'ready' unless told otherwise). */
   async open(page, { wait = 'ready', drawn = true, module = null } = {}) {
@@ -196,12 +256,12 @@ const AP = {
   },
   title: (page, t) => page.waitForFunction((x) => { const h = document.querySelector('[data-step-title]'); return h && h.textContent === x; }, t, { timeout: 8000 }),
   state: (page, s) => page.waitForSelector(`[data-ap-state="${s}"]`, { timeout: 8000 }),
-  /** Every picture of the page drawn or failed. */
+  /** Every picture of the page drawn, failed, or gone from Uploads (Part 7: "Picture missing"). */
   drawn: (page) => page.waitForFunction(() => {
     const d = window.kdpBookSteps && window.kdpAplusPage && window.kdpAplusPage._debug();
     if (!d || d.state !== 'ready') return false;
     const ids = d.page.modules.flatMap((m) => m.pics.map((p) => p.id));
-    return ids.every((id) => d.drawn[id] === 'ok' || d.drawn[id] === 'failed');
+    return ids.every((id) => ['ok', 'failed', 'gone'].includes(d.drawn[id]));
   }, null, { timeout: 15000 }),
   /** Waits until the save line says s ('saved', 'saving', 'error', 'offline'). */
   saved: (page, s = 'saved') => page.waitForSelector(`[data-view-save][data-ap-save="${s}"]`, { timeout: 8000 }),
@@ -213,10 +273,13 @@ const AP = {
   status: (page) => page.$eval('[data-step-status]', (e) => e.textContent),
   dialog: (page, name) => page.waitForSelector(`dialog[data-ap-dialog="${name}"][open]`, { timeout: 5000 }),
   gone: (page) => page.waitForFunction(() => !document.querySelector('dialog[data-ap-dialog]'), null, { timeout: 5000 }),
-  /** Every write went to book_aplus or book_aplus_history, and every rpc called only reads. */
+  /** Every write went to an allowed table (cover_assets, Part 7: inserts only), every file to the user's own folder, and
+      every rpc called only reads. */
   allowList(ok, label = '') {
-    const st = globalThis.__store, bad = st.writes.filter((w) => !AP.ALLOWED.includes(w.name)), rpc = [...new Set(st.rpcs)].filter((n) => !AP.READS.includes(n));
-    return ok(!bad.length && !rpc.length, `write allow-list${label}: only book_aplus and book_aplus_history (${st.writes.length} writes${bad.length ? `, outside: ${bad.map((w) => `${w.method} ${w.name}`).join(', ')}` : ''}; rpcs ${[...new Set(st.rpcs)].join(', ')}${rpc.length ? `; not a read: ${rpc}` : ''})`);
+    const st = globalThis.__store, rpc = [...new Set(st.rpcs)].filter((n) => !AP.READS.includes(n));
+    const bad = st.writes.filter((w) => !AP.ALLOWED.includes(w.name) || (w.name === 'cover_assets' && w.method !== 'POST'))
+      .concat(st.storage.filter((w) => !w.name.startsWith(`${U}/assets/`)));
+    return ok(!bad.length && !rpc.length, `write allow-list${label}: only ${AP.ALLOWED.join(', ')} (${st.writes.length} writes, ${st.storage.length} file calls${bad.length ? `, outside: ${bad.map((w) => `${w.method} ${w.name}`).join(', ')}` : ''}; rpcs ${[...new Set(st.rpcs)].join(', ')}${rpc.length ? `; not a read: ${rpc}` : ''})`);
   },
   writes: (name, method) => globalThis.__store.writes.filter((w) => w.name === name && (!method || w.method === method)),
   /** A page row as 0043 keeps it, from the page's own templates (the test book in the browser). */
@@ -274,6 +337,50 @@ const AP = {
   bar: (page) => page.$$eval('[data-ape-bar] > button, [data-ape-bar] > .cv-shname', (a) => a.map((b) => (b.getAttribute('aria-label') || b.innerText.trim()).replace(/\s*▾$/, '').replace(/ \d+%$/, '').replace(/: .*$/, ''))),
   /** A saved picture of module i (0 first), as the mock holds it. */
   pic: (i) => globalThis.__store.d.row.modules[i].pics[0],
+  // ── Part 7: own pictures (99e cards 13 to 18) ──
+  /** Opens module n's Change picture (tab: 'book' or 'own'). */
+  async change(page, n = 1, tab = 'own') {
+    await page.click(`[data-ap-module]:nth-child(${n}) [data-ap-change]`);
+    await AP.dialog(page, 'change');
+    if (tab === 'own') await page.click('[data-apc-tab="own"]');
+  },
+  /** Gives a file input a picture drawn in the page: a w × h picture, left half blue, right half yellow. raw: other
+      bytes (a wrong kind), pad: that many bytes more. */
+  give: (page, sel, o) => page.evaluate(async ({ sel, o }) => {
+    let blob;
+    if (o.raw) blob = new Blob([o.raw], { type: 'text/plain' });
+    else {
+      const c = document.createElement('canvas'); c.width = o.w; c.height = o.h;
+      const g = c.getContext('2d');
+      g.fillStyle = '#2255AA'; g.fillRect(0, 0, o.w, o.h); g.fillStyle = '#FFD966'; g.fillRect(o.w / 2, 0, o.w, o.h);
+      if (o.clear) g.clearRect(0, 0, o.w, o.h / 4);
+      blob = await new Promise((f) => c.toBlob(f, o.type || 'image/jpeg', 0.9));
+    }
+    if (o.pad) blob = new Blob([blob, new Uint8Array(o.pad)], { type: blob.type });
+    const dt = new DataTransfer(); dt.items.add(new File([blob], o.name || 'my-desk-photo.jpg', { type: blob.type }));
+    const i = document.querySelector(sel); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+  }, { sel, o }),
+  /** The two ticks of the dialog. */
+  async ticks(page) { await page.check('[data-apc-rights]'); await page.check('[data-apc-nowords]'); },
+  step: (page, s) => page.waitForSelector(`[data-apc][data-apc-step="${s}"]`, { timeout: 8000 }),
+  /** A book the print engine can build (as publish/fixture-build.js): an introduction, 5 chapters of 3 sections, a conclusion. */
+  buildBook() {
+    const st = globalThis.__store, id = (a, n) => `${a}0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, day = (n) => new Date(Date.now() - n * 86400e3).toISOString();
+    let seq = 100;
+    const words = (n) => Array.from({ length: n }, (_, i) => ['study', 'small', 'daily', 'habit', 'focus', 'review', 'quiet', 'notes'][i % 8]).join(' ');
+    const sec = (position, title) => { const content = Array.from({ length: 5 }, () => `${words(130)}.`).join('\n\n'); return { id: id('a', ++seq), position, title, status: 'final', needs_review: false, ai: 'draft', unsaved: false, run: null, word_target: 300,
+      version: { id: id('b', seq), version_no: 1, content, partial: false, word_count: 650, source: 'manual', label: null, created_at: day(3) } }; };
+    const chap = (position, kind, title, sections) => ({ id: id('c', ++seq), position, kind, title, objective: null, needs_review: false, sections });
+    const b = st.d.book;
+    st.exp = { book: { id: ABK, title: b.title, subtitle: b.subtitle, pen_name: b.pen_name, bio: b.bio_text, trim: '6x9', status: 'in_progress', updated_at: day(1) },
+      known: { brief: { topic_text: 'Study habits', target_reader: 'Busy adults', reader_problem: 'No time', promise_draft: 'Study in ten minutes a day', trim_size: '6x9' } },
+      chapters: [chap(0, 'intro', 'Introduction', [sec(1, '')]), ...['The Ten-Minute Block', 'Reviews That Stick', 'Your Energy Map'].map((t, i) => chap(i + 1, 'chapter', t, [1, 2].map((n) => sec(n, `${t} part ${n}`)))), chap(4, 'conclusion', 'Conclusion', [sec(1, '')])], book_parts: [] };
+    st.fmt = { book: { id: ABK, title: b.title, subtitle: b.subtitle, pen_name_id: PA, pen_name: b.pen_name, trim: '6x9' }, book_parts: [], key: '1'.repeat(32), epub_key: '2'.repeat(32), last_pdf: null, last_epub: null, now: day(0),
+      settings: { book_id: ABK, style: 'classic', parts: { title: true, copyright: true, contents: true, intro: true, conclusion: true }, contents_sections: false, chapter_label: 'chapter',
+        drop_cap: false, recto_start: true, running_header: true, header_title: null, paper: 'white', isbn: null, created_at: day(5), updated_at: day(5) } };
+  },
+  /** What the A+ rules find for the page as it is (rule names of module i, 0 first). */
+  rules: (page, i) => page.evaluate((n) => window.kdpAplusPage._debug().findings.filter((f) => f.module === window.kdpAplusPage._debug().page.modules[n].id).map((f) => f.rule), i),
   /** An upload row (0030 cover_assets) for d.uploads. */
   asset: (n, source, name) => ({ id: `e${n}e${n}e${n}e${n}-0000-4000-8000-00000000000${n}`, source, mime: 'image/png', path: `${U}/assets/e${n}.png`, remote: null, width: 600, height: 400,
     bytes: 4000, transparent: false, rights_at: new Date(Date.now() - 86400e3).toISOString(), credit: null, origin_book_id: ABK, name, created_at: new Date(Date.now() - n * 3600e3).toISOString() })

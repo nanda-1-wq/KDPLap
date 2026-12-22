@@ -30,8 +30,14 @@
      &module=<id>. The header shows the module, Undo, Redo and Done after the save state; Back and Done return
      to the page with the focus on that card's Edit picture. Each edit goes back into the page (layers and
      background, made.key kept) and is saved by the same path, with the rev; the card is drawn again.
-   Later Parts: own pictures and Change picture (7), Draft A+ words (8), the other modules (9), the rules
-   card, Mark as OK and Download (10). Their buttons are off.
+   - Part 7: Change picture (js/aplus/change-picture.js, design 99e card 13): a picture from the book, or the
+     writer's own. The old picture goes in a 'remake' snapshot first. An own picture ({ asset, no_words_at }) has
+     no layers until the writer adds some, and its alt text is the writer's. This Part also writes cover_assets
+     and its file (an upload or a page picture), by kdp.uploadCoverAsset.
+   - A picture whose file was removed in 09's Uploads keeps its place: "Picture missing" with Change picture (99e
+     card 14). The page's read brings the row of every picture it uses, so a picture with no row is gone.
+   Later Parts: Draft A+ words (8), the other modules (9), the rules card, Mark as OK and Download (10). Their
+   buttons are off.
 
    kdpAplusPage
      init(book, ctx), render(root), leave() → the last save, busy(), viewHead(), moduleChanged(), _debug()
@@ -50,7 +56,8 @@
   const PROMPT_HINT = 'Paste it into an image AI you use, then upload the result with Change picture. Keep words off it: NicheInk adds the words as layers.';
   const UNDER_HINT = 'Headline and body text under the picture are optional in this module. Leave them empty when the picture holds the words.';
   const UNDER_OPEN = 'KDP shows these words under the picture. Leave them empty when the picture holds the words.';
-  const LATER = 'Change picture comes in a later update.';
+  const ALT_NEEDED = 'Say what the picture shows.';   // Q6: the writer's own words, asked for after Change picture
+  const OWN_HINT = 'NicheInk can’t read words inside your own pictures, so the rule checker uses your answers.';   // 99c
   const FULL = 'A page holds 5 modules, KDP’s limit. Remove one to add another.';
   const OFFLINE_ACT = 'You’re offline. Try again when you are back online.';
   const KEEP_FAILED = 'We couldn’t keep a copy in Earlier versions, so nothing was changed. Check your connection, then try again.';
@@ -64,7 +71,7 @@
   };
   // What a picture's key reads (js/aplus/templates.js READS), in words: "Your book changed since" (99d card 4).
   const CHANGED = { promise: 'title, reader promise or cover', method: 'approach, selling points or cover', benefits: 'selling points or cover',
-    inside: 'chapters or cover', change: 'reader promise or cover' };
+    inside: 'chapters or cover', change: 'reader promise or cover', author: 'pen name or bio' };
   const NEED = {
     cover: ['No cover yet', 9, 'Open 09 Cover'],
     positioning: ['03 Positioning is not locked', 3, 'Open 03 Positioning'],
@@ -95,6 +102,7 @@
   let drawRun = null;
   const openText = new Set();               // modules whose "Text under the picture" is open
   let dlg = null, dlgBusy = false;
+  let chg = null;                           // Part 7: what is in the open Change picture dialog
   let edHost = null, ed = null, editing = null;   // Part 6: the picture editor (js/aplus/editor.js) of module `editing`
 
   /* ── Facts ── */
@@ -105,7 +113,7 @@
     const chapters = (d.chapters || []).filter((c) => c.kind === 'chapter').map((c, i) => ({ n: i + 1, title: c.title || '' }));
     const c = d.cover;
     const cover = c && Array.isArray(c.layers) && c.layers.length ? CV().model.normalize({ fmt: c.fmt, bg: c.bg, layers: c.layers, layout: null }) : null;
-    return { title: d.book.title || '', subtitle: d.book.subtitle || '', pen: d.book.pen_name || '', promise: p.reader_promise || '',
+    return { title: d.book.title || '', subtitle: d.book.subtitle || '', pen: d.book.pen_name || '', bio: d.book.bio_text || '', promise: p.reader_promise || '',
       approach: p.approach || '', points: p.selling_points || [], tags: p.focus_tags || [], chapters, cover };
   }
 
@@ -117,14 +125,38 @@
     return out;
   }
 
-  const rulesFacts = () => ({ book: { title: facts.title, pen: facts.pen }, competitors: data.competitors || [], cover: facts.cover ? undefined : false });
+  const rulesFacts = () => ({ book: { title: facts.title, pen: facts.pen }, competitors: data.competitors || [], cover: facts.cover ? undefined : false, missing: goneIds() });
   /** The marks that still match a text of the page (needs the facts of the one read). */
   const cleanMarks = () => R().applyMarks(R().check(page.modules, rulesFacts()), page.marks).marks;
 
   const roleOf = (m) => (m.role && ROLE[m.role] ? m.role : null);
   const picOf = (m) => (m.pics && m.pics[0]) || null;
+  const sizeOf = (m) => A().model.SIZES[m.type];
+  /** The uploads a picture shows: its own file, and every picture layer that is not hidden (the cover marker has none). */
+  const assetsOf = (pic) => [...(pic.own ? [pic.own.asset] : []),
+    ...pic.layers.filter((l) => l.type === 'image' && !l.hidden && !A().model.isMarker(l) && l.asset).map((l) => l.asset)];
+  const kept = () => new Set((data.assets || []).map((r) => r.id));
+  /** The page's pictures that are no longer in Uploads. */
+  function goneIds() {
+    const have = kept();
+    return [...new Set(page.modules.flatMap((m) => (m.pics || []).flatMap(assetsOf)).filter((id) => !have.has(id)))];
+  }
+  const isGone = (pic) => { const have = kept(); return assetsOf(pic).some((id) => !have.has(id)); };
+  /** The "no words" time this page has for an upload (0043 keeps the first one of each picture). */
+  function ticked(asset) {
+    for (const m of page.modules) for (const p of m.pics || []) if (p.own && p.own.asset === asset && p.own.no_words_at) return p.own.no_words_at;
+    return null;
+  }
+  /** A picture was uploaded or drawn (called once for each): its row joins the page's, and the count of 600 goes up.
+      The editor may have put the row there already (kdpCover.images.remember). */
+  function added(row) {
+    if (!data) return;
+    if (!kept().has(row.id)) data.assets = (data.assets || []).concat([row]);
+    if (typeof data.pictures === 'number') data.pictures += 1;
+  }
+
   function changed(pic) {
-    if (!pic || pic.own || !pic.made || !ROLE[pic.made.template]) return false;
+    if (!pic || pic.own || !pic.made || !CHANGED[pic.made.template]) return false;
     return A().templates.key(pic.made.template, facts) !== pic.made.key;
   }
 
@@ -200,6 +232,8 @@
         changed: (next, uploads) => edited(id, next, uploads),
         say: (t) => ctx.say(t),
         saveState: () => sv.state,
+        added, ticked,
+        openUploads: () => ctx.go(9),
         retry: () => { ctx.say('Saving your changes.'); saveNow(); },
         back: () => back()
       }
@@ -401,37 +435,49 @@
 
   const scale = () => Math.min(2, window.devicePixelRatio || 1) * PREVIEW;
 
-  /** Draws every picture not drawn yet, one at a time. The cover's own pictures are read once, then let go. */
+  /** Draws every picture not drawn yet, one at a time. The cover's own pictures are read once, then let go; a
+      picture's own files are read for it and let go at once. A picture whose file is gone is not drawn (99e card 14). */
   function drawAll() {
     const run = (async () => {
       const me = {};
       drawRun = me;
-      const todo = [];
-      for (const m of page.modules) for (const p of m.pics || []) if (drawn.get(p.id) !== 'ok') todo.push(p);
+      const todo = [], rows = { data: { assets: data.assets || [] } };
+      for (const m of page.modules) {
+        for (const p of m.pics || []) {
+          if (isGone(p)) { if (drawn.get(p.id) !== 'gone') { canvases.delete(p.id); drawn.set(p.id, 'gone'); paintPic(p.id); } } else if (drawn.get(p.id) !== 'ok') todo.push([p, sizeOf(m)]);
+        }
+      }
       let imgs = null, imgsErr = null;
       try {
-        for (const pic of todo) {
+        for (const [pic, sz] of todo) {
           if (drawRun !== me || !host || !host.isConnected) return;
+          let mine = null;
           try {
             await A().export.ready(pic, facts.cover);
+            const own = A().own.layerOf(pic, sz, data.assets);
+            const files = [...(own ? [own] : []), ...pic.layers.filter((l) => l.type === 'image' && !A().model.isMarker(l))];
+            if (files.length) {
+              try { mine = await CV().images.full(rows, files); } catch (e) { throw Object.assign(e, { mine: true }); }
+            }
             const marker = pic.layers.some((l) => A().model.isMarker(l) && !l.hidden);
             if (marker && facts.cover && !imgs && !imgsErr) {
-              try { imgs = await CV().images.full({ data: { assets: data.assets || [] } }, facts.cover.layers); } catch (e) { imgsErr = e; }
+              try { imgs = await CV().images.full(rows, facts.cover.layers); } catch (e) { imgsErr = e; }
             }
             if (marker && imgsErr) throw imgsErr;
-            const s = scale(), sz = A().model.SIZES.image_header;
+            if (drawRun !== me) return;
+            const s = scale();
             const cv = document.createElement('canvas');
             cv.width = Math.round(sz.w * s);
             cv.height = Math.round(sz.h * s);
             cv.className = 'ap-canvas';
             cv.setAttribute('aria-hidden', 'true');
-            A().export.paint(cv.getContext('2d', { alpha: false }), pic, { cover: facts.cover, images: imgs ? imgs.get : () => null, scale: s });
+            A().export.paint(cv.getContext('2d', { alpha: false }), pic, { cover: facts.cover, own, images: (l) => (mine && mine.get(l)) || (imgs && imgs.get(l)) || null, scale: s });
             canvases.set(pic.id, cv);
             drawn.set(pic.id, 'ok');
           } catch (e) {
             drawn.set(pic.id, 'failed');
-            failWhy = e && e.exKind === 'picture' ? 'The cover picture did not load.' : 'A font or a picture did not load.';
-          }
+            failWhy = e && e.exKind === 'picture' ? (e.mine ? `The picture ${e.name} did not load.` : 'The cover picture did not load.') : 'A font or a picture did not load.';
+          } finally { if (mine) mine.close(); }
           if (drawRun === me) paintPic(pic.id);
         }
       } finally { if (imgs) imgs.close(); }
@@ -450,6 +496,11 @@
     const pic = picOf(m);
     if (!pic) return '';
     const st = drawn.get(pic.id);
+    if (isGone(pic)) {
+      return `<div class="ap-gone" data-ap-gone><div class="ap-pic-band"><div class="ap-pic ap-pic-none" data-ap-pic="${esc(pic.id)}" data-ap-drawn="none" role="img" aria-label="Picture ${two(i)} is missing"><span>Picture missing</span></div></div>
+        <div class="ap-ban" data-level="warn"><span class="ap-ban-icon">${ICON.warn(20)}</span><div class="ap-ban-body"><p class="ap-ban-title">This picture was removed</p>
+        <p class="ap-ban-text">Its file is gone from Uploads. Choose another picture.</p></div></div></div>`;   // the button: the action row's (STOP 7)
+    }
     if (st === 'failed') {
       const ok = page.modules.filter((x) => picOf(x) && drawn.get(picOf(x).id) === 'ok').length;
       return `<div class="ap-ban" data-level="error" data-ap-failed role="alert"><span class="ap-ban-icon">${DOT}</span>
@@ -468,7 +519,8 @@
     if (i < 0) return;
     const card = host.querySelector(`[data-ap-module="${CSS.escape(page.modules[i].id)}"]`);
     if (!card) return;
-    if (drawn.get(id) === 'failed') {
+    if (drawn.get(id) === 'gone' && card.querySelector('[data-ap-gone]')) return;
+    if (drawn.get(id) === 'failed' || drawn.get(id) === 'gone') {
       const place = card.querySelector('.ap-pic-band, [data-ap-failed]');
       if (place) place.outerHTML = picHtml(page.modules[i], i);
       paintChip(card, page.modules[i]);
@@ -480,8 +532,11 @@
     paintChip(card, page.modules[i]);
   }
 
+  /** Whether the card asks for the alt text (a picture from Change picture that has none yet): it is not Ready then. */
+  const needsAlt = (pic) => !!(pic.own || (pic.made && !ROLE[pic.made.template])) && !pic.alt.trim();
   function chipHtml(m) {
     const pic = picOf(m);
+    if (pic && !changed(pic) && needsAlt(pic)) return '';
     if (pic && changed(pic)) return `<span class="ap-chip" data-level="warn" data-ap-chip>${ICON.warn(13)} Book changed</span>`;
     if (pic && drawn.get(pic.id) === 'ok') return `<span class="ap-chip" data-level="ok" data-ap-chip>${ICON.check(13)} Ready</span>`;
     return '';
@@ -562,13 +617,22 @@
       ${pic ? picHtml(m, i) : ''}
       ${pic && changed(pic) ? changedHtml(m) : ''}
       ${pic ? `<div class="ap-mod-acts"><button type="button" class="btn btn-primary" data-ap-edit>${EDIT} Edit picture</button>
-        <button type="button" class="btn btn-secondary" disabled aria-describedby="ap-later-${id}">${SWAP} Change picture</button>
-        <span class="hint ap-made">${pic.made && !pic.own ? `${ICON.check(14)}<span>${madeWords(pic)}</span>` : ''}</span>
-        <p class="sr-only" id="ap-later-${id}">${LATER}</p></div>` : ''}
+        <button type="button" class="btn btn-secondary" data-ap-change="row" aria-haspopup="dialog">${SWAP} Change picture</button>
+        <span class="hint ap-made">${pic.made && !pic.own && !isGone(pic) ? `${ICON.check(14)}<span>${madeWords(pic)}</span>` : ''}</span></div>` : ''}
+      ${pic && pic.own && !isGone(pic) ? ownHtml(m, pic) : ''}
       <div class="ap-mod-body">${pic ? fieldsHtml(m, pic) : ''}${underHtml(m)}</div></section>`;
   }
 
+  /** 99c: an own picture's name and what the writer confirmed. A stock picture has no "you own it" (its rights are the site's). */
+  function ownHtml(m, pic) {
+    const row = (data.assets || []).find((r) => r.id === pic.own.asset), sz = sizeOf(m), yes = (t) => `<span class="ap-chip" data-level="ok">${ICON.check(13)} ${t}</span>`;
+    return `<div class="ap-own" data-ap-own><p class="hint">${esc(CV().images.nameOf(row))}, cropped to ${sz.w} × ${sz.h}</p>
+      <div class="ap-own-chips">${yes('Your picture')}${pic.own.no_words_at ? yes('You confirmed: no words on it') : ''}${row.rights_at ? yes('You confirmed: you own it') : ''}</div>
+      <p class="hint">${OWN_HINT}</p></div>`;
+  }
+
   function madeWords(pic) {
+    if (A().pagePicture.KINDS[pic.made.template]) return 'From your Print PDF';
     const small = pic.layers.some((l) => l.type === 'text' && !l.hidden && A().model.textPx(l) < R().LIMITS.textPx);
     return small ? 'Made from your book' : 'Made from your book · words on it readable on phones';
   }
@@ -591,6 +655,7 @@
     return `<div class="ap-field"><div class="ap-field-head"><label class="ap-lb" for="ap-alt-${id}">Alt text for the picture</label>${countHtml('alt', id, pic.alt, alt)}</div>
         <div class="ap-field-row"><textarea class="ap-f" id="ap-alt-${id}" rows="2" maxlength="${A().model.CAPS.alt}" data-ap-alt aria-describedby="ap-alt-n-${id} ap-alt-h-${id}">${esc(pic.alt)}</textarea>
         <button type="button" class="btn btn-secondary" data-ap-copy="alt" aria-label="Copy the alt text of module ${two(page.modules.indexOf(m))}">${COPY} Copy</button></div>
+        ${pic.own || (pic.made && !ROLE[pic.made.template]) ? `<p class="ap-alt-need" data-ap-alt-need${pic.alt.trim() ? ' hidden' : ''}>${ICON.warn(14)}<span>${ALT_NEEDED}</span></p>` : ''}
         <p class="hint" id="ap-alt-h-${id}">${ALT_HINT}</p></div>
       <div class="ap-field"><div class="ap-field-head"><label class="ap-lb" for="ap-pr-${id}">Prompt for an outside AI <span class="hint">optional</span></label>${countHtml('prompt', id, pic.prompt, 0)}</div>
         <div class="ap-field-row"><textarea class="ap-f" id="ap-pr-${id}" rows="3" maxlength="${A().model.CAPS.prompt}" data-ap-prompt aria-describedby="ap-prompt-n-${id} ap-pr-h-${id}">${esc(pic.prompt)}</textarea>
@@ -699,19 +764,23 @@
     dlg.className = 'dialog ap-dialog';
     dlg.dataset.apDialog = name;
     dlg.setAttribute('aria-labelledby', 'ap-dlg-title');
-    dlg.setAttribute('aria-describedby', 'ap-dlg-text');
-    dlg.innerHTML = `<div class="dialog-inner"><h2 id="ap-dlg-title">${title}</h2><p id="ap-dlg-text" class="ap-dlg-text">${text}</p>${body}<div class="dialog-foot">${foot}</div></div>`;
+    if (text) dlg.setAttribute('aria-describedby', 'ap-dlg-text');
+    dlg.innerHTML = `<div class="dialog-inner"><h2 id="ap-dlg-title">${title}</h2>${text ? `<p id="ap-dlg-text" class="ap-dlg-text">${text}</p>` : ''}${body}<div class="dialog-foot">${foot}</div></div>`;
     Object.assign(dlg, { __back: back }, more ? { __theirs: more.theirs, __module: more.module } : {});
     dlg.addEventListener('click', onDialogClick);
     dlg.addEventListener('keydown', onDialogKey);
-    dlg.addEventListener('cancel', (e) => { e.preventDefault(); if (!dlgBusy && name !== 'conflict') closeDialog(true); });
+    // Closing the computer's file window without a file also sends "cancel", from the file field: not for the dialog.
+    dlg.addEventListener('cancel', (e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); if (!dlgBusy && name !== 'conflict') closeDialog(true); });
+    // A drag in the crop that ends outside is not a click outside.
+    dlg.addEventListener('pointerdown', (e) => { e.currentTarget.__outside = e.target === e.currentTarget; });
     document.body.append(dlg);
     dlg.showModal();
-    dlg.querySelector(focus).focus();
+    if (focus) dlg.querySelector(focus).focus();
   }
 
   function closeDialog(returnFocus) {
     const was = dlg;
+    if (chg) { const c = chg; chg = null; c.stop(); }
     dlg = null;
     dlgBusy = false;
     if (!was) return;
@@ -733,14 +802,14 @@
       return;
     }
     if (e.key !== 'Tab') return;
-    const all = [...dlg.querySelectorAll('button:not([disabled])')], first = all[0], last = all.at(-1);
+    const all = [...dlg.querySelectorAll('button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), [tabindex="0"]')], first = all[0], last = all.at(-1);
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 
   function onDialogClick(e) {
     const t = e.target.closest('button');
-    if (!t) { if (e.target === dlg && !dlgBusy && dlg.dataset.apDialog !== 'conflict' && e.detail < 2) closeDialog(true); return; }
+    if (!t) { if (e.target === dlg && dlg.__outside && !dlgBusy && dlg.dataset.apDialog !== 'conflict' && e.detail < 2) closeDialog(true); return; }
     if (dlgBusy || t.getAttribute('aria-disabled') === 'true') return;
     if (t.matches('[data-ap-dlg-cancel]')) { closeDialog(true); return; }
     if (t.matches('[data-ap-keep-mine]')) { resolve(true); return; }
@@ -799,7 +868,7 @@
   async function doRemake(id) {
     const m = page.modules[modIndex(id)], old = m && picOf(m);
     if (!old) { closeDialog(); return; }
-    const r = A().templates.make(old.made.template, facts, null, { ids: { picture: () => old.id } });
+    const r = A().templates.make(old.made.template, facts, null, { ids: { picture: () => old.id }, size: sizeOf(m) });
     if (!r.pic) { showDlgError('Your book no longer has what this picture needs. Open the steps listed at the top of this page.'); return; }
     if (!(await keep('remake', page.modules))) return;
     closeDialog();
@@ -814,6 +883,42 @@
     ctx.say(`Picture ${two(i)} remade from your book.`);
     saveNow();
     drawAll();
+  }
+
+  /** Part 7: Change picture (99e card 13). */
+  function askChange(id) {
+    if (offline()) { ctx.say(OFFLINE_ACT); return; }
+    const i = modIndex(id), m = page.modules[i], pic = m && picOf(m);
+    if (!pic || !sizeOf(m)) return;
+    showDialog('change', `Change picture of module ${two(i)}`, '', '<div class="apc" data-apc></div>', '', null, { module: id });
+    chg = A().changePicture.open({
+      root: dlg.querySelector('[data-apc]'), foot: dlg.querySelector('.dialog-foot'), module: m, pic, bookId: book.id, facts,
+      hooks: { use: (next, words) => useChange(id, next, words), added, ticked, busy: (on) => { dlgBusy = on; }, say: (t) => ctx.say(t), openUploads: () => ctx.go(9) }
+    });
+  }
+
+  /** The new picture of a module: the 'remake' snapshot first, then the page. → null, or the words of what went wrong. */
+  async function useChange(id, next, words) {
+    const title = 'The picture was not changed';
+    if (offline()) return { title, text: OFFLINE_ACT };
+    let res;
+    try { res = await kdp.addAplusSnapshot(book.id, 'remake', page.modules); } catch (e) { res = { error: e }; }
+    if (!host || !host.isConnected) return null;
+    if (res.error) return { title, text: 'We couldn’t keep a copy in Earlier versions. Check your connection, then try again.' };
+    if (res.data) versions = [res.data, ...versions].slice(0, 10);
+    closeDialog();
+    const i = modIndex(id), old = i >= 0 && picOf(page.modules[i]);
+    if (!old) return null;
+    // The id stays: 0043 keeps the first "no words" time of a picture and its file by it.
+    const pic = Object.assign(A().model.picture({ id: old.id, bg: next.bg, layers: next.layers, made: next.made, alt: '', prompt: old.prompt }), { own: next.own });
+    page.modules = page.modules.map((x) => (x.id === id ? Object.assign({}, x, { pics: [pic, ...x.pics.slice(1)] }) : x));
+    canvases.delete(old.id);
+    drawn.delete(old.id);
+    paint(`[data-ap-module="${CSS.escape(id)}"] h2`);
+    ctx.say(`Module ${two(i)}: ${words} ${ALT_NEEDED}`);
+    saveNow();
+    drawAll();
+    return null;
   }
 
   function keepPicture(id) {
@@ -875,12 +980,20 @@
     let snap;
     try { snap = await kdp.getAplusSnapshot(id); } catch (e) { snap = { error: e }; }
     if (snap.error) { btn.removeAttribute('aria-disabled'); say('We couldn’t open that version. Check your connection, then try again.'); return; }
-    let kept;
-    try { kept = await kdp.addAplusSnapshot(book.id, 'restore', page.modules); } catch (e) { kept = { error: e }; }
-    if (kept.error) { btn.removeAttribute('aria-disabled'); say(KEEP_FAILED); return; }
+    // The old version may show uploads this page does not: their rows first, so a file that is there is not "missing".
+    const mods = A().model.readPage(snap.data.modules), have = kept();
+    if (mods.some((m) => (m.pics || []).some((p) => assetsOf(p).some((a) => !have.has(a))))) {
+      let list;
+      try { list = await kdp.listCoverAssets(); } catch (e) { list = { error: e }; }
+      if (list.error) { btn.removeAttribute('aria-disabled'); say('We couldn’t open that version. Check your connection, then try again.'); return; }
+      data.assets = (data.assets || []).concat(list.data.filter((r) => !have.has(r.id)));
+    }
+    let copy1;
+    try { copy1 = await kdp.addAplusSnapshot(book.id, 'restore', page.modules); } catch (e) { copy1 = { error: e }; }
+    if (copy1.error) { btn.removeAttribute('aria-disabled'); say(KEEP_FAILED); return; }
     const label = `${whenOf(snap.data.created_at)} · ${REASON[snap.data.reason] || snap.data.reason}`;
-    versions = [kept.data, ...versions].slice(0, 10);
-    page.modules = A().model.readPage(snap.data.modules);
+    versions = [copy1.data, ...versions].slice(0, 10);
+    page.modules = mods;
     canvases.clear();
     drawn.clear();
     paint('[data-step-title]');
@@ -917,6 +1030,7 @@
     if (t.matches('[data-ap-down]')) { move(id, 1); return; }
     if (t.matches('[data-ap-remove]')) { askRemove(id); return; }
     if (t.matches('[data-ap-remake]')) { askRemake(id); return; }
+    if (t.matches('[data-ap-change]')) { askChange(id); return; }
     if (t.matches('[data-ap-keep]')) { keepPicture(id); return; }
     if (t.matches('[data-ap-redraw]')) {
       for (const [k, v] of drawn) if (v === 'failed') drawn.delete(k);
@@ -950,8 +1064,10 @@
     if (t.matches('[data-ap-alt]') && pic) {
       pic.alt = t.value;
       card.querySelector('[data-ap-alt-count]').outerHTML = countHtml('alt', esc(pic.id), pic.alt, R().LIMITS.alt);
+      const need = card.querySelector('[data-ap-alt-need]');
+      if (need) { need.hidden = !needsAlt(pic); paintChip(card, m); }
       const box = card.querySelector('[data-ap-pic]');
-      if (box) box.setAttribute('aria-label', `Picture ${two(modIndex(m.id))}${pic.alt ? `: ${pic.alt}` : ''}`);
+      if (box && !isGone(pic)) box.setAttribute('aria-label', `Picture ${two(modIndex(m.id))}${pic.alt ? `: ${pic.alt}` : ''}`);
     } else if (t.matches('[data-ap-prompt]') && pic) {
       pic.prompt = t.value;
       card.querySelector('[data-ap-prompt-count]').outerHTML = countHtml('prompt', esc(pic.id), pic.prompt, 0);
@@ -1027,6 +1143,7 @@
     busy: () => dlgBusy,
     /** Tests only. */
     _debug: () => ({ state, page, versions, missing, facts, save: sv.state, dirty: sv.dirty, drawn: Object.fromEntries(drawn), marks: page && data ? cleanMarks() : null,
+      crop: chg ? chg.debug().crop : null, assets: (data && data.assets) || [], findings: page && data ? R().check(page.modules, rulesFacts()) : [],
       editor: ed ? Object.assign(ed.debug(), { forgetUploads: () => A().editor.forgetUploads() }) : null })
   };
 })();

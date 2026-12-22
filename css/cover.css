@@ -962,8 +962,8 @@
 .cv-uprm-p { margin: 0; font-size: var(--text-xs); line-height: 1.5; color: var(--graphite); }
 .cv-uprm-w { display: flex; gap: 6px; align-items: flex-start; margin-bottom: var(--space-1); color: var(--cv-warning-ink); }
 .cv-uprm-w svg { flex-shrink: 0; margin-top: 2px; color: var(--warning); }
-.cv-uprm-btns { display: flex; gap: var(--space-2); }
-.cv-uprm-go { min-height: var(--cv-btn); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: var(--danger); font-size: var(--text-sm); font-weight: 500; }
+.cv-uprm-btns { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.cv-uprm-go { white-space: nowrap; min-height: var(--cv-btn); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: var(--danger); font-size: var(--text-sm); font-weight: 500; }
 .cv-root .cv-uprm-go { color: var(--surface); }
 .cv-uprm-go[aria-disabled="true"] { opacity: 0.6; }
 

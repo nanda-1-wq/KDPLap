@@ -16,14 +16,16 @@
    - The text panel on the right (99b): Font (09's list), Size in px, Weight, the amber "Too small on phones"
      note under 28 px with "Make it 28 px", Letter case (Sentence or Title Case; no all caps), Color, the A+
      rules on this layer, and the phone view (the small text marked).
-   - Upload (Part 6): the user's pictures from 09's uploads (a read); picking one adds it. "Upload image" is
-     Part 7. Book: the cover, flat or standing, and the book's words as copied text layers.
+   - Upload: the user's pictures from 09's uploads; picking one adds it, after the "no words" tick when this visit
+     and this page have none for it. "Upload image" (Part 7): the 2 ticks of 99e card 13, then 09's takeFile.
+   - An own picture (pic.own, Part 7) is drawn under the layers and is not one of them (kdpAplus.own.layerOf).
+   - Book: the cover, flat or standing, and the book's words as copied text layers.
    Saving is the page's: every change goes to hooks.changed(pic), which writes book_aplus with the rev.
 
    kdpAplus.editor
      open(host, o) → the editor; o = { module, index, name, pic, data, facts, look, rulesFacts(), hooks }
        hooks: changed(pic), say(text), saveState() → 'saved' | 'saving' | 'idle' | 'error' | 'offline',
-              retry(), back(), header()
+              retry(), back(), added(row): a new upload, ticked(asset) → the page's "no words" time or null, openUploads()
      editor.close(), editor.undo(), editor.redo(), editor.canUndo(), editor.canRedo(), editor.saveState(s),
      editor.debug()
      letterCase(text, 'sentence' | 'title') → the text in that case (acronyms stay)
@@ -125,6 +127,8 @@
       panel: 'layers', layerMenu: null, renaming: null, rowDrag: null, fxSnap: null, alignTo: 'sel',
       iconQ: '', iconN: 48, icons: C.iconSet ? 'ready' : 'idle',
       img: { rights: false, err: '', busy: '', pdf: null, tab: 'up' }, uploads: null, replaceId: null, cropping: null, pics: new Map(),
+      up: { rights: false, words: false, err: null, file: null, ask: null, askWords: false },   // Part 7: the ticks, the error's code, the pick that waits for its tick
+      own: A.own.layerOf(pic, { w: W, h: H }, (o.data && o.data.assets) || []),
       view: { z: 1, px: 40, py: 30 }, tpl: { op: 100, hide: true, pop: false }, guides: false, snap: true,
       fontQ: '', cat: 'All', fontBusy: null, fontErr: null,
       pk: { target: 'bg', hue: 0, sat: 0, val: 0, hexDraft: pic.bg, recent: [], rgbOnly: true },
@@ -147,7 +151,7 @@
     const st = {};
     for (const l of E.cover.layers) if (l.type === 'image' && !M().isMarker(l)) st[l.id] = C.images.state(E, l);
     return { state: E.status, module: E.o.module.id, pic: E.o.pic.id, panel: E.panel, sel: E.sel, multi: E.multi.slice(), menu: E.menu, cropping: E.cropping,
-      bg: E.cover.bg, layers: E.cover.layers, canUndo: E.hist.canUndo(), canRedo: E.hist.canRedo(), view: Object.assign({}, E.view), imgState: st };
+      bg: E.cover.bg, layers: E.cover.layers, canUndo: E.hist.canUndo(), canRedo: E.hist.canRedo(), view: Object.assign({}, E.view), imgState: st, ownState: ownState(E) };
   }
 
   /* ── Opening ── */
@@ -191,8 +195,14 @@
 
   /* ── Painting ── */
 
-  /** The layers in order: runs of 09 layers by 09's painter, the cover marker by kdpAplus.coverPart. */
+  /** The own picture's file: null (none), 'ready', 'loading', 'failed' or 'missing' (no longer in Uploads). */
+  const ownState = (E) => (E.own ? C.images.state(E, E.own) : E.o.pic.own ? 'missing' : null);
+
+  /** The own picture, then the layers in order: runs of 09 layers by 09's painter, the cover marker by kdpAplus.coverPart. */
   function paintLayers(E, ctx, cover, view) {
+    // In crop mode the view paints twice: what is under the cropped picture, then that picture and the rest.
+    const second = E.cropping != null && view.ids && view.ids.includes(E.cropping);
+    if (E.own && !second) C.render.paint(ctx, Object.assign({}, cover, { layers: [E.own] }), Object.assign({}, view, { ids: [E.own.id] }));
     const ids = view.ids ? new Set(view.ids) : null;
     const list = cover.layers.filter((l) => (ids ? ids.has(l.id) : !l.hidden));
     let run = [];
@@ -257,6 +267,7 @@
     C.text.bindBar(aside, E);
     C.layersPanel.bindMenu(E.root.querySelector('[data-lmenu-host]'), E);
     panel.addEventListener('click', (e) => onPanelClick(E, e));
+    panel.addEventListener('change', (e) => onPanelChange(E, e));
     aside.addEventListener('click', (e) => onAsideClick(E, e));
     E.root.querySelector('[data-ape-banners]').addEventListener('click', (e) => onBannerClick(E, e));
     E.root.querySelector('[data-tools]').addEventListener('click', (e) => {
@@ -276,6 +287,7 @@
     renderBars(E);
     renderBanners(E);
     C.images.loadUsed(E);
+    if (E.own) C.images.ensure(E, E.own);
     bindKeys();
     fitView(E);
     v.sync();
@@ -311,7 +323,7 @@
     if (!LABEL[k]) return;
     if (E.editing != null) stopEdit(E, false);
     E.panel = k; E.layerMenu = null; E.renaming = null;
-    if (k !== 'upload') E.replaceId = null;
+    if (k !== 'upload') { E.replaceId = null; E.up.ask = null; }
     renderTools(E);
     E.root.querySelector('[data-panel]').scrollTop = 0;
     if (k === 'colors') openPicker(E, pickTarget(E));
@@ -376,8 +388,8 @@
     if (E.panel === 'layers') return C.layersPanel.html(E, { warn: (l) => (l.type === 'text' && small(l) ? 'Too small on phones' : null), warnIcon: ICON.warn,
       empty: 'Nothing on the picture yet. Add text, shapes, icons or pictures, and they show here.',
       help: 'Click a row to select. Shift-click for several. Double-click a name to rename. Hidden layers are left out of the picture.', wrap: true });
-    if (E.panel === 'shapes') return C.shapesUi.panelHtml(E, { part: 'shapes', shapesHelp: 'The same 27 shapes as 09. A shape drops in the middle of the picture. Use shapes for color bands, tiles behind text, frames and dividers.' });
-    if (E.panel === 'icons') return C.shapesUi.panelHtml(E, { part: 'icons', iconsHelp: '<p class="cv-help cv-help-sm">The same icon set as 09: Tabler Icons, free to use on books you sell (MIT licence). An icon drops in the middle of the picture. Recolor it with Fill.</p>' });
+    if (E.panel === 'shapes') return C.shapesUi.panelHtml(E, { part: 'shapes', shapesHelp: 'The same 27 shapes as 09 Cover. A shape drops in the middle of the picture. Use shapes for color bands, tiles behind text, frames and dividers.' });
+    if (E.panel === 'icons') return C.shapesUi.panelHtml(E, { part: 'icons', iconsHelp: '<p class="cv-help cv-help-sm">The same icon set as 09 Cover: Tabler Icons, free to use on books you sell (MIT licence). An icon drops in the middle of the picture. Recolor it with Fill.</p>' });
     if (E.panel === 'text') return textPanelHtml();
     if (E.panel === 'book') return bookPanelHtml(E);
     if (E.panel === 'upload') return uploadPanelHtml(E);
@@ -437,11 +449,88 @@
     return `
       <div class="cv-cap">UPLOAD</div>
       ${n != null ? `<p class="ape-count cv-mono" data-ape-count>${n.toLocaleString('en-US')} of 600 pictures</p>` : ''}
+      ${askHtml(E)}
       ${body}
-      <button type="button" class="ape-upload" data-k="upload" data-ape-upload aria-disabled="true" aria-describedby="ape-up-soon">Upload image</button>
-      <p class="cv-help cv-help-sm" id="ape-up-soon" data-ape-upload-soon>Coming next.</p>
+      ${uploadFormHtml(E)}
       <p class="cv-help cv-help-sm">The same uploads as 09 Cover: one list for your covers and A+. Pixabay and Unsplash pictures you saved in 09 Cover are here too. Searching for them stays in 09 Cover.</p>`;
   }
+  /** Upload image (99e card 13): the 2 ticks, the button, and what went wrong. */
+  function uploadFormHtml(E) {
+    const u = E.up, both = u.rights && u.words, busy = !!E.img.busy, e = u.err && !busy ? A.own.errorOf(u.err) : null;
+    const buttons = !e ? '' : e.uploads ? '<button type="button" class="cv-sbtn" data-k="up-open" data-ape-open-uploads>Open Uploads</button>'
+      : u.err === 'upload' ? '<button type="button" class="cv-sbtn" data-k="up-again" data-ape-up-again>Try again</button>' : '';
+    return `<div class="ape-upform">
+        ${A.own.tickHtml('data-ape-rights', 'up-rights', A.own.WORDS.rights, u.rights)}${A.own.tickHtml('data-ape-nowords', 'up-words', A.own.WORDS.noWords, u.words)}
+        <button type="button" class="ape-upload" data-k="upload" data-ape-upload${both && !busy ? '' : ' aria-disabled="true"'}${both ? '' : ' aria-describedby="ape-up-both"'}>Upload image</button>
+        <input type="file" class="sr-only" accept="image/jpeg,image/png" tabindex="-1" aria-label="Upload image" data-ape-file>
+        ${both ? '' : `<p class="cv-help cv-help-sm" id="ape-up-both">${A.own.WORDS.both}</p>`}
+        ${busy ? `<p class="apc-busy" data-ape-up-busy><span class="spinner" aria-hidden="true"></span><span>Uploading ${esc(u.file ? u.file.name : 'your picture')}…</span></p>` : ''}
+        ${e ? A.own.errHtml('data-ape-up-err', e, buttons) : ''}</div>`;
+  }
+  /** STOP 0b: a picture picked from the list has its rights already, and is asked for its "no words" tick once. */
+  function askHtml(E) {
+    const row = E.up.ask;
+    if (!row) return '';
+    return `<div class="ape-ask" data-ape-ask role="group" aria-label="${esc(C.images.nameOf(row))}"><p class="ape-uph">${esc(C.images.nameOf(row))}</p>
+      ${A.own.tickHtml('data-ape-ask-words', 'ask-words', A.own.WORDS.noWords, E.up.askWords)}
+      <div class="ape-ask-acts"><button type="button" class="cv-sbtn" data-k="ask-cancel" data-ape-ask-cancel>Cancel</button>
+        <button type="button" class="cv-sbtn" data-k="ask-go" data-ape-ask-go${E.up.askWords ? '' : ' aria-disabled="true"'}>${E.replaceId != null ? 'Replace picture' : 'Add picture'}</button></div></div>`;
+  }
+  function focusPanel(E, k) { const n = E.live() && E.root.querySelector(`[data-panel] [data-k="${CSS.escape(k)}"]`); if (n) n.focus(); }
+
+  function pickUpload(E, row) {
+    if (row.source !== 'book' && !A.own.confirmed.has(row.id) && !E.o.hooks.ticked(row.id)) {
+      E.up.ask = row; E.up.askWords = false;
+      renderPanel(E);
+      focusPanel(E, 'ask-words');
+      E.o.hooks.say('One tick is needed: there are no words on this picture.');
+      return;
+    }
+    E.up.ask = null;
+    C.images.adopt(E, row);
+    E.o.hooks.say(`${C.images.nameOf(row)} added.`);
+  }
+
+  /** 09's own path (readPicture, uploadCoverAsset, a new layer or the replaced one), with 99e's words for its errors. */
+  async function uploadFile(E, file) {
+    const u = E.up;
+    if (!file || E.img.busy) return;
+    if (!(u.rights && u.words)) { E.o.hooks.say(A.own.WORDS.both); return; }
+    if (E.replaceId == null && E.cover.layers.length >= M().CAPS.layers) { capNote(E, true); return; }
+    u.file = file; u.err = null;
+    E.img.rights = true; E.img.err = '';
+    E.o.hooks.say(`Uploading ${file.name}…`);
+    await C.images.takeFile(E, file);
+    if (!E.live()) return;
+    if (E.img.err) {
+      const T = C.imagePrep.E16_TEXT;
+      u.err = Object.keys(T).find((k) => T[k] === E.img.err) || 'upload';
+    } else {
+      const row = Array.isArray(E.uploads) ? E.uploads[0] : E.data.assets.at(-1);   // images.remember put it there
+      A.own.confirmed.add(row.id);
+      E.o.hooks.added(row);
+      u.file = null;
+      E.o.hooks.say(`${C.images.nameOf(row)} added.`);
+    }
+    renderPanel(E);
+    if (E.panel === 'upload' && document.activeElement === document.body) focusPanel(E, u.err === 'upload' ? 'up-again' : u.err === 'full' ? 'up-open' : 'upload');
+  }
+  function onFile(E, e) {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    e.target.value = '';
+    uploadFile(E, f);
+  }
+  function onPanelChange(E, e) {
+    const t = e.target;
+    if (t.matches('[data-ape-file]')) { onFile(E, e); return; }
+    if (t.matches('[data-ape-rights]')) E.up.rights = t.checked;
+    else if (t.matches('[data-ape-nowords]')) E.up.words = t.checked;
+    else if (t.matches('[data-ape-ask-words]')) E.up.askWords = t.checked;
+    else return;
+    renderPanel(E);
+  }
+
   function tile(E, r) {
     const p = E.pics.get(r.id), name = C.images.nameOf(r);
     const what = E.replaceId != null ? 'Replace with' : 'Add';
@@ -476,7 +565,24 @@
     if (b.hasAttribute('data-ape-up-retry')) { loadUploads(E, true); return; }
     if (b.dataset.addAsset && E.panel === 'upload') {
       const row = Array.isArray(E.uploads) ? E.uploads.find((r) => r.id === b.dataset.addAsset) : null;
-      if (row) { C.images.adopt(E, row); E.o.hooks.say(`${C.images.nameOf(row)} added.`); }
+      if (row) pickUpload(E, row);
+      return;
+    }
+    if (b.hasAttribute('data-ape-upload')) {
+      // The panel may be drawn again while the computer's file window is open (a thumbnail came in): the field that
+      // opened it is then off the page, so it is listened to itself. onFile empties it, so a file is taken once.
+      const f = E.root.querySelector('[data-ape-file]');
+      f.addEventListener('change', (ev) => onFile(E, ev), { once: true });
+      f.click();
+      return;
+    }
+    if (b.hasAttribute('data-ape-up-again')) { uploadFile(E, E.up.file); return; }
+    if (b.hasAttribute('data-ape-open-uploads')) { E.o.hooks.openUploads(); return; }
+    if (E.up.ask && (b.hasAttribute('data-ape-ask-go') || b.hasAttribute('data-ape-ask-cancel'))) {
+      const row = E.up.ask;
+      E.up.ask = null;
+      if (b.hasAttribute('data-ape-ask-go')) { A.own.confirmed.add(row.id); pickUpload(E, row); } else renderPanel(E);
+      focusPanel(E, `up-${row.id}`);
     }
   }
 
@@ -581,7 +687,7 @@
     for (const p of pops) { if (p.getAttribute('aria-label') === 'Arrange') p.setAttribute('aria-label', 'Order'); }
     const box = document.createElement('div');
     if (kind === 'multi') { const nEl = kids.find((n) => n.classList.contains('cv-multi-n')); if (nEl) box.append(nEl); }
-    if (kind === 'marker') box.insertAdjacentHTML('beforeend', '<span class="cv-shname" title="The cover, drawn from 09">Your cover</span>');
+    if (kind === 'marker') box.insertAdjacentHTML('beforeend', '<span class="cv-shname" title="The cover, drawn from 09 Cover">Your cover</span>');
     for (const n of out) { if (n.getAttribute('data-k') === 'arr' || n.getAttribute('data-k') === 'm-del') box.insertAdjacentHTML('beforeend', '<span class="cv-grow"></span>'); box.append(n); }
     for (const p of pops) box.append(p);
     // one spacer at most
@@ -620,7 +726,8 @@
     if (s === 'offline') out.push(`<div class="ape-ban" data-ape-banner="offline" data-level="warn" role="status">${ICON.warn}<div><p class="ape-ban-t">You are offline</p><p>Editing works. Saving waits until you are back online.</p></div></div>`);
     if (s === 'error') out.push(`<div class="ape-ban" data-ape-banner="error" data-level="warn" role="alert">${ICON.warn}<div><p class="ape-ban-t">Not saved</p><p>Your last change is not saved yet. Check your connection, then press Retry.</p>
       <button type="button" class="cv-sbtn" data-k="ban-retry" data-ape-retry>Retry</button></div></div>`);
-    const failed = E.cover.layers.some((l) => l.type === 'image' && !M().isMarker(l) && ['failed', 'missing'].includes(C.images.state(E, l)));
+    if (ownState(E) === 'missing') out.push(`<div class="ape-ban" data-ape-banner="gone" data-level="warn" role="status">${ICON.warn}<div><p class="ape-ban-t">This picture was removed</p><p>Its file is gone from Uploads. Press Done, then choose another one with Change picture.</p></div></div>`);
+    const failed = ownState(E) === 'failed' || E.cover.layers.some((l) => l.type === 'image' && !M().isMarker(l) && ['failed', 'missing'].includes(C.images.state(E, l)));
     const words = [];
     if (failed || E.loadErr.cover) words.push(failed ? 'The picture did not load.' : 'Your cover’s picture did not load.');
     if (E.loadErr.fonts.length) words.push(`A font did not load: ${E.loadErr.fonts.join(', ')}. The text shows in a stand-in font.`);
@@ -638,6 +745,7 @@
     await loadAll(E);
     if (!E.live()) return;
     C.images.loadUsed(E);
+    if (E.own) C.images.ensure(E, E.own);
     E.view_.sync(); renderBars(E); renderBanners(E);
   }
 

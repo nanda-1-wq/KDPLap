@@ -28,6 +28,10 @@
   --app-ape-cover-h: 88px;     /* 99f Book: the two cover tiles */
   --app-ape-chip-pad: 3px 10px;
   --app-ape-mark: 2px;         /* the phone view's mark around small text */
+  /* Part 7, Change picture (99e card 13) */
+  --app-apc-kind-h: 72px;      /* a "From your book" tile */
+  --app-apc-asset: 84px;       /* a picture of Uploads */
+  --app-apc-list-h: 200px;     /* the uploads list scrolls after two rows */
 }
 
 .ap {
@@ -94,7 +98,7 @@
 .ap-ban-icon { display: flex; }
 .ap-ban-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); overflow-wrap: anywhere; }
 .ap-ban-title { font-size: var(--text-base); font-weight: 600; }
-.ap-ban-text { font-size: var(--text-md); color: var(--ink-2); }
+.ap-ban-text { font-size: var(--text-md); color: var(--ink-2); text-wrap: balance; }
 .ap-ban .btn { align-self: flex-start; }
 .ap-ban[data-level="error"] { border-color: var(--danger); background: var(--danger-bg); }
 .ap-ban[data-level="error"] .ap-ban-icon, .ap-ban[data-level="error"] .ap-ban-title { color: var(--danger); }
@@ -164,7 +168,14 @@
 .ap-pic[data-ap-drawn="0"] { animation: skel-pulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ap-pic[data-ap-drawn="0"] { animation: none; } }
 .ap-canvas { display: block; width: 100%; height: 100%; }
-.ap-mod > [data-ap-failed] { margin: var(--space-4) 22px 0; }
+.ap-mod > [data-ap-failed], .ap-gone > .ap-ban { margin: var(--space-4) 22px 0; }
+/* 99e card 14: the file is gone. 99c: an own picture's answers. */
+.ap-pic-none { display: grid; place-items: center; border: 1px dashed var(--stone-2); font-size: var(--text-md); color: var(--graphite); }
+.ap-own { padding: var(--space-3) 22px 0; display: flex; flex-direction: column; gap: var(--space-2); overflow-wrap: anywhere; }
+.ap-own-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ap-own-chips .ap-chip { margin-top: 0; white-space: normal; }
+.ap-alt-need { display: flex; gap: 6px; align-items: center; font-size: var(--text-sm); font-weight: 600; color: var(--warning); }
+.ap-alt-need[hidden] { display: none; }
 .ap-changed { margin: var(--space-4) 22px 0; display: flex; flex-direction: column; gap: var(--space-3); }
 
 .ap-mod-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: var(--space-4) 22px 0; }
@@ -234,6 +245,43 @@
 .ap-add-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
 .ap-add-row { width: 100%; height: auto; min-height: var(--control-h); padding: var(--space-2) var(--space-4); flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; text-align: left; }
 
+/* ── Part 7: Change picture (99e card 13). The ticks, the busy line and the red box are the Upload panel's too. ── */
+.apc { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.apc p { margin: 0; }
+.ap-dialog .dialog-foot:has([data-apc-use], [data-ap-dlg-cancel]) .btn[aria-disabled="true"] { background: var(--mist); border-color: var(--mist); color: var(--muted); cursor: not-allowed; }
+.apc .btn { align-self: flex-start; }
+.apc .btn[aria-disabled="true"] { background: var(--paper); border-color: var(--mist); color: var(--muted); cursor: not-allowed; }
+.apc :is(button, canvas, input):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.apc-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.apc-tab { min-height: var(--control-h); padding: 0 var(--space-4); border: 1px solid var(--stone); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font: 500 var(--text-sm) var(--font-ui); cursor: pointer; }
+.apc-tab[aria-pressed="true"] { border-color: var(--ink); background: var(--mist); font-weight: 600; }
+.apc-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.apc-kind-w { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.apc-kind { width: 100%; min-height: var(--app-apc-kind-h); padding: var(--space-2) var(--space-3); border: 1px solid var(--stone); border-radius: var(--radius-lg); background: var(--mist); color: var(--ink); font: 500 var(--text-md) var(--font-ui); cursor: pointer; }
+.apc-kind[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
+.apc-kind[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }
+.apc-drop { padding: var(--space-5) var(--space-4); display: flex; flex-direction: column; align-items: center; gap: var(--space-2); border: 1px dashed var(--stone-2); border-radius: var(--radius-xl); background: var(--surface-2); text-align: center; }
+.apc-drop .btn { align-self: center; }
+.apc-drop-t { font-size: var(--text-md); font-weight: 600; }
+.apc-ticks { display: flex; flex-direction: column; }
+.ap-tick { min-height: var(--control-h); padding: var(--space-1) 0; display: flex; align-items: center; gap: 10px; font-size: var(--text-md); line-height: 1.4; color: var(--ink); cursor: pointer; }
+.ap-tick input { width: var(--app-checkbox); height: var(--app-checkbox); margin: 0; flex-shrink: 0; accent-color: var(--ink); cursor: pointer; }
+.apc-busy { margin: 0; display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-md); color: var(--ink-2); overflow-wrap: anywhere; }
+.apc-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.apc-list:empty { display: none; }
+.apc-assets { max-height: var(--app-apc-list-h); padding: var(--space-1); overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--app-apc-asset), 1fr)); gap: var(--space-2); }
+.apc-asset { position: relative; height: var(--app-apc-asset); padding: 0; overflow: hidden; border: 1px solid var(--stone); border-radius: var(--radius-md); background: var(--mist); color: var(--graphite); font: 400 var(--text-xs) var(--font-ui); cursor: pointer; }
+.apc-asset img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.apc-asset[aria-disabled="true"] { cursor: not-allowed; }
+.apc-asset[aria-disabled="true"] img { opacity: 0.4; }
+.apc-small { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px; background: var(--surface); color: var(--ink-2); }
+.apc-picked { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-md); overflow-wrap: anywhere; }
+.apc-picked .apc-asset { width: var(--app-apc-asset); flex-shrink: 0; display: grid; place-items: center; cursor: default; }
+.apc-frame { display: block; width: 100%; height: auto; aspect-ratio: var(--apc-ratio); border-radius: var(--radius-sm); background: var(--stone); cursor: grab; touch-action: none; }
+.apc-frame:active { cursor: grabbing; }
+.apc-zoom { min-height: var(--control-h); display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-md); }
+.apc-zoom input { flex: 1 1 auto; min-width: 0; height: var(--control-h); margin: 0; accent-color: var(--ink); }
+
 /* ── Part 6: the picture editor (99b; panels 99f; states and 900 wide 99e cards 17, 18, 20) ──
    The editor is a .cv-root, so 09's parts (bars, popovers, Layers, the picker) keep their look, their 44 px click
    areas and their ring. Its frame: tools | panel | the picture | the right panel; under 1100 px one column. */
@@ -287,8 +335,17 @@
 .ape-count { margin: 0; font-size: var(--text-xs); color: var(--graphite); }
 .ape-upgroup { display: flex; flex-direction: column; gap: var(--space-2); }
 .ape-uph { margin: 0; font-size: var(--text-sm); font-weight: 600; }
-.ape-upload { min-height: var(--control-h); border: 0; border-radius: var(--radius-md); background: var(--mist); color: var(--muted); font-weight: 600; }
-.cv-root .ape-upload[aria-disabled="true"] { cursor: not-allowed; }
+.ape-upload { min-height: var(--control-h); border: 0; border-radius: var(--radius-md); background: var(--ink); color: var(--surface); font-weight: 600; }
+.cv-root .ape-upload[aria-disabled="true"] { background: var(--mist); color: var(--muted); cursor: not-allowed; }
+.ape-upform, .ape-ask { display: flex; flex-direction: column; gap: var(--space-2); }
+.ape-upform p { margin: 0; }
+.ape-upform .ap-tick, .ape-ask .ap-tick { font-size: var(--text-sm); }
+.ape-upform .ap-ban { padding: var(--space-3); }
+.ape-upform .ap-ban-title, .ape-upform .ap-ban-text, .ape-upform .apc-busy { font-size: var(--text-sm); }
+.ape-upform .ap-ban .cv-sbtn { align-self: flex-start; }
+.ape-ask { padding: var(--space-3); border: 1px solid var(--ink); border-radius: var(--radius-lg); background: var(--surface); overflow-wrap: anywhere; }
+.ape-ask-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ape-ask .cv-sbtn[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }
 .ape-pk { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--stone); border-radius: var(--radius-xl); background: var(--surface); }
 /* The panel is narrower than 09's popover: the Hex box shrinks, so the eyedropper and the preview stay inside. */
 .ape-pk .cv-hexrow .cv-field { min-width: 0; }

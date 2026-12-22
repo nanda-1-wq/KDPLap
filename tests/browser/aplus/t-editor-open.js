@@ -10,14 +10,12 @@ const test = async page => {
   const mods = (await AP.dbg(page)).page.modules, m3 = mods[2];
   st.writes.length = 0;
 
-  // Edit picture is on now; Change picture stays off with its own words.
+  // Edit picture is on; Change picture too from Part 7 (its dialog: t-own-*.js).
   const card = await page.evaluate(() => {
-    const c = document.querySelectorAll('[data-ap-module]')[2], e = c.querySelector('[data-ap-edit]');
-    const s = [...c.querySelectorAll('.ap-mod-acts button')].find((x) => /Change picture/.test(x.textContent));
-    const d = s && document.getElementById(s.getAttribute('aria-describedby'));
-    return { edit: !!e && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && e.textContent.trim(), change: !!s && s.disabled, later: d ? d.textContent : '' };
+    const c = document.querySelectorAll('[data-ap-module]')[2], on = (b) => !!b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && b.textContent.trim();
+    return { edit: on(c.querySelector('[data-ap-edit]')), change: on(c.querySelector('[data-ap-change]')), later: /later update/.test(c.textContent) };
   });
-  ok(card.edit === 'Edit picture' && card.change && card.later === 'Change picture comes in a later update.', `Edit picture on, Change picture off with its words (${JSON.stringify(card)})`);
+  ok(card.edit === 'Edit picture' && card.change === 'Change picture' && !card.later, `Edit picture and Change picture are on (${JSON.stringify(card)})`);
 
   // Opening shows "Opening the picture…" first, then the editor.
   await page.evaluate(() => {

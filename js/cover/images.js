@@ -232,6 +232,8 @@
     return row.name || (row.source === 'pdf' ? 'PDF page' : row.source === 'unsplash' ? 'Unsplash photo' : row.source === 'pixabay' ? 'Pixabay picture' : 'Picture');
   }
 
+  /** v3 stage 3 Part 7: the 600 picture limit (0043 cover_assets_cap raises assets_full; stock answers it as a code). */
+  const isFull = (e) => !!e && (e.code === 'assets_full' || /\bassets_full\b/.test(String(e.message || '')));
   function setErr(E, k) { E.img.err = k ? T(k) : ''; E.img.busy = ''; E.img.note = ''; E.refreshPanel(); }
 
   /** Design takeImageFile: the rights tick first, then the checks, then the upload, then add or replace. */
@@ -260,7 +262,7 @@
       up = await root.kdp.uploadCoverAsset({ bytes: r.bytes, mime: r.mime, width: r.w, height: r.h, transparent: r.transparent, source, rightsTicked: true, originBookId: E.bookId, name });
     } catch (e) { up = { error: e }; }
     if (!me.live()) return;
-    if (up.error || !up.data) { setErr(E, 'upload'); return; }
+    if (up.error || !up.data) { setErr(E, isFull(up.error) ? 'full' : 'upload'); return; }
     const row = up.data;
     store(E).set(row.id, { st: 'ready', src: r.screen, thumb: P().thumb(r.screen, 240, row.transparent), row });
     remember(E, row);
@@ -402,7 +404,7 @@
     if (!row) return;
     const me = E;
     E.img.note = '';
-    E.img.rm = { id, name: nameOf(row), st: 'counting', books: 0, layouts: 0, err: '' };
+    E.img.rm = { id, name: nameOf(row), st: 'counting', books: 0, layouts: 0, aplus: [], err: '' };
     E.refreshPanel(); focusRm(E);
     let res;
     try { res = await root.kdp.coverAssetUse(id); } catch (e) { res = { error: e }; }
@@ -412,12 +414,28 @@
       const books = new Set(res.data.books || []);
       books.delete(E.bookId);
       if (E.cover.layers.some((l) => l.type === 'image' && l.asset === id)) books.add(E.bookId);
-      Object.assign(E.img.rm, { st: 'ask', books: books.size, here: books.has(E.bookId), layouts: res.data.layouts || 0, unknown: false });
+      Object.assign(E.img.rm, { st: 'ask', books: books.size, here: books.has(E.bookId), layouts: res.data.layouts || 0,
+        aplus: (res.data.aplus || []).map((a) => ({ here: a.book === E.bookId, modules: a.modules })), unknown: false });
     }
     E.refreshPanel(); focusRm(E);
   }
+  /** v3 stage 3 Part 7 (design 99e): the question when A+ Content uses the picture too. It names every place. */
+  function rmAplusText(rm) {
+    const mine = rm.aplus.find((a) => a.here), other = rm.aplus.filter((a) => !a.here).length, covers = rm.books - (rm.here ? 1 : 0);
+    const nums = mine ? mine.modules.map((n) => String(n).padStart(2, '0')) : [];
+    const list = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0]);
+    const places = [];
+    if (rm.here) places.push('on your cover');
+    if (covers) places.push(covers === 1 ? 'on another book’s cover' : `on the covers of ${covers} other books`);
+    if (mine) places.push(`in A+ Content module${nums.length > 1 ? 's' : ''} ${list(nums)}`);
+    if (other) places.push(other === 1 ? 'in the A+ Content of another book' : `in the A+ Content of ${other} other books`);
+    if (rm.layouts) places.push(`in ${rm.layouts} of My layouts`);
+    const one = places.length === 1 && nums.length < 2 && other < 2, both = places.length === 2 && rm.here && nums.length === 1;
+    return `It is used ${list(places)}. ${one ? 'It keeps its place and shows' : both ? 'Both keep its place and show' : 'They keep its place and show'} “Picture missing” until you choose another picture.`;
+  }
   function rmText(rm) {
     if (rm.unknown) return 'We couldn’t check which covers use this picture. If one does, it will show “Picture missing”.';
+    if (rm.aplus.length) return rmAplusText(rm);
     const n = rm.books, m = rm.layouts;
     if (!n && !m) return 'It is not used on any cover.';
     const a = n ? `Used on ${n} cover${n === 1 ? '' : 's'}${rm.here ? (n === 1 ? ' (this one)' : ', this one too') : ''}.` : '';
@@ -429,11 +447,12 @@
     const rm = E.img.rm;
     if (!rm) return '';
     if (rm.st === 'counting') return `<div class="cv-uprm" role="status" data-uprm><p class="cv-uprm-t">Remove ${esc(rm.name)} from Uploads?</p><p class="cv-help">Checking which covers use it…</p><div class="cv-uprm-btns"><button type="button" class="cv-sbtn" data-k="uprm-cancel" data-uprm-cancel>Cancel</button></div></div>`;
+    const aplus = rm.aplus.length > 0;   // v3 stage 3 Part 7: 99e's words, only when A+ Content uses it
     return `<div class="cv-uprm" role="alertdialog" aria-labelledby="cv-uprm-t" aria-describedby="cv-uprm-p" data-uprm>
-      <p class="cv-uprm-t" id="cv-uprm-t">Remove ${esc(rm.name)} from Uploads?</p>
-      <p class="cv-uprm-p" id="cv-uprm-p">${rm.books || rm.layouts ? `<span class="cv-uprm-w">${I.warn}<span>${esc(rmText(rm))}</span></span>` : esc(rmText(rm))} The file is deleted. This cannot be undone.</p>
+      <p class="cv-uprm-t" id="cv-uprm-t">${aplus ? 'Remove this picture from Uploads?' : `Remove ${esc(rm.name)} from Uploads?`}</p>
+      <p class="cv-uprm-p" id="cv-uprm-p">${rm.books || rm.layouts || aplus ? `<span class="cv-uprm-w">${I.warn}<span>${esc(rmText(rm))}</span></span>` : esc(rmText(rm))} The file is deleted. This cannot be undone.</p>
       ${rm.err ? `<p class="cv-uperr" role="alert">${I.warn}<span>${esc(rm.err)}</span></p>` : ''}
-      <div class="cv-uprm-btns"><button type="button" class="cv-uprm-go" data-k="uprm-go" data-uprm-go${rm.st === 'removing' ? ' aria-disabled="true"' : ''}>${rm.st === 'removing' ? 'Removing…' : 'Remove'}</button><button type="button" class="cv-sbtn" data-k="uprm-cancel" data-uprm-cancel>Cancel</button></div>
+      <div class="cv-uprm-btns"><button type="button" class="cv-uprm-go" data-k="uprm-go" data-uprm-go${rm.st === 'removing' ? ' aria-disabled="true"' : ''}>${rm.st === 'removing' ? 'Removing…' : aplus ? 'Remove picture' : 'Remove'}</button><button type="button" class="cv-sbtn" data-k="uprm-cancel" data-uprm-cancel>Cancel</button></div>
     </div>`;
   }
   function focusRm(E) {
@@ -735,7 +754,7 @@
   function focusBar(E, k) { E.refreshBars(); const b = E.root.querySelector(`.cv-textbar [data-k="${k}"]`); if (b) b.focus({ preventScroll: true }); }
 
   C.images = { SAMPLE, panelHtml, bindPanel, barHtml, bindBar, state, source, missing, sample, loadUsed, loadUploads, ensure, takeFile, takePdf, placePdf,
-    onPaste, pasteNow, dpiBadge, helpText, fillPatch, zoomPatch, cropPct, rowOf, adopt, nameOf, keep,
+    onPaste, pasteNow, dpiBadge, helpText, fillPatch, zoomPatch, cropPct, rowOf, adopt, nameOf, keep, isFull,
     // Part 10
     full, askRemove, doRemove, cancelRemove, rmText };
 })(globalThis);

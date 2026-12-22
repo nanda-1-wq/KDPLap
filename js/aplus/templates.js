@@ -17,12 +17,17 @@
    kdpAplus.templates
      BOARD                                → { w: 970, h: 600 }
      page(facts, words, { ids })         → { modules, notes, missing: [{ role, why }] }
-     make(role, facts, words, { ids })   → { pic, notes } | { pic: null, why: 'facts' }
-     key(role, facts)                    → 16 hex: the facts the template reads, the cover's colors and fonts
+     make(role, facts, words, { ids, size })   → { pic, notes } | { pic: null, why: 'facts' }
+                                           role: one of the 5, or a choice of Change picture (Part 7, design 99e):
+                                           author       dark   the pen name and the bio as written, in the middle
+                                           cover_flat, cover_standing   light   the live cover
+                                           size (default BOARD): the module's picture size, for the last three only
+     key(role, facts)                    → 16 hex: the facts the template reads, the cover's colors and fonts;
+                                           author: the pen name and the bio only; the covers: always the same
      look(cover)                         → the colors and fonts of the pictures
      fit({ text, font, weight, w, maxH, start })   → { text, px, size, lines, h, cut } | null
      contrasts(pic)                      → { layerId: ratio } of each text on the card or background under it
-   facts: { title, subtitle, pen, promise, approach, points: [], tags: [], chapters: [{ n, title }], cover }
+   facts: { title, subtitle, pen, bio, promise, approach, points: [], tags: [], chapters: [{ n, title }], cover }
    ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -49,7 +54,7 @@
     const x = f || {};
     const chapters = (Array.isArray(x.chapters) ? x.chapters : [])
       .map((c) => ({ n: c && Number.isInteger(c.n) ? c.n : null, title: s(c && c.title) })).filter((c) => c.n !== null && c.title);
-    return { title: s(x.title), promise: s(x.promise), approach: s(x.approach), points: list(x.points), tags: list(x.tags), chapters,
+    return { title: s(x.title), pen: s(x.pen), bio: s(x.bio), promise: s(x.promise), approach: s(x.approach), points: list(x.points), tags: list(x.tags), chapters,
       cover: x.cover && typeof x.cover === 'object' && Array.isArray(x.cover.layers) ? x.cover : null };
   }
   const firstSentence = (t) => { const m = /^.*?[.!?](?=\s|$)/.exec(t); return m ? m[0] : t; };
@@ -289,12 +294,30 @@
         else center(b.layers.slice(at), bottom);
       },
     },
+    // Part 7: the choices of Change picture that are made of layers. page() never makes them.
+    author: {
+      has: (f) => !!(f.pen && f.bio),
+      draw(b, f, w, L, sz) {
+        b.bg = L.dark;
+        const bottom = heads(b, L, L.onDark, [{ text: f.pen, titleFont: true, start: 48, maxH: 120, gap: 22 },
+          { text: f.bio, start: 32, maxH: sz.h - 2 * PAD - 142 }], PAD, 0, sz.w - 2 * PAD, 'center');
+        if (bottom == null) return false;
+        center(b.layers, bottom, sz.h);
+      },
+    },
+    cover_flat: { has: (f) => !!f.cover, wordless: true, draw: (b, f, w, L, sz) => { coverOn(b, L, 'flat', sz); } },
+    cover_standing: { has: (f) => !!f.cover, wordless: true, draw: (b, f, w, L, sz) => { coverOn(b, L, 'standing', sz); } },
   };
+  /** The live cover alone, in the middle of a light board. */
+  function coverOn(b, L, look, sz) {
+    b.bg = L.light;
+    b.layers.push(M.marker(b.id(), look, { x: PAD, y: 50, w: sz.w - 2 * PAD, h: sz.h - 100 }));
+  }
 
   /** Move a column of texts so it sits in the middle of the board, top to bottom. */
-  function center(layers, bottom) {
+  function center(layers, bottom, H = BOARD.h) {
     if (!layers.length) return;
-    const top = Math.min(...layers.map((l) => l.y)), dy = (BOARD.h - (bottom - top)) / 2 - top;
+    const top = Math.min(...layers.map((l) => l.y)), dy = (H - (bottom - top)) / 2 - top;
     for (const l of layers) l.y = Math.round((l.y + dy) * 100) / 100;
   }
 
@@ -308,6 +331,9 @@
   };
   function key(role, facts) {
     const f = clean(facts), L = look(f.cover);
+    // "Your pen name or bio changed" must be true when it is said: the cover's colors are not in this key.
+    if (role === 'author') return root.kdpSectionCheckKey.hash(JSON.stringify(['aplus', 1, role, f.pen, f.bio]));
+    if (!READS[role]) return root.kdpSectionCheckKey.hash(JSON.stringify(['aplus', 1, role]));   // the live cover, or a kept page
     return root.kdpSectionCheckKey.hash(JSON.stringify(['aplus', 1, role, READS[role](f), !!f.cover, L.colors, L.title, L.body]));
   }
 
@@ -316,7 +342,8 @@
     if (!spec || !spec.has(f)) return { pic: null, why: 'facts' };
     const ids = (opt && opt.ids) || { picture: M.newId };
     const L = look(f.cover), w = W(words, role), b = board(role, L.light);
-    if (spec.draw(b, f, w, L) === false || !b.layers.some((l) => l.type === 'text')) return { pic: null, why: 'facts' };
+    const drawn = spec.draw(b, f, w, L, (opt && opt.size) || BOARD);
+    if (drawn === false || !(spec.wordless || b.layers.some((l) => l.type === 'text'))) return { pic: null, why: 'facts' };
     const pic = M.picture({ id: ids.picture(), bg: b.bg, layers: b.layers, made: { template: role, key: key(role, facts) },
       alt: w ? [...s(w.alt)].slice(0, M.CAPS.alt).join('') : '', prompt: w ? [...s(w.prompt)].slice(0, M.CAPS.prompt).join('') : '' });
     return { pic, notes: b.notes.map((n) => Object.assign({ picture: pic.id }, n)), cards: b.cards.length };

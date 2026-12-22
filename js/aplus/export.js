@@ -16,8 +16,9 @@
      fit(encode, where)                 → { bytes, ext, quality, tries }: encode(ext, quality) → bytes; throws { code: 'file_size' }
      pngOf(w, h, rgba)                  → PNG bytes of one RGBA buffer, by 09's writer
      ready(pic, cover)                  (browser) the fonts of the picture and of the cover, and the real measure
-     paint(ctx, pic, { cover, images, scale })   (browser) the picture onto a canvas
-     picture(module, i, j, { cover, images })    (browser) → { bytes, ext, quality, w, h, name, tries }
+     paint(ctx, pic, { cover, images, own, scale })   (browser) the picture onto a canvas; own: kdpAplus.own.layerOf,
+                                        the writer's own picture, drawn on the background and under the layers
+     picture(module, i, j, { cover, images, own })    (browser) → { bytes, ext, quality, w, h, name, tries }
    ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -69,7 +70,7 @@
     ctx.save();
     ctx.fillStyle = pic.bg; ctx.fillRect(0, 0, sz.w * k, sz.h * k);
     ctx.restore();
-    let run = [];
+    let run = o && o.own ? [o.own] : [];   // an own picture is under the layers
     const flush = () => {
       if (run.length) C.render.paint(ctx, { fmt: FMT, bg: pic.bg, layers: run }, { scale: k, x0: 0, y0: 0, images, bg: false });
       run = [];
@@ -88,7 +89,7 @@
     await ready(pic, o && o.cover);
     const cv = C.render.canvas(sz.w, sz.h);
     const ctx = cv.getContext('2d', { alpha: false });
-    paint(ctx, pic, { cover: o && o.cover, images: o && o.images, scale: 1 });
+    paint(ctx, pic, { cover: o && o.cover, images: o && o.images, own: o && o.own, scale: 1 });
     const encode = async (ext) => (ext === 'png' ? pngOf(sz.w, sz.h, ctx.getImageData(0, 0, sz.w, sz.h).data) : null);
     try {
       const r = await fit(async (ext, q) => (ext === 'png' ? encode(ext) : jpg(cv, q)), where(m, i, j));

@@ -12,7 +12,9 @@
    downloads nothing: the caller does.
 
    kdpFormatBuild.pdf({ fmt, exp, bookId, year, engine, onMainThread, onStep })
-                                → Promise of { bytes, pages, settings, model }
+                                → Promise of { bytes, pages, settings, model, meta }
+                                  meta: the engine's page numbers (where each part
+                                  starts), for the A+ page pictures
    kdpFormatBuild.epub({ fmt, exp, bookId, year, onStep, wellFormed })
                                 → Promise of { bytes, settings, model }
      fmt, exp       format_json and export_json, read by the caller
@@ -66,7 +68,7 @@
     } catch (e) { list = [{ key: 'read', name: 'Reading the PDF', pass: false }]; }
     const bad = list.find((c) => !c.pass);
     if (bad) throw stop('check', { check: bad.name });
-    return { bytes: r.pdf, pages: r.pages, settings, model };
+    return { bytes: r.pdf, pages: r.pages, settings, model, meta: r.meta };
   }
 
   async function epub(o) {

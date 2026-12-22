@@ -43,7 +43,7 @@
   const C = (root.kdpCover = root.kdpCover || {});
 
   // E16 (Part 6): uploads are stored as sent. 0030: cover_assets.bytes ≤ 10 MB, width and height 1 to 12,000.
-  const E16 = { types: ['image/jpeg', 'image/png'], maxBytes: 10485760, maxSide: 12000, pdfBytes: 25 * 1024 * 1024, pdfDpi: 300,
+  const E16 = { types: ['image/jpeg', 'image/png'], maxBytes: 10485760, maxSide: 12000, maxPictures: 600, pdfBytes: 25 * 1024 * 1024, pdfDpi: 300,
     pdfMaxArea: 16000000, screenSide: 4096, pdfQuality: 0.92 };
   const E16_TEXT = {
     rights: 'Tick the rights box first, then add the picture again.',
@@ -52,6 +52,7 @@
     side: 'This picture is over 12,000 px on one side. Save it smaller and try again.',
     unreadable: 'This picture could not be opened.',
     upload: 'The picture was not saved. Check your connection, then try again.',
+    full: 'You have 600 pictures, the most you can keep. Remove some in Uploads, then try again.',   // 0043 cover_assets_cap (design 99e card 17)
     pdfRights: 'Tick the rights box first.',
     pdfType: 'This file is not a PDF.',
     pdfBytes: 'This PDF is over 25 MB.',

@@ -1948,15 +1948,25 @@ window.kdp = {
   /**
    * E16 Part 10 (STOP 6 N6): where a picture is used, before its × removes it: the user's saved cover
    * designs (book ids) and My layouts (a count) whose layers name the asset. Under RLS (own rows only).
+   * v3 stage 3 Part 7: and the A+ Content pages (0043) that use it as an own picture or as a picture layer:
+   * aplus: [{ book, modules: [1-based module numbers] }].
    */
   async coverAssetUse(assetId) {
-    const pat = JSON.stringify([{ asset: String(assetId) }]);
-    const [d, m] = await Promise.all([
+    const id = String(assetId), pat = JSON.stringify([{ asset: id }]);
+    const inAplus = (pic) => window.sb.from('book_aplus').select('book_id, modules').contains('modules', JSON.stringify([{ pics: [pic] }]));
+    const [d, m, own, layer] = await Promise.all([
       window.sb.from('cover_designs').select('book_id').contains('layers', pat),
-      window.sb.from('cover_my_layouts').select('id').contains('layers', pat)
+      window.sb.from('cover_my_layouts').select('id').contains('layers', pat),
+      inAplus({ own: { asset: id } }),
+      inAplus({ layers: [{ asset: id }] })
     ]);
-    if (d.error || m.error) return { data: null, error: d.error || m.error };
-    return { data: { books: (d.data || []).map((r) => r.book_id), layouts: (m.data || []).length }, error: null };
+    const bad = d.error || m.error || own.error || layer.error;
+    if (bad) return { data: null, error: bad };
+    const uses = (p) => !!p && ((p.own && p.own.asset === id) || (p.layers || []).some((l) => l.asset === id));
+    const aplus = [...new Map([...(own.data || []), ...(layer.data || [])].map((r) => [r.book_id, r])).values()]
+      .map((r) => ({ book: r.book_id, modules: (r.modules || []).map((x, i) => ((x.pics || []).some(uses) ? i + 1 : 0)).filter(Boolean) }))
+      .filter((r) => r.modules.length);
+    return { data: { books: (d.data || []).map((r) => r.book_id), layouts: (m.data || []).length, aplus }, error: null };
   },
 
   /**

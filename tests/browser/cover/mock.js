@@ -46,6 +46,9 @@
 //   __modes: keyFail, recFail (n calls fail), recCode (the next insert answers that P0001 code), myUpFail, useFail,
 //   delFail, listFilesFail, recSlow (ms), engineDown (the Typst files do not load); keyHook(n) runs before the n-th
 //   cover_key read (a test changes the design). The print engine's files come from tests/browser/.cache/format.
+// v3 stage 3 Part 7: book_aplus "modules cs [...]" (store.aplus: { book_id, modules } rows; the remove question reads
+// where A+ Content uses a picture), and 0043's cap of 600 pictures: __modes.assetsFull makes a new cover_assets row
+// answer P0001 "assets_full" (the upload, the PDF page), pickCode 'assets_full' is stock's own answer (409).
 // pdf.js 6.4.299 comes from tests/browser/.cache/format (the format suite's checked cache), never the network.
 // Fonts come from tests/browser/.cache/cover-fonts (the Part 2 cache, every file checked against its sha384 there).
 const U = '00000000-0000-4000-8000-000000000001';
@@ -67,7 +70,7 @@ async function setupCover(page) {
     blurb: null,
     assets: [], assetGets: 0, files: {}, uploads: [], stock: { calls: [], net: [] }, stockFiles: {},
     my: [], blurbs: [], gen: [], ai: null,
-    exports: [], otherDesigns: [], fileTimes: {}, removed: [], keyReads: 0,
+    exports: [], otherDesigns: [], aplus: [], fileTimes: {}, removed: [], keyReads: 0,
     writes: [], calls: [], cdn: [], saves: 0, reads: 0, dialogs: []
   };
   // "Leave site?" (beforeunload while a save is out or failed) must never block the next test: note it, accept it.
@@ -155,7 +158,7 @@ async function setupCover(page) {
   const plainName = (p) => (p.name && p.name.trim()) || ({ pdf: 'PDF page', pixabay: 'Pixabay picture', unsplash: 'Unsplash photo' }[p.source] || 'Picture');
 
   // Part 7: the stock function's answers (supabase/functions/stock/lib.ts ERROR_STATUS).
-  const STOCK_STATUS = { bad_request: 400, unauthorized: 401, not_found: 404, too_large: 422, bad_image: 422, rate_limited: 429, server_error: 500, stock_unavailable: 502, not_configured: 503, stock_busy: 503 };
+  const STOCK_STATUS = { bad_request: 400, unauthorized: 401, not_found: 404, assets_full: 409, too_large: 422, bad_image: 422, rate_limited: 429, server_error: 500, stock_unavailable: 502, not_configured: 503, stock_busy: 503 };
   function stockList(p) {
     let list = STK.results(p.source);
     if (p.source === 'pixabay' && mode('stockMany')) {
@@ -272,6 +275,7 @@ async function setupCover(page) {
       const p = body();
       store.writes.push({ table: 'cover_assets', insert: copy(p) });
       if (take('rowFail')) return json(r, 500, { message: 'mock: asset row down' });
+      if (mode('assetsFull')) return fail(r, 400, 'P0001', 'assets_full');
       const bad = badAsset(p);
       if (bad) return fail(r, 400, '23514', `mock: cover_assets check: ${bad}`);
       const row = { id: p.id || id('a'), source: p.source, mime: p.mime, path: p.path, remote: p.remote || null, width: p.width, height: p.height, bytes: p.bytes, transparent: !!p.transparent,
@@ -472,6 +476,13 @@ async function setupCover(page) {
       const row = Object.assign({ id: id('m'), created_at: now() }, copy(p), { exported_at: now() });
       store.my.push(row);
       return json(r, 201, [{ id: row.id, exported_at: row.exported_at }]);
+    }
+    // v3 stage 3 Part 7: the user's A+ pages that use a picture (its own picture, or a picture layer).
+    if (path === '/rest/v1/book_aplus' && method === 'GET' && param('modules')) {
+      if (take('aplusUseFail')) return json(r, 500, { message: 'mock: A+ down' });
+      const pic = JSON.parse(param('modules').replace(/^cs\./, ''))[0].pics[0];
+      const has = (p) => (pic.own ? !!p.own && p.own.asset === pic.own.asset : p.layers.some((l) => l.asset === pic.layers[0].asset));
+      return json(r, 200, store.aplus.filter((a) => a.modules.some((m) => m.pics.some(has))).map(copy));
     }
     if (path === '/rest/v1/cover_designs' && method === 'GET' && param('layers')) {
       if (take('useFail')) return json(r, 500, { message: 'mock: designs down' });

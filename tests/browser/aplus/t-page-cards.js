@@ -1,7 +1,7 @@
 // v3 stage 3 Part 5: the module cards (design 99): name, what it is, the KDP module and its size, Ready, the alt
 // text and its counter (red over 100, kdpAplusRules.LIMITS.alt), the prompt, Copy, "Text under the picture" (99d
-// card 6), Move up and Move down (aria-disabled at the ends), each change saved. Edit picture is on from Part 6;
-// Change picture is off until Part 7. Missing facts (99d card 2): the Open links, fewer modules.
+// card 6), Move up and Move down (aria-disabled at the ends), each change saved. Edit picture is on from Part 6,
+// Change picture from Part 7. Missing facts (99d card 2): the Open links, fewer modules.
 const test = async page => {
   const { log, ok } = AP.log();
   const st = globalThis.__store;
@@ -26,8 +26,8 @@ const test = async page => {
   ok(first.hint === 'Introduces the book and who it’s for · KDP module: Standard Image Header With Text · picture 970 × 600', `what it is, its KDP module and size (${first.hint})`);
   ok(first.chip === 'Ready', `the chip says Ready (${first.chip})`);
   ok(first.up === 'true' && first.down === null, `Move up is off on the first card only (${first.up}, ${first.down})`);
-  // Part 6: Edit picture is on (the editor, t-editor-*.js); Change picture stays off until Part 7.
-  ok(first.edit.join() === 'Edit picture:false,Change picture:true', `Edit picture on, Change picture off (${first.edit})`);
+  // Part 6: Edit picture is on (the editor, t-editor-*.js). Part 7: Change picture too (t-own-*.js).
+  ok(first.edit.join() === 'Edit picture:false,Change picture:false', `Edit picture and Change picture are on (${first.edit})`);
   ok(/^\d+ characters$/.test(first.alt) && first.altLabel === 'Alt text for the picture', `the alt counter (${first.alt})`);
   ok(/Add text under the picture$/.test(first.under), `the text under the picture starts closed (${first.under})`);
   ok(!first.sizes.length, `every button is 44 px high at least (${first.sizes})`);

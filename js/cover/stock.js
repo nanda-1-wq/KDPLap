@@ -108,6 +108,7 @@
       case 'bad_image': return 'This picture is not a JPG or PNG we can use. Pick another one.';
       case 'not_found': return `This picture is no longer on ${name}. Pick another one.`;
       case 'unauthorized': return 'Your session has ended. Sign in again, then try once more.';
+      case 'assets_full': return C.imagePrep.E16_TEXT.full;   // v3 stage 3 Part 7: the 600 picture limit (stock's 409)
       case 'offline': return C.offline.BLOCKED.stock;   // E16 Part 9: no call while offline (design 73b)
       case 'bad_request': case 'server_error': return pick ? 'We couldn’t add this picture. Try again in a minute.' : 'We couldn’t search right now. Try again in a minute.';
       default: return `${name} is not answering right now. Try again in a minute, or use your own uploads.`;   // design 63 (stock down)

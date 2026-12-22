@@ -83,6 +83,8 @@
     bleed: () => TEXT.noBleed,
     // E21.2 (93e): the safety net (n parts joined, m pictures made)
     net: (w) => `We joined ${count(w.n, 'small part', 'small parts')} into ${count(w.m, 'picture', 'pictures')} to stay under 200 layers.`,
+    // v3 stage 3 Part 7 (design 99e card 17)
+    noRoom: (n, room) => `This cover needs ${count(n, 'new picture', 'new pictures')}, and you have room for ${room}. Remove some in Uploads, then import again. Nothing was imported.`,
     imported(s) { const t = counted(s, 'text layer', 'text layers'); return t ? `Cover imported: ${t}.` : 'Cover imported.'; },   // no layers: only a Background color
     replaceBody: (k) => (k === 1 ? 'Your 1 layer leaves the cover. Undo brings it back.' : `Your ${k} layers leave the cover. Undo brings them back.`)
   };
@@ -307,7 +309,17 @@
     const byId = new Map(res.layers.map((l) => [l.id, l]));
     const jobs = res.jobs.pics.map((j, i) => ({ key: 'p' + j.id, id: j.id, pic: j, name: `${S.name} picture ${i + 1}` }))
       .concat(res.jobs.bake.map((j, i) => ({ key: 'b' + j.id, id: j.id, bake: j, name: `${S.name} part ${i + 1}` })));
-    let task = null, page = null, lib = null, ok = true;
+    let task = null, page = null, lib = null, ok = true, full = false;
+    // v3 stage 3 Part 7 (design 99e card 17): the 600 picture limit, counted before anything is drawn. A count that
+    // could not be read does not stop the import: the database still holds the limit.
+    const need = jobs.filter((j) => !S.saved.has(j.key)).length;
+    if (need) {
+      let have;
+      try { have = await root.kdp.listCoverAssets(); } catch (e) { have = { error: e }; }
+      if (stale()) return;
+      const room = have.error || !Array.isArray(have.data) ? need : Math.max(0, P().E16.maxPictures - have.data.length);
+      if (need > room) { S.st = 'error'; S.err = words.noRoom(need, room); S.retry = true; render(E, 'retry'); return; }
+    }
     try {
       for (const j of jobs) {
         if (S.saved.has(j.key)) continue;   // Try again: kept from the last try
@@ -336,7 +348,7 @@
         const stored = !up.error && up.data;
         if (stored) saved.set(j.key, { row: up.data, screen: f.screen });
         if (stale()) { if (stored && me.live()) C.images.keep(me, up.data, f.screen); return; }   // stored before Cancel: in Uploads
-        if (!stored) { ok = false; break; }
+        if (!stored) { ok = false; full = C.images.isFull(up.error); break; }
       }
     } catch (e) {
       ok = false;
@@ -345,7 +357,7 @@
       if (S.mtask === task) S.mtask = null;
     }
     if (stale()) return;
-    if (!ok) { S.st = 'error'; S.err = TEXT.picture; S.retry = true; render(E, 'retry'); return; }
+    if (!ok) { S.st = 'error'; S.err = full ? P().E16_TEXT.full : TEXT.picture; S.retry = true; render(E, 'retry'); return; }
     const built = res.layers.map((l) => {
       const s = S.saved.get('p' + l.id) || S.saved.get('b' + l.id);
       return s ? Object.assign({}, l, { asset: s.row.id, name: s.row.name || l.name, natW: s.row.width, natH: s.row.height, transparent: !!s.row.transparent }) : l;

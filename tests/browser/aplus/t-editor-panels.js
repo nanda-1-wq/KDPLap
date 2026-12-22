@@ -16,7 +16,7 @@ const test = async page => {
   await AP.tool(page, 'shapes');
   const sh = await page.evaluate(() => ({ n: document.querySelectorAll('[data-ape-panel] [data-add-shape]').length, help: [...document.querySelectorAll('[data-ape-panel] .cv-help')].map((p) => p.textContent).join(' '),
     icons: !!document.querySelector('[data-ape-panel] [data-icon-q]'), label: document.querySelector('[data-ape-panel]').getAttribute('aria-label') }));
-  ok(sh.n === 27 && !sh.icons && sh.label === 'Shapes' && /The same 27 shapes as 09\. A shape drops in the middle of the picture\./.test(sh.help), `Shapes: 27 tiles, its own words, no icons here (${JSON.stringify(sh)})`);
+  ok(sh.n === 27 && !sh.icons && sh.label === 'Shapes' && /The same 27 shapes as 09 Cover\. A shape drops in the middle of the picture\./.test(sh.help), `Shapes: 27 tiles, its own words, no icons here (${JSON.stringify(sh)})`);
   await page.click('[data-ape-panel] [data-add-shape="rect"]');
   let l = await last(), e = await AP.ed(page);
   ok(l.type === 'shape' && l.kind === 'rect' && mid(l).join() === '485,300' && e.sel === l.id && e.layers.length === n0 + 1, `Rectangle in the middle (${mid(l)})`);

@@ -16,6 +16,8 @@ import "../../js/aplus/model.js";
 import "../../js/aplus/templates.js";
 import "../../js/aplus/cover-part.js";
 import "../../js/aplus/export.js";
+import "../../js/aplus/own.js";
+import "../../js/aplus/page-picture.js";
 import "../fixtures/aplus-books.js";
 
 export { K };

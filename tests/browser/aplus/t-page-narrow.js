@@ -25,16 +25,16 @@ const test = async page => {
   const head = await page.evaluate(() => ({ title: document.querySelector('[data-step-title]').textContent, save: document.querySelector('[data-view-save]').innerText.trim() }));
   ok(head.title === 'A+ Content' && head.save === 'Saved', `900: the header (${JSON.stringify(head)})`);
 
-  // The Tab order of a card: Move up, Move down, Remove, Edit picture (on from Part 6), the alt text, Copy, the prompt,
-  // Copy, Add text under the picture.
+  // The Tab order of a card: Move up, Move down, Remove, Edit picture (on from Part 6), Change picture (Part 7), the
+  // alt text, Copy, the prompt, Copy, Add text under the picture.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.focus('[data-ap-module]:first-child [data-ap-up]');
   const order = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     order.push(await page.evaluate(() => { const e = document.activeElement; return e.getAttribute('aria-label') || (e.matches('textarea') ? e.id.split('-')[1] : e.innerText.trim()); }));
     await page.keyboard.press('Tab');
   }
-  ok(order.join('|') === 'Move module 01 up|Move module 01 down|Remove module 01|Edit picture|alt|Copy the alt text of module 01|pr|Copy the prompt of module 01|Add text under the picture', `the Tab order of a card (${order.join('|')})`);
+  ok(order.join('|') === 'Move module 01 up|Move module 01 down|Remove module 01|Edit picture|Change picture|alt|Copy the alt text of module 01|pr|Copy the prompt of module 01|Add text under the picture', `the Tab order of a card (${order.join('|')})`);
 
   // The focus ring: 2 px ink, 2 px off (a button reached with the keyboard).
   await page.focus('[data-ap-module]:first-child [data-ap-down]');
