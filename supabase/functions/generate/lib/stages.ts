@@ -41,7 +41,7 @@ import {
   type MetaShortenContext, metaShortenUserMessage, type MetaShortenJob,
 } from "./metadata_ai.ts";
 import { size } from "./metadata_words.ts";
-import { APLUS_WORDS_SCHEMA, APLUS_WORDS_SYSTEM, aplusBriefDone, aplusChapters, type AplusContext, type AplusWordsJob, aplusWordsUserMessage, interpretAplusWords } from "./aplus_ai.ts";
+import { APLUS_WORDS_SCHEMA, aplusBriefDone, aplusChapters, type AplusContext, type AplusWordsJob, aplusWordsSystem, aplusWordsUserMessage, interpretAplusWords } from "./aplus_ai.ts";
 import type { SavedTitleOption, Store } from "./types.ts";
 
 export type Job =
@@ -830,7 +830,8 @@ const metaCategories: StageDef<"meta_categories", MetaCategoryContext> = {
    aplus_words: the words of the 5 pictures, one call, not streamed, nothing saved but ai_usage. As the metadata
    stages, the request is only { stage, bookId }. Checks before any money is spent: the positioning is locked, the
    Brief is done and the outline has 3 chapters with a title (not_enough_facts, missing "brief" or "outline").
-   A text that KDP would reject is dropped by our code; fewer than 3 usable pictures is ai_bad_shape. */
+   A text that KDP would reject is dropped by our code; fewer than 3 usable pictures is ai_bad_shape.
+   A book with no cover (Part 12b) has its own system text, and an alt text or prompt that names a cover is dropped. */
 const aplusWords: StageDef<"aplus_words", AplusContext> = {
   read: (store, input) => store.getAplusContext(input.bookId),
   check: (_input, ctx) => {
@@ -839,7 +840,7 @@ const aplusWords: StageDef<"aplus_words", AplusContext> = {
     if (aplusChapters(ctx) < APLUS.minChapters) return { fail: "not_enough_facts", extra: { missing: "outline" } };
     return { stage: "aplus_words", ctx };
   },
-  prompt: (job) => [APLUS_WORDS_SYSTEM, APLUS_WORDS_SCHEMA, aplusWordsUserMessage(job.ctx)],
+  prompt: (job) => [aplusWordsSystem(job.ctx), APLUS_WORDS_SCHEMA, aplusWordsUserMessage(job.ctx)],
   interpret: (job, httpOk, body) => metaLogged("aplus_words", interpretAplusWords(job, httpOk, body)),
   reply: (_job, out) => ({ stage: "aplus_words", ...out.aplusWords! }),
 };

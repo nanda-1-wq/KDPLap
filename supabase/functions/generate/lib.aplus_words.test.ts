@@ -237,6 +237,59 @@ Deno.test("aplus_words: an alt text goes with its headline", async () => {
   assertEquals([r.headline, r.alt, r.line], [null, null, APLUS_OUT.promise.line]);
 });
 
+/* ── A book with no cover (Part 12b, F2) ── */
+
+const NONE = aplusCtx({ cover: false });
+const systemOf = (ctx: L.AplusContext) => L.buildRequest(check(ctx) as L.Job).system as string;
+
+Deno.test("aplus_words: the cover is read as the page reads it: a design with at least one layer", () => {
+  for (const no of [null, undefined, {}, { layers: null }, { layers: [] }, { layers: "x" }]) assertEquals(L.aplusHasCover(no), false, JSON.stringify(no));
+  assertEquals(L.aplusHasCover({ layers: [{ id: 1, type: "text" }] }), true);
+});
+
+Deno.test("aplus_words: with no cover the prompt says so, and pictures 1 and 5 show only words", () => {
+  const has = systemOf(aplusCtx()), none = systemOf(NONE);
+  assertEquals(has, L.APLUS_WORDS_SYSTEM);   // with a cover: the same text as before
+  assertStringIncludes(has, "- promise: the book cover next to a headline and one line.");
+  assert(!has.includes("no cover yet"));
+  assertStringIncludes(none, "The book has no cover yet, so no picture shows a cover or the book.");
+  assertStringIncludes(none, "Never mention a cover, the book as an object, a paperback, a tablet or a phone in alt or prompt.");
+  for (const gone of ["the book cover next to", "the book as a paperback, on a tablet"]) assert(!none.includes(gone), gone);
+  for (const kept of ["- promise: a headline and one line", "- change: a headline and one line", "No text, no letters, no logos.", "so never write:"]) assertStringIncludes(none, kept);
+  assert(!/[—–]/.test(none));
+  // Only the lines about the two pictures and the one new rule differ.
+  const a = has.split("\n"), b = none.split("\n");
+  assertEquals([a.filter((l) => !b.includes(l)).length, b.filter((l) => !a.includes(l)).length], [2, 3]);
+});
+
+Deno.test("aplus_words: with no cover, an alt text or a prompt that names one is dropped and counted; with a cover it stays", async () => {
+  const at = async (key: "alt" | "prompt", text: string, ctx: L.AplusContext, headline = "Small Steps") => {
+    const { o, logs } = await outcome({ ...APLUS_OUT, promise: { headline, line: "A line.", alt: "Two lines of words", prompt: "A calm desk.", [key]: text }, change: { headline: "Stand Taller", line: "", alt: "One line of words", prompt: "A hallway." } }, ctx);
+    return [o.aplusWords!.roles.promise[key], logs.join()];
+  };
+  const dropped = [null, "generate: aplus_words dropped: cover 1"];
+  // The first two are what the live check of Dec 22 got for a book with no cover.
+  for (const t of ["Book cover beside the headline Calm Your Body, Feel Safe Each Day", "Paperback, tablet and phone showing the book, with the headline Feel Safe in Your Body Again",
+    "The cover of the book on a dark background", "A standing cover next to a short line", "Front cover, and the words Small Steps", "The book as a paperback, on a tablet and on a phone",
+    "The book beside the words Small Steps", "Your book on a tablet, under one line"]) {
+    assertEquals(await at("alt", t, NONE), dropped, t);
+    assertEquals(await at("alt", t, aplusCtx()), [t, ""], t);
+  }
+  for (const t of ["A desk with a blank book cover in the middle, soft light. No text, no letters, no logos.", "A plain hardcover on a wooden table. No text, no letters, no logos."]) {
+    assertEquals(await at("prompt", t, NONE), dropped, t);
+    assertEquals(await at("prompt", t, aplusCtx()), [t, ""], t);
+  }
+  // Other meanings stay.
+  for (const t of ["Four cards, each with one benefit of the book", "Four cards that cover sleep, food, light and movement", "The words Cover the Basics First on a dark background", "Steps to recover, and ground covered so far"]) {
+    assertEquals(await at("alt", t, NONE), [t, ""], t);
+  }
+  for (const t of ["Snow covers a quiet field at dawn.", "A soft blanket covers the chair.", "A bed with a linen duvet cover in soft light.", "An open notebook on a desk, mountains covered in mist."]) {
+    assertEquals(await at("prompt", t, NONE), [`${t} No text, no letters, no logos.`, ""], t);
+  }
+  // A headline about covers is the book's topic: the alt text repeats it and stays.
+  assertEquals(await at("alt", "The words Design a Cover That Sells on a dark background", NONE, "Design a Cover That Sells"), ["The words Design a Cover That Sells on a dark background", ""]);
+});
+
 Deno.test("aplus_words: your own title, pen name and other book are never a rival's", async () => {
   const ctx = aplusCtx({ competitors: [{ title: "Seated Strength at Home", author: "Nora Hale", created_at: "x" }, { title: "Calm Hips Daily", author: "Nora Hale and Tessa Wynn", created_at: "x" }] });
   const line = async (t: string) => (await words(withRole("promise", { line: t }), ctx)).roles.promise.line;

@@ -12,7 +12,7 @@
      placeOf(finding, modules, nameOf) → 'The method' | 'Standard Three Images & Text, picture 2'
      make(o) → { html(j), click(t), forget() }
        o: { nameOf(module), modules(), go(finding), mark(finding) → false when 100 are kept, undo(finding), focus(selector),
-            say(text) }
+            say(text), stepLink(step, words, describedby) → the html of a link to a step }
        html(j)     the card. j: what js/book-aplus.js judge() returns
        click(t)    → true when it was the card's
        forget()    the "100 marks" line goes (the page changed)
@@ -74,11 +74,14 @@
       const chip = kind === 'marked' ? '<span class="ap-chip" data-level="none">Marked as OK</span>' : kind === 'note' ? '<span class="ap-chip" data-level="warn">Note</span>' : '';
       const act = kind === 'marked' ? `<button type="button" class="link-btn" data-ap-unmark="${key}" aria-describedby="${id}">Undo</button>`
         : kind === 'red' && f.markable ? `<button type="button" class="btn btn-secondary btn-sm" data-ap-mark="${key}" aria-describedby="${id}">Mark as OK</button>` : '';
+      // Part 12b: what helps with a missing cover is 09, not the picture.
+      const go = f.rule === 'no_cover' ? o.stepLink(9, 'Open 09 Cover', id)
+        : `<button type="button" class="link-btn" data-ap-go="${key}" aria-describedby="${id}">Go to ${esc(placeOf(f, o.modules(), o.nameOf))}</button>`;
       return `<li class="ap-rule" data-ap-rule="${f.rule}" data-ap-kind="${kind}"><span class="ap-rule-icon">${icon}</span>
         <div class="ap-rule-body"><div class="ap-rule-head"><p class="ap-rule-t">${esc(title.get(f.rule))}</p>${chip}</div>
           <p class="ap-rule-w" id="${id}">${esc(f.words)}</p>
           ${full === f.key ? `<p class="ap-rule-full" data-ap-rule-full>${ICON.warn(14)}<span>${fullWords()}</span></p>` : ''}
-          <div class="ap-rule-acts"><button type="button" class="link-btn" data-ap-go="${key}" aria-describedby="${id}">Go to ${esc(placeOf(f, o.modules(), o.nameOf))}</button>${act}</div></div></li>`;
+          <div class="ap-rule-acts">${go}${act}</div></div></li>`;
     }
     const fullWords = () => `This page has ${R().LIMITS.marks} marks as OK, the most it can keep. Undo one, or change the text.`;
 

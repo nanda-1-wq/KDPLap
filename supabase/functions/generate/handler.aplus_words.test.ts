@@ -69,6 +69,18 @@ Deno.test("aplus_words: an AI error or a wrong form gives one row that is not co
   }
 }));
 
+Deno.test("aplus_words: a book with no cover (Part 12b): the call says so, and what still names a cover is dropped and counted", quiet(async () => {
+  const none = await run({ aplus: aplusCtx({ cover: false }), provider: metaReply(APLUS_OUT) });
+  assertEquals([none.status, none.f.logged.length, none.f.logged[0].counted], [200, 1, true]);
+  assert(JSON.parse(String(none.f.calls[0].init.body)).system.includes("The book has no cover yet"));
+  assertEquals([none.body.roles.promise.alt, none.body.roles.change.alt], [null, null]);
+  assertEquals([none.body.roles.promise.headline, none.body.roles.method.alt], [APLUS_OUT.promise.headline, APLUS_OUT.method.alt]);
+  assertEquals(none.warns, ["generate: aplus_words dropped: cover 2"]);
+  const has = await run({ provider: metaReply(APLUS_OUT) });
+  assert(!JSON.parse(String(has.f.calls[0].init.body)).system.includes("no cover yet"));
+  assertEquals([has.body.roles.promise.alt, has.body.roles.change.alt, has.warns], [APLUS_OUT.promise.alt, APLUS_OUT.change.alt, []]);
+}));
+
 Deno.test("aplus_words: the log has fixed words and counts, never the text, the prompt or the key", quiet(async () => {
   const out = {
     ...APLUS_OUT,

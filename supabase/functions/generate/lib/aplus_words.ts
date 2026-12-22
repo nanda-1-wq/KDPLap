@@ -7,6 +7,7 @@
      aplusRed(text, who)   the red rules of a text, as the page finds them, in APLUS_RED order
      aplusWhy(text, who)   why our code drops a line of the AI: a tag, a red rule, an emoji, or a chapter
                            the book does not have. null = it may stay
+     namesCover(text)      the text names a book cover or the book as a thing (a book with no cover, Part 12b)
      chapterWrong(text, n) the text names chapter n + 1 or later, or counts more chapters than n
 
    It uses, and does not copy: the lists in lib/limits.ts (META_WORDS), and findings, contactsIn and
@@ -213,6 +214,27 @@ const line = (s: string) => s.replace(/\s+/g, " ").trim();
     return done() ? text.slice(from, to) : '';
   }
 /* the end of the shared caps rule */
+
+/* ── A book with no cover (Part 12b). Only here: the page asks nothing of this ── */
+
+const COVER_WORD = /(?<![\p{L}\p{N}])covers?(?![\p{L}\p{N}])/giu;
+/** What covers something else: a duvet, the snow, the ground. */
+const OTHER_COVER = /(?:bed|duvet|quilt|pillow|cushion|sofa|couch|chair|seat|table|blanket|snow|cloud|ground|forest|tree|leaf|grass)\s+$/iu;
+/** "covers the chair", "cover sleep, food and light", "cover up": the verb. */
+const COVERS_IT = /^\s+(?:the|an?|all|each|every|both|your|their|its|his|her|our|my|this|that|these|those|it|them|up|what|how|one|two|three|four|five|six|seven|eight|nine|ten|\d+)(?![\p{L}\p{N}])/iu;
+const THEY = /(?<![\p{L}\p{N}])(?:to|that|which|who|can|will|may|must|they|we|you|cards|steps|chapters|pages|lines|sections|not|also)\s+$/iu;
+const BOOK_THING = /(?<![\p{L}\p{N}])(?:paperbacks?|hardcovers?|hardbacks?|mock-?ups?|books?\s+(?:as\s+an?|beside|next\s+to|on\s+an?\s+(?:tablet|phone|screen|e-?reader)))(?![\p{L}\p{N}])/iu;
+
+/** The text names a book cover, or the book as a thing in the picture. Asked only for a book that has no cover. */
+export function namesCover(raw: string): boolean {
+  const t = seen(raw);
+  if (BOOK_THING.test(t)) return true;
+  for (const m of t.matchAll(COVER_WORD)) {
+    const before = t.slice(0, m.index), after = t.slice(m.index + m[0].length);
+    if (!OTHER_COVER.test(before) && !COVERS_IT.test(after) && !THEY.test(before)) return true;
+  }
+  return false;
+}
 
 /* ── The shared lists with their rule, as patterns() of js/aplus-rules.js ── */
 

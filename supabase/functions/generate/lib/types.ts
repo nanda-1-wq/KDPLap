@@ -153,8 +153,9 @@ export interface Store {
   getMetaShortenContext(bookId: string): Promise<MetaShortenContext | null>;
   /**
    * aplus_words (v3 stage 3, Part 3): the Brief, Research and positioning (as getPositioningContext), the title
-   * and subtitle, the pen name, and the saved outline (outline_json, 0016), through RLS. The Research and the pen
-   * name are for the checks only and never sent. null = not the caller's book.
+   * and subtitle, the pen name, the saved outline (outline_json, 0016) and whether the book has a cover (its
+   * cover_designs row has a layer, Part 12b), through RLS. The Research and the pen name are for the checks only
+   * and never sent. null = not the caller's book.
    */
   getAplusContext(bookId: string): Promise<AplusContext | null>;
   getMonthlyLimit(): Promise<number | null>;          // null = no settings row yet

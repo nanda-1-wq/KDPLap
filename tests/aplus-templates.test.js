@@ -325,6 +325,12 @@ Deno.test("aplus templates: the pictures pass the A+ rules, with the facts the p
   }
 });
 
+Deno.test("aplus templates: with no cover, the note of the rules names the two pictures that would show it (Part 12b)", () => {
+  const facts = { ...BOOKS.full(COVER), cover: null }, page = run(facts, null);
+  assertEquals(R.coverless(page.modules).nums, ["01", "05"]);
+  assertEquals(R.coverless(run(BOOKS.full(COVER), null).modules), null);
+});
+
 // ── The standing cover and the devices (geometry only; the drawing is checked by the browser goldens) ──
 
 const inBox = (r, b) => r.x >= b.x - 1e-9 && r.y >= b.y - 1e-9 && r.x + r.w <= b.x + b.w + 1e-9 && r.y + r.h <= b.y + b.h + 1e-9;

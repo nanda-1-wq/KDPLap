@@ -123,6 +123,14 @@
     positioning: ['03 Positioning is not locked', 3, 'Open 03 Positioning'],
     outline: ['No chapters in the outline', 5, 'Open 05 Outline']
   };
+  // Part 12b: what each story picture needs (js/aplus/templates.js SPEC), said when the book cannot make it: “The method” needs …
+  const ROLE_NEED = {
+    promise: [() => 'your book’s title', 4, 'Open 04 Title'],
+    method: [() => 'your approach or a selling point', 3, 'Open 03 Positioning'],
+    benefits: [(f) => { const n = f.points.filter((p) => String(p).trim()).length; return `at least 2 selling points from 4 to 7. You have ${n} selling ${n === 1 ? 'point' : 'points'}`; }, 3, 'Open 03 Positioning'],
+    inside: [() => 'chapter titles', 5, 'Open 05 Outline'],
+    change: [() => 'your reader promise', 3, 'Open 03 Positioning']
+  };
   const REASON = { visit: 'first visit', draft: 'before Draft A+ words', remake: 'before a Remake', remove: 'before a Remove',
     conflict: 'the version not kept', restore: 'before a Restore' };
   const svg = (body, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -783,7 +791,7 @@
   }
 
   function sideCards() {
-    rulesCard = A().rulesCard.make({ nameOf: moduleName, modules: () => page.modules, go: goTo, mark: markOk,
+    rulesCard = A().rulesCard.make({ nameOf: moduleName, modules: () => page.modules, go: goTo, mark: markOk, stepLink,
       undo: (f) => setMarks(R().dropMark(cleanMarks(), f), 'Undone.'), focus: (sel) => paintSide(sel), say: (t) => ctx.say(t) });
     dlCard = A().downloadCard.make({
       bookId: book.id, host: () => (host && host.isConnected ? host : null), page: () => ({ modules: page.modules, marks: page.marks, rev: page.rev }),
@@ -799,17 +807,28 @@
       <ol class="ap-steps">${steps}</ol>${draft.footHtml()}</section>`;
   }
 
-  /** 99d card 2: what the book lacks, while a story picture it keeps from being made is not on the page. */
+  /** A link to a step. by: the id of the words it belongs to. */
+  const stepLink = (step, words, by) => `<a class="ap-link" href="book.html?id=${encodeURIComponent(book.id)}&amp;step=${step}" data-go="${step}" aria-describedby="${by}">${words}</a>`;
+
+  /**
+   * What comes first, above the pictures. 99d card 2: what the book lacks, while a story picture it keeps from being
+   * made is not on the page. Part 12b: a story picture the book cannot make for another reason says it there too
+   * (ROLE_NEED), and a book with no cover has its own note while pictures show words in the cover's place.
+   */
   function missingHtml() {
-    const on = new Set(page.modules.map(roleOf).filter(Boolean));
-    if (!missing.length || on.size === Object.keys(ROLE).length) return '';
-    const rows = missing.map((k, i) => {
-      const [text, step, open] = NEED[k];
-      return `<li data-ap-need="${k}"><span id="ap-need-${i}">${text}</span> · <a class="ap-link" href="book.html?id=${encodeURIComponent(book.id)}&amp;step=${step}" data-go="${step}" aria-describedby="ap-need-${i}">${open}</a></li>`;
-    }).join('');
-    return `<div class="ap-ban" data-level="warn" data-ap-missing><span class="ap-ban-icon">${ICON.warn(20)}</span>
-      <div class="ap-ban-body"><p class="ap-ban-title">A few things come first</p>
-      <p class="ap-ban-text">A+ pictures are made from your book. Finish these, then come back:</p><ul class="ap-needs">${rows}</ul></div></div>`;
+    const on = new Set(page.modules.map(roleOf).filter(Boolean)), can = makeable();
+    const bare = facts.cover ? null : R().coverless(page.modules);
+    let lacks = on.size === Object.keys(ROLE).length ? [] : missing;
+    if (bare && lacks.join() === 'cover') lacks = [];   // the note says it
+    const known = { 3: missing.includes('positioning'), 5: missing.includes('outline') };   // their row says it already
+    const why = Object.keys(ROLE).filter((r) => !on.has(r) && !can.includes(r) && !known[ROLE_NEED[r][1]]);
+    const rows = [...lacks.map((k) => [k, ...NEED[k]]), ...why.map((r) => [r, `“${ROLE[r][0]}” needs ${ROLE_NEED[r][0](facts)}.`, ...ROLE_NEED[r].slice(1)])]
+      .map(([k, text, step, open], i) => `<li data-ap-need="${k}"><span id="ap-need-${i}">${text}</span> · ${stepLink(step, open, `ap-need-${i}`)}</li>`).join('');
+    const box = (name, title, text, more) => `<div class="ap-ban" data-level="warn" ${name}><span class="ap-ban-icon">${ICON.warn(20)}</span>
+      <div class="ap-ban-body"><p class="ap-ban-title">${title}</p>
+      ${text}${more}</div></div>`;
+    return (rows ? box('data-ap-missing', 'A few things come first', '<p class="ap-ban-text">A+ pictures are made from your book. Finish these, then come back:</p>', `<ul class="ap-needs">${rows}</ul>`) : '')
+      + (bare && !lacks.includes('cover') ? box('data-ap-nocover', 'Your book has no cover yet', `<p class="ap-ban-text" id="ap-nocover-w">${bare.words}</p>`, stepLink(9, 'Open 09 Cover', 'ap-nocover-w')) : '');
   }
 
   function emptyHtml() {

@@ -14,7 +14,7 @@ import { AFTER_KEEP, GAPS_DROP, GAPS_KEEP, KEEP } from "../supabase/functions/ge
 const A = globalThis.kdpAplusRules;
 const MARKABLE = ["price", "buy", "reviews", "quotes", "contact", "boast", "health", "other_book", "caps", "time"];
 const MUST_FIX = ["alt_missing", "alt_long", "picture_missing", "no_words", "file_size", "text_on_picture"];
-const AMBER = ["text_small", "time_word", "digits", "quote_source", "contrast", "unsourced", "book_changed", "alt_weak", "emoji", "page_picture"];
+const AMBER = ["text_small", "time_word", "digits", "quote_source", "contrast", "unsourced", "book_changed", "alt_weak", "emoji", "page_picture", "no_cover"];
 
 // ── builders: the shapes 0043 stores ──
 const layer = (id, text, more) => ({ id, type: "text", text, caps: false, hidden: false, noExport: false, ...more });
@@ -262,6 +262,27 @@ Deno.test("picture missing: no picture in the module, an empty one, a removed fi
   assertEquals(miss(mod("m1", { pics: [pic("p1", { layers: [cover] })] })), []);
   assertEquals(miss(mod("m1", { pics: [pic("p1", { layers: [cover] })] }), { cover: false }).length, 1);
   assertEquals(miss(mod("m1", { type: "three_images", pics: [pic("p1", { layers: [image] })] })).map((x) => x[2]), ["Module 01 has 1 of 3 pictures."]);
+});
+Deno.test("no cover (Part 12b): one amber note names the pictures that show words in its place; it stops nothing, and 11's card is the same", () => {
+  const story = (n, role, more) => mod(`m${n}`, { role, pics: [pic(`p${n}`, { made: { template: role, key: "k" }, ...more })] });
+  const five = ["promise", "method", "benefits", "inside", "change"].map((r, i) => story(i + 1, r)), bare = { cover: false };
+  const words = (modules, f = bare) => rule(run(modules, f), "no_cover").map((x) => x.words);
+  const list = run(five, bare);
+  assertEquals(list.map((f) => [f.rule, f.level, f.module, f.picture, f.markable, f.hash]), [["no_cover", "amber", "m1", "p1", false, null]]);
+  assertEquals(A.RULES.find((r) => r.code === "no_cover").title, "Your cover on the pictures");
+  assertEquals(list[0].words, "Your book has no cover yet. Pictures 01 and 05 show words in place of the cover. Make one in 09 Cover, then Remake from the book.");
+  assertEquals(A.coverless(five), { nums: ["01", "05"], words: "Pictures 01 and 05 show words in place of the cover. Make one in 09 Cover, then Remake from the book." });
+  const with_ = A.verdict(five, run(five), []), without = A.verdict(five, list, []);
+  assertEquals([without.canDownload, without.amber, without.card], [true, 1, with_.card]);
+  // The numbers follow the page, and one picture is one picture.
+  assertEquals(words([five[1], five[0], five[4]]), ["Your book has no cover yet. Pictures 02 and 03 show words in place of the cover. Make one in 09 Cover, then Remake from the book."]);
+  assertEquals(words([five[1], five[4]]), ["Your book has no cover yet. Picture 02 shows words in place of the cover. Make one in 09 Cover, then Remake from the book."]);
+  // Not when the book has a cover, when that is not known, or when no picture needs one.
+  assertEquals([words(five, {}), words(five, { cover: undefined }), words(five.slice(1, 4)), A.coverless(five.slice(1, 4))], [[], [], [], null]);
+  assertEquals(words([story(1, "promise", own()), mod("m2")]), []);
+  // A picture with the cover's place on it is the red rule's: "missing".
+  const place = story(1, "promise", { layers: [{ id: "c", type: "image", asset: null, part: "cover", look: "standing" }] });
+  assertEquals(run([place], bare).map((f) => f.rule), ["picture_missing"]);
 });
 Deno.test("the “no words” tick: missing on an own picture is red and not markable", () => {
   assertEquals(run([mod("m1", { pics: [pic("p1", own({ no_words_at: null }))] })]).map((f) => [f.rule, f.level, f.markable]), [["no_words", "red", false]]);

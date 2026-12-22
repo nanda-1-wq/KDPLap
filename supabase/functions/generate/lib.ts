@@ -95,7 +95,7 @@ export {
 export { competitorNamed, contactsIn, emojisIn, findings, freeWord, KEYWORD_RED, keywordRed, repeatKey } from "./lib/metadata_words.ts";
 export {
   APLUS_DROPS, APLUS_WORDS_SCHEMA, APLUS_WORDS_SYSTEM, aplusBriefDone, type AplusCard, type AplusChapter, aplusChapters, type AplusContext, type AplusRole, type AplusRoleWords, type AplusWords,
-  type AplusWordsJob, aplusWordsUserMessage, interpretAplusWords, NO_TEXT,
+  aplusHasCover, type AplusWordsJob, aplusWordsUserMessage, interpretAplusWords, NO_TEXT,
 } from "./lib/aplus_ai.ts";
 export { APLUS_RED, aplusRed, type AplusWho, type AplusWhy, aplusWhy, capsRun, chapterWrong } from "./lib/aplus_words.ts";
 export { sseEvent, ssePing, sseReader, type SseEvent } from "./lib/sse.ts";

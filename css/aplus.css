@@ -127,7 +127,7 @@
 .ap-ban[data-level="warn"] { border-color: var(--warning); background: var(--warning-bg); }
 .ap-ban[data-level="warn"] .ap-ban-icon, .ap-ban[data-level="warn"] .ap-ban-title { color: var(--warning); }
 .ap-needs { padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-md); }
-.ap-needs .ap-link { display: inline-flex; align-items: center; min-height: var(--control-h); }
+.ap-needs .ap-link, .ap-ban-body > .ap-link, .ap-rule-acts .ap-link { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--control-h); font-size: var(--text-md); }
 
 /* The intro (99) */
 .ap-intro-text { display: flex; gap: var(--space-3); align-items: flex-start; }

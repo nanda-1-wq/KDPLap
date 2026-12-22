@@ -18,13 +18,16 @@ import { asData, obj, type Outcome, readReply, str, STRING_LIST } from "./common
 import { briefBlock, positioningBlock, positioningValues } from "./context.ts";
 import { APLUS, META } from "./limits.ts";
 import { anyDrop, DATA_RULE, type MetaLog, objectOf, plainLine, readAngles, refuse } from "./metadata_ai.ts";
-import { APLUS_RED, type AplusWho, aplusWhy } from "./aplus_words.ts";
+import { APLUS_RED, type AplusWho, aplusWhy, namesCover } from "./aplus_words.ts";
 import { findings, plain, size } from "./metadata_words.ts";
 import { sentencesOf, unsourcedList } from "./numbers.ts";
 import { outlineBlock, outlineChapters, type OutlineCheckContext, outlineCheckKnown } from "./outline_check.ts";
 
-/** Read through RLS as the caller. penName, competitors, insights and sources are for the checks: they never go in the prompt. */
-export type AplusContext = OutlineCheckContext & { book: { title: string | null; subtitle: string | null }; penName: string | null };
+/** Read through RLS as the caller. penName, competitors, insights and sources are for the checks: they never go in the prompt.
+    cover: the book has one (Part 12b). With none, pictures 1 and 5 hold only words, and the prompt says so. */
+export type AplusContext = OutlineCheckContext & { book: { title: string | null; subtitle: string | null }; penName: string | null; cover: boolean };
+/** The book has a cover as the A+ page counts it (factsOf in js/book-aplus.js): its cover_designs row has a layer. */
+export const aplusHasCover = (design: unknown) => { const { layers } = obj(design); return Array.isArray(layers) && layers.length > 0; };
 export type AplusWordsJob = { stage: "aplus_words"; ctx: AplusContext };
 
 export type AplusRole = (typeof APLUS.roles)[number];
@@ -44,16 +47,21 @@ export type AplusWords = { roles: Record<AplusRole, AplusRoleWords>; angles: str
 /** Every picture prompt ends with this: KDP's pictures carry our words, never the ones an image AI draws. */
 export const NO_TEXT = "No text, no letters, no logos.";
 
-export const APLUS_WORDS_SYSTEM = `You write the short texts for the A+ Content of a nonfiction book: five pictures on its Amazon page, below the description. The app makes the pictures. You write only the words.
+/** What differs with a cover and without one: [the promise picture, the change picture, one more rule]. */
+const WITH_COVER = ["the book cover next to a headline and one line", "the book as a paperback, on a tablet and on a phone, with a headline and one line", ""];
+const NO_COVER = ["a headline and one line on a plain background", "a headline and one line on a plain background",
+  "\n- The book has no cover yet, so no picture shows a cover or the book. Never mention a cover, the book as an object, a paperback, a tablet or a phone in alt or prompt."];
+
+const systemText = ([promise, change, rule]: string[]) => `You write the short texts for the A+ Content of a nonfiction book: five pictures on its Amazon page, below the description. The app makes the pictures. You write only the words.
 
 The user message holds data inside XML tags: <book>, <brief>, <locked_positioning> and <outline>. ${DATA_RULE}
 
 The five pictures:
-- promise: the book cover next to a headline and one line. The change the reader wants, from <reader_promise>.
+- promise: ${promise}. The change the reader wants, from <reader_promise>.
 - method: ${APLUS.methodItems} cards that show how the book works, in order, from <approach> and <outline>.
 - benefits: ${APLUS.benefitItems} cards. Each is one thing the reader gets, from <selling_points> and <lacks>.
 - inside: up to ${APLUS.insideItems} cards, each for one chapter in <outline>. Pick the chapters that show best what the book covers.
-- change: the book as a paperback, on a tablet and on a phone, with a headline and one line. How life looks after the book.
+- change: ${change}. How life looks after the book.
 
 For each picture:
 - headline: at most ${APLUS.headline} characters, in Title Case. No period at the end.
@@ -66,7 +74,7 @@ Rules:
 - Use only what is in the data. Do not invent features, chapters, results, studies, quotes, awards or facts about the author.
 - Each text stands alone. Do not use the same headline or card twice.
 - Use a number only when it is in <book>, <brief> or <outline>. Write numbers under 10 as words.
-- Do not write a chapter number in a text.
+- Do not write a chapter number in a text.${rule}
 
 Amazon rejects a page with any of these, so never write:
 - prices, discounts, "free" things or calls to buy or order
@@ -82,6 +90,10 @@ Amazon rejects a page with any of these, so never write:
 Clear, simple words. Short sentences. Active voice. Speak to the reader as "you". No em dashes.
 
 new_angles: if you used an idea that is not in the Brief or the Positioning, name it here in a few words, at most ${META.angles}. If there is none, return an empty list.`;
+
+export const APLUS_WORDS_SYSTEM = systemText(WITH_COVER);
+const APLUS_WORDS_SYSTEM_NO_COVER = systemText(NO_COVER);
+export const aplusWordsSystem = (ctx: AplusContext) => (ctx.cover ? APLUS_WORDS_SYSTEM : APLUS_WORDS_SYSTEM_NO_COVER);
 
 const TEXT = { type: "string" };
 const listOf = (item: unknown) => ({ type: "array", items: item });
@@ -118,8 +130,9 @@ export const aplusChapters = (ctx: AplusContext) => outlineChapters(ctx.outline)
 
 /* ── Reply: our code decides what is kept ── */
 
-/** Why something was dropped, for the log: fixed words, in this order. name: your own book or pen name in an image prompt. */
-export const APLUS_DROPS = ["tag", ...APLUS_RED, "emoji", "chapter", "name", "long", "repeat", "no_headline"] as const;
+/** Why something was dropped, for the log: fixed words, in this order. name: your own book or pen name in an image prompt.
+    cover: an alt text or an image prompt that names a cover, for a book that has none. */
+export const APLUS_DROPS = ["tag", ...APLUS_RED, "emoji", "chapter", "name", "long", "repeat", "no_headline", "cover"] as const;
 export type AplusDrop = (typeof APLUS_DROPS)[number];
 
 /** “The whole text in quotes” without them. */
@@ -158,6 +171,7 @@ function readRoles(out: Record<string, unknown>, ctx: AplusContext, dropped: Rec
     const t = text(raw, APLUS.prompt);
     if (!t) return null;
     if (findings(t, [own]).some((f) => f.why === "name")) return drop("name");
+    if (!ctx.cover && namesCover(t)) return drop("cover");
     if (says(t)) return t;
     const room = APLUS.prompt - size(NO_TEXT) - 2;   // a period and a space
     const kept = size(t) <= room ? t : sentencesThatFit(t, room);
@@ -196,9 +210,11 @@ function readRoles(out: Record<string, unknown>, ctx: AplusContext, dropped: Rec
     const items = name === "method" ? cards(list, APLUS.methodItems) : name === "benefits" ? cards(list, APLUS.benefitItems) : name === "inside" ? inside(list) : [];
     const alt = text(r.alt, APLUS.alt);
     const shown = [headline, line, ...items.flatMap((c) => (!c ? [] : "title" in c ? [c.title, c.line] : [c.line]))];
+    // What stands on the picture may be about covers: only the rest of the alt text says what the picture shows.
+    const rest = shown.reduce<string>((t, s) => (s ? t.replaceAll(s, " ") : t), alt ?? "");
     return {
       headline, line, items,
-      alt: alt && !headline ? drop("no_headline") : alt,   // the alt text repeats the headline
+      alt: alt && !headline ? drop("no_headline") : alt && !ctx.cover && namesCover(rest) ? drop("cover") : alt,   // the alt text repeats the headline
       prompt: prompt(r.prompt),
       unsourced: shown.filter((t): t is string => !!t && unsourcedList(t, known).length > 0),
     };

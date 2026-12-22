@@ -64,7 +64,7 @@
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.117.2";
 import { makeHandler, type SavedTitleOption, type Store, type UsageRow } from "./handler.ts";
 import type { BriefContext, Competitor, CoverBlurbContext, CoverSuggestContext, MetaCategoryContext, OutlineContext, OutlineRow, PartContext, PartDraftContext, PartRow, PenRow, PositioningContext, PromiseContext, ReviewContext, TitleContext, TopicRow, WriteChapterRow, WriteContext } from "./lib.ts";
-import { outlineHasWriting, RUN_STALE, stopAllRuns, WRITE_TIMING } from "./lib.ts";
+import { aplusHasCover, outlineHasWriting, RUN_STALE, stopAllRuns, WRITE_TIMING } from "./lib.ts";
 
 const PAGE = 1000; // PostgREST returns at most 1000 rows per request
 
@@ -633,18 +633,23 @@ function openStore(authHeader: string): Store {
       return { bookId: data.id as string, description: meta?.description ?? null };
     },
 
-    // aplus_words: the positioning read, the title and subtitle, the pen name and the saved outline
-    // (outline_json, 0016). The pen name and the Research are for the checks: the prompt has neither.
+    // aplus_words: the positioning read, the title and subtitle, the pen name, the saved outline
+    // (outline_json, 0016) and whether 09 has a cover (one design for each book, 0030). The pen name and the
+    // Research are for the checks: the prompt has neither.
     async getAplusContext(bookId) {
       const data = await readBook(bookId, `${POSITIONING_SELECT}, title, subtitle, pen_name:pen_names ( name )`);
       const ctx = data && positioningContext(data);
       if (!ctx) return null;
-      const { data: outline, error } = await asUser.rpc("outline_json", { p_book_id: bookId });
-      if (error) throw error;
+      const [{ data: outline, error }, design] = await Promise.all([
+        asUser.rpc("outline_json", { p_book_id: bookId }),
+        asUser.from("cover_designs").select("layers").eq("book_id", bookId).maybeSingle(),
+      ]);
+      if (error || design.error) throw error || design.error;
       return {
         ...ctx,
         book: { title: data.title ?? null, subtitle: data.subtitle ?? null },
         penName: (one(data.pen_name) as { name: string | null } | null)?.name ?? null,
+        cover: aplusHasCover(design.data),
         outline: (outline ?? []) as OutlineRow[],
       };
     },

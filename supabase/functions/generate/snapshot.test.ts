@@ -2,6 +2,7 @@
 // Check:  deno test --allow-read supabase/functions/generate/snapshot.test.ts
 // Record: deno test --allow-read --allow-write supabase/functions/generate/snapshot.test.ts -- --update
 // A refactor must leave __snapshots__/snapshot.test.ts.snap unchanged.
+import { assertEquals } from "jsr:@std/assert@1";
 import { assertSnapshot } from "jsr:@std/testing@1/snapshot";
 import * as L from "./lib.ts";
 import {
@@ -452,6 +453,10 @@ Deno.test("snapshot: metadata stages, requests and replies", async (t) => {
 Deno.test("snapshot: aplus_words, the request and the replies", async (t) => {
   const job = L.stageDef("aplus_words").check(L.parseInput(JSON.stringify(awid))!, aplusCtx()) as L.Job;
   await assertSnapshot(t, L.buildRequest(job), { name: "buildRequest aplus_words" });
+  // Part 12b: a book with no cover. Only the system text differs.
+  const bare = L.buildRequest(L.stageDef("aplus_words").check(L.parseInput(JSON.stringify(awid))!, aplusCtx({ cover: false })) as L.Job);
+  assertEquals({ ...bare, system: "" }, { ...L.buildRequest(job), system: "" });
+  await assertSnapshot(t, bare.system, { name: "buildRequest aplus_words no cover, the system text" });
   const cases: [string, Setup, () => Request][] = [
     ["aplus_words success", { provider: reply("end_turn", APLUS_OUT) }, () => post(awid)],
     ["aplus_words dropped lines", { provider: reply("end_turn", { ...APLUS_OUT, promise: { headline: "Buy now", line: "The best book on yoga", alt: "The cover", prompt: "" } }) }, () => post(awid)],

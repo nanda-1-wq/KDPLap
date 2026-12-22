@@ -681,7 +681,8 @@ The A+ Content page (v3 stage 3) has its own suite, `aplus`. Its mock has a book
 to 11 is not a race. The files:
 - The page: `t-page-first` (the first visit makes 5 pictures), `t-page-cards` (a card and its fields), `t-page-save` (save
   states, two tabs), `t-page-versions` (Earlier versions, marks), `t-page-remake` (the book changed), `t-page-remove`
-  (Remove, no modules), `t-page-narrow` (900 wide, the keyboard).
+  (Remove, no modules), `t-page-narrow` (900 wide, the keyboard), `t-nocover` (a book with no cover: the note, its line
+  in the rules card, the link to 09; why a story picture cannot be made).
 - The picture editor: `t-editor-open` (its frame, Back, Done), `t-editor-text`, `t-editor-bars`, `t-editor-layers`,
   `t-editor-panels`, `t-editor-save`, `t-editor-upload`, `t-editor-narrow` (900 wide, 44 px, the keyboard).
 - Own pictures: `t-own-page` (a page of the book), `t-own-book` (the cover, About the author), `t-own-list` (from Uploads),
@@ -694,7 +695,8 @@ to 11 is not a race. The files:
   are not saved), `t-safe` (markup in every text stays text; 44 px).
 - Helpers: `mock.js`, `fixture-zip.js` (reads the zip). `t-templates-real.mjs` runs with node: it draws the 5 story pictures
   and compares them with the goldens (`harness.js`, `engine.html`, `tools/aplus-page.mjs`).
-- Pictures, not checks: `t-shots-p5`, `t-shots-p6`, `t-shots-p7`, `t-shots-p8`, `t-shots-p9`, `t-shots-p10`.
+- Pictures, not checks: `t-shots-p5`, `t-shots-p6`, `t-shots-p7`, `t-shots-p8`, `t-shots-p9`, `t-shots-p10`,
+  `t-shots-p12b`.
 In a test of leaving, go into the page by 11's own button. The browser's Back out of the app opens the browser's real
 "Leave site?" question, and that stops playwright-cli.
 The cover suite has two files for A+: `t-aplus-use` (removing a picture that A+ uses) and `t-assets-full` (600 pictures).

@@ -29,6 +29,8 @@
                                   it is not about one). text: the whole text that broke the rule. hash: its key, only when
                                   it can be marked as OK. One finding for each rule and text.
                                   field: 'heading', 'body' or 'alt', only when it is about that field of the page
+     coverless(modules)         → { nums: ['01', '05'], words } of the story pictures with no cover on them, or null.
+                                  Ask it only for a book with no cover (Part 12b)
      addMark(marks, finding)    → the marks with this one, or null when it cannot be marked (or 100 are kept already)
      dropMark(marks, finding)   → the marks without this one (Undo)
      applyMarks(findings, marks)→ { open, marked, marks }: marks without the ones that match nothing any more. Save
@@ -57,8 +59,10 @@
     ['text_small', 'Words readable on phones'], ['time_word', 'New, now and yet'], ['digits', 'Numbers under 10 spelled out'],
     ['quote_source', 'Quotes are from known publications'], ['contrast', 'Words easy to read'], ['unsourced', 'Numbers have a source'],
     ['book_changed', 'Pictures match the book'], ['alt_weak', 'Alt text says what the picture shows'], ['emoji', 'No emojis'],
-    ['page_picture', 'Book pages readable on phones'],
+    ['page_picture', 'Book pages readable on phones'], ['no_cover', 'Your cover on the pictures'],
   ];
+  // The story pictures that show the cover (js/aplus/templates.js): with no cover they are made of words only.
+  const COVER_STORY = /^(?:promise|change)$/;
   // A picture made from pages of the book (js/aplus/page-picture.js KINDS): the rules cannot read its words.
   const PAGE_PICTURE = /^page_(?:spread|contents|chapter)$/;
   const table = (list, level, markable) => list.map(([code, title]) => Object.freeze({ code, level, markable, title }));
@@ -405,6 +409,15 @@
     return !layers.length || layers.some((l) => l.type === 'image' && (l.part === 'cover' ? !hasCover : !l.asset || gone.has(l.asset)));
   }
 
+  /** Part 12b: the pictures made with words in place of the cover. The page's note and the amber rule say the same. */
+  const isBare = (p) => !p.own && !!p.made && COVER_STORY.test(p.made.template) && printed(p).length > 0 && !printed(p).some((l) => l.part === 'cover');
+  function coverless(modules) {
+    const nums = known(modules).flatMap((m, i) => (picsOf(m).some(isBare) ? [two(i)] : []));
+    if (!nums.length) return null;
+    const last = nums.at(-1), many = nums.length > 1;
+    return { nums, words: `${many ? `Pictures ${nums.slice(0, -1).join(', ')} and ${last} show` : `Picture ${last} shows`} words in place of the cover. Make one in 09 Cover, then Remake from the book.` };
+  }
+
   function check(modules, facts) {
     const f = facts || {}, gone = new Set(f.missing || []), names = namesOf(f), list = known(modules);
     const found = list.map(() => []), quotes = [];
@@ -438,6 +451,13 @@
       const n = quotesIn(t);
       if (n) quotes.push({ i, n, place, at, text: raw });
     };
+
+    // One note for the page, on its first picture without the cover. Never red: such a page can be downloaded.
+    const bare = f.cover === false ? coverless(list) : null;
+    if (bare) {
+      const i = list.findIndex((m) => picsOf(m).some(isBare));
+      add(i, 'no_cover', `Your book has no cover yet. ${bare.words}`, { picture: picsOf(list[i]).find(isBare).id });
+    }
 
     list.forEach((m, i) => {
       const M0 = MODULES[m.type], many = M0.pics > 1, mod = `Module ${two(i)}`, pics = picsOf(m);
@@ -551,5 +571,5 @@
     return blocks.length ? `${blocks.join('\n\n')}\n` : '';
   }
 
-  root.kdpAplusRules = Object.freeze({ LIMITS, RULES, MODULES, moduleName, check, addMark, dropMark, applyMarks, verdict, fileName, textFile });
+  root.kdpAplusRules = Object.freeze({ LIMITS, RULES, MODULES, moduleName, check, coverless, addMark, dropMark, applyMarks, verdict, fileName, textFile });
 })(typeof window !== 'undefined' ? window : globalThis);

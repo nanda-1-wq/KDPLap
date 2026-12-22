@@ -388,6 +388,7 @@ export const aplusCtx = (extra: Partial<AplusContext> = {}): AplusContext => ({
   ...outlineCheckCtx(),
   book: { title: "Chair Yoga for Seniors Over 60", subtitle: "Gentle 15-Minute Routines" },
   penName: "Nora Hale",
+  cover: true,
   ...extra,
 });
 export const awid = { stage: "aplus_words" as const, bookId: BOOK_ID };
