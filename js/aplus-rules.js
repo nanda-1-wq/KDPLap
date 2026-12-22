@@ -64,6 +64,8 @@
     contact: 'KDP does not allow links or contact details.', boast: 'KDP rejects boasts and guarantees.', health: 'KDP rejects health claims.',
     other_book: 'KDP rejects other authors and their books.', time: 'KDP rejects words about time.',
   };
+  // Part 9 (owner, Dec 22): a boast that only names a test or an approval is fine with its source.
+  const SAYS_CERTIFIED = 'Add who certified it and the year, then Mark as OK.';
 
   // KDP has two overlay modules and no plain one (names checked in KDP, Dec 22): the look of 0044 says which.
   const OVERLAY = Object.freeze({ dark: 'Standard Image & Dark Text Overlay', light: 'Standard Image & Light Text Overlay' });
@@ -205,6 +207,11 @@
   const fineOnly = ({ before, after }) => NOT.test(before) || /^\s+(?:(?:today|tonight|now)\s+)?(?:is|are|to)\b/iu.test(after)
     || (/^\s+for\s+(?:you|me|us|them|some)\b/iu.test(after) && /\b(?:pick|find|choose|keep)\s+(?:the\s+)?$/iu.test(before));
 
+  // Part 9 (owner, Dec 22): words that say who tested or approved the book. KDP wants to know who and when. "Not tested yet" and
+  // "what tested means" claim nothing; "nothing but proven steps" does.
+  const CERTIFIED = '(?:recommended\\s+by|certified|tested|approved|proven|validated)';
+  const fineCertified = ({ before }) => /\b(?:(?:not|never|isn['’]?t|aren['’]?t|wasn['’]?t|weren['’]?t)\s+(?:(?:been|be|yet)\s+)?|(?:what|whether)\s+)$/iu.test(before);
+
   // Words the keyword lists do not have: KDP names them for A+ (help page G4WB7VPPEAREHAAD), or they only appear in running text.
   const MORE = [
     ['price', rx('\\baffordabl[ey]\\b')], ['price', rx('\\bhalf\\s+price\\b')], ['price', rx('\\bbuy\\s+(?:one|two|1|2),?\\s+get\\b')],
@@ -262,6 +269,9 @@
     // KDP: no holiday references
     ['time', rx('\\b(?:christmas|xmas|hanukkah|thanksgiving|halloween|easter|black\\s+friday|cyber\\s+monday|prime\\s+day|(?:valentine|mother|father)[\'’]?s[\'’]?\\s+day|new\\s+year[\'’]s(?:\\s+(?:day|eve))?)\\b')],
     ['time', rx('\\bholiday\\s+(?:season|gifts?|sales?|deals?|offers?|shopping)\\b')],
+    // Part 9 (owner, Dec 22): a book can leave these programs. Prime Reading has no rule.
+    ['time', rx('\\bkindle[\\s\\p{Pd}]+unlimited\\b')], ['time', rx('\\bkindle\\+(?![\\p{L}\\p{N}])')],
+    ['boast', rx(`\\b${CERTIFIED}\\b`), fineCertified],
   ];
 
   let memo = null;
@@ -397,11 +407,16 @@
       found[i].push({ rule, level, module: list[i].id, picture, layer, text, words, markable, hash: markable ? keyOf(text) : null });
     };
 
+    /** What to do about these words. A word of a certification has its own answer (Part 9); with another boast, both. */
+    const certified = oneOf(CERTIFIED);
+    const advice = (rule, hits) => (rule !== 'boast' ? SAYS[rule]
+      : [hits.some((h) => !certified.test(h)) && SAYS.boast, hits.some((h) => certified.test(h)) && SAYS_CERTIFIED].filter(Boolean).join(' '));
+
     /** Every rule about words, for one text. shown: as it stands on the picture (the All caps switch). */
     const words = (i, place, raw, at, shown = raw) => {
       if (!line(raw)) return;
       const say = (rule, text, whole = raw) => add(i, rule, `${place}: ${text}`, { ...at, text: whole }), { words: red, spans, text: t } = redWords(raw, names);
-      for (const [rule] of RED) if (red.has(rule)) say(rule, `${quoted(red.get(rule).slice(0, 3))}. ${SAYS[rule]}`);
+      for (const [rule] of RED) if (red.has(rule)) say(rule, `${quoted(red.get(rule).slice(0, 3))}. ${advice(rule, red.get(rule))}`);
       const run = capsRun(seen(shown));
       if (run) say('caps', `“${clip(run)}” is in all caps. KDP can reject it.`, shown);
 
@@ -436,6 +451,11 @@
           if (typeof ratio === 'number' && ratio < LIMITS.contrast) add(i, 'contrast', `${place}: ${name} is hard to read (${Math.floor(ratio * 10) / 10} : 1). Aim for ${LIMITS.contrast} : 1.`, { ...here, text: l.text });
         }
         if (!p.own && p.made && fact.key && fact.key !== p.made.key) add(i, 'book_changed', `${place}: your book changed after it was made.`, at);
+
+        if (many && p.text) {   // 0044: Three Images has a headline and a text under each picture
+          words(i, `${mod} headline ${j + 1}`, p.text.heading, at);
+          words(i, `${mod} body text ${j + 1}`, p.text.body, at);
+        }
 
         const alt = line(p.alt), altPlace = `${mod} alt text${many ? ` ${j + 1}` : ''}`;
         if (!alt) { add(i, 'alt_missing', `${place} has no alt text.`, at); return; }
@@ -502,14 +522,18 @@
 
   function textFile(modules, facts) {
     const made = (facts && facts.pictures) || {}, EMPTY = '(leave empty)';
+    /** The headline and the text of a module (n: '') or of one picture of Three Images (n: ' 1'). */
+    const under = (text, n) => {
+      const { heading, body } = text || {}, b = plainLines(body);
+      return [`Headline${n}: ${line(plainLines(heading)) || EMPTY}`, `Body text${n}:${b.includes('\n') ? '\n' : ' '}${b || EMPTY}`];
+    };
     const blocks = known(modules).map((m, i) => {
-      const { pics } = MODULES[m.type], out = [`Module ${two(i)}: ${moduleName(m)}`], text = m.text || {};
+      const { pics } = MODULES[m.type], out = [`Module ${two(i)}: ${moduleName(m)}`];
       for (let j = 0; j < pics; j++) {
         const p = (m.pics || [])[j] || {}, n = pics > 1 ? ` ${j + 1}` : '';
-        out.push(`Picture${n}: ${fileName(m, i, j, (made[p.id] || {}).ext)}`, `Alt text${n}: ${line(plainLines(p.alt)) || '(missing)'}`);
+        out.push(`Picture${n}: ${fileName(m, i, j, (made[p.id] || {}).ext)}`, `Alt text${n}: ${line(plainLines(p.alt)) || '(missing)'}`, ...(n ? under(p.text, n) : []));
       }
-      const body = plainLines(text.body);
-      out.push(`Headline: ${line(plainLines(text.heading)) || EMPTY}`, `Body text:${body.includes('\n') ? '\n' : ' '}${body || EMPTY}`);
+      out.push(...under(m.text, ''));
       return out.join('\n');
     });
     return blocks.length ? `${blocks.join('\n\n')}\n` : '';

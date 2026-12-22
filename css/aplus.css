@@ -25,8 +25,7 @@
   /* Part 6, the picture editor (99b, 99f, 99e) */
   --app-ape-aside-w: 300px;    /* 99b: the right panel */
   --app-ape-panel-w: 280px;    /* 99b, 99f: the left panel, wider than 09's 240 so a layer's name has room for 2 lines */
-  --app-ape-phone-w: 262px;    /* 99b: the phone view, 262 × 162 */
-  --app-ape-phone-h: 162px;
+  --app-ape-phone-w: 262px;    /* 99b: the phone view, 262 × 162 for a 970 × 600 picture */
   --app-ape-cover-h: 88px;     /* 99f Book: the two cover tiles */
   --app-ape-chip-pad: 3px 10px;
   --app-ape-mark: 2px;         /* the phone view's mark around small text */
@@ -34,6 +33,12 @@
   --app-apc-kind-h: 72px;      /* a "From your book" tile */
   --app-apc-asset: 84px;       /* a picture of Uploads */
   --app-apc-list-h: 200px;     /* the uploads list scrolls after two rows */
+  /* Part 9, the other modules (99e cards 15 and 16) */
+  --app-ap-beside-w: 300px;    /* a single picture, the words beside it */
+  --app-ap-obox-w: 60%;        /* the overlay's box on its picture */
+  --app-ap-obox-h: 84%;
+  --app-ap-add-w: 600px;       /* Add module: a name, what it is and its button on one row */
+  --app-ap-off-w: 220px;       /* "Make this one on KDP" and why */
 }
 
 .ap {
@@ -192,6 +197,8 @@
 
 .ap-pic-band { padding: var(--space-5); display: flex; justify-content: center; background: var(--mist); }
 .ap-pic { width: min(100%, var(--app-ap-pic-w)); aspect-ratio: 970 / 600; border-radius: var(--radius-sm); overflow: hidden; background: var(--stone); }
+.ap-pic:is([data-ap-type="single_left"], [data-ap-type="single_right"], [data-ap-type="three_images"]) { aspect-ratio: 1; }
+.ap-pic[data-ap-type="image_overlay"] { aspect-ratio: 1940 / 600; }
 .ap-pic[data-ap-drawn="0"] { animation: skel-pulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ap-pic[data-ap-drawn="0"] { animation: none; } }
 .ap-canvas { display: block; width: 100%; height: 100%; }
@@ -236,6 +243,36 @@
 .ap-under .link-btn { min-height: var(--control-h); display: inline-flex; align-items: center; vertical-align: middle; font-weight: 600; text-underline-offset: var(--app-ap-underline); }
 .ap-under-open { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--mist); }
 
+/* Part 9 (99e card 15). A single picture, the words beside it; Right has the words first. */
+.ap-mod-note { padding: var(--space-4) 22px 0; }
+.ap-beside { display: grid; align-items: stretch; }
+.ap-beside[data-ap-beside="left"] { grid-template-columns: minmax(0, var(--app-ap-beside-w)) minmax(0, 1fr); }
+.ap-beside[data-ap-beside="right"] { grid-template-columns: minmax(0, 1fr) minmax(0, var(--app-ap-beside-w)); }
+.ap-beside-pic { min-width: 0; display: flex; flex-direction: column; justify-content: center; background: var(--mist); }
+.ap-beside-pic [data-ap-failed], .ap-beside-pic .ap-ban { margin: var(--space-4); }
+.ap-beside-words { min-width: 0; padding: var(--space-5) 22px; display: flex; flex-direction: column; gap: var(--space-3); }
+/* Three pictures in a row, each with its own buttons, words and alt text */
+.ap-three { padding: var(--space-4) 22px var(--space-5); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.ap-three-one { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.ap-three-h { margin: 0; font-size: var(--text-md); font-weight: 600; }
+.ap-three-h:focus { outline: none; }
+.ap-three-h:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ap-three .ap-pic-band { padding: 0; background: none; }
+.ap-three .ap-mod-acts, .ap-three .ap-own { padding: 0; }
+.ap-three .ap-changed, .ap-three .ap-gone > .ap-ban { margin: 0; }
+.ap-three .ap-gone { display: flex; flex-direction: column; gap: var(--space-3); }
+.ap-three .ap-mod-acts .btn { flex: 1 1 100%; }
+.ap-three .ap-made { margin-left: 0; }
+.ap-three .ap-field-head, .ap-three .ap-field-row { flex-wrap: wrap; gap: 6px; }
+/* The overlay: KDP lays the box over the picture. Its words are the fields under it. */
+.ap-over { position: relative; width: min(100%, var(--app-ap-pic-w)); }
+.ap-over .ap-pic-none { align-items: start; padding-top: var(--space-4); box-sizing: border-box; }   /* above the box */
+.ap-obox { position: absolute; inset: 0; margin: auto; width: fit-content; max-width: var(--app-ap-obox-w); height: fit-content; max-height: var(--app-ap-obox-h); box-sizing: border-box; overflow: hidden; padding: var(--space-3) var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); border-radius: var(--radius-sm); font-size: var(--text-sm); line-height: 1.45; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+.ap-obox b { font-size: var(--text-base); }
+/* look names the words, as KDP does: Dark Text = dark words on a light box, Light Text = light words on a dark box */
+.ap-obox[data-look="dark"] { background: color-mix(in srgb, var(--surface) 86%, transparent); color: var(--ink); }
+.ap-obox[data-look="light"] { background: color-mix(in srgb, var(--ink) 80%, transparent); color: var(--surface); }
+
 /* No modules (99d card 5) and the foot (99) */
 .ap-empty { align-items: center; text-align: center; padding: var(--space-8) var(--space-6); }
 .ap-empty-title { font-size: var(--text-base); font-weight: 600; }
@@ -271,6 +308,15 @@
 .ap-dlg-error { margin: 0; display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-md); color: var(--danger); }
 .ap-add-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
 .ap-add-row { width: 100%; height: auto; min-height: var(--control-h); padding: var(--space-2) var(--space-4); flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; text-align: left; }
+
+/* Part 9, 99e card 16: KDP's 17 modules. The dialog scrolls when the window is short. */
+.ap-dialog[data-ap-dialog="add"] { width: min(var(--app-ap-add-w), calc(100vw - var(--space-8))); }
+.ap-dialog h3 { margin: var(--space-2) 0 0; }
+.ap-kdp-list { margin: 0; padding: 0; list-style: none; }
+.ap-kdp-row { min-height: var(--app-ap-row-h); padding: var(--space-1) 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); border-top: 1px solid var(--mist); font-size: var(--text-base); }
+.ap-kdp-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ap-kdp-row .btn { flex-shrink: 0; }
+.ap-dialog .ap-kdp-off { flex-shrink: 0; max-width: var(--app-ap-off-w); text-align: right; }
 
 /* ── Part 7: Change picture (99e card 13). The ticks, the busy line and the red box are the Upload panel's too. ── */
 .apc { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
@@ -410,7 +456,7 @@
 .ape-find[data-level="red"] > svg, .ape-find[data-level="red"] strong { color: var(--danger); }
 .ape-phone-wrap { display: flex; flex-direction: column; gap: var(--space-2); }
 .ape-ah { margin: 0; font-size: var(--text-sm); font-weight: 600; }
-.ape-phone { position: relative; box-sizing: content-box; width: var(--app-ape-phone-w); height: var(--app-ape-phone-h); border: 1px solid var(--stone); border-radius: var(--radius-sm); overflow: hidden; }
+.ape-phone { position: relative; box-sizing: content-box; width: var(--app-ape-phone-w); aspect-ratio: var(--ape-ratio); border: 1px solid var(--stone); border-radius: var(--radius-sm); overflow: hidden; }
 .ape-phone-cv { display: block; width: 100%; height: 100%; }
 .ape-phone-marks { position: absolute; inset: 0; pointer-events: none; }
 .ape-phone-mark { position: absolute; box-sizing: border-box; outline: var(--app-ape-mark) dashed var(--warning); outline-offset: 1px; }

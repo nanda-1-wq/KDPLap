@@ -39,7 +39,13 @@
    - Part 8: Draft A+ words (js/aplus/draft-card.js, design 99d cards 10 to 12), in the intro card: one AI call
      (generate's aplus_words) writes the short words, alt text and prompt of the story pictures. Nothing is saved
      before Use these; then a 'draft' snapshot, the new pictures with the same ids, and the save with the rev.
-   Later Parts: the other modules (9), the rules card, Mark as OK and Download (10). Their buttons are off.
+   - Part 9: Add module (99e card 16) lists KDP's 17 modules: 7 are made here (the overlay counts twice, dark and
+     light), 10 say "Make this one on KDP". A new one starts empty: no AI, no cost. The cards of 99e card 15: Three
+     Images (three pictures, each with its own headline, text and alt text), Single Left and Right (the words beside
+     the picture), the overlay (dark or light words on its box, saved as look) and Standard Text (no picture).
+     A picture's key is its module's id, or its own id when the module has three: in the address (&module=), in the
+     editor and in every action. spot(key) reads it.
+   Later Parts: the rules card, Mark as OK and Download (10). Their buttons are off.
 
    kdpAplusPage
      init(book, ctx), render(root), leave() → the last save, busy(), viewHead(), moduleChanged(), _debug()
@@ -50,12 +56,13 @@
   const A = () => window.kdpAplus, R = () => window.kdpAplusRules, CV = () => window.kdpCover;
   const MAX = 5;               // KDP's limit, 0043's too
   const SAVE_MS = 700;         // as 09's autosave
-  const HEAD_MAX = 160, BODY_MAX = 1000;   // 99d card 6
+  const HEAD_MAX = 160, BODY_MAX = 1000, TEXT_MAX = 6000;   // 99d card 6; Standard Text: 99e card 15
   const PREVIEW = 0.74;        // design 99: the 970 × 600 picture at 718 × 444
   const READING = 'Reading your book and its A+ page…';   // 99d card 1
   const INTRO = '<b>Five modules, one story.</b> NicheInk lays out each picture from your book: your cover, the promise from 03 Positioning and the chapters from 05 Outline, in your cover’s colors and fonts. The short words come from Draft A+ words, and you can edit every one. The pictures themselves use no AI. Edit any picture, or use your own.';
   const ALT_HINT = 'Says what the picture shows, for people using a screen reader.';
   const PROMPT_HINT = 'Paste it into an image AI you use, then upload the result with Change picture. Keep words off it: NicheInk adds the words as layers.';
+  const PROMPT_HINT_BARE = 'Paste it into an image AI you use, then upload the result with Change picture. Keep words off it: KDP allows none on this picture.';   // Three Images and the overlays
   const UNDER_HINT = 'Headline and body text under the picture are optional in this module. Leave them empty when the picture holds the words.';
   const UNDER_OPEN = 'KDP shows these words under the picture. Leave them empty when the picture holds the words.';
   const ALT_NEEDED = 'Say what the picture shows.';   // Q6: the writer's own words, asked for after Change picture
@@ -71,6 +78,31 @@
     inside: ['What’s inside the book', 'Tools, exercises and chapters'],
     change: ['The transformation', 'Closes the story with the outcome']
   };
+  // Part 9, 99e card 16: KDP's 17 modules by KDP's names, the ones made here first. [type, look, what it is], then
+  // [name, what it is, why it is made on KDP]
+  const MAKES = [
+    ['image_header', null, 'One wide picture. A headline and text can go under it.'],
+    ['single_left', null, 'One picture with the words on its right.'],
+    ['single_right', null, 'One picture with the words on its left.'],
+    ['three_images', null, 'Three pictures, each with its own headline and text.'],
+    ['image_overlay', 'dark', 'One very wide picture with your words in dark letters on a light box.'],
+    ['image_overlay', 'light', 'One very wide picture with your words in light letters on a dark box.'],
+    ['standard_text', null, 'A headline and text. No picture.']
+  ];
+  const ON_KDP = [
+    ['Standard Company Logo', 'Your logo as one wide picture.'],
+    ['Standard Comparison Chart', 'A table that compares your books.', 'It needs your books’ ASINs, and KDP has them.'],
+    ['Standard Four Image & Text', 'Four pictures in a row, each with its own words.'],
+    ['Standard Four Image/Text Quadrant', 'Four pictures in two rows, each with its own words.'],
+    ['Standard Multiple Image Module A', 'Several pictures. The reader opens them one at a time.'],
+    ['Standard Product Description Text', 'A longer text about the book.'],
+    ['Standard Single Image & Highlights', 'One picture, text and a short list of highlights.'],
+    ['Standard Single Image & Sidebar', 'One picture and text, with a side column.'],
+    ['Standard Single Image & Specs Detail', 'One picture, text and a list of details.'],
+    ['Standard Technical Specifications', 'A table of facts.']
+  ];
+  // The overlay's look names the words, as KDP does: dark = dark words on a light box, light = light words on a dark box.
+  const LOOK = { dark: { name: 'Dark words', box: 'a light box' }, light: { name: 'Light words', box: 'a dark box' } };
   // What a picture's key reads (js/aplus/templates.js READS), in words: "Your book changed since" (99d card 4).
   const CHANGED = { promise: 'title, reader promise or cover', method: 'approach, selling points or cover', benefits: 'selling points or cover',
     inside: 'chapters or cover', change: 'reader promise or cover', author: 'pen name or bio' };
@@ -133,8 +165,26 @@
   const cleanMarks = () => R().applyMarks(R().check(page.modules, rulesFacts()), page.marks).marks;
 
   const roleOf = (m) => (m.role && ROLE[m.role] ? m.role : null);
-  const picOf = (m) => (m.pics && m.pics[0]) || null;
   const sizeOf = (m) => A().model.SIZES[m.type];
+  const isMany = (m) => R().MODULES[m.type].pics > 1;
+  /** The pictures of a module that KDP's module takes. */
+  const picsOf = (m) => (m.pics || []).slice(0, R().MODULES[m.type].pics);
+  /** Part 9: one picture by its key: { m, i (the module), j (the picture in it), pic, many, key }, or null. */
+  function spot(key) {
+    for (let i = 0; i < page.modules.length; i++) {
+      const m = page.modules[i], j = m.id === key ? 0 : picsOf(m).findIndex((p) => p.id === key);
+      if (j >= 0 && picsOf(m)[j]) return { m, i, j, pic: picsOf(m)[j], many: isMany(m), key: isMany(m) ? picsOf(m)[j].id : m.id };
+    }
+    return null;
+  }
+  /** Where that picture's buttons are: its column in Three Images, else the whole card. */
+  const boxOf = (s) => (s.many ? `[data-ap-picture="${CSS.escape(s.key)}"]` : `[data-ap-module="${CSS.escape(s.key)}"]`);
+  const titleOf = (s) => (s.many ? `${boxOf(s)} h3` : `${boxOf(s)} h2`);
+  /** "Picture 02", or "Picture 1 of module 02" in Three Images. */
+  const picName = (s) => (s.many ? `Picture ${s.j + 1} of module ${two(s.i)}` : `Picture ${two(s.i)}`);
+  const ofModule = (s) => `module ${two(s.i)}${s.many ? `, picture ${s.j + 1}` : ''}`;
+  /** Nothing on it yet (a new module). The rules call it missing. */
+  const isEmpty = (pic) => !pic.own && !pic.layers.some((l) => !l.hidden && !l.noExport);
   /** The uploads a picture shows: its own file, and every picture layer that is not hidden (the cover marker has none). */
   const assetsOf = (pic) => [...(pic.own ? [pic.own.asset] : []),
     ...pic.layers.filter((l) => l.type === 'image' && !l.hidden && !A().model.isMarker(l) && l.asset).map((l) => l.asset)];
@@ -145,9 +195,13 @@
     return [...new Set(page.modules.flatMap((m) => (m.pics || []).flatMap(assetsOf)).filter((id) => !have.has(id)))];
   }
   const isGone = (pic) => { const have = kept(); return assetsOf(pic).some((id) => !have.has(id)); };
-  /** The "no words" time this page has for an upload (0043 keeps the first one of each picture). */
+  /** The "no words" time this page has for an upload, as a picture or as a layer (0043 and 0044 keep the first one of each). */
   function ticked(asset) {
-    for (const m of page.modules) for (const p of m.pics || []) if (p.own && p.own.asset === asset && p.own.no_words_at) return p.own.no_words_at;
+    for (const p of page.modules.flatMap((m) => m.pics || [])) {
+      const at = p.own && p.own.asset === asset ? p.own.no_words_at : null;
+      const l = at ? null : p.layers.find((x) => x.type === 'image' && x.asset === asset && x.no_words_at);
+      if (at || l) return at || l.no_words_at;
+    }
     return null;
   }
   /** A picture was uploaded or drawn (called once for each): its row joins the page's, and the count of 600 goes up.
@@ -219,20 +273,21 @@
 
   /* ── The picture editor (Part 6, design 99b) ── */
 
-  /** Opens the editor of one module's picture in the page's place. push: a new history entry (Edit picture). */
-  function openEditor(id, push) {
-    const i = modIndex(id), m = page.modules[i], pic = m && picOf(m);
-    if (!pic || state !== 'ready') { if (ctx.viewModule()) ctx.setViewModule(null, { replace: true }); return; }
+  /** Opens the editor of one picture in the page's place. push: a new history entry (Edit picture). */
+  function openEditor(want, push) {
+    const s = spot(want);
+    if (!s || state !== 'ready') { if (ctx.viewModule()) ctx.setViewModule(null, { replace: true }); return; }
+    const { m, i, pic, key } = s;
     if (ed) closeEditor(null, true);
-    editing = id;
-    if (push) ctx.setViewModule(id); else ctx.refreshHead();
+    editing = key;
+    if (push) ctx.setViewModule(key); else ctx.refreshHead();
     host.hidden = true;
     edHost.hidden = false;
     ed = A().editor.open(edHost, {
-      module: m, index: i, name: moduleName(m), pic, data, facts, look: A().templates.look(facts.cover),
+      module: m, index: i, num: s.many ? s.j + 1 : 0, name: moduleName(m), pic, data, facts, look: A().templates.look(facts.cover),
       rulesFacts,
       hooks: {
-        changed: (next, uploads) => edited(id, next, uploads),
+        changed: (next, uploads) => edited(key, next, uploads),
         say: (t) => ctx.say(t),
         saveState: () => sv.state,
         added, ticked,
@@ -244,8 +299,8 @@
     paintSave();
   }
 
-  /** Back to the page, the focus on that card's Edit picture. silent: no focus and no address change (another one opens). */
-  function closeEditor(focusId, silent) {
+  /** Back to the page, the focus on that picture's Edit picture. silent: no focus and no address change (another one opens). */
+  function closeEditor(focusKey, silent) {
     if (!ed) return;
     ed.close();
     ed = null;
@@ -255,22 +310,23 @@
     host.hidden = false;
     if (silent) return;
     ctx.refreshHead();
-    paint(focusId ? `[data-ap-module="${CSS.escape(focusId)}"] [data-ap-edit]` : null);
+    const s = focusKey ? spot(focusKey) : null;
+    paint(s ? `${boxOf(s)} [data-ap-edit]` : null);
     drawAll();
   }
 
   /** The header's Back and Done: a new history entry for the page, so the browser's Back opens the editor again. */
   function back() {
-    const id = editing;
-    if (!id) return;
-    closeEditor(id);
+    const key = editing;
+    if (!key) return;
+    closeEditor(key);
     ctx.setViewModule(null);
     ctx.say('Back on the A+ page.');
   }
 
   /** The editor changed the picture: its layers and background go in the page, saved with the rev (Part 5's path). */
-  function edited(id, next, uploads) {
-    const m = page.modules[modIndex(id)], pic = m && picOf(m);
+  function edited(key, next, uploads) {
+    const s = spot(key), pic = s && s.pic;
     if (!pic) return;
     pic.layers = next.layers;
     pic.bg = next.bg;
@@ -286,7 +342,8 @@
     dirty();
   }
 
-  const moduleName = (m) => (roleOf(m) ? ROLE[roleOf(m)][0] : R().MODULES[m.type].name);
+  /** A story module by its story name, any other by KDP's (an overlay's follows its look). */
+  const moduleName = (m) => (roleOf(m) ? ROLE[roleOf(m)][0] : R().moduleName(m));
 
   /**
    * No row yet: make it, keep a 'visit' snapshot of it, then the story pictures (fonts and the real measure first).
@@ -448,8 +505,10 @@
       drawRun = me;
       const todo = [], rows = { data: { assets: data.assets || [] } };
       for (const m of page.modules) {
-        for (const p of m.pics || []) {
-          if (isGone(p)) { if (drawn.get(p.id) !== 'gone') { canvases.delete(p.id); drawn.set(p.id, 'gone'); paintPic(p.id); } } else if (drawn.get(p.id) !== 'ok') todo.push([p, sizeOf(m)]);
+        for (const p of picsOf(m)) {
+          if (isGone(p)) { if (drawn.get(p.id) !== 'gone') { canvases.delete(p.id); drawn.set(p.id, 'gone'); paintPic(p.id); } }
+          else if (isEmpty(p)) drawn.set(p.id, 'ok');   // nothing to draw: its place says "No picture yet"
+          else if (drawn.get(p.id) !== 'ok') todo.push([p, sizeOf(m)]);
         }
       }
       let imgs = null, imgsErr = null;
@@ -496,54 +555,66 @@
     return run;
   }
 
-  /** One picture's place: the drawn canvas, a gray box while it draws, or 99d card 3. */
-  function picHtml(m, i) {
-    const pic = picOf(m);
-    if (!pic) return '';
-    const st = drawn.get(pic.id);
+  /** One picture's place: the drawn canvas, a gray box while it draws, "No picture yet", or 99d card 3. */
+  function picHtml(s) {
+    const { m, pic } = s, st = drawn.get(pic.id), name = picName(s), shape = ` data-ap-type="${m.type}"`;
+    const band = (inner) => `<div class="ap-pic-band" data-ap-place>${m.type === 'image_overlay' ? `<div class="ap-over">${inner}${boxHtml(m)}</div>` : inner}</div>`;
     if (isGone(pic)) {
-      return `<div class="ap-gone" data-ap-gone><div class="ap-pic-band"><div class="ap-pic ap-pic-none" data-ap-pic="${esc(pic.id)}" data-ap-drawn="none" role="img" aria-label="Picture ${two(i)} is missing"><span>Picture missing</span></div></div>
+      return `<div class="ap-gone" data-ap-gone data-ap-place><div class="ap-pic-band"><div class="ap-pic ap-pic-none"${shape} data-ap-pic="${esc(pic.id)}" data-ap-drawn="none" role="img" aria-label="${name} is missing"><span>Picture missing</span></div></div>
         <div class="ap-ban" data-level="warn"><span class="ap-ban-icon">${ICON.warn(20)}</span><div class="ap-ban-body"><p class="ap-ban-title">This picture was removed</p>
         <p class="ap-ban-text">Its file is gone from Uploads. Choose another picture.</p></div></div></div>`;   // the button: the action row's (STOP 7)
     }
     if (st === 'failed') {
-      const ok = page.modules.filter((x) => picOf(x) && drawn.get(picOf(x).id) === 'ok').length;
-      return `<div class="ap-ban" data-level="error" data-ap-failed role="alert"><span class="ap-ban-icon">${DOT}</span>
-        <div class="ap-ban-body"><p class="ap-ban-title">Picture ${two(i)} could not be made</p>
+      const ok = page.modules.flatMap(picsOf).filter((p) => !isEmpty(p) && drawn.get(p.id) === 'ok').length;
+      return `<div class="ap-ban" data-level="error" data-ap-failed data-ap-place role="alert"><span class="ap-ban-icon">${DOT}</span>
+        <div class="ap-ban-body"><p class="ap-ban-title">${name} could not be made</p>
         <p class="ap-ban-text">${esc(failWhy)} ${ok ? `The other ${ok === 1 ? 'picture is' : `${ok} pictures are`} ready.` : ''}</p>
         <button type="button" class="btn btn-secondary btn-sm" data-ap-redraw>Retry</button></div></div>`;
     }
-    return `<div class="ap-pic-band"><div class="ap-pic" data-ap-pic="${esc(pic.id)}" data-ap-drawn="${st === 'ok' ? '1' : '0'}"
-      role="img" aria-label="${esc(`Picture ${two(i)}${pic.alt ? `: ${pic.alt}` : ''}`)}"></div></div>`;
+    if (isEmpty(pic)) {
+      return band(`<div class="ap-pic ap-pic-none"${shape} data-ap-pic="${esc(pic.id)}" data-ap-drawn="empty" role="img" aria-label="${name}: no picture yet"><span>No picture yet</span></div>`);
+    }
+    return band(`<div class="ap-pic"${shape} data-ap-pic="${esc(pic.id)}" data-ap-drawn="${st === 'ok' ? '1' : '0'}"
+      role="img" aria-label="${esc(`${name}${pic.alt ? `: ${pic.alt}` : ''}`)}"></div>`);
   }
 
-  /** Puts a drawn canvas in its place, or draws the card of that picture again (failed). */
+  /** The overlay's box with its words, on the picture (99e card 15). The fields under it hold the words for everybody. */
+  function boxHtml(m) {
+    const { heading, body } = m.text;
+    return `<div class="ap-obox" data-ap-obox data-look="${m.look}" aria-hidden="true">${heading || body ? `${heading ? `<b>${esc(heading)}</b>` : ''}${body ? `<span>${esc(body)}</span>` : ''}` : '<span>Overlay box text</span>'}</div>`;
+  }
+
+  /** Puts a drawn canvas in its place, or draws the place of that picture again (failed). */
   function paintPic(id) {
     if (!host) return;
-    const i = page.modules.findIndex((m) => picOf(m) && picOf(m).id === id);
-    if (i < 0) return;
-    const card = host.querySelector(`[data-ap-module="${CSS.escape(page.modules[i].id)}"]`);
+    const s = page.modules.flatMap((m) => picsOf(m)).some((p) => p.id === id) ? spot(id) : null;
+    const card = s && host.querySelector(`[data-ap-module="${CSS.escape(s.m.id)}"]`);
     if (!card) return;
-    if (drawn.get(id) === 'gone' && card.querySelector('[data-ap-gone]')) return;
+    const box = s.many ? card.querySelector(boxOf(s)) : card;
+    if (drawn.get(id) === 'gone' && box.querySelector('[data-ap-gone]')) return;
     if (drawn.get(id) === 'failed' || drawn.get(id) === 'gone') {
-      const place = card.querySelector('.ap-pic-band, [data-ap-failed]');
-      if (place) place.outerHTML = picHtml(page.modules[i], i);
-      paintChip(card, page.modules[i]);
+      const place = box.querySelector('[data-ap-place]');
+      if (place) place.outerHTML = picHtml(s);
+      paintChip(card, s.m);
       return;
     }
-    const el = card.querySelector('[data-ap-pic]');
+    const el = box.querySelector('[data-ap-pic]');
     const cv = canvases.get(id);
-    if (el && cv && !el.contains(cv)) { el.replaceChildren(cv); el.dataset.apDrawn = '1'; }
-    paintChip(card, page.modules[i]);
+    if (el && cv && !isEmpty(s.pic) && !el.contains(cv)) { el.replaceChildren(cv); el.dataset.apDrawn = '1'; }
+    paintChip(card, s.m);
   }
 
-  /** Whether the card asks for the alt text (a picture from Change picture that has none yet): it is not Ready then. */
-  const needsAlt = (pic) => !!(pic.own || (pic.made && !ROLE[pic.made.template])) && !pic.alt.trim();
+  /** The alt text is the writer's: no story template wrote it (Change picture, and every picture of a new module). */
+  const asksAlt = (pic) => !!pic.own || !pic.made || !ROLE[pic.made.template];
+  /** Whether the card asks for it now: the picture is there and has none yet. It is not Ready then. */
+  const needsAlt = (pic) => asksAlt(pic) && !isEmpty(pic) && !pic.alt.trim();
   function chipHtml(m) {
-    const pic = picOf(m);
-    if (pic && !changed(pic) && needsAlt(pic)) return '';
-    if (pic && changed(pic)) return `<span class="ap-chip" data-level="warn" data-ap-chip>${ICON.warn(13)} Book changed</span>`;
-    if (pic && drawn.get(pic.id) === 'ok') return `<span class="ap-chip" data-level="ok" data-ap-chip>${ICON.check(13)} Ready</span>`;
+    const pics = picsOf(m);
+    if (!pics.length) return '';
+    if (pics.some(changed)) return `<span class="ap-chip" data-level="warn" data-ap-chip>${ICON.warn(13)} Book changed</span>`;
+    if (pics.length === R().MODULES[m.type].pics && pics.every((p) => !isEmpty(p) && !needsAlt(p) && drawn.get(p.id) === 'ok')) {
+      return `<span class="ap-chip" data-level="ok" data-ap-chip>${ICON.check(13)} Ready</span>`;
+    }
     return '';
   }
   function paintChip(card, m) {
@@ -607,9 +678,9 @@
   }
 
   function moduleHtml(m, i) {
-    const role = roleOf(m), pic = picOf(m), sz = A().model.SIZES[m.type];
-    const name = role ? ROLE[role][0] : R().MODULES[m.type].name;
-    const what = [role ? ROLE[role][1] : '', `KDP module: ${R().MODULES[m.type].name}`, sz ? `picture ${sz.w} × ${sz.h}` : ''].filter(Boolean).join(' · ');
+    const role = roleOf(m), sz = sizeOf(m), name = moduleName(m);
+    const pics = !sz ? 'no picture' : isMany(m) ? `${R().MODULES[m.type].pics} pictures, ${sz.w} × ${sz.h} each` : `picture ${sz.w} × ${sz.h}`;
+    const what = [role ? ROLE[role][1] : '', role ? `KDP module: ${R().moduleName(m)}` : 'KDP module', pics].filter(Boolean).join(' · ');
     const n = two(i), last = i === page.modules.length - 1, id = esc(m.id), h = `ap-mod-h-${id}`;
     const off = (b) => (b ? ' aria-disabled="true"' : '');
     return `<section class="ap-card ap-mod" data-ap-module="${id}" aria-labelledby="${h}">
@@ -619,14 +690,48 @@
         <button type="button" class="btn btn-secondary ap-ib" data-ap-up aria-label="Move module ${n} up"${off(i === 0)}>${UP}</button>
         <button type="button" class="btn btn-secondary ap-ib" data-ap-down aria-label="Move module ${n} down"${off(last)}>${DOWN}</button>
         <button type="button" class="btn btn-secondary ap-ib" data-ap-remove aria-label="Remove module ${n}" aria-haspopup="dialog">${ICON.x(16)}</button></div>
-      ${pic ? picHtml(m, i) : ''}
-      ${pic && changed(pic) ? changedHtml(m) : ''}
-      ${pic ? `<div class="ap-mod-acts"><button type="button" class="btn btn-primary" data-ap-edit>${EDIT} Edit picture</button>
-        <button type="button" class="btn btn-secondary" data-ap-change="row" aria-haspopup="dialog">${SWAP} Change picture</button>
-        <span class="hint ap-made">${pic.made && !pic.own && !isGone(pic) ? `${ICON.check(14)}<span>${madeWords(pic)}</span>` : ''}</span></div>` : ''}
-      ${pic && pic.own && !isGone(pic) ? ownHtml(m, pic) : ''}
-      <div class="ap-mod-body">${pic ? fieldsHtml(m, pic) : ''}${underHtml(m)}</div></section>`;
+      ${cardBody(m)}</section>`;
   }
+
+  /** What is under the head, by KDP's module (99, and 99e card 15). */
+  function cardBody(m) {
+    if (isMany(m)) {
+      return `<p class="hint ap-mod-note">No words on these pictures. Each has its own caption and alt text.</p>
+        <div class="ap-three" data-ap-three>${picsOf(m).map((p) => threeHtml(spot(p.id))).join('')}</div>`;
+    }
+    const s = spot(m.id);
+    if (!s) return `<div class="ap-mod-body">${m.type === 'standard_text' ? `${textHtml(m, m.id, m.text)}<p class="hint">Headline and up to ${nf(TEXT_MAX)} characters. No picture.</p>` : underHtml(m)}</div>`;
+    const { pic } = s, rest = `${changed(pic) ? changedHtml(pic) : ''}${actsHtml(s)}${pic.own && !isGone(pic) ? ownHtml(m, pic) : ''}`;
+    if (m.type === 'single_left' || m.type === 'single_right') {
+      const both = [`<div class="ap-beside-pic">${picHtml(s)}</div>`, `<div class="ap-beside-words">${textHtml(m, m.id, m.text)}<p class="hint">KDP shows these words beside the picture.</p></div>`];
+      return `<div class="ap-beside" data-ap-beside="${m.type === 'single_left' ? 'left' : 'right'}">${(m.type === 'single_left' ? both : both.reverse()).join('')}</div>${rest}<div class="ap-mod-body">${fieldsHtml(s)}</div>`;
+    }
+    if (m.type === 'image_overlay') {
+      return `${picHtml(s)}<p class="hint ap-mod-note">No words on the background. The words go in the overlay box.</p>${rest}
+        <div class="ap-mod-body">${lookHtml(m)}${textHtml(m, m.id, m.text)}${fieldsHtml(s)}</div>`;
+    }
+    return `${picHtml(s)}${rest}<div class="ap-mod-body">${fieldsHtml(s)}${underHtml(m)}</div>`;
+  }
+
+  /** One of the three pictures: its own buttons, headline, text, alt text and prompt. */
+  function threeHtml(s) {
+    const { m, j, pic } = s;
+    return `<div class="ap-three-one" data-ap-picture="${esc(pic.id)}" role="group" aria-labelledby="ap-p-h-${esc(pic.id)}">
+      <h3 id="ap-p-h-${esc(pic.id)}" class="ap-three-h" tabindex="-1">Picture ${j + 1}</h3>
+      ${picHtml(s)}${changed(pic) ? changedHtml(pic) : ''}${actsHtml(s)}${pic.own && !isGone(pic) ? ownHtml(m, pic) : ''}
+      ${textHtml(m, pic.id, pic.text)}${fieldsHtml(s)}</div>`;
+  }
+
+  function actsHtml(s) {
+    const { pic } = s, by = s.many ? ` aria-describedby="ap-p-h-${esc(pic.id)}"` : '';
+    return `<div class="ap-mod-acts"><button type="button" class="btn btn-primary" data-ap-edit${by}>${EDIT} Edit picture</button>
+        <button type="button" class="btn btn-secondary" data-ap-change="row" aria-haspopup="dialog"${by}>${SWAP} Change picture</button>
+        <span class="hint ap-made">${pic.made && !pic.own && !isGone(pic) ? `${ICON.check(14)}<span>${madeWords(pic)}</span>` : ''}</span></div>`;
+  }
+
+  /** The words on the overlay's box: KDP has one module for each look, so the module's name follows (0044). */
+  const lookHtml = (m) => `<div class="ap-field" role="group" aria-labelledby="ap-look-${esc(m.id)}"><span class="ap-lb" id="ap-look-${esc(m.id)}">Words on the box</span>
+      <div class="apc-tabs">${Object.entries(LOOK).map(([k, w]) => `<button type="button" class="apc-tab" data-ap-look="${k}" aria-pressed="${m.look === k}">${w.name}</button>`).join('')}</div></div>`;
 
   /** 99c: an own picture's name and what the writer confirmed. A stock picture has no "you own it" (its rights are the site's). */
   function ownHtml(m, pic) {
@@ -643,8 +748,8 @@
   }
 
   /** 99d card 4. */
-  function changedHtml(m) {
-    const what = CHANGED[picOf(m).made.template];
+  function changedHtml(pic) {
+    const what = CHANGED[pic.made.template];
     return `<div class="ap-changed" data-ap-changed><p class="hint">Your ${what} changed after this picture was made. The picture still shows the old ones.</p>
       <div class="ap-row"><button type="button" class="btn btn-secondary btn-sm" data-ap-remake aria-haspopup="dialog">Remake from the book</button>
       <button type="button" class="btn btn-secondary btn-sm" data-ap-keep>Keep this picture</button></div></div>`;
@@ -655,17 +760,17 @@
     return `<span class="ap-count" data-ap-${kind}-count id="ap-${kind}-n-${id}"${over ? ' data-level="over"' : ''}>${over ? `${ICON.warn(13)} ` : ''}${nf(n)} characters${over ? `, ${nf(cap)} at most` : ''}</span>`;
   }
 
-  function fieldsHtml(m, pic) {
-    const id = esc(pic.id), alt = R().LIMITS.alt;
-    return `<div class="ap-field"><div class="ap-field-head"><label class="ap-lb" for="ap-alt-${id}">Alt text for the picture</label>${countHtml('alt', id, pic.alt, alt)}</div>
+  function fieldsHtml(s) {
+    const { pic } = s, id = esc(pic.id), alt = R().LIMITS.alt;
+    return `<div class="ap-field"><div class="ap-field-head"><label class="ap-lb" for="ap-alt-${id}">Alt text for ${s.many ? `picture ${s.j + 1}` : 'the picture'}</label>${countHtml('alt', id, pic.alt, alt)}</div>
         <div class="ap-field-row"><textarea class="ap-f" id="ap-alt-${id}" rows="2" maxlength="${A().model.CAPS.alt}" data-ap-alt aria-describedby="ap-alt-n-${id} ap-alt-h-${id}">${esc(pic.alt)}</textarea>
-        <button type="button" class="btn btn-secondary" data-ap-copy="alt" aria-label="Copy the alt text of module ${two(page.modules.indexOf(m))}">${COPY} Copy</button></div>
-        ${pic.own || (pic.made && !ROLE[pic.made.template]) ? `<p class="ap-alt-need" data-ap-alt-need${pic.alt.trim() ? ' hidden' : ''}>${ICON.warn(14)}<span>${ALT_NEEDED}</span></p>` : ''}
+        <button type="button" class="btn btn-secondary" data-ap-copy="alt" aria-label="Copy the alt text of ${ofModule(s)}">${COPY} Copy</button></div>
+        ${asksAlt(pic) ? `<p class="ap-alt-need" data-ap-alt-need${needsAlt(pic) ? '' : ' hidden'}>${ICON.warn(14)}<span>${ALT_NEEDED}</span></p>` : ''}
         <p class="hint" id="ap-alt-h-${id}">${ALT_HINT}</p></div>
       <div class="ap-field"><div class="ap-field-head"><label class="ap-lb" for="ap-pr-${id}">Prompt for an outside AI <span class="hint">optional</span></label>${countHtml('prompt', id, pic.prompt, 0)}</div>
         <div class="ap-field-row"><textarea class="ap-f" id="ap-pr-${id}" rows="3" maxlength="${A().model.CAPS.prompt}" data-ap-prompt aria-describedby="ap-prompt-n-${id} ap-pr-h-${id}">${esc(pic.prompt)}</textarea>
-        <button type="button" class="btn btn-secondary" data-ap-copy="prompt" aria-label="Copy the prompt of module ${two(page.modules.indexOf(m))}">${COPY} Copy</button></div>
-        <p class="hint" id="ap-pr-h-${id}">${PROMPT_HINT}</p></div>`;
+        <button type="button" class="btn btn-secondary" data-ap-copy="prompt" aria-label="Copy the prompt of ${ofModule(s)}">${COPY} Copy</button></div>
+        <p class="hint" id="ap-pr-h-${id}">${R().MODULES[s.m.type].noText ? PROMPT_HINT_BARE : PROMPT_HINT}</p></div>`;
   }
 
   /** "Text under the picture": closed (99 foot) or open (99d card 6). */
@@ -674,26 +779,43 @@
     if (!(openText.has(m.id) || t.heading || t.body)) {
       return `<p class="hint ap-under">${UNDER_HINT} <button type="button" class="link-btn" data-ap-text-open>Add text under the picture</button></p>`;
     }
-    return `<div class="ap-under-open" data-ap-under>
-      <div class="ap-field"><label class="ap-lb" for="ap-hd-${id}">Headline <span class="hint" data-ap-heading-count>optional · ${nf(chars(t.heading))} / ${HEAD_MAX}</span></label>
-        <input class="ap-f" id="ap-hd-${id}" maxlength="${HEAD_MAX}" data-ap-heading value="${esc(t.heading)}"></div>
-      <div class="ap-field"><label class="ap-lb" for="ap-bd-${id}">Body text <span class="hint" data-ap-body-count>optional · ${nf(chars(t.body))} / ${nf(BODY_MAX)}</span></label>
-        <textarea class="ap-f" id="ap-bd-${id}" rows="3" maxlength="${BODY_MAX}" data-ap-body>${esc(t.body)}</textarea></div>
+    return `<div class="ap-under-open" data-ap-under>${textHtml(m, id, t)}
       <p class="hint">${UNDER_OPEN}</p>
       <div class="ap-row"><button type="button" class="btn btn-secondary btn-sm" data-ap-text-remove>Remove text</button></div></div>`;
   }
 
-  /** Design 99: "Add five Standard Image Header With Text modules". The page's own count (all are that module in this Part). */
-  function kdpCount() {
-    const n = page.modules.length, w = ['one', 'two', 'three', 'four', 'five'][n - 1];
-    const name = R().MODULES.image_header.name;
-    return !n ? 'the modules of this page' : n === 1 ? `one ${name} module` : `${w} ${name} modules`;
+  /** How many characters a headline or a text has. The words of a Standard Text are the module, so they are not "optional". */
+  function capWords(m, k, text) {
+    const max = k === 'heading' ? HEAD_MAX : m.type === 'standard_text' ? TEXT_MAX : BODY_MAX;
+    return `${m.type === 'standard_text' ? '' : 'optional · '}${nf(chars(text))} / ${nf(max)}`;
   }
+
+  /** The Headline and Body text fields of a module, or of one of three pictures (id: whose they are). */
+  function textHtml(m, id0, text) {
+    const t = text || { heading: '', body: '' }, id = esc(id0), long = m.type === 'standard_text';
+    return `<div class="ap-field"><label class="ap-lb" for="ap-hd-${id}">Headline <span class="hint" data-ap-heading-count>${capWords(m, 'heading', t.heading)}</span></label>
+        <input class="ap-f" id="ap-hd-${id}" maxlength="${HEAD_MAX}" data-ap-heading value="${esc(t.heading)}"></div>
+      <div class="ap-field"><label class="ap-lb" for="ap-bd-${id}">Body text <span class="hint" data-ap-body-count>${capWords(m, 'body', t.body)}</span></label>
+        <textarea class="ap-f" id="ap-bd-${id}" rows="${long ? 8 : 3}" maxlength="${long ? TEXT_MAX : BODY_MAX}" data-ap-body>${esc(t.body)}</textarea></div>`;
+  }
+
+  /** Design 99: "Add five Standard Image Header With Text modules". With other modules on the page, each run of the same one. */
+  function kdpCount() {
+    const runs = [];
+    for (const name of page.modules.map((m) => R().moduleName(m))) {
+      const last = runs.at(-1);
+      if (last && last.name === name) last.n += 1; else runs.push({ name, n: 1 });
+    }
+    const says = runs.map(({ name, n }) => `${['one', 'two', 'three', 'four', 'five'][n - 1]} ${esc(name)} module${n > 1 ? 's' : ''}`);
+    return !says.length ? 'the modules of this page' : says.length === 1 ? says[0] : `${says.slice(0, -1).join(', ')}, then ${says.at(-1)}`;
+  }
+  /** Words that go in KDP's own fields: a module's, or those under one of three pictures. */
+  const hasWords = () => page.modules.some((m) => [m.text, ...picsOf(m).map((p) => p.text)].some((t) => t && (t.heading || t.body)));
 
   const kdpHtml = () => `<section class="ap-card" data-ap-kdp aria-labelledby="ap-h-kdp"><h2 id="ap-h-kdp" class="ap-label">Add it on KDP</h2>
     <ol class="ap-kdp-steps"><li>Wait until the book is live or on pre-order: KDP adds A+ only then.</li>
     <li>On KDP: Marketing, then Manage A+ Content. Start new content and pick the language.</li>
-    <li>Add ${kdpCount()}, in this order.</li><li>Upload each picture and paste its alt text.</li>
+    <li>Add ${kdpCount()}, in this order.</li><li>Upload each picture and paste its alt text.${hasWords() ? ' Paste each headline and body text too.' : ''}</li>
     <li>Add the book’s ASIN and submit for review.</li></ol></section>`;
 
   function whenOf(iso) {
@@ -752,12 +874,12 @@
 
   /** A selector for the control that has the focus, by its module and its role. */
   function where(el) {
-    const card = el.closest('[data-ap-module]');
+    const card = el.closest('[data-ap-module]'), one = el.closest('[data-ap-picture]');
     const attr = [...el.attributes].map((a) => a.name).find((n) => n.startsWith('data-ap-'));
     if (!attr) return null;
     const v = el.getAttribute(attr);
     const sel = `[${attr}${v ? `="${CSS.escape(v)}"` : ''}]`;
-    return card ? `[data-ap-module="${CSS.escape(card.dataset.apModule)}"] ${sel}` : sel;
+    return one ? `[data-ap-picture="${CSS.escape(one.dataset.apPicture)}"] ${sel}` : card ? `[data-ap-module="${CSS.escape(card.dataset.apModule)}"] ${sel}` : sel;
   }
 
   /* ── Dialogs (stage 2's: Tab stays inside, Escape closes, the focus goes back) ── */
@@ -827,6 +949,7 @@
       return;
     }
     if (t.dataset.apAddRole) addRole(t.dataset.apAddRole);
+    if (t.dataset.apAddType) addType(t.dataset.apAddType, t.dataset.apAddLook);
   }
 
   const errLine = '<p class="ap-dlg-error" data-ap-dlg-error role="alert" hidden></p>';
@@ -871,40 +994,44 @@
       errLine, cancelGo('Remake'), '[data-ap-dlg-cancel]', { module: id });
   }
 
-  async function doRemake(id) {
-    const m = page.modules[modIndex(id)], old = m && picOf(m);
+  async function doRemake(key) {
+    const was = spot(key), old = was && was.pic;
     if (!old) { closeDialog(); return; }
-    const r = A().templates.make(old.made.template, facts, null, { ids: { picture: () => old.id }, size: sizeOf(m) });
+    const r = A().templates.make(old.made.template, facts, null, { ids: { picture: () => old.id }, size: sizeOf(was.m) });
     if (!r.pic) { showDlgError('Your book no longer has what this picture needs. Open the steps listed at the top of this page.'); return; }
     if (!(await keep('remake', page.modules))) return;
     closeDialog();
-    const i = modIndex(id);
-    if (i < 0) return;
-    r.pic.alt = old.alt;
-    r.pic.prompt = old.prompt;
-    page.modules = page.modules.map((x) => (x.id === id ? Object.assign({}, x, { pics: [r.pic, ...x.pics.slice(1)] }) : x));
-    canvases.delete(old.id);
-    drawn.delete(old.id);
-    paint(`[data-ap-module="${CSS.escape(id)}"] h2`);
-    ctx.say(`Picture ${two(i)} remade from your book.`);
+    if (!putPicture(old, Object.assign(r.pic, { alt: old.alt, prompt: old.prompt }))) return;
+    ctx.say(`${picName(spot(key))} remade from your book.`);
     saveNow();
     drawAll();
   }
 
+  /** A new picture in the place of `old`, with its id and, in Three Images, its headline and text. → false when old is gone. */
+  function putPicture(old, pic) {
+    if (!spot(old.id)) return false;
+    if (old.text) pic.text = old.text;
+    page.modules = page.modules.map((x) => ((x.pics || []).some((p) => p.id === old.id) ? Object.assign({}, x, { pics: x.pics.map((p) => (p.id === old.id ? pic : p)) }) : x));
+    canvases.delete(old.id);
+    drawn.delete(old.id);
+    paint(titleOf(spot(old.id)));
+    return true;
+  }
+
   /** Part 7: Change picture (99e card 13). */
-  function askChange(id) {
+  function askChange(key) {
     if (offline()) { ctx.say(OFFLINE_ACT); return; }
-    const i = modIndex(id), m = page.modules[i], pic = m && picOf(m);
-    if (!pic || !sizeOf(m)) return;
-    showDialog('change', `Change picture of module ${two(i)}`, '', '<div class="apc" data-apc></div>', '', null, { module: id });
+    const s = spot(key);
+    if (!s) return;
+    showDialog('change', `Change picture ${s.many ? `${s.j + 1} ` : ''}of module ${two(s.i)}`, '', '<div class="apc" data-apc></div>', '', null, { module: key });
     chg = A().changePicture.open({
-      root: dlg.querySelector('[data-apc]'), foot: dlg.querySelector('.dialog-foot'), module: m, pic, bookId: book.id, facts,
-      hooks: { use: (next, words) => useChange(id, next, words), added, ticked, busy: (on) => { dlgBusy = on; }, say: (t) => ctx.say(t), openUploads: () => ctx.go(9) }
+      root: dlg.querySelector('[data-apc]'), foot: dlg.querySelector('.dialog-foot'), module: s.m, pic: s.pic, bookId: book.id, facts,
+      hooks: { use: (next, words) => useChange(key, next, words), added, ticked, busy: (on) => { dlgBusy = on; }, say: (t) => ctx.say(t), openUploads: () => ctx.go(9) }
     });
   }
 
-  /** The new picture of a module: the 'remake' snapshot first, then the page. → null, or the words of what went wrong. */
-  async function useChange(id, next, words) {
+  /** The new picture: the 'remake' snapshot first, then the page. → null, or the words of what went wrong. */
+  async function useChange(key, next, words) {
     const title = 'The picture was not changed';
     if (offline()) return { title, text: OFFLINE_ACT };
     let res;
@@ -913,15 +1040,11 @@
     if (res.error) return { title, text: 'We couldn’t keep a copy in Earlier versions. Check your connection, then try again.' };
     if (res.data) versions = [res.data, ...versions].slice(0, 10);
     closeDialog();
-    const i = modIndex(id), old = i >= 0 && picOf(page.modules[i]);
-    if (!old) return null;
+    const was = spot(key);
+    if (!was) return null;
     // The id stays: 0043 keeps the first "no words" time of a picture and its file by it.
-    const pic = Object.assign(A().model.picture({ id: old.id, bg: next.bg, layers: next.layers, made: next.made, alt: '', prompt: old.prompt }), { own: next.own });
-    page.modules = page.modules.map((x) => (x.id === id ? Object.assign({}, x, { pics: [pic, ...x.pics.slice(1)] }) : x));
-    canvases.delete(old.id);
-    drawn.delete(old.id);
-    paint(`[data-ap-module="${CSS.escape(id)}"] h2`);
-    ctx.say(`Module ${two(i)}: ${words} ${ALT_NEEDED}`);
+    putPicture(was.pic, Object.assign(A().model.picture({ id: was.pic.id, bg: next.bg, layers: next.layers, made: next.made, alt: '', prompt: was.pic.prompt }), { own: next.own }));
+    ctx.say(`Module ${two(was.i)}${was.many ? `, picture ${was.j + 1}` : ''}: ${words} ${ALT_NEEDED}`);
     saveNow();
     drawAll();
     return null;
@@ -954,16 +1077,26 @@
     snapshot: keepForDraft, place: placeDraft, say: (t) => ctx.say(t), notFound: () => ctx.notFound()
   });
 
-  function keepPicture(id) {
-    const m = page.modules[modIndex(id)], pic = m && picOf(m);
+  function keepPicture(key) {
+    const s = spot(key), pic = s && s.pic;
     if (!pic || !pic.made) return;
     pic.made = { template: pic.made.template, key: A().templates.key(pic.made.template, facts) };
-    paint(`[data-ap-module="${CSS.escape(id)}"] h2`);
-    ctx.say(`Picture ${two(modIndex(id))} kept as it is.`);
+    paint(titleOf(s));
+    ctx.say(`${picName(s)} kept as it is.`);
     saveNow();
   }
 
-  /** The story pictures the book can make that are not on the page (the 17 modules come in Part 9). */
+  /** The words on the overlay's box are dark or light. KDP has a module for each, so the name on the card changes too. */
+  function setLook(id, look) {
+    const m = page.modules[modIndex(id)];
+    if (!m || m.look === look || !A().model.OVERLAY_LOOKS.includes(look)) return;
+    m.look = look;
+    paint();
+    ctx.say(`${LOOK[look].name} on ${LOOK[look].box}. On KDP this is ${R().moduleName(m)}.`);
+    saveNow();
+  }
+
+  /** The story pictures the book can make that are not on the page. */
   function makeable() {
     const on = new Set(page.modules.map(roleOf).filter(Boolean));
     return A().model.ROLES.filter((r) => !on.has(r) && A().templates.make(r, facts, null).pic);
@@ -973,9 +1106,32 @@
     if (page.modules.length >= MAX) { ctx.say(FULL); return; }
     const can = makeable();
     const rows = can.map((r) => `<li><button type="button" class="btn btn-secondary ap-add-row" data-ap-add-role="${r}">${ROLE[r][0]}<span class="hint">${ROLE[r][1]}</span></button></li>`).join('');
-    showDialog('add', 'Add module', can.length ? 'A story picture made from your book. More kinds of modules come later.' : 'Every story picture your book can make is on this page. More kinds of modules come later.',
-      rows ? `<ul class="ap-add-list">${rows}</ul>` : '', '<button type="button" class="btn btn-secondary" data-ap-dlg-cancel>Close</button>',
-      rows ? '[data-ap-add-role]' : '[data-ap-dlg-cancel]');
+    const row = (name, what, end) => `<li class="ap-kdp-row" data-ap-kdp-row><span class="ap-kdp-name"><span data-ap-kdp-name>${esc(name)}</span><span class="hint">${esc(what)}</span></span>${end}</li>`;
+    const makes = MAKES.map(([type, look, what]) => {
+      const name = R().moduleName({ type, look }), sz = A().model.SIZES[type], n = R().MODULES[type].pics;
+      return row(name, `${what}${sz ? ` ${n > 1 ? `${n} × ` : ''}${sz.w} × ${sz.h}.` : ''}`,
+        `<button type="button" class="btn btn-secondary" data-ap-add-type="${type}"${look ? ` data-ap-add-look="${look}"` : ''} aria-label="Add ${esc(name)}">Add</button>`);
+    });
+    const kdp = ON_KDP.map(([name, what, why]) => row(name, what, `<span class="hint ap-kdp-off">Make this one on KDP${why ? `. ${why}` : ''}</span>`));
+    showDialog('add', 'Add module', can.length ? 'A story picture made from your book, or an empty module that you fill.' : 'Every story picture your book can make is on this page. Add an empty module and fill it.',
+      `${rows ? `<h3 class="ap-label">Story pictures</h3><ul class="ap-add-list">${rows}</ul>` : ''}
+      <h3 class="ap-label">KDP’s ${makes.length + kdp.length} modules</h3><ul class="ap-kdp-list">${makes.join('')}${kdp.join('')}</ul>
+      <p class="hint">NicheInk makes ${makes.length} of KDP’s ${makes.length + kdp.length} modules. Add the others in your A+ manager on KDP.</p>`,
+      '<button type="button" class="btn btn-secondary" data-ap-dlg-cancel>Close</button>', rows ? '[data-ap-add-role]' : '[data-ap-add-type]');
+  }
+
+  /** Part 9: an empty module at the end of the page. Nothing is made for it: no AI, no cost. */
+  function addType(type, look) {
+    const n = R().MODULES[type].pics;
+    closeDialog();
+    if (page.modules.length >= MAX) return;
+    const m = A().model.module({ type, look });
+    for (let j = 0; j < n; j++) m.pics.push(Object.assign(A().model.picture(), n > 1 ? { text: { heading: '', body: '' } } : {}));
+    page.modules = page.modules.concat([m]);
+    paint(`[data-ap-module="${CSS.escape(m.id)}"] h2`);
+    ctx.say(`${R().moduleName(m)} added as module ${two(modIndex(m.id))}. ${n ? `Its picture${n > 1 ? 's are' : ' is'} empty.` : 'Its words are empty.'}`);
+    saveNow();
+    drawAll();
   }
 
   /** In story order among the story modules; after the last one when none comes later. */
@@ -1059,17 +1215,19 @@
     }
     if (state === 'ready' && draft.click(t)) return;
     const card = t.closest('[data-ap-module]'), id = card && card.dataset.apModule;
+    const one = t.closest('[data-ap-picture]'), key = one ? one.dataset.apPicture : id;   // the picture the button is about
     if (t.matches('[data-ap-retry]')) { document.querySelector('[data-step-title]').focus(); load(); return; }
-    if (t.matches('[data-ap-edit]')) { openEditor(id, true); return; }
+    if (t.matches('[data-ap-edit]')) { openEditor(key, true); return; }
     if (t.matches('[data-ap-up]')) { move(id, -1); return; }
     if (t.matches('[data-ap-down]')) { move(id, 1); return; }
     if (t.matches('[data-ap-remove]')) { askRemove(id); return; }
-    if (t.matches('[data-ap-remake]')) { askRemake(id); return; }
-    if (t.matches('[data-ap-change]')) { askChange(id); return; }
-    if (t.matches('[data-ap-keep]')) { keepPicture(id); return; }
+    if (t.matches('[data-ap-remake]')) { askRemake(key); return; }
+    if (t.matches('[data-ap-change]')) { askChange(key); return; }
+    if (t.matches('[data-ap-keep]')) { keepPicture(key); return; }
+    if (t.matches('[data-ap-look]')) { setLook(id, t.dataset.apLook); return; }
     if (t.matches('[data-ap-redraw]')) {
       for (const [k, v] of drawn) if (v === 'failed') drawn.delete(k);
-      paint(`[data-ap-module="${CSS.escape(id)}"] h2`);
+      paint(titleOf(spot(key)));
       drawAll();
       return;
     }
@@ -1094,23 +1252,25 @@
     const t = e.target, card = t.closest('[data-ap-module]');
     if (draft.input(t)) return;
     if (!card) return;
-    const m = page.modules[modIndex(card.dataset.apModule)];
+    const m = page.modules[modIndex(card.dataset.apModule)], one = t.closest('[data-ap-picture]');
     if (!m) return;
-    const pic = picOf(m);
+    const s = spot(one ? one.dataset.apPicture : m.id), pic = s && s.pic, box = one || card;
     if (t.matches('[data-ap-alt]') && pic) {
       pic.alt = t.value;
-      card.querySelector('[data-ap-alt-count]').outerHTML = countHtml('alt', esc(pic.id), pic.alt, R().LIMITS.alt);
-      const need = card.querySelector('[data-ap-alt-need]');
+      box.querySelector('[data-ap-alt-count]').outerHTML = countHtml('alt', esc(pic.id), pic.alt, R().LIMITS.alt);
+      const need = box.querySelector('[data-ap-alt-need]');
       if (need) { need.hidden = !needsAlt(pic); paintChip(card, m); }
-      const box = card.querySelector('[data-ap-pic]');
-      if (box && !isGone(pic)) box.setAttribute('aria-label', `Picture ${two(modIndex(m.id))}${pic.alt ? `: ${pic.alt}` : ''}`);
+      const place = box.querySelector('[data-ap-pic]');
+      if (place && !isGone(pic) && !isEmpty(pic)) place.setAttribute('aria-label', `${picName(s)}${pic.alt ? `: ${pic.alt}` : ''}`);
     } else if (t.matches('[data-ap-prompt]') && pic) {
       pic.prompt = t.value;
-      card.querySelector('[data-ap-prompt-count]').outerHTML = countHtml('prompt', esc(pic.id), pic.prompt, 0);
+      box.querySelector('[data-ap-prompt-count]').outerHTML = countHtml('prompt', esc(pic.id), pic.prompt, 0);
     } else if (t.matches('[data-ap-heading], [data-ap-body]')) {
-      const k = t.matches('[data-ap-heading]') ? 'heading' : 'body';
-      m.text = Object.assign({ heading: '', body: '' }, m.text, { [k]: t.value });
-      card.querySelector(`[data-ap-${k}-count]`).textContent = `optional · ${nf(chars(t.value))} / ${nf(k === 'heading' ? HEAD_MAX : BODY_MAX)}`;
+      const k = t.matches('[data-ap-heading]') ? 'heading' : 'body', whose = one ? pic : m;   // Three Images: under that picture (0044)
+      whose.text = Object.assign({ heading: '', body: '' }, whose.text, { [k]: t.value });
+      box.querySelector(`[data-ap-${k}-count]`).textContent = capWords(m, k, t.value);
+      const over = card.querySelector('[data-ap-obox]');
+      if (over) over.outerHTML = boxHtml(m);
     } else return;
     dirty();
   }
@@ -1136,18 +1296,18 @@
       if (slot) slot.addEventListener('click', onSaveClick);
     },
     viewHead() {
-      const i = editing ? modIndex(editing) : -1;
-      if (i >= 0) {
-        const m = page.modules[i], sz = A().model.SIZES[m.type];
-        return { label: `A+ CONTENT · MODULE ${two(i)} · ${sz.w} × ${sz.h}`, title: moduleName(m), back: 'Back to A+ Content', backShort: 'Back to A+', onBack: back };
+      const s = editing ? spot(editing) : null;
+      if (s) {
+        const sz = sizeOf(s.m);
+        return { label: `A+ CONTENT · MODULE ${two(s.i)}${s.many ? `, PICTURE ${s.j + 1}` : ''} · ${sz.w} × ${sz.h}`, title: moduleName(s.m), back: 'Back to A+ Content', backShort: 'Back to A+', onBack: back };
       }
       return { label: 'RELEASE · STEP 11 PUBLISH', title: 'A+ Content', back: 'Back to 11 Publish', backShort: 'Back to 11' };
     },
     /** Part 6: Back or Forward changed only &module=: the editor opens or closes. */
     moduleChanged() {
       if (!host || state !== 'ready') return;
-      const want = ctx.viewModule();
-      if (want && want !== editing) openEditor(want, false);
+      const want = ctx.viewModule(), s = want && spot(want);
+      if (want && !(s && s.key === editing)) openEditor(want, false);
       else if (!want && editing) closeEditor(editing);
     },
     render(root) {

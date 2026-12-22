@@ -134,6 +134,10 @@ const line = (s: string) => s.replace(/\s+/g, " ").trim();
   const fineOnly = ({ before, after }: Near) => NOT.test(before) || /^\s+(?:(?:today|tonight|now)\s+)?(?:is|are|to)\b/iu.test(after)
     || (/^\s+for\s+(?:you|me|us|them|some)\b/iu.test(after) && /\b(?:pick|find|choose|keep)\s+(?:the\s+)?$/iu.test(before));
 
+  // Part 9 (owner, Dec 22): words that say who tested or approved the book. Why some are fine: see js/aplus-rules.js.
+  const CERTIFIED = '(?:recommended\\s+by|certified|tested|approved|proven|validated)';
+  const fineCertified = ({ before }: Near) => /\b(?:(?:not|never|isn['’]?t|aren['’]?t|wasn['’]?t|weren['’]?t)\s+(?:(?:been|be|yet)\s+)?|(?:what|whether)\s+)$/iu.test(before);
+
   const MORE: readonly Pattern[] = [
     ['price', rx('\\baffordabl[ey]\\b')], ['price', rx('\\bhalf\\s+price\\b')], ['price', rx('\\bbuy\\s+(?:one|two|1|2),?\\s+get\\b')],
     ['price', rx(`(?<![\\p{L}\\p{N}])${PERCENT}\\s+off\\b`), fineOff], ['price', rx('\\bhalf\\s+off\\b'), fineOff],
@@ -187,6 +191,8 @@ const line = (s: string) => s.replace(/\s+/g, " ").trim();
     ['time', rx('\\bjust\\s+(?:published|launched)\\b')], ['time', rx('\\bthis\\s+(?:week|weekend|month)\\s+only\\b')], ['time', rx('\\bwhile\\s+(?:supplies|stocks?)\\s+lasts?\\b')],
     ['time', rx('\\b(?:christmas|xmas|hanukkah|thanksgiving|halloween|easter|black\\s+friday|cyber\\s+monday|prime\\s+day|(?:valentine|mother|father)[\'’]?s[\'’]?\\s+day|new\\s+year[\'’]s(?:\\s+(?:day|eve))?)\\b')],
     ['time', rx('\\bholiday\\s+(?:season|gifts?|sales?|deals?|offers?|shopping)\\b')],
+    ['time', rx('\\bkindle[\\s\\p{Pd}]+unlimited\\b')], ['time', rx('\\bkindle\\+(?![\\p{L}\\p{N}])')],
+    ['boast', rx(`\\b${CERTIFIED}\\b`), fineCertified],
   ];
 /* the end of the shared rules */
 

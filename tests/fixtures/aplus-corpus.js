@@ -256,6 +256,16 @@ export const HOSTILE = [
   ["price", "Under ten dollars"],
   ["price", "All this for under $10"],
   ["price", "Less than 5 dollars"],
+  // Part 9 (owner, Dec 22): KDP's reading programs, and words that say who tested or approved the book
+  ["time", "Read it on Kindle Unlimited"],
+  ["time", "Also on Kindle+"],
+  ["boast", "Recommended by librarians"],
+  ["boast", "A certified study plan"],
+  ["boast", "Tried and tested steps"],
+  ["boast", "Approved by Teachers"],
+  ["boast", "Validated in real classrooms"],
+  ["boast", "A proven path"],                               // clean until Part 9
+  ["boast", "Proven by years of use in my own class"],      // clean until Part 9
 ];
 
 /**
@@ -270,14 +280,17 @@ export const CLEAN_3 = [
   "Learn how customer reviews work before you open your shop", "Ask for a five-minute review at the end of class", "Best practices for new managers", "Your best year in the garden", "The best time to prune is late winter",
   "Give your best hour to your hardest task", "Other parents feel this too", "Read other books while you wait for the dough", "More than other people see", "Holiday meals without the rush",
   "The new year starts with one page", "What your doctor wants you to ask", "Questions to ask before knee surgery", "Sleep when anxiety will not let go", "Moving with back pain, one gentle step at a time",
-  "How to stop worrying about headaches on a trip", "Cure bacon at home with salt and time", "Treat a stain within the hour", "Fight fatigue with better light", "A proven path", "Award season at school",
+  "How to stop worrying about headaches on a trip", "Cure bacon at home with salt and time", "Treat a stain within the hour", "Fight fatigue with better light", "Award season at school",
   "Call it a day at five", "Text your sister first", "Phone calls you can stop dreading", "Write emails people answer", "Meet me at the kitchen table", "Follow the thread, then follow your breath",
   "The website you can build in a weekend", "Protect your .com name", "Learn HTML, CSS and SQL by making things", "From A to Z: an HR guide for small teams", "Understand IRA, HSA and 401k plans", "NASA and ESA photos you can use in class",
   "How the US and the UK name screws", "The DIY home repair log", "IBS and FODMAP basics", "A CBT workbook in plain words", "SAT math without panic", "WWII letters from a small town",
   "“Where do I start?” is the first question of the book", "She wrote “I can do this” on the mirror and went to work", "The last chapter asks, “What will you keep?”",
   "Just $20 a week can start a fund", "Save the first $1,000", "How to pay off a $9,000 loan", "Order of operations, made easy", "Order supplies once a month", "Today, only one task", "When time is limited, do this",
   "Guarantee yourself ten quiet minutes", "Money back in your pocket each month", "Is it safe? A risk check for parents", "Trending down: your stress", "Sell more pies at the market", "A top shelf for spices",
-  "Amazing things happen when you rest", "The ultimate test is a normal Tuesday", "Complete the page, then close the book", "Perfect is not the goal", "Easy knots for small hands", "Simple meals for two", "Proven by years of use in my own class",
+  "Amazing things happen when you rest", "The ultimate test is a normal Tuesday", "Complete the page, then close the book", "Perfect is not the goal", "Easy knots for small hands", "Simple meals for two",
+  // Part 9: as near to the new words as they come (Prime Reading has no rule: owner, Dec 22)
+  "Part of Prime Reading", "Read it on a Kindle or on paper", "Kindle + paper, side by side", "Unlimited patience is not required", "Test each idea before you trust it", "An untested idea is still an idea",
+  "Get a certificate at the end of the course", "Your boss has to approve the plan", "This has not been tested yet", "What tested means in this book", "Some of it is not proven", "A recommended order for the chapters",
 ];
 
 /** Clean in meaning, but KDP names the word itself, so they stay red. That is what Mark as OK is for. */

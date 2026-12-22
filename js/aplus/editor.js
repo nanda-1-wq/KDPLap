@@ -3,8 +3,8 @@
    /js/aplus/editor.js   (browser; load after js/cover/* (09) and js/aplus/model.js, templates.js,
    cover-part.js, export.js; js/book-aplus.js opens it)
 
-   One module's picture, 970 × 600, edited with 09's own parts: the canvas view (js/cover/view.js on a flat
-   board, kdpCover.board), the layer types (text, shape, icon, picture; no groups: several selected move
+   One picture at its module's size (kdpAplus.model.SIZES: E.W × E.H), edited with 09's own parts: the canvas view
+   (js/cover/view.js on a flat board, kdpCover.board), the layer types (text, shape, icon, picture; no groups: several selected move
    together), the Layers panel, the shape and icon panels, the bars, the color picker, undo and redo. This file
    is the editor object those parts expect (09's js/cover/editor.js is the model), with what A+ needs:
    - Tools: Layers, Text, Shapes, Icons, Book, Upload, Colors (99b, 99f).
@@ -18,12 +18,16 @@
      rules on this layer, and the phone view (the small text marked).
    - Upload: the user's pictures from 09's uploads; picking one adds it, after the "no words" tick when this visit
      and this page have none for it. "Upload image" (Part 7): the 2 ticks of 99e card 13, then 09's takeFile.
+     The tick's time is kept on the layer (Part 9, no_words_at: 0044 keeps the first one of a layer and its file),
+     so it is not asked again after a reload. A page of the book has none.
+   - Three Images and the overlays take no words (Part 9, 99e card 18): a text on one shows a red box.
    - An own picture (pic.own, Part 7) is drawn under the layers and is not one of them (kdpAplus.own.layerOf).
    - Book: the cover, flat or standing, and the book's words as copied text layers.
    Saving is the page's: every change goes to hooks.changed(pic), which writes book_aplus with the rev.
 
    kdpAplus.editor
-     open(host, o) → the editor; o = { module, index, name, pic, data, facts, look, rulesFacts(), hooks }
+     open(host, o) → the editor; o = { module, index, num, name, pic, data, facts, look, rulesFacts(), hooks }
+       num: which picture of three (1 to 3), else 0
        hooks: changed(pic), say(text), saveState() → 'saved' | 'saving' | 'idle' | 'error' | 'offline',
               retry(), back(), added(row): a new upload, ticked(asset) → the page's "no words" time or null, openUploads()
      editor.close(), editor.undo(), editor.redo(), editor.canUndo(), editor.canRedo(), editor.saveState(s),
@@ -37,12 +41,12 @@
   const M = () => A.model;
   const R = () => root.kdpAplusRules;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const W = 970, H = 600;
   const FMT = { trim: '6x9', pages: 120, paper: 'white' };   // render.paint reads a format; a flat board ignores it
   const TOOLS = [['layers', 'Layers'], ['text', 'Text'], ['shapes', 'Shapes'], ['icons', 'Icons'], ['book', 'Book'], ['upload', 'Upload'], ['colors', 'Colors']];
   const LABEL = { layers: 'Layers', text: 'Text', shapes: 'Shapes', icons: 'Icons', book: 'Book', upload: 'Upload', colors: 'Colors' };
   const MENU_BTN = { fonts: 'font', opacity: 'op', arrange: 'arr', shape: 'shape', sfill: 'sfill', stroke: 'stroke', iadjust: 'iadjust', iborder: 'iborder' };
-  const PHONE_W = 262;   // 99b: the phone view, 262 × 162
+  const PHONE_W = 262;   // 99b: the phone view, 262 × 162 for a 970 × 600 picture
+  const TEXT_EDGE = 30;  // a new text keeps this free on both sides of a narrow board
   const NARROW = 1100;   // 99e card 20: under this the picture fits the width and the panels go under it
   const svg = (body, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const ICON = {
@@ -60,7 +64,7 @@
     check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18)
   };
   const LOOK_NAME = { flat: 'Cover, flat', standing: 'Cover, standing' };
-  const COVER_BOX = { flat: { x: 345, y: 90, w: 280, h: 420 }, standing: { x: 325, y: 50, w: 320, h: 500 } };
+  const COVER_BOX = { flat: { w: 280, h: 420 }, standing: { w: 320, h: 500 } };   // in the middle of the board
   const WORDS = [['title', 'Title'], ['subtitle', 'Subtitle'], ['pen', 'Pen name'], ['promise', 'Promise', 'from 03 Positioning'],
     ['chapters', 'Chapter titles', 'from 05 Outline'], ['bio', 'Author bio', 'from Pen Names']];
   const WHY = { title: 'This book has no title in 04 Title.', subtitle: 'This book has no subtitle in 04 Title.', pen: 'This book has no pen name yet.',
@@ -119,15 +123,16 @@
   }
 
   function newEditor(host, o) {
-    const pic = o.pic;
+    const pic = o.pic, { w: W, h: H } = M().SIZES[o.module.type];
     const E = {
+      W, H,
       root: null, host, o, status: 'loading', data: o.data, bookId: o.data && o.data.book ? o.data.book.id : null,
       cover: { fmt: FMT, bg: pic.bg, layers: pic.layers.map((l) => Object.assign({}, l)), layout: null },
       sel: null, multi: [], editing: null, act: null, menu: null,
       panel: 'layers', layerMenu: null, renaming: null, rowDrag: null, fxSnap: null, alignTo: 'sel',
       iconQ: '', iconN: 48, icons: C.iconSet ? 'ready' : 'idle',
       img: { rights: false, err: '', busy: '', pdf: null, tab: 'up' }, uploads: null, replaceId: null, cropping: null, pics: new Map(),
-      up: { rights: false, words: false, err: null, file: null, ask: null, askWords: false },   // Part 7: the ticks, the error's code, the pick that waits for its tick
+      up: { rights: false, words: false, err: null, file: null, ask: null, askWords: false, before: null },   // Part 7: the ticks, the error's code, the pick that waits for its tick; Part 9: the uploads there were before this one
       own: A.own.layerOf(pic, { w: W, h: H }, (o.data && o.data.assets) || []),
       view: { z: 1, px: 40, py: 30 }, tpl: { op: 100, hide: true, pop: false }, guides: false, snap: true,
       fontQ: '', cat: 'All', fontBusy: null, fontErr: null,
@@ -164,7 +169,7 @@
     if (!E.live()) return;
     E.status = 'ready';
     renderEditor(E);
-    E.o.hooks.say(`Editing the picture of module ${String(E.o.index + 1).padStart(2, '0')}, ${E.o.name}.`);
+    E.o.hooks.say(`Editing ${E.o.num ? `picture ${E.o.num}` : 'the picture'} of module ${String(E.o.index + 1).padStart(2, '0')}, ${E.o.name}.`);
   }
 
   /** The fonts of the picture and of the cover, the cover's own pictures (for the marker), the icon set. A font or a
@@ -225,8 +230,8 @@
     if (!E.live()) return;
     const box = E.root.querySelector('[data-ape-phone]');
     if (!box) return;
-    const cv = box.querySelector('canvas'), dpr = root.devicePixelRatio || 1, k = PHONE_W / W;
-    cv.width = Math.round(PHONE_W * dpr); cv.height = Math.round(H * k * dpr);
+    const cv = box.querySelector('canvas'), dpr = root.devicePixelRatio || 1, k = PHONE_W / E.W;
+    cv.width = Math.round(PHONE_W * dpr); cv.height = Math.round(E.H * k * dpr);
     const ctx = cv.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = E.cover.bg; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -241,7 +246,7 @@
   /* ── The frame ── */
 
   function renderEditor(E) {
-    const name = E.o.module ? R().MODULES[E.o.module.type].name : '';
+    const name = R().moduleName(E.o.module);
     E.root.innerHTML = `
       <nav class="cv-tools ape-tools" aria-label="Picture tools" data-ape-tools data-tools></nav>
       <section class="cv-panel ape-panel" aria-label="Layers" data-ape-panel data-panel></section>
@@ -295,20 +300,26 @@
     root.requestAnimationFrame(() => { if (E.live()) { fitView(E); v.sync(); E.root.dataset.apeState = 'ready'; } });
   }
 
-  /** Wide: the picture centered at up to 100 %. Narrow (99e card 20): the picture fits the width. */
+  /** Wide: the picture centered at up to 100 %. Narrow (99e card 20): the picture fits the width, up to 100 % too
+      (Part 9: a square one would push the tools under the window). */
   function fitView(E) {
     const wrap = E.root.querySelector('[data-wswrap]');
     E.narrow = root.innerWidth < NARROW;
     E.root.classList.toggle('is-narrow', E.narrow);
     if (E.narrow) {
-      const ww = wrap.clientWidth || 600, z = Math.max(0.1, (ww - 16) / W);
-      wrap.style.height = Math.round(H * z + 16) + 'px';
-      Object.assign(E.view, { z, px: (ww - W * z) / 2, py: 8 });
+      const ww = wrap.clientWidth || 600, z = Math.min(1, Math.max(0.1, (ww - 16) / E.W));
+      wrap.style.height = Math.round(E.H * z + 16) + 'px';
+      Object.assign(E.view, { z, px: (ww - E.W * z) / 2, py: 8 });
       E.viewChanged();
     } else {
       wrap.style.height = '';
       E.view_.center();
     }
+    E.fit = Object.assign({}, E.view);
+  }
+  /** A box above the picture came or went: fit again, but not when the writer moved or zoomed the view. */
+  function refit(E) {
+    if (E.fit && !E.narrow && ['z', 'px', 'py'].every((k) => E.view[k] === E.fit[k])) fitView(E);
   }
 
   function renderTools(E) {
@@ -500,7 +511,9 @@
     u.file = file; u.err = null;
     E.img.rights = true; E.img.err = '';
     E.o.hooks.say(`Uploading ${file.name}…`);
+    u.before = new Set(rowsOf(E).map((r) => r.id));   // takeFile puts the picture on the board itself: tickOf knows it by this
     await C.images.takeFile(E, file);
+    u.before = null;
     if (!E.live()) return;
     if (E.img.err) {
       const T = C.imagePrep.E16_TEXT;
@@ -591,7 +604,7 @@
   function asideHtml(E) {
     const l = E.selLayer(), text = l && l.type === 'text' && E.multi.length < 2 ? l : null;
     const phone = `<div class="ape-phone-wrap"><h3 class="ape-ah" data-ape-phone-h>Phone view</h3>
-      <div class="ape-phone" data-ape-phone><canvas class="ape-phone-cv" width="${PHONE_W}" height="${Math.round(H * PHONE_W / W)}" aria-hidden="true"></canvas><div class="ape-phone-marks" data-ape-marks></div></div>
+      <div class="ape-phone" data-ape-phone style="--ape-ratio:${E.W} / ${E.H}"><canvas class="ape-phone-cv" width="${PHONE_W}" height="${Math.round(E.H * PHONE_W / E.W)}" aria-hidden="true"></canvas><div class="ape-phone-marks" data-ape-marks></div></div>
       <p class="cv-help cv-help-sm" data-ape-phone-hint>About the size a phone shows it.</p></div>`;
     if (!text) return phone;
     const fam = C.fonts.families().find((f) => f.family === text.font), weights = fam ? fam.weights : [400];
@@ -709,7 +722,7 @@
     if (E.menu === 'fonts') { const on = aside.querySelector('.cv-font.is-on'); if (on && !E.fontScrolled) { on.scrollIntoView({ block: 'nearest' }); E.fontScrolled = true; } }
     paintPhone(E);
     const z = E.root.querySelector('[data-ape-zoom]');
-    if (z) z.textContent = `970 × 600 · ${Math.round(E.view.z * 100)}%`;
+    if (z) z.textContent = `${E.W} × ${E.H} · ${Math.round(E.view.z * 100)}%`;
     renderUndo(E);
   }
 
@@ -726,6 +739,9 @@
     if (s === 'offline') out.push(`<div class="ape-ban" data-ape-banner="offline" data-level="warn" role="status">${ICON.warn}<div><p class="ape-ban-t">You are offline</p><p>Editing works. Saving waits until you are back online.</p></div></div>`);
     if (s === 'error') out.push(`<div class="ape-ban" data-ape-banner="error" data-level="warn" role="alert">${ICON.warn}<div><p class="ape-ban-t">Not saved</p><p>Your last change is not saved yet. Check your connection, then press Retry.</p>
       <button type="button" class="cv-sbtn" data-k="ban-retry" data-ape-retry>Retry</button></div></div>`);
+    if (R().MODULES[E.o.module.type].noText && E.cover.layers.some((l) => l.type === 'text' && !l.hidden && !l.noExport && String(l.text || '').trim())) {
+      out.push(`<div class="ape-ban" data-ape-banner="nowords" data-level="error" role="alert">${ICON.err}<div><p class="ape-ban-t">No words on this picture</p><p>KDP does not allow text on Three Images or Overlay pictures. Put the words in the caption or the overlay box.</p></div></div>`);
+    }
     if (ownState(E) === 'missing') out.push(`<div class="ape-ban" data-ape-banner="gone" data-level="warn" role="status">${ICON.warn}<div><p class="ape-ban-t">This picture was removed</p><p>Its file is gone from Uploads. Press Done, then choose another one with Change picture.</p></div></div>`);
     const failed = ownState(E) === 'failed' || E.cover.layers.some((l) => l.type === 'image' && !M().isMarker(l) && ['failed', 'missing'].includes(C.images.state(E, l)));
     const words = [];
@@ -733,7 +749,11 @@
     if (E.loadErr.fonts.length) words.push(`A font did not load: ${E.loadErr.fonts.join(', ')}. The text shows in a stand-in font.`);
     if (words.length) out.push(`<div class="ape-ban" data-ape-banner="load" data-level="error" role="alert">${ICON.err}<div><p class="ape-ban-t">Something did not load</p><p>${esc(words.join(' '))} Check your connection, then try again.</p>
       <button type="button" class="cv-sbtn" data-k="ban-reload" data-ape-reload>Try again</button></div></div>`);
-    keepFocus(el, () => { el.innerHTML = out.join(''); });
+    const html = out.join('');
+    if (E.banners === html && el.childElementCount === out.length) return;   // an alert is said once, not after every change
+    E.banners = html;
+    keepFocus(el, () => { el.innerHTML = html; });
+    root.requestAnimationFrame(() => { if (E.live()) refit(E); });   // one frame on: the layer's bar is there too
   }
   function onBannerClick(E, e) {
     if (e.target.closest('[data-ape-retry]')) { E.o.hooks.retry(); return; }
@@ -773,11 +793,33 @@
 
   const textH = (l) => C.textlayout.height(l);
 
-  function commit(E, layers, bg, act, opt) {
+  /** The uploads the editor knows: Uploads when it is listed, and the page's own rows. */
+  const rowsOf = (E) => (Array.isArray(E.uploads) ? E.uploads : []).concat((E.data && E.data.assets) || []);
+  /** When the writer said there are no words on this upload: the page's time, or now for one said in this visit.
+      Null: a page of the book (never asked), or a picture that was never asked about. */
+  function tickOf(E, asset) {
+    const row = rowsOf(E).find((r) => r.id === asset);
+    if (!row || row.source === 'book') return null;
+    const now = A.own.confirmed.has(asset) || (E.up.before && !E.up.before.has(asset));
+    return E.o.hooks.ticked(asset) || (now ? new Date().toISOString() : null);
+  }
+  /** Part 9: a picture layer that is new, or shows another file (Replace), gets that file's tick, or none. */
+  function ticksOn(E, layers, before) {
+    const was = new Map(before.map((l) => [l.id, l.asset]));
+    return layers.map((l) => {
+      if (l.type !== 'image' || M().isMarker(l) || !l.asset || was.get(l.id) === l.asset) return l;
+      const next = Object.assign({}, l), at = tickOf(E, l.asset);
+      if (at) next.no_words_at = at; else delete next.no_words_at;
+      return next;
+    });
+  }
+
+  function commit(E, next, bg, act, opt) {
     const prev = { layers: E.cover.layers, bg: E.cover.bg, layout: null };
-    if (layers === prev.layers && bg === prev.bg) return false;
-    if (layers.length > prev.layers.length && layers.length > M().CAPS.layers) { capNote(E, true); return false; }
+    if (next === prev.layers && bg === prev.bg) return false;
+    if (next.length > prev.layers.length && next.length > M().CAPS.layers) { capNote(E, true); return false; }
     if (E.capMsg) capNote(E, false);
+    const layers = next === prev.layers ? next : ticksOn(E, next, prev.layers);
     E.hist.change(prev, act || null);
     E.cover = Object.assign({}, E.cover, { layers, bg });
     afterChange(E, act, opt);
@@ -796,6 +838,7 @@
     if (act) { E.view_.paint(); paintPhone(E); return; }
     if (o.overlay === false) { E.view_.paint(); E.view_.syncSelBox(); } else E.view_.sync();
     if (o.bars !== false) renderBars(E); else { paintPhone(E); renderUndo(E); }
+    renderBanners(E);
     if (o.panel !== false) renderPanel(E);
   }
   /** The edited picture goes back to the page (0043's keys; made.key kept), which saves it with the rev. */
@@ -840,9 +883,9 @@
     const w = await withFace(E, face.font, p.bold || face.weight);
     if (w == null || !E.live()) return null;
     const L = C.model.newText('heading', 0, E.geo(), C.model.nextId(E.cover.layers));
-    Object.assign(L, { text, src: src || null, font: face.font, weight: w, size: Math.max(M().MIN_PT, Math.round(p.px / M().PT * 10) / 10), w: p.w, color: inkOn(E.cover.bg), align: 'center', caps: false, ls: 0 });
-    L.x = (W - L.w) / 2;
-    L.y = Math.max(0, (H - textH(L)) / 2);
+    Object.assign(L, { text, src: src || null, font: face.font, weight: w, size: Math.max(M().MIN_PT, Math.round(p.px / M().PT * 10) / 10), w: Math.min(p.w, E.W - 2 * TEXT_EDGE), color: inkOn(E.cover.bg), align: 'center', caps: false, ls: 0 });
+    L.x = (E.W - L.w) / 2;
+    L.y = Math.max(0, (E.H - textH(L)) / 2);
     return L;
   }
   async function addText(E, kind) {
@@ -858,7 +901,8 @@
   }
   function addCover(E, look) {
     if (!E.o.facts.cover) return;
-    const L = M().marker(C.model.nextId(E.cover.layers), look, COVER_BOX[look]);
+    const { w, h } = COVER_BOX[look];
+    const L = M().marker(C.model.nextId(E.cover.layers), look, { x: (E.W - w) / 2, y: (E.H - h) / 2, w, h });
     if (!E.coverImgs && E.o.facts.cover) {
       C.images.full({ data: { assets: (E.data && E.data.assets) || [] } }, E.o.facts.cover.layers)
         .then((r) => { if (E.live()) { E.coverImgs = r; E.view_.paint(); paintPhone(E); } else r.close(); }, () => { if (E.live()) { E.loadErr.cover = true; renderBanners(E); } });

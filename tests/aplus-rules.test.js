@@ -373,7 +373,79 @@ Deno.test("11's card: the four states and words of design 99d, card 19", () => {
   assertEquals(verdict([mod("m1", { text: { heading: "Buy now", body: "" } })]).card, open("fix", "1 rule to fix"));
 });
 
+// ── Part 9: the words of Dec 22 ──
+Deno.test("Part 9: Kindle Unlimited and Kindle+ are time words and can be marked; Prime Reading has no rule", () => {
+  for (const [text, hit] of [["Read it on Kindle Unlimited", "Kindle Unlimited"], ["Also on Kindle+", "Kindle+"], ["Also on Kindle＋.", "Kindle+"]]) {
+    for (const where of ["heading", "body", "alt"]) {
+      const got = one(text, where).filter((f) => f.level === "red");
+      assertEquals(got.map((f) => [f.rule, f.markable, f.words.split(": ")[1]]), [["time", true, `“${hit}”. KDP rejects words about time.`]], `${where} ${text}`);
+    }
+  }
+  for (const text of ["Part of Prime Reading", "Kindle + paper", "Kindle+Paper", "Read on a Kindle"]) assertEquals(reds(one(text)), [], text);
+});
+Deno.test("Part 9: words of a certification are red, can be marked, and say what to add", () => {
+  const ADD = "Add who certified it and the year, then Mark as OK.";
+  const says = (text) => one(text).filter((f) => f.level === "red").map((f) => [f.rule, f.markable, f.words.replace(/^Module 01 picture: /, "")]);
+  for (const [text, hit] of [["Recommended by librarians", "Recommended by"], ["A certified plan", "certified"], ["Kitchen-tested recipes", "tested"], ["Approved by teachers", "Approved"], ["Proven steps", "Proven"], ["Validated in class", "Validated"]]) {
+    assertEquals(says(text), [["boast", true, `“${hit}”. ${ADD}`]], text);
+  }
+  assertEquals(says("Tested and approved"), [["boast", true, `“Tested”, “approved”. ${ADD}`]]);
+  // with another boast in the same text, both sentences; the health and science words keep their own
+  assertEquals(says("Guaranteed and proven"), [["boast", true, `“Guaranteed”, “proven”. KDP rejects boasts and guarantees. ${ADD}`]]);
+  assertEquals(says("Proven by science"), [["boast", true, "“Proven by science”. KDP rejects boasts and guarantees."]]);
+  for (const text of ["Clinically proven steps", "Recommended by doctors"]) assertEquals(says(text).map((x) => [x[0], x[2].endsWith("KDP rejects health claims.")]), [["health", true]], text);
+  // a denial is no claim, but "nothing but proven steps" is one
+  for (const text of ["This is not proven", "It was never tested", "What proven by science means"]) assertEquals(says(text), [], text);
+  for (const text of ["Nothing but proven steps", "Not only tested in class"]) assertEquals(says(text).length, 1, text);
+});
+Deno.test("Part 9: a certification marked as OK stays marked until the words change", () => {
+  const page = (body) => [mod("m1", { text: { heading: "", body } })], v = (body, marks) => A.verdict(page(body), run(page(body)), marks);
+  const marks = A.addMark([], run(page("Certified by the Study Board, 2025"))[0]);
+  assertEquals([v("Certified by the Study Board, 2025", marks).red, v("Certified by the Study Board, 2026", marks).red], [0, 1]);
+});
+
+// ── Part 9: the texts of Three Images (0044) and the overlay box ──
+const threeOf = (texts, more) => mod("m1", { type: "three_images", pics: texts.map((text, i) => pic(`p${i + 1}`, { layers: [], ...own(), ...(text ? { text } : {}) })), ...more });
+Deno.test("Part 9: the headline and the text under each of the three pictures are checked, at their picture", () => {
+  const list = run([threeOf([{ heading: "Buy now", body: "" }, null, { heading: "New ways", body: "A certified plan." }])]);
+  assertEquals(list.map((f) => [f.rule, f.picture, f.layer, f.words.split(":")[0]]), [
+    ["buy", "p1", null, "Module 01 headline 1"], ["boast", "p3", null, "Module 01 body text 3"], ["time_word", "p3", null, "Module 01 headline 3"],
+  ]);
+  // the rule reads them when the picture has no alt text too, and a stored text without a side is no error
+  const noAlt = threeOf([{ heading: "Buy now" }, {}, null]);
+  noAlt.pics[0].alt = "";
+  assertEquals(run([noAlt]).map((f) => f.rule).sort(), ["alt_missing", "buy"]);
+  // only Three Images has them (0044)
+  assertEquals(run([mod("m1", { pics: [pic("p1", { text: { heading: "Buy now", body: "" } })] })]), []);
+});
+Deno.test("Part 9: no words on the new pictures; the words of the overlay box are the module's", () => {
+  const over = mod("m1", { type: "image_overlay", look: "light", text: { heading: "Quiet Habits", body: "Buy now" } });
+  assertEquals(run([over]).map((f) => [f.rule, f.words.split(":")[0]]), [["text_on_picture", "Module 01 picture"], ["buy", "Module 01 body text"]]);
+  over.pics[0].layers = [{ id: "i", type: "image", asset: "a1", no_words_at: "2026-12-22T10:00:00.000Z" }];
+  assertEquals(run([over]).map((f) => f.rule), ["buy"]);
+});
+Deno.test("Part 9: a new module has empty pictures: every one is missing, a Standard Text has none", () => {
+  const empty = (id) => ({ id, bg: "#FFFFFF", layers: [], made: null, own: null, alt: "", prompt: "" });
+  const page = [mod("m1", { type: "single_left", pics: [empty("a")] }), mod("m2", { type: "three_images", pics: ["b", "c", "d"].map(empty) }), mod("m3", { type: "standard_text", pics: [] })];
+  assertEquals(run(page).filter((f) => f.rule === "picture_missing").map((f) => f.picture), ["a", "b", "c", "d"]);
+  assertEquals(A.verdict(page, run(page), []).card.text, "0 of 4 pictures");
+});
+
 // ── a-plus-text.txt ──
+Deno.test("Part 9: the text file has the headline and the text of each of the three pictures, and the overlay's name and box", () => {
+  const page = [
+    threeOf([{ heading: " One  habit ", body: "Line one\r\nLine two" }, null, { heading: "", body: "Three" }]),
+    mod("m2", { type: "image_overlay", look: "light", text: { heading: "Quiet", body: "Box words" } }),
+  ];
+  assertEquals(A.textFile(page), [
+    "Module 01: Standard Three Images & Text",
+    "Picture 1: 01-three-images-1.png", "Alt text 1: A desk with a lamp and an open notebook", "Headline 1: One habit", "Body text 1:", "Line one", "Line two",
+    "Picture 2: 01-three-images-2.png", "Alt text 2: A desk with a lamp and an open notebook", "Headline 2: (leave empty)", "Body text 2: (leave empty)",
+    "Picture 3: 01-three-images-3.png", "Alt text 3: A desk with a lamp and an open notebook", "Headline 3: (leave empty)", "Body text 3: Three",
+    "Headline: (leave empty)", "Body text: (leave empty)", "",
+    "Module 02: Standard Image & Light Text Overlay", "Picture: 02-image-overlay.png", "Alt text: A desk with a lamp and an open notebook", "Headline: Quiet", "Body text: Box words", "",
+  ].join("\n"));
+});
 Deno.test("text file: module name, file name, alt text, heading and body in page order; no prompt", () => {
   const page = [
     mod("m1", { role: "promise", pics: [pic("p1", { alt: "Cover beside a headline", prompt: "SECRET PROMPT" })] }),
@@ -385,8 +457,9 @@ Deno.test("text file: module name, file name, alt text, heading and body in page
     "Module 01: Standard Image Header With Text", "Picture: 01-core-promise.png", "Alt text: Cover beside a headline", "Headline: (leave empty)", "Body text: (leave empty)", "",
     "Module 02: Standard Image Header With Text", "Picture: 02-method.jpg", "Alt text: A desk with a lamp and an open notebook", "Headline: The Method", "Body text:", "Line one", "Line two", "Line three", "",
     "Module 03: Standard Text", "Headline: About", "Body text: One paragraph.", "",
-    "Module 04: Standard Three Images & Text", "Picture 1: 04-three-images-1.png", "Alt text 1: One", "Picture 2: 04-three-images-2.png", "Alt text 2: Two lines",
-    "Picture 3: 04-three-images-3.png", "Alt text 3: (missing)", "Headline: (leave empty)", "Body text: (leave empty)", "",
+    "Module 04: Standard Three Images & Text",
+    ...[["One", 1], ["Two lines", 2], ["(missing)", 3]].flatMap(([alt, n]) => [`Picture ${n}: 04-three-images-${n}.png`, `Alt text ${n}: ${alt}`, `Headline ${n}: (leave empty)`, `Body text ${n}: (leave empty)`]),
+    "Headline: (leave empty)", "Body text: (leave empty)", "",
   ].join("\n"));
   assertEquals(A.textFile([]), "");
 });

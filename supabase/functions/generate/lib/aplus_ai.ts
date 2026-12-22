@@ -72,6 +72,7 @@ Amazon rejects a page with any of these, so never write:
 - prices, discounts, "free" things or calls to buy or order
 - reviews, ratings, quotes or what readers say
 - "best", "bestselling", "number one", "guaranteed" or other boasts
+- "recommended by", "certified", "tested", "approved", "proven", "validated", "Kindle Unlimited" or "Kindle+"
 - promises to cure, treat, prevent or relieve a health condition
 - other books or authors, or a comparison with them
 - links, email addresses, phone numbers, QR codes or emojis

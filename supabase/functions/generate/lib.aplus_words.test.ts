@@ -73,6 +73,14 @@ Deno.test("aplus_words: data cannot close its tag, and the system text says that
   for (const n of [60, 90, 100, 600]) assertStringIncludes(L.APLUS_WORDS_SYSTEM, `at most ${n} characters`);
 });
 
+Deno.test("aplus_words: the prompt tells the model not to use certification words, Kindle Unlimited or Kindle+ (owner, Dec 22)", () => {
+  const never = L.APLUS_WORDS_SYSTEM.split("so never write:\n")[1].split("\n\n")[0].split("\n");
+  const line = never.find((l) => l.includes("recommended by"));
+  assertEquals(line, '- "recommended by", "certified", "tested", "approved", "proven", "validated", "Kindle Unlimited" or "Kindle+"');
+  // Each word in the line is one that our own check drops, so the prompt and the rules say the same.
+  for (const [, w] of line!.matchAll(/"([^"]+)"/g)) assert(L.aplusWhy(`A plan ${w} teachers`, WHO), w);
+});
+
 /* ── The corpus ── */
 
 Deno.test("aplus_words corpus: at least 30 lines that drop, each for its own rule", () => {

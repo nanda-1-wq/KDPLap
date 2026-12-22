@@ -76,6 +76,10 @@ async function setup(page) {
   const stampOwn = (next, old) => {
     const was = new Map((old || []).flatMap((m) => m.pics).filter((p) => p.own && p.own.no_words_at).map((p) => [`${p.id}|${p.own.asset}`, p.own.no_words_at]));
     for (const p of next.flatMap((m) => m.pics)) if (p.own && p.own.no_words_at) p.own.no_words_at = was.get(`${p.id}|${p.own.asset}`) || stamp();
+    // 0044: a picture layer's tick, by its picture, the layer and the layer's file
+    const ticks = (mods) => (mods || []).flatMap((m) => m.pics).flatMap((p) => p.layers.filter((l) => l.no_words_at).map((l) => [`${p.id}|${l.id}|${l.asset}`, l]));
+    const had = new Map(ticks(old).map(([k, l]) => [k, l.no_words_at]));
+    for (const [k, l] of ticks(next)) l.no_words_at = had.get(k) || stamp();
     return next;
   };
   const badAsset = (p) => (!['upload', 'pdf', 'book'].includes(p.source) ? 'source' : !['image/jpeg', 'image/png'].includes(p.mime) ? 'mime'
@@ -428,6 +432,32 @@ const AP = {
     const g = globalThis.__store.gen, one = JSON.stringify({ stage: 'aplus_words', bookId: ABK });
     return ok(g.length === n && g.every((b) => JSON.stringify(b) === one), `${label}: ${n} generate call${n === 1 ? '' : 's'}, each exactly { stage, bookId } (${g.length}: ${[...new Set(g.map((b) => JSON.stringify(b)))].join(' ; ')})`);
   },
+  // ── Part 9: the other modules (99e cards 15 and 16) ──
+  /** A stored module (0044's shape) with empty pictures. o: more keys of the module; pics: more keys of each picture. */
+  mod(type, n, o = {}, pics = []) {
+    const many = type === 'three_images', count = type === 'standard_text' ? 0 : many ? 3 : 1;
+    return Object.assign({ id: `mod-${n}`, type, role: null, text: { heading: '', body: '' },
+      pics: Array.from({ length: count }, (_, j) => Object.assign({ id: `pic-${n}-${j + 1}`, bg: '#FFFFFF', layers: [], made: null, own: null, alt: '', prompt: '' }, many ? { text: { heading: '', body: '' } } : {}, pics[j])) },
+    type === 'image_overlay' ? { look: 'dark' } : {}, o);
+  },
+  /** A shape layer that fills a w × h picture: a picture with something on it. */
+  fill: (w, h, color = '#335577') => ({ id: 1, type: 'shape', kind: 'rect', x: 0, y: 0, w, h, fill: color, rot: 0, op: 100 }),
+  /** Opens the page with these modules in place of the story pictures. */
+  async mods(page, list) {
+    await AP.prep(page, (m) => { m.splice(0, m.length, ...list); });
+    globalThis.__store.writes.length = 0;
+  },
+  /** Opens Add module and presses the Add of one of KDP's modules. look: 'dark' or 'light' for the overlay. */
+  async addType(page, type, look) {
+    await page.click('[data-ap-add]');
+    await AP.dialog(page, 'add');
+    await page.click(`[data-ap-add-type="${type}"]${look ? `[data-ap-add-look="${look}"]` : ''}`);
+    await AP.gone(page);
+    await AP.saved(page);
+  },
+  /** The database's answer on the saved page (kdpAplus.model.pageOk, the same as 0044's aplus_modules_ok). */
+  storedOk: (page) => page.evaluate((m) => window.kdpAplus.model.pageOk(m), globalThis.__store.d.row.modules),
+
   /** What the A+ rules find for the page as it is (rule names of module i, 0 first). */
   rules: (page, i) => page.evaluate((n) => window.kdpAplusPage._debug().findings.filter((f) => f.module === window.kdpAplusPage._debug().page.modules[n].id).map((f) => f.rule), i),
   /** An upload row (0030 cover_assets) for d.uploads. */

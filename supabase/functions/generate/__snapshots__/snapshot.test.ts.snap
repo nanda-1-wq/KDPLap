@@ -15155,6 +15155,7 @@ Amazon rejects a page with any of these, so never write:
 - prices, discounts, "free" things or calls to buy or order
 - reviews, ratings, quotes or what readers say
 - "best", "bestselling", "number one", "guaranteed" or other boasts
+- "recommended by", "certified", "tested", "approved", "proven", "validated", "Kindle Unlimited" or "Kindle+"
 - promises to cure, treat, prevent or relieve a health condition
 - other books or authors, or a comparison with them
 - links, email addresses, phone numbers, QR codes or emojis
@@ -15281,7 +15282,7 @@ snapshot[`handler aplus_words success 1`] = `
   logs: [],
   provider: [
     {
-      bodySha: "6a029b25339261d8",
+      bodySha: "5a1deefc7f163c61",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -15421,7 +15422,7 @@ snapshot[`handler aplus_words dropped lines 1`] = `
   logs: [],
   provider: [
     {
-      bodySha: "6a029b25339261d8",
+      bodySha: "5a1deefc7f163c61",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -15469,7 +15470,7 @@ snapshot[`handler aplus_words too few roles 1`] = `
   ],
   provider: [
     {
-      bodySha: "6a029b25339261d8",
+      bodySha: "5a1deefc7f163c61",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -15517,7 +15518,7 @@ snapshot[`handler aplus_words max_tokens 1`] = `
   ],
   provider: [
     {
-      bodySha: "6a029b25339261d8",
+      bodySha: "5a1deefc7f163c61",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -15565,7 +15566,7 @@ snapshot[`handler aplus_words refusal 1`] = `
   ],
   provider: [
     {
-      bodySha: "6a029b25339261d8",
+      bodySha: "5a1deefc7f163c61",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -15613,7 +15614,7 @@ snapshot[`handler aplus_words timeout 1`] = `
   ],
   provider: [
     {
-      bodySha: "6a029b25339261d8",
+      bodySha: "5a1deefc7f163c61",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
