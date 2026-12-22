@@ -1272,6 +1272,7 @@ window.kdp = {
    * 10 Metadata, { stage, bookId }, nothing is saved: 'meta_description' → { html, characters, unsourced, angles },
    * 'meta_shorten' (the SAVED description; nothing_to_shorten at 4,000 or less) → the same without angles,
    * 'meta_keywords' → { keywords: [{ text, flags }] }, 'meta_categories' → { words }. ai_bad_shape: the wrong form.
+   * A+ Content, { stage: 'aplus_words', bookId }, nothing is saved → { roles, angles } (js/aplus/draft.js reads it).
    */
   async generate(input) {
     let res;

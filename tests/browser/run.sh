@@ -17,7 +17,8 @@
 # t-finish-done, the finished book and the A+ card; t-shots-p4, t-shots-p5, t-shots-p6 and t-shots-p7 are pictures;
 # fixture-build.js, the book that builds),
 # aplus (v3 stage 3, A+ Content: t-page-*, the page of Part 5; t-editor-*, the picture editor of Part 6; t-own-*, own
-# pictures and Change picture of Part 7; t-shots-p5, t-shots-p6 and t-shots-p7 are pictures; t-templates-real.mjs runs with node, not here).
+# pictures and Change picture of Part 7; t-draft-*, Draft A+ words of Part 8, with a mocked AI answer; t-shots-p5 to
+# t-shots-p8 are pictures; t-templates-real.mjs runs with node, not here).
 # A suite's mock.js defines setup(page); each test file defines test(page).
 set -euo pipefail
 HERE=${0:A:h}

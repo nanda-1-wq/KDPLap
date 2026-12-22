@@ -19,6 +19,9 @@
 // with __modes.assetsFull it answers P0001 "assets_full"), the bucket "covers" (store.files, store.storage: every write
 // to it), rowFail and uploadFail (how often), uploadSlow (ms). A save stamps own.no_words_at as aplus_stamp does: the
 // time kept for the same picture and file, else the server's. aplus_json's assets hold the rows the modules use.
+// Part 8 (Draft A+ words): POST /functions/v1/generate. store.gen keeps every body as it was sent. The answer is
+// store.reply (AP.genReply(): generate's shape { stage, roles, angles }), or __modes.genError { status, error, missing? },
+// or __modes.genDown (the connection breaks); __modes.genSlow (ms) waits first.
 // store.exp and store.fmt (AP.buildBook): export_json and format_json of a book the print engine can build.
 const U = '00000000-0000-4000-8000-000000000001';
 const PA = 'aaaaaaaa-0000-4000-8000-00000000000a';
@@ -49,7 +52,7 @@ async function setup(page) {
       cover: { fmt, bg: '#14213D', rev: 4, key: 'k', layers: [text(1, 'title', W.title, 120, 30), text(2, 'subtitle', W.subtitle, 330, 14), text(3, 'pen', W.pen.toUpperCase(), 560, 12)] },
       assets: [], uploads: [], pictures: null
     },
-    calls: [], writes: [], rpcs: [], seq: 0, files: {}, storage: [], exp: null, fmt: null
+    calls: [], writes: [], rpcs: [], seq: 0, files: {}, storage: [], exp: null, fmt: null, gen: [], reply: AP.genReply()
   };
   globalThis.__modes = globalThis.__modes || {};
   const mode = (k) => globalThis.__modes[k];
@@ -202,6 +205,15 @@ async function setup(page) {
     }
     if (path.startsWith('/rest/v1/') && method === 'GET') return json(r, 200, one ? null : []);
     if (path.startsWith('/rest/v1/rpc/')) return json(r, 200, null);
+    // Part 8: the one AI call (the reply is generate's, lib/aplus_ai.ts AplusWords with its stage).
+    if (path === '/functions/v1/generate' && method === 'POST') {
+      store.gen.push(body());
+      if (mode('genSlow')) await page.waitForTimeout(mode('genSlow'));
+      if (mode('genDown')) return r.abort('failed');
+      const e = mode('genError');
+      if (e) return json(r, e.status, Object.assign({ error: e.error }, e.missing ? { missing: e.missing } : {}));
+      return json(r, 200, copy(store.reply));
+    }
     if (path.startsWith('/auth/')) return json(r, 401, { msg: 'mocked: no auth calls' });
     store.calls.push(`ERR unknown ${method} ${path}`);
     return json(r, 404, { message: 'mock: unknown' });
@@ -378,6 +390,43 @@ const AP = {
     st.fmt = { book: { id: ABK, title: b.title, subtitle: b.subtitle, pen_name_id: PA, pen_name: b.pen_name, trim: '6x9' }, book_parts: [], key: '1'.repeat(32), epub_key: '2'.repeat(32), last_pdf: null, last_epub: null, now: day(0),
       settings: { book_id: ABK, style: 'classic', parts: { title: true, copyright: true, contents: true, intro: true, conclusion: true }, contents_sections: false, chapter_label: 'chapter',
         drop_cap: false, recto_start: true, running_header: true, header_title: null, paper: 'white', isbn: null, created_at: day(5), updated_at: day(5) } };
+  },
+  // ── Part 8: Draft A+ words ──
+  /** An answer in generate's shape for the test book (6 chapters). "80%" and "3 in 4" have no source: the server marked
+      them (unsourced), and it named one idea the book does not have (angles). */
+  genReply() {
+    const role = (o) => Object.assign({ headline: null, line: null, items: [], alt: null, prompt: null, unsourced: [] }, o);
+    return { stage: 'aplus_words', roles: {
+      promise: role({ headline: 'Ten Minutes Is Enough', line: 'Small habits you can start tonight, even after a full shift.', alt: 'The book cover beside the words Ten Minutes Is Enough', prompt: 'A calm desk at night with an open notebook and a small clock, soft lamp light. No text, no letters, no logos.' }),
+      method: role({ headline: 'The Micro Study Method', line: 'Readers keep 80% more with short reviews.', items: [{ title: 'Pick One Small Block', line: 'Ten minutes you can keep.' }, { title: 'Review in Short Sessions', line: 'Spaced over days.' }, { title: 'Study at Your Best Time', line: 'Match it to your energy.' }],
+        alt: 'Three cards: pick a block, review, study at your best time', prompt: 'Three simple flat icons on a cream background: a clock, two arrows, a small sun. No text, no letters, no logos.', unsourced: ['Readers keep 80% more with short reviews.'] }),
+      benefits: role({ headline: 'What This Book Helps You Do', items: [{ title: 'Start Tonight', line: 'No all-night sessions.' }, { title: 'Remember More', line: 'It works for 3 in 4 readers.' }, { title: 'Fit It Around Work', line: 'A routine for busy weeks.' }, { title: 'Learn Without Guilt', line: null }],
+        alt: 'Four tiles: start tonight, remember more, fit it around work, learn without guilt', prompt: 'Four soft glowing circles in a row on a dark background. No text, no letters, no logos.', unsourced: ['It works for 3 in 4 readers.'] }),
+      inside: role({ headline: 'What’s Inside the Book', line: 'Tools you can use the same day.', items: [{ chapter: 1, line: 'Choose a block you can keep.' }, { chapter: 2, line: 'Spaced reviews in ten minutes.' }, { chapter: 3, line: 'Find the hour that suits you.' }, { chapter: 6, line: 'Keep it for good.' }],
+        alt: 'Four cards naming four chapters of the book', prompt: 'An open book on a cream table seen from above, a pencil beside it. No text, no letters, no logos.' }),
+      change: role({ headline: 'Small Habits. Real Progress.', line: 'One small step at a time, built around a full workday.', alt: 'The book as a paperback, on a tablet and on a phone', prompt: 'An adult reading a small book on a quiet train at sunset, seen from behind. No text, no letters, no logos.' })
+    }, angles: ['A morning routine before work'] };
+  },
+  /** Presses Draft A+ words. wait: 'result', 'error', 'working' or null. */
+  async draft(page, wait = 'result') {
+    await page.click('[data-ap-draft]');
+    if (wait) await page.waitForSelector({ result: '[data-ap-draft-result]', error: '[data-ap-draft-error]', working: '[data-ap-drafting]' }[wait], { timeout: 8000 });
+  },
+  /** Presses Use these and waits until the new words are on the page and saved. */
+  async useWords(page) {
+    await page.click('[data-ap-draft-use]');
+    await page.waitForSelector('[data-ap-draft-done]', { timeout: 8000 });
+    await AP.saved(page);
+    await AP.drawn(page);
+  },
+  /** The texts of a saved picture, one string. */
+  words: (i) => globalThis.__store.d.row.modules[i].pics[0].layers.filter((l) => l.type === 'text').map((l) => l.text).join(' | '),
+  /** What the 5 saved pictures are, to compare before and after. */
+  pageJson: () => JSON.stringify(globalThis.__store.d.row.modules),
+  /** Every generate body is exactly { stage: 'aplus_words', bookId }, and there were n calls. */
+  gens(ok, n, label) {
+    const g = globalThis.__store.gen, one = JSON.stringify({ stage: 'aplus_words', bookId: ABK });
+    return ok(g.length === n && g.every((b) => JSON.stringify(b) === one), `${label}: ${n} generate call${n === 1 ? '' : 's'}, each exactly { stage, bookId } (${g.length}: ${[...new Set(g.map((b) => JSON.stringify(b)))].join(' ; ')})`);
   },
   /** What the A+ rules find for the page as it is (rule names of module i, 0 first). */
   rules: (page, i) => page.evaluate((n) => window.kdpAplusPage._debug().findings.filter((f) => f.module === window.kdpAplusPage._debug().page.modules[n].id).map((f) => f.rule), i),

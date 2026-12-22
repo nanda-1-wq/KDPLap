@@ -36,8 +36,10 @@
      and its file (an upload or a page picture), by kdp.uploadCoverAsset.
    - A picture whose file was removed in 09's Uploads keeps its place: "Picture missing" with Change picture (99e
      card 14). The page's read brings the row of every picture it uses, so a picture with no row is gone.
-   Later Parts: Draft A+ words (8), the other modules (9), the rules card, Mark as OK and Download (10). Their
-   buttons are off.
+   - Part 8: Draft A+ words (js/aplus/draft-card.js, design 99d cards 10 to 12), in the intro card: one AI call
+     (generate's aplus_words) writes the short words, alt text and prompt of the story pictures. Nothing is saved
+     before Use these; then a 'draft' snapshot, the new pictures with the same ids, and the save with the rev.
+   Later Parts: the other modules (9), the rules card, Mark as OK and Download (10). Their buttons are off.
 
    kdpAplusPage
      init(book, ctx), render(root), leave() → the last save, busy(), viewHead(), moduleChanged(), _debug()
@@ -104,6 +106,7 @@
   let dlg = null, dlgBusy = false;
   let chg = null;                           // Part 7: what is in the open Change picture dialog
   let edHost = null, ed = null, editing = null;   // Part 6: the picture editor (js/aplus/editor.js) of module `editing`
+  let draft = null;                         // Part 8: Draft A+ words (js/aplus/draft-card.js), one for this book
 
   /* ── Facts ── */
 
@@ -355,6 +358,7 @@
 
   function onNetwork() {
     if (!host || !host.isConnected || state !== 'ready') return;
+    draft.paint();
     if (offline()) {
       if (sv.dirty || sv.state === 'idle') setSave('offline');
       ctx.say('You’re offline. Your changes are saved when you are back online.');
@@ -398,6 +402,7 @@
     }
     const kept = versions;
     if (ed) closeEditor(null, true);   // ready() opens it again on the saved picture (the address still names the module)
+    draft.replaced();
     take(theirs);
     versions = kept;
     ready();
@@ -562,7 +567,7 @@
     }
     const mods = page.modules;
     const list = mods.length ? mods.map(moduleHtml).join('') : emptyHtml();
-    return `<div class="ap-main">${missingHtml()}${introHtml()}<div class="ap-modules" data-ap-modules>${list}</div>${mods.length ? footHtml() : ''}</div>
+    return `<div class="ap-main">${missingHtml()}${introHtml()}${draft.boxHtml()}<div class="ap-modules" data-ap-modules>${list}</div>${mods.length ? footHtml() : ''}</div>
       <div class="ap-side">${kdpHtml()}${versionsHtml()}</div>`;
   }
 
@@ -570,7 +575,7 @@
     const steps = Object.values(ROLE).map(([name], i) => `<li><span class="ap-step-n" aria-hidden="true">${i + 1}</span><span>${name}</span></li>`).join('');
     return `<section class="ap-card ap-intro" data-ap-intro aria-label="About A+ Content">
       <div class="ap-intro-text"><span class="ap-intro-icon">${ICON.sparkle}</span><p>${INTRO}</p></div>
-      <ol class="ap-steps">${steps}</ol></section>`;
+      <ol class="ap-steps">${steps}</ol>${draft.footHtml()}</section>`;
   }
 
   /** 99d card 2: what the book lacks, while a story picture it keeps from being made is not on the page. */
@@ -818,6 +823,7 @@
       const name = dlg.dataset.apDialog, id = dlg.__module;
       if (name === 'remove') doRemove(id);
       if (name === 'remake') doRemake(id);
+      if (name === 'draft' || name === 'draft-use') { closeDialog(true); draft.sure(name); }
       return;
     }
     if (t.dataset.apAddRole) addRole(t.dataset.apAddRole);
@@ -921,6 +927,33 @@
     return null;
   }
 
+  /** Part 8: the 'draft' snapshot, the page before the new words. → true when it is kept. */
+  async function keepForDraft(modules) {
+    let res;
+    try { res = await kdp.addAplusSnapshot(book.id, 'draft', modules); } catch (e) { res = { error: e }; }
+    if (res.error) return false;
+    if (res.data) versions = [res.data, ...versions].slice(0, 10);
+    paintVersions();
+    return true;
+  }
+
+  /** Part 8: the pictures with the new words (ids: the ones to draw again), saved with the rev. */
+  function placeDraft(modules, ids, focus) {
+    page.modules = modules;
+    for (const id of ids) { canvases.delete(id); drawn.delete(id); }
+    paint(focus);
+    saveNow();
+    drawAll();
+  }
+
+  const newDraft = () => A().draftCard.make({
+    bookId: book.id, host: () => (host && host.isConnected ? host : null), ready: () => state === 'ready',
+    modules: () => page.modules, facts: () => facts, versions: () => versions, nameOf: moduleName,
+    href: (step) => `book.html?id=${encodeURIComponent(book.id)}&amp;step=${step}`,
+    ask: (name, q) => showDialog(name, q.title, q.text, q.hint ? `<p class="hint">${q.hint}</p>` : '', cancelGo(q.yes), '[data-ap-dlg-cancel]'),
+    snapshot: keepForDraft, place: placeDraft, say: (t) => ctx.say(t), notFound: () => ctx.notFound()
+  });
+
   function keepPicture(id) {
     const m = page.modules[modIndex(id)], pic = m && picOf(m);
     if (!pic || !pic.made) return;
@@ -994,6 +1027,7 @@
     const label = `${whenOf(snap.data.created_at)} · ${REASON[snap.data.reason] || snap.data.reason}`;
     versions = [copy1.data, ...versions].slice(0, 10);
     page.modules = mods;
+    draft.replaced();
     canvases.clear();
     drawn.clear();
     paint('[data-step-title]');
@@ -1023,6 +1057,7 @@
       if (t.matches('[data-ap-add]')) ctx.say(FULL);
       return;
     }
+    if (state === 'ready' && draft.click(t)) return;
     const card = t.closest('[data-ap-module]'), id = card && card.dataset.apModule;
     if (t.matches('[data-ap-retry]')) { document.querySelector('[data-step-title]').focus(); load(); return; }
     if (t.matches('[data-ap-edit]')) { openEditor(id, true); return; }
@@ -1057,6 +1092,7 @@
 
   function onInput(e) {
     const t = e.target, card = t.closest('[data-ap-module]');
+    if (draft.input(t)) return;
     if (!card) return;
     const m = page.modules[modIndex(card.dataset.apModule)];
     if (!m) return;
@@ -1095,6 +1131,7 @@
     init(b, c) {
       book = b;
       ctx = c;
+      draft = newDraft();
       const slot = ctx.viewSlot && ctx.viewSlot();
       if (slot) slot.addEventListener('click', onSaveClick);
     },
@@ -1126,6 +1163,7 @@
     /** Leaving the page: the dialog goes, and what is not saved yet is saved (the shell waits at most 4 s). */
     async leave() {
       closeDialog();
+      draft.left();
       if (ed) closeEditor(null, true);
       drawRun = null;
       const was = host;
@@ -1144,6 +1182,7 @@
     /** Tests only. */
     _debug: () => ({ state, page, versions, missing, facts, save: sv.state, dirty: sv.dirty, drawn: Object.fromEntries(drawn), marks: page && data ? cleanMarks() : null,
       crop: chg ? chg.debug().crop : null, assets: (data && data.assets) || [], findings: page && data ? R().check(page.modules, rulesFacts()) : [],
+      draft: draft.debug(),
       editor: ed ? Object.assign(ed.debug(), { forgetUploads: () => A().editor.forgetUploads() }) : null })
   };
 })();
