@@ -92,8 +92,8 @@ const FIELD: Record<FigureType, { key: string; how: string }> = {
   timeline: { key: "points", how: `${L.timeline.min} to ${L.timeline.max} points in time order. when: the date or time from the passage, at most ${CAPS.when} characters. label: what happens` },
   tree: { key: "boxes", how: `each box has a label and its children, [] when it has none. At most ${L.tree.max} boxes in all, both levels together` },
   bars: { key: "bars", how: `${L.bars.min} to ${L.bars.max} bars. value: digits only, such as 12 or 7.5, with no unit. unit: the one unit of all bars, at most ${CAPS.unit} characters, such as min, % or $, or "" for a plain count` },
-  numbers: { key: "numbers", how: `${L.numbers.min} to ${L.numbers.max}. value: the number with its unit, at most ${CAPS.value} characters, such as 80% or 3 in 4. label: what it counts` },
-  icons: { key: "icons", how: `${L.icons.min} to ${L.icons.max}. icon: one name from the icon list that shows the label, or "" when none does. label: the thing` },
+  numbers: { key: "numbers", how: `${L.numbers.min} to ${L.numbers.max}. value: one number with its unit, at most ${CAPS.value} characters, such as 80% ("3 in 4" is one number). label: what it counts. Keep words such as "about", "at least" or "or more" with the number, in the value or in the label. Give no total that the passage does not give` },
+  icons: { key: "icons", how: `${L.icons.min} to ${L.icons.max}. label: the thing; when the passage gives each thing a time, a place or a reason, keep it in the label, within the label length. icon: chosen after the label, one name from the icon list that shows what the label means. "" is better than a poor match` },
 };
 
 /** The types the AI picks from: the one the author asked for, or every diagram for "auto". */
@@ -117,7 +117,7 @@ export function figureSystem(type: FigureChoice): string {
     "What to fill in:",
     ...(auto ? ["Fill only the field of the type you pick. Leave the other fields as []."] : []),
     ...asked.map((t) => `- ${auto ? `${t}: ` : ""}${FIELD[t].key}: ${FIELD[t].how}.`),
-    "- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.",
+    "- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.",
     "- alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.",
     ...(asked.includes("icons") ? ["", `The icon list: ${FIGURE_ICONS.join(", ")}.`] : []),
     "",
@@ -168,7 +168,7 @@ const CONTENT: Record<string, Record<string, unknown>> = {
   boxes: { boxes: list(object({ label: TEXT, children: STRING_LIST })) },
   bars: { unit: TEXT, bars: list(object({ label: TEXT, value: TEXT })) },
   numbers: { numbers: list(object({ value: TEXT, label: TEXT })) },
-  icons: { icons: list(object({ icon: TEXT, label: TEXT })) },
+  icons: { icons: list(object({ label: TEXT, icon: TEXT })) },   // the AI writes the keys in this order: the label, then its icon
 };
 
 /**
@@ -197,13 +197,32 @@ class Shape extends Error {
 const bad = (reason: string, count: number | null = null): never => { throw new Shape(reason, count); };
 
 /**
- * One text of the reply without what is ours or Markdown: figure code, Verify marks,
- * source labels, bold marks, a list mark ("- 5" keeps its minus). Nothing is cut.
- * A text of hidden characters only is empty.
+ * A text without the closing ] and } at its end that nothing in it opened: "hold.]}"
+ * is the reply's own code (early test, Dec 23). "[a]" and "{x}" stay. One pass, so a
+ * long run of them costs nothing.
+ */
+function withoutStrayEnd(s: string): string {
+  let square = 0, curly = 0, end = 0;   // end: after the last character that stays
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === "[") square++;
+    else if (c === "{") curly++;
+    else if (c === "]") { if (!square) continue; square--; }
+    else if (c === "}") { if (!curly) continue; curly--; }
+    else if (c === " ") continue;
+    end = i + 1;
+  }
+  return s.slice(0, end);
+}
+
+/**
+ * One text of the reply without what is ours, Markdown or code: figure code, Verify marks,
+ * source labels, bold marks, a list mark ("- 5" keeps its minus), stray ] and } at the end.
+ * No word is cut. A text of hidden characters only is empty.
  */
 function tidy(v: unknown): string {
   if (typeof v !== "string") return bad("shape");
-  const s = clean(stripSourceLabels(withoutTokens(v)).split(MARKER).join("").replace(/\*\*|__|`/g, "")).replace(/^(?:[-*•](?! *\d)|#{1,6}) /, "").trim();
+  const s = withoutStrayEnd(clean(stripSourceLabels(withoutTokens(v)).split(MARKER).join("").replace(/\*\*|__|`/g, "")).replace(/^(?:[-*•](?! *\d)|#{1,6}) /, "").trim());
   return /[^\p{C}\p{Z}]/u.test(s) ? s : "";
 }
 /** A text that must be there. */

@@ -22,7 +22,7 @@ const WORD = `(?:${[...SMALL, ...TENS].join("|")}|${SCALES})`;
 const PHRASE = new RegExp(`\\b(?:an?[ \\t-]{1,3}(?=(?:${SCALES})\\b))?${WORD}(?:[ \\t-]{1,3}(?:and[ \\t]{1,3})?${WORD})*\\b`, "gi");
 const CODE = /(?<![\p{L}\p{N}])[A-Za-z]+\d[A-Za-z0-9]*/gu;
 const CLOCK = /(?<![\d:.,])(\d{1,2}):(\d{2})(?![\d:])/g;
-const SLASH = /(?<![\d/.,])(\d{1,4}) ?\/ ?(\d{1,4})(?![\d/])/g;
+const SLASH = /(?<![\d/.,])(\d{1,4})\/(\d{1,4})(?![\d/])/g;
 const MIXED = /(?:(\d{1,4}) ?)?([\u00BC-\u00BE])/g;
 const DIGITS = /\d+(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?/g;
 const FRACTION = /\b(?:(half a dozen)|(half an hour|half[ -]hour)|(?:(?:an?|one)[ -])?(half)|(an?|one|three)[ -](quarters?)|(an?|one|two)[ -](thirds?))\b/gi;

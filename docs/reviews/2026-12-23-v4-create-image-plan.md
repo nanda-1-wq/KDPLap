@@ -185,6 +185,15 @@ Tests also prove that the longest labels of every type, at its full limit, stay 
 - **No base version check** in `figure_suggest`, because nothing is saved.
 - **Improve:** `section_improve` refuses a passage with a figure (`selection_has_figure`, 422, before the AI call).
 - **Settings names:** "Create image" and "images".
+- **Early deploy, on the owner's word:** `generate` platform 50 from 2bbd4a3, and an early live test (`docs/reviews/2026-12-23-v4-figure-early-test.md`). Part 10 still has its own deploy.
+
+## Decided after the early test (Dec 23)
+- **Icons:** the AI writes the label first, then an icon that shows what the label means. No icon ("") is better than a poor match.
+- **Stray code:** our code takes off closing `]` and `}` at the end of a text when nothing in that text opened them. "[a]" and "{x}" stay.
+- **Slash:** "4 / 6" with a space is two numbers. "1/2", "3/4" and "24/7" without spaces stay one number. The same in both number files.
+- **Key numbers:** "about", "at least" and "or more" stay with the number, no total the passage does not give, one number for each value ("3 in 4" is one).
+- **Icon labels:** when the passage gives each thing a time, a place or a reason, the label keeps it, within its length.
+- **Caption:** no period at the end.
 
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

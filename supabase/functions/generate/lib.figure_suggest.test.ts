@@ -4,7 +4,7 @@ import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import * as L from "./lib.ts";
 import { CAPS, LABEL, LIMITS, TYPES } from "./lib/figures.ts";
 import { metaReply, fgid, FIGURE_OUT, IMPROVE_SEL, IMPROVE_TEXT, improveCtx, LOCKED, V_ID } from "./test_fakes.ts";
-import { type Case, FITS, NAME_CASES, P, REFUSED, UNFIT } from "./fixtures/figure_suggest_corpus.ts";
+import { type Case, FITS, NAME_CASES, P, REAL, REFUSED, UNFIT } from "./fixtures/figure_suggest_corpus.ts";
 
 const parse = (o: unknown) => L.parseInput(JSON.stringify(o));
 const check = (body: unknown, ctx: unknown = improveCtx()) => L.stageDef("figure_suggest").check(parse(body)!, ctx) as L.FigureJob | L.StageFail;
@@ -181,7 +181,7 @@ Deno.test("figure_suggest corpus: at least 40 replies for all 11 types, and at l
   assertEquals([...new Set(FITS.map((c) => c.type))].sort(), [...CHOICES].sort());
 });
 
-for (const c of [...FITS, ...UNFIT, ...REFUSED]) {
+for (const c of [...FITS, ...UNFIT, ...REFUSED, ...REAL]) {
   Deno.test(`figure_suggest corpus: ${c.name} (${c.type})`, async () => {
     const { o, logs } = await reply(c), w = c.want;
     const log = [...(w.dropped ? [`generate: figure_suggest dropped: ${w.dropped}`] : []), ...(w.refused ? [`generate: figure_suggest refused a reply shape: ${w.refused}`] : [])];
@@ -197,6 +197,7 @@ for (const c of [...FITS, ...UNFIT, ...REFUSED]) {
     assertEquals(s.numbers.map(placeOf), w.numbers ?? []);
     assertEquals(L.checkFigure(s.figure), { figure: s.figure, error: null });
     if (c.type !== "auto") assertEquals(s.figure.type, c.type);
+    if (w.figure) assertEquals({ items: s.figure.items as unknown, caption: s.figure.caption, alt: s.figure.alt }, w.figure);
     assert(!/\{\{figure|Verify|\*\*|`/.test(JSON.stringify(s.figure)));
   });
 }
@@ -210,6 +211,49 @@ Deno.test("figure_suggest: no entry is lost and no label is changed", async () =
   const icons = await reply(FITS.find((c) => c.type === "icons")!);
   assert(icons.o.figureSuggest!.fits);
   assertEquals((icons.o.figureSuggest!.figure.items as { icon: string }[]).map((x) => x.icon), ["droplet", "", "", "phone"]);
+});
+
+Deno.test("figure_suggest: closing brackets at the end that nothing opened go, in every text of the reply; others stay", async () => {
+  const cases = [
+    ["Belly hold.]}", "Belly hold."], ["Belly hold]", "Belly hold"], ["Belly hold}]}", "Belly hold"], ["Belly hold ] }", "Belly hold"], ["Belly hold]} [Verify: no source]", "Belly hold"],
+    ["[a]", "[a]"], ["{x}", "{x}"], ["Sit [a]]", "Sit [a]"], ["Sit {x}]}", "Sit {x}"], ["Sit [a {x}]", "Sit [a {x}]"], ["a] or [b]", "a] or [b]"],
+    ["Sit] tall", "Sit] tall"], ["Sit (tall)", "Sit (tall)"], ["Sit [tall", "Sit [tall"], ["Sit]}.", "Sit]}."],
+  ];
+  for (const [text, want] of cases) {
+    const { o } = await reply({ type: "steps", passage: P.steps, out: { ...FIGURE_OUT, labels: [text, "Rest"], caption: text, alt: text } });
+    assert(o.figureSuggest?.fits, text);
+    const f = o.figureSuggest.figure;
+    assertEquals([f.items, f.caption, f.alt] as unknown, [[want, "Rest"], want, want], text);
+  }
+  // The same field, once clean and once with "]}": the same figure, for every kind of field.
+  const fields = (x: string): [Case["type"], Record<string, unknown>][] => [
+    ["comparison", { rows: [[`Move${x}`, `Chair${x}`], [`Time${x}`, `Short${x}`]] }],
+    ["timeline", { points: [{ when: `March${x}`, label: `Open${x}` }, { when: `May${x}`, label: `Close${x}` }] }],
+    ["tree", { boxes: [{ label: `Upper${x}`, children: [`Neck${x}`] }, { label: `Lower${x}`, children: [] }] }],
+    ["bars", { unit: `min${x}`, bars: [{ label: `New${x}`, value: `10${x}` }, { label: `Old${x}`, value: `25 min${x}` }] }],
+    ["numbers", { numbers: [{ value: `80%${x}`, label: `sit${x}` }] }],
+    ["icons", { icons: [{ label: `Towel${x}`, icon: `bath${x}` }, { label: `Shoes${x}`, icon: "" }] }],
+  ];
+  const clean = fields(""), stray = fields("]}");
+  for (let i = 0; i < clean.length; i++) {
+    const run = async ([type, content]: [Case["type"], Record<string, unknown>]) => (await reply({ type, passage: P.bars, out: { fits: true, other_types: [], type, ...content, caption: "", alt: "x" } })).o.figureSuggest;
+    const want = await run(clean[i]);
+    assert(want?.fits, clean[i][0]);
+    assertEquals(await run(stray[i]), want, clean[i][0]);
+  }
+  // Nothing but stray code is an empty label.
+  assertEquals((await reply({ type: "steps", passage: P.steps, out: { ...FIGURE_OUT, labels: ["]}", "Rest"] } })).o.code, "ai_bad_shape");
+});
+
+Deno.test("figure_suggest: the prompt asks for what the early test missed, on the lines of the type it is about", () => {
+  const line = (type: (typeof CHOICES)[number], start: string) => L.figureSystem(type).split("\n").find((l) => l.startsWith(start))!;
+  for (const type of CHOICES) assertStringIncludes(line(type, "- caption:"), "no period at the end");
+  const numbers = line("numbers", "- numbers: "), icons = line("icons", "- icons: ");
+  for (const s of ['"about", "at least" or "or more"', "in the value or in the label", "no total", "one number", '"3 in 4"', `at most ${CAPS.value} characters`]) assertStringIncludes(numbers, s);
+  for (const s of ["a time, a place or a reason", "within the label length", "after the label", 'better than a poor match']) assertStringIncludes(icons, s);
+  // The AI writes the keys in this order: the label first, then its icon.
+  const { icons: list } = L.figureSchema("icons").properties as unknown as { icons: { items: { properties: object; required: string[] } } };
+  assertEquals([Object.keys(list.items.properties), list.items.required], [["label", "icon"], ["label", "icon"]]);
 });
 
 Deno.test("figure_suggest: Research is a source of numbers; the titles, the Brief and the Positioning are not", async () => {
@@ -231,7 +275,7 @@ Deno.test("figure_suggest: Research is a source of numbers; the titles, the Brie
 
 Deno.test("figure_suggest: a hostile reply is read in bounded time", async () => {
   const big = "{{figure:a.".repeat(3000), t0 = performance.now();
-  for (const labels of [[big, "a"], Array(20_000).fill("ten 10 "), ["1,".repeat(20_000), "b"]]) {
+  for (const labels of [[big, "a"], Array(20_000).fill("ten 10 "), ["1,".repeat(20_000), "b"], ["]}".repeat(20_000), "b"], ["[".repeat(20_000) + "]".repeat(20_001), "b"]]) {
     const { o } = await reply({ type: "steps", passage: P.steps, out: { ...FIGURE_OUT, labels } });
     assertEquals(o.code, "ai_bad_shape");
   }

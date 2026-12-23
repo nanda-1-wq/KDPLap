@@ -22,6 +22,7 @@
      10% is not 10: a percent has its own key. "10 to 15%" gives and needs 10% for the 10
      zero to ninety-nine, a hundred, two hundred and fifty, a dozen, two and a half
      half = 1/2 = 50% · a quarter = 25% · three quarters = 3 in 4 = 75% · two thirds = 2/3
+     1/2, 3/4 and 24/7 are one number each · "4 / 6", with a space, is two: 4 and 6
      an hour and a half = 1.5 = 90
      hundreds, dozens: the word itself
      Q3, B12: one word, not the number 3 or 12
@@ -47,7 +48,7 @@
   const PHRASE = new RegExp(`\\b(?:an?[ \\t-]{1,3}(?=(?:${SCALES})\\b))?${WORD}(?:[ \\t-]{1,3}(?:and[ \\t]{1,3})?${WORD})*\\b`, 'gi');
   const CODE = /(?<![\p{L}\p{N}])[A-Za-z]+\d[A-Za-z0-9]*/gu;                 // Q3, B12, H2O
   const CLOCK = /(?<![\d:.,])(\d{1,2}):(\d{2})(?![\d:])/g;
-  const SLASH = /(?<![\d/.,])(\d{1,4}) ?\/ ?(\d{1,4})(?![\d/])/g;           // 1/2, 24/7; never a date with two
+  const SLASH = /(?<![\d/.,])(\d{1,4})\/(\d{1,4})(?![\d/])/g;               // 1/2, 24/7; never a date with two, never "4 / 6"
   const MIXED = /(?:(\d{1,4}) ?)?([\u00BC-\u00BE])/g;                       // ¼ ½ ¾, 2½
   const DIGITS = /\d+(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?/g;
   const FRACTION = /\b(?:(half a dozen)|(half an hour|half[ -]hour)|(?:(?:an?|one)[ -])?(half)|(an?|one|three)[ -](quarters?)|(an?|one|two)[ -](thirds?))\b/gi;

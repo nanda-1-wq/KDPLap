@@ -1,17 +1,19 @@
-/* figure_suggest (v4 Create image, Part 4): made-up replies of the AI, with the expected result written by hand.
-   No reply here came from a real call. They test OUR code: what it keeps, reports and refuses. They do not
-   show how often the real AI writes a good figure: that is the live check (Part 10).
+/* figure_suggest (v4 Create image, Part 4): replies of the AI, with the expected result written by hand.
+   They test OUR code: what it keeps, reports and refuses. They do not show how often the
+   real AI writes a good figure: that is the live check (Part 10).
    want:
      numbers   "text@place" of each number with no source, in order
      others    fits false: the other types that reach the browser
      refused   the log's fixed words and count: ai_bad_shape
      dropped   the log's counts of what our code took out
+     figure    the items, the caption and the alt text that reach the browser
+   REAL holds the 5 paid replies of the early test (Dec 23). All other replies are made up.
    REFUSED and FITS hold every type; UNFIT holds passages that do not fit the asked type.
    NAME_CASES: labels with the names a person marked as new. */
 
 import type { FigureChoice } from "../lib/limits.ts";
 
-export type Want = { numbers?: string[]; others?: string[]; refused?: string; dropped?: string };
+export type Want = { numbers?: string[]; others?: string[]; refused?: string; dropped?: string; figure?: { items: unknown; caption: string; alt: string } };
 export type Case = { name: string; type: FigureChoice; passage: string; out: Record<string, unknown>; want: Want };
 
 /** The passages that fit. */
@@ -176,6 +178,101 @@ export const UNFIT: Case[] = [
   { name: "auto, only numbers: infographics", type: "auto", passage: P.numbers, out: no("numbers", "bars"), want: { others: ["numbers", "bars"] } },
   { name: "auto names a diagram: it had all of them", type: "auto", passage: P.numbers, out: no("steps", "numbers"), want: { others: ["numbers"], dropped: "type 1" } },
   { name: "the asked type again, a wrong one, one twice, a third", type: "steps", passage: P.icons, out: no("steps", "sandwich", "icons", "icons", "Tree", "venn"), want: { others: ["icons", "tree"], dropped: "type 4" } },
+];
+
+/**
+ * The 5 paid replies of the early test (docs/reviews/2026-12-23-v4-figure-early-test.md) on the saved passages
+ * of the test book. The report kept our server's answer, not the AI's raw text, so `out` is made from that answer.
+ * want is what our code must do with the same reply now. What only the prompt can better stays as it was:
+ * the wrong icons, the lost "about", the added-up "3 min" and the caption's period.
+ */
+export const REAL: Case[] = [
+  {
+    name: "real 1, the check-in", type: "steps",
+    passage: "Find a spot where you can sit or stand without being interrupted. You can keep your eyes open or closed. Set a timer for two minutes if that helps you stay with it.\n\n"
+      + "1. [Verify: no source] **Pause and breathe normally.** Do not change your breath yet. Just let it be what it is.\n"
+      + "2. [Verify: no source] **Scan from the top down.** Start with your forehead and eyes. Move to your jaw, neck and shoulders. Then check your chest, belly, hands and legs. Spend about 10 seconds on each area.\n"
+      + "3. [Verify: no source] **Name what you find.** Use plain words. \"Tight.\" \"Warm.\" \"Buzzing.\" \"Heavy.\" \"Numb.\" \"Fluttery.\" If you find nothing, that is a valid answer too.\n"
+      + "4. [Verify: no source] **Rate the whole picture.** Choose a number from 0 to 10, where 0 is fully relaxed and 10 is highly wired. [Verify: no source] Do not overthink it. Go with the first number that comes.\n"
+      + "5. [Verify: no source] **Write it down.** Jot the number and one or two words in your notes app or a small notebook.",
+    out: {
+      fits: true, other_types: [], type: "steps", labels: ["Pause and breathe normally", "Scan from the top down", "Name what you find", "Rate the whole picture", "Write it down"],
+      caption: "A two-minute check-in to read your body in five steps",
+      alt: "Steps showing a body check-in in order: pause and breathe normally, scan from the top down, name what you find, rate the whole picture, write it down.",
+    },
+    want: {
+      numbers: [],
+      figure: {
+        items: ["Pause and breathe normally", "Scan from the top down", "Name what you find", "Rate the whole picture", "Write it down"],
+        caption: "A two-minute check-in to read your body in five steps",
+        alt: "Steps showing a body check-in in order: pause and breathe normally, scan from the top down, name what you find, rate the whole picture, write it down.",
+      },
+    },
+  },
+  {
+    name: "real 2, the worry loop", type: "auto",
+    passage: "Think of what happens after the alarm goes off. Your body feels tense, so your mind asks what is wrong. It searches for a reason. It finds a few worries, and each one sends a fresh signal of danger to your body. Your body tightens more. Your mind searches harder.",
+    out: {
+      fits: true, other_types: [], type: "cycle", labels: ["Body feels tense", "Mind asks what is wrong", "Mind finds worries", "Danger signal reaches body", "Body tightens more"], rows: [], points: [], boxes: [],
+      caption: "How tension and worry feed each other",
+      alt: "Cycle of five stages: the body feels tense, the mind asks what is wrong, the mind finds worries, each worry sends a danger signal to the body, and the body tightens more. This leads back to the start.",
+    },
+    want: {
+      numbers: [],
+      figure: {
+        items: ["Body feels tense", "Mind asks what is wrong", "Mind finds worries", "Danger signal reaches body", "Body tightens more"],
+        caption: "How tension and worry feed each other",
+        alt: "Cycle of five stages: the body feels tense, the mind asks what is wrong, the mind finds worries, each worry sends a danger signal to the body, and the body tightens more. This leads back to the start.",
+      },
+    },
+  },
+  {
+    name: "real 3, no amounts for bars", type: "bars",
+    passage: "Your body releases stress chemicals, adrenaline among them. Your heart speeds up to push blood toward your muscles. Your breath turns short and shallow, so you pull in air fast. Your muscles tighten, ready to run, fight or freeze. "
+      + "Digestion slows, because digesting lunch is not a priority when your body thinks it is in danger. That is why your stomach may feel knotted or sick.",
+    out: { ...no("icons", "steps"), type: "bars", unit: "", bars: [] },
+    want: { others: ["icons", "steps"] },
+  },
+  {
+    // "4 / 6" is two numbers, four and six, and the passage has both: no false alarm.
+    name: "real 4, the wind-down in numbers", type: "numbers",
+    passage: "Your wind-down routine has three parts, and each takes about one minute. Dim the lights first if you can. Do this sitting on the edge of your bed or in a chair, whichever feels easy.\n\n"
+      + "## Minute one: soften your jaw and drop your shoulders\n\n"
+      + "Let your lips close and your teeth part. Rest your tongue low in your mouth. Let your jaw hang loose for a few breaths. Then lift your shoulders toward your ears as you breathe in, and let them fall as you breathe out. Do this three times. Let each drop be a little heavier than the last.\n\n"
+      + "## Minute two: the long exhale\n\n"
+      + "Breathe in through your nose for a count of four. Breathe out slowly through your mouth for a count of six or more. Keep the out-breath soft, as if you were fogging a window. Notice your ribs and belly loosen with each round.",
+    out: {
+      fits: true, other_types: [], type: "numbers",
+      numbers: [{ value: "3 min", label: "Total wind-down routine" }, { value: "1 min", label: "Time for each of the three parts" }, { value: "3 times", label: "Shoulder lifts in minute one" }, { value: "4 / 6", label: "Count in and count out in minute two" }],
+      caption: "The wind-down routine in numbers: three parts of about one minute each.",
+      alt: "Key numbers: 3 min total wind-down routine, 1 min for each of the three parts, 3 times shoulder lifts in minute one, and 4 / 6 as the in and out counts in minute two.",
+    },
+    want: {
+      numbers: [],
+      figure: {
+        items: [{ value: "3 min", label: "Total wind-down routine" }, { value: "1 min", label: "Time for each of the three parts" }, { value: "3 times", label: "Shoulder lifts in minute one" }, { value: "4 / 6", label: "Count in and count out in minute two" }],
+        caption: "The wind-down routine in numbers: three parts of about one minute each.",
+        alt: "Key numbers: 3 min total wind-down routine, 1 min for each of the three parts, 3 times shoulder lifts in minute one, and 4 / 6 as the in and out counts in minute two.",
+      },
+    },
+  },
+  {
+    // The alt text ended with "]}", code of the reply.
+    name: "real 5, three practices", type: "icons",
+    passage: "Maya works from home and has two kids. She chose three practices: a slow exhale, a jaw release and a belly hold. She anchored them like this:\n\n"
+      + "- Exhale: while the coffee brews each morning.\n- Jaw release: whenever she opens her inbox.\n- Belly hold: in bed, just before sleep.",
+    out: {
+      fits: true, other_types: [], type: "icons", icons: [{ icon: "coin", label: "Slow exhale" }, { icon: "eye", label: "Jaw release" }, { icon: "bed", label: "Belly hold" }],
+      caption: "Maya's three calm practices", alt: "Icon list of Maya's three calm practices in order: slow exhale, jaw release and belly hold.]}",
+    },
+    want: {
+      numbers: [],
+      figure: {
+        items: [{ icon: "coin", label: "Slow exhale" }, { icon: "eye", label: "Jaw release" }, { icon: "bed", label: "Belly hold" }],
+        caption: "Maya's three calm practices", alt: "Icon list of Maya's three calm practices in order: slow exhale, jaw release and belly hold.",
+      },
+    },
+  },
 ];
 
 /** Labels with new names marked by hand. known: the passage (the titles of the test book are known too). */

@@ -15885,7 +15885,7 @@ The figure has this type:
 
 What to fill in:
 - labels: 2 to 8 steps, in order.
-- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.
+- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
 Rules:
@@ -15944,7 +15944,7 @@ Fill only the field of the type you pick. Leave the other fields as [].
 - matrix: labels: exactly 4: top left, top right, bottom left, bottom right.
 - pyramid: labels: 2 to 5 levels, from the top to the base.
 - venn: labels: 2 or 3 circles.
-- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.
+- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
 Rules:
@@ -16084,7 +16084,7 @@ The figure has this type:
 
 What to fill in:
 - labels: 2 to 6 stages, in order.
-- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.
+- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
 Rules:
@@ -16178,7 +16178,7 @@ The figure has this type:
 
 What to fill in:
 - rows: the first row is the header, then 1 to 5 rows. 2 to 4 cells in a row, the same number in every row. The first cell of a row names what the row compares; the first cell of the header may be "".
-- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.
+- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
 Rules:
@@ -16275,7 +16275,7 @@ The figure has this type:
 
 What to fill in:
 - points: 2 to 10 points in time order. when: the date or time from the passage, at most 24 characters. label: what happens.
-- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.
+- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
 Rules:
@@ -16382,7 +16382,7 @@ The figure has this type:
 
 What to fill in:
 - boxes: each box has a label and its children, [] when it has none. At most 12 boxes in all, both levels together.
-- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.
+- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
 Rules:
@@ -16492,7 +16492,7 @@ The figure has this type:
 
 What to fill in:
 - labels: exactly 4: top left, top right, bottom left, bottom right.
-- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.
+- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
 Rules:
@@ -16586,7 +16586,7 @@ The figure has this type:
 
 What to fill in:
 - labels: 2 to 5 levels, from the top to the base.
-- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.
+- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
 Rules:
@@ -16680,7 +16680,7 @@ The figure has this type:
 
 What to fill in:
 - labels: 2 or 3 circles.
-- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.
+- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
 Rules:
@@ -16774,7 +16774,7 @@ The figure has this type:
 
 What to fill in:
 - bars: 2 to 8 bars. value: digits only, such as 12 or 7.5, with no unit. unit: the one unit of all bars, at most 12 characters, such as min, % or \$, or "" for a plain count.
-- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.
+- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
 Rules:
@@ -16884,8 +16884,8 @@ The figure has this type:
 - numbers (Key numbers): one to four numbers that matter on their own
 
 What to fill in:
-- numbers: 1 to 4. value: the number with its unit, at most 12 characters, such as 80% or 3 in 4. label: what it counts.
-- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.
+- numbers: 1 to 4. value: one number with its unit, at most 12 characters, such as 80% ("3 in 4" is one number). label: what it counts. Keep words such as "about", "at least" or "or more" with the number, in the value or in the label. Give no total that the passage does not give.
+- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
 Rules:
@@ -16991,8 +16991,8 @@ The figure has this type:
 - icons (Icon list): a short list of things with no order
 
 What to fill in:
-- icons: 2 to 6. icon: one name from the icon list that shows the label, or "" when none does. label: the thing.
-- caption: one short line that says what the figure is about, at most 100 characters. No figure number: our program adds it.
+- icons: 2 to 6. label: the thing; when the passage gives each thing a time, a place or a reason, keep it in the label, within the label length. icon: chosen after the label, one name from the icon list that shows what the label means. "" is better than a poor match.
+- caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
 The icon list: alarm, alert-triangle, apple, award, barbell, basket, bath, bed, bell, bike, bolt, bone, book, bookmark, briefcase, bulb, bus, butterfly, calculator, calendar, camera, candle, car, cash-banknote, chart-pie, check, chef-hat, clipboard-check, clipboard-list, clock, cloud, coin, compass, cookie, droplet, egg, eye, eyeglass, feather, flag, flame, flask, flower, gauge, gift, glass-full, globe, headphones, heart, help-circle, home, hourglass, key, laurel-wreath, leaf, lifebuoy, list-check, lock, lungs, mail, man, map-pin, medical-cross, message, microphone, milk, moon, mountain, mug, mushroom, nurse, paint, palette, paw, pencil, phone, photo, pill, pizza, plane, puzzle, receipt, salad, scale, school, search, seedling, send, settings, shield-check, shirt, shopping-cart, sitemap, soup, sparkles, star, sun, sunglasses, sunrise, tag, temperature-plus, thumb-up, ticket, tools-kitchen-2, train, trash, trophy, truck, umbrella, user, video, woman, world, writing.
@@ -17044,8 +17044,8 @@ When it fits, set fits to true and other_types to [].',
             },
           },
           required: [
-            "icon",
             "label",
+            "icon",
           ],
           type: "object",
         },
@@ -17120,7 +17120,7 @@ snapshot[`handler figure_suggest success 1`] = `
   logs: [],
   provider: [
     {
-      bodySha: "934d95ecb6b30e6e",
+      bodySha: "afa017b6e121eb78",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -17187,7 +17187,7 @@ snapshot[`handler figure_suggest a number with no source 1`] = `
   logs: [],
   provider: [
     {
-      bodySha: "934d95ecb6b30e6e",
+      bodySha: "afa017b6e121eb78",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -17238,7 +17238,7 @@ snapshot[`handler figure_suggest does not fit 1`] = `
   logs: [],
   provider: [
     {
-      bodySha: "934d95ecb6b30e6e",
+      bodySha: "afa017b6e121eb78",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -17286,7 +17286,7 @@ snapshot[`handler figure_suggest wrong form 1`] = `
   ],
   provider: [
     {
-      bodySha: "934d95ecb6b30e6e",
+      bodySha: "afa017b6e121eb78",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -17334,7 +17334,7 @@ snapshot[`handler figure_suggest max_tokens 1`] = `
   ],
   provider: [
     {
-      bodySha: "934d95ecb6b30e6e",
+      bodySha: "afa017b6e121eb78",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -17382,7 +17382,7 @@ snapshot[`handler figure_suggest refusal 1`] = `
   ],
   provider: [
     {
-      bodySha: "934d95ecb6b30e6e",
+      bodySha: "afa017b6e121eb78",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
@@ -17430,7 +17430,7 @@ snapshot[`handler figure_suggest timeout 1`] = `
   ],
   provider: [
     {
-      bodySha: "934d95ecb6b30e6e",
+      bodySha: "afa017b6e121eb78",
       headers: {
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",

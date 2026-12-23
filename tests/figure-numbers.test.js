@@ -86,6 +86,17 @@ Deno.test("an hour and a half is 1.5 hours and 90 minutes, not 1 hour", () => {
   assertEquals([ok("30 min", "half an hour"), ok("1 hour", "half an hour")], [true, false]);
 });
 
+Deno.test("a slash with a space is two numbers; without one it is a fraction, as before", () => {
+  const claims = (t) => numbers(t).map((x) => x.claims.join("|"));
+  for (const t of ["4 / 6", "4\u00A0/\u00A06", "4 /6", "4/ 6", "4  /  6"]) assertEquals([claims(t), numbers(t).map((x) => x.raw)], [["4", "6"], ["4", "6"]], t);
+  assertEquals(["1/2", "3/4", "24/7", "4/6", "1/3"].map(claims), [["50%"], ["75%"], ["24/7"], ["4/6"], ["1/3"]]);
+  const text = "Breathe in for a count of four. Breathe out for a count of six or more.";
+  assertEquals([ok("4 / 6", text), ok("4/6", text), ok("4 / 6", "")], [true, false, false]);
+  assertEquals(unsourced(fig("numbers", [{ value: "4 / 7", label: "in and out" }]), text), [{ text: "7", place: ["items", 0, "value"] }]);
+  // As a source: two numbers too, and no longer a part of something.
+  assertEquals([ok("4 in, 6 out", "4 / 6"), ok("50% of readers", "1/2 of readers"), ok("50% of readers", "1 / 2")], [true, true, false]);
+});
+
 Deno.test("ranges and columns: the percent and the scale count for both ends, and for a column of percents", () => {
   for (const t of ["10-15%", "10 to 15 percent", "10–15%", "10 or 15%"]) assertEquals([ok("10%", t), ok("15%", t), ok(t, "10% and 15%")], [true, true, true], t);
   assertEquals([ok("2 million", "2 to 3 million"), ok("3,000,000", "2-3 million")], [true, true]);
