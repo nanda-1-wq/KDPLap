@@ -159,5 +159,15 @@ Tests also prove that the longest labels of every type, at its full limit, stay 
 - **Part 6:** Compare shows a change of only the alt text or only the figure type. Today it says "No changes: the texts are the same."
 - **Later (low, older than v4):** the `js/word-budget.js` count differs from SQL when a text holds `\r`, U+2028 or U+2029 before a list or heading mark.
 
+## Decided at STOP 3a (Dec 23)
+- **The look (owner: yes).** The owner approved all 11 types on the picture sheet (`docs/reviews/v4-create-image/part3a/`).
+- **80 characters** fit in every type with real sentences. No limit changes.
+- **Too tall:** no new 07 rule and no migration. In English only labels over 40 characters can get there, and `figure_label_long` already warns.
+  - Part 5: the card says it too.
+  - Part 8: the Kindle picture may be taller than 576 units. In print, 08's Ready box names the figure, and the PDF is not built until its words are shorter.
+- **Width in 06:** the layout uses the book's trim, drawn so that 9 pt is 14 px (5 x 8 = 420 px, 6 x 9 = 532 px, large trims = 616 px), and never wider than the text column.
+- **Part 5:** the card waits a moment after typing before it draws again.
+- **Later (low):** the speed test in `tests/text-checks.test.js` depends on the load of the Mac.
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NicheInk figures test page</title>
+</head>
+<body>
+<!-- v4 Create image, Part 3a: the figure drawing code with the real book fonts, for t-widths.mjs, t-svg.mjs
+     and make-sheet.mjs (no app UI, no Supabase). The fonts are the pinned files of js/format/files.js, read
+     from the test cache (tests/browser/format/cache-files.mjs checks each sha384). -->
+<div id="stage"></div>
+<script src="../../../js/format-rules.js"></script>
+<script src="../../../js/format/files.js"></script>
+<script src="../../../js/format/font-cmap.js"></script>
+<script src="../../../js/shared/figures.js"></script>
+<script src="../../../js/cover/icon-set.js"></script>
+<script src="../../../js/figures/icons.js"></script>
+<script src="../../../js/figures/layout.js"></script>
+<script src="../../../js/figures/paint-svg.js"></script>
+<script>
+  // figFonts(style) → { regular, bold } for the layout, with the same files loaded for the page as "fig-<style>".
+  globalThis.figFonts = async (style) => {
+    const F = kdpFormatFiles, out = {};
+    for (const [key, face, weight] of [['regular', '400Regular', '400'], ['bold', '700Bold', '700']]) {
+      const file = F.FONTS[F.STYLE_FAMILIES[style][0]].find((f) => f.face === face);
+      const bytes = await (await fetch(`../.cache/format/${file.pkg}/${file.path}`)).arrayBuffer();
+      const ff = new FontFace(`fig-${style}`, bytes, { weight });
+      await ff.load();
+      document.fonts.add(ff);
+      out[key] = kdpFontCmap.widths(bytes);
+    }
+    return out;
+  };
+</script>
+</body>
+</html>

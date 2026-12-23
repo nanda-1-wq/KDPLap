@@ -120,6 +120,8 @@ deno test --allow-read tests/aplus-own.test.js
 deno test --allow-read tests/aplus-draft.test.js
 deno test --allow-read tests/aplus-download.test.js
 deno test --allow-read tests/figures.test.js        # v4: the figure format, its limits, the line rule against 0045_figures.sql, numbering
+deno test --allow-read tests/figures-layout.test.js # v4: where everything in a figure goes (11 types, 4 styles, 6 trims, narrow), the heights and the named exceptions, KDP's line, text and gray rules, the icons
+node tools/figure-widths.mjs --check                # v4: tests/fixtures/font-widths.json equals a fresh build from the pinned TTFs. Without --check it makes the file again: do that when a font in js/format/files.js changes
 deno test --allow-read tests/figures-text.test.js   # v4: a figure line in markdown-lite, word-budget, sentences, text-checks and qc-rules
 ```
 
@@ -435,6 +437,9 @@ COVER_OUT=<scratch> node tests/browser/cover/safari-editor.mjs   # real Safari, 
 ## Print engine (E13.1 and E13.2, real CDN, Node + playwright-core)
 
 ```sh
+node tests/browser/figures/t-widths.mjs    # v4 Part 3a, Chrome: our line widths against Chrome's with the real book fonts, and every drawn line inside its box
+node tests/browser/figures/t-svg.mjs       # v4 Part 3a, Chrome: hostile labels stay text in the SVG, one element for each shape
+node tests/browser/figures/make-sheet.mjs <a scratch folder>   # v4 Part 3a: the picture sheet; with no folder it writes docs/reviews/v4-create-image/part3a
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-engine-real.mjs   # Chrome: sizes, times, SRI on both CDNs, 5 fonts, 07 glyph table, 4 styles x 6 trims, 17 checks, group A golden bytes
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-fallback.mjs      # Chrome: the main-thread fallback, forced with the test-only flag
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-safari.mjs        # real Safari: a 212-page book falls back by itself

@@ -9,6 +9,11 @@
    character with where it is.
 
    kdpFontCmap.parse(bytes)          → { format, has(codePoint) }   throws on a font with no usable cmap
+   kdpFontCmap.widths(bytes)         → { unitsPerEm, advance(codePoint) } (v4 Create image, Part 3a)
+     advance: the character's own width in em (0.5 = half the type size), from the hmtx
+     table, or null when the font has no such character. No kerning and no ligatures, so
+     a line's sum can differ a little from what a browser draws. Throws on a font with no
+     usable cmap, head, hhea or hmtx.
    kdpFontCmap.collect(model, extras) → Map(char → { kind: 'body' | 'head', where: [label] })
      extras: { copyright, headerTitle, parts: [{ text, label }] (E17 book parts, About and Also by among them) }
      Every character the PDF will print: section text (marks removed), section
@@ -23,17 +28,26 @@
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
-  function parse(bytes) {
+  /** The font's bytes with a table finder: table(tag) → its offset, or -1. */
+  function open(bytes) {
     const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const table = (tag) => {
+      let at = -1;
+      for (let i = 0, n = dv.getUint16(4); i < n; i++) {
+        const r = 12 + i * 16;
+        if (String.fromCharCode(u8[r], u8[r + 1], u8[r + 2], u8[r + 3]) === tag) at = dv.getUint32(r + 8);
+      }
+      return at;
+    };
+    return { u8, dv, table };
+  }
+
+  /** The cmap: { format, glyph(codePoint) }; glyph 0 means the font has no such character. */
+  function glyphs({ u8, dv, table }) {
     const u16 = (o) => dv.getUint16(o);
     const u32 = (o) => dv.getUint32(o);
-    const numTables = u16(4);
-    let cmap = -1;
-    for (let i = 0; i < numTables; i++) {
-      const r = 12 + i * 16;
-      if (String.fromCharCode(u8[r], u8[r + 1], u8[r + 2], u8[r + 3]) === 'cmap') cmap = u32(r + 8);
-    }
+    const cmap = table('cmap');
     if (cmap < 0) throw new Error('no cmap table');
     const subs = [];
     for (let i = 0, n = u16(cmap + 2); i < n; i++) {
@@ -51,16 +65,16 @@
       }
       return {
         format: 12,
-        has(cp) {
+        glyph(cp) {
           let lo = 0, hi = groups.length - 1;
           while (lo <= hi) {
             const mid = (lo + hi) >> 1;
-            const [a, b, glyph] = groups[mid];
+            const [a, b, first] = groups[mid];
             if (cp < a) hi = mid - 1;
             else if (cp > b) lo = mid + 1;
-            else return glyph + (cp - a) !== 0;
+            else return first + (cp - a);
           }
-          return false;
+          return 0;
         }
       };
     }
@@ -71,21 +85,47 @@
     const ends = o + 14, starts = ends + segs * 2 + 2, deltas = starts + segs * 2, ranges = deltas + segs * 2;
     return {
       format: 4,
-      has(cp) {
-        if (cp > 0xFFFF) return false;
+      glyph(cp) {
+        if (cp > 0xFFFF) return 0;
         for (let i = 0; i < segs; i++) {
           if (u16(ends + i * 2) < cp) continue;
           const start = u16(starts + i * 2);
-          if (start > cp) return false;
+          if (start > cp) return 0;
           const delta = dv.getInt16(deltas + i * 2);
           const ro = u16(ranges + i * 2);
-          if (!ro) return ((cp + delta) & 0xFFFF) !== 0;
+          if (!ro) return (cp + delta) & 0xFFFF;
           const at = ranges + i * 2 + ro + (cp - start) * 2;
-          if (at + 1 >= u8.length) return false;
+          if (at + 1 >= u8.length) return 0;
           const g = u16(at);
-          return g !== 0 && ((g + delta) & 0xFFFF) !== 0;
+          return g === 0 ? 0 : (g + delta) & 0xFFFF;
         }
-        return false;
+        return 0;
+      }
+    };
+  }
+
+  function parse(bytes) {
+    const g = glyphs(open(bytes));
+    return { format: g.format, has: (cp) => g.glyph(cp) !== 0 };
+  }
+
+  function widths(bytes) {
+    const font = open(bytes), { dv } = font;
+    const g = glyphs(font);
+    const [head, hhea, hmtx] = ['head', 'hhea', 'hmtx'].map((tag) => {
+      const at = font.table(tag);
+      if (at < 0) throw new Error(`no ${tag} table`);
+      return at;
+    });
+    const unitsPerEm = dv.getUint16(head + 18);
+    if (!unitsPerEm) throw new Error('unitsPerEm is 0');
+    const own = dv.getUint16(hhea + 34);   // numberOfHMetrics: every later glyph takes the last advance
+    if (!own) throw new Error('no advance widths');
+    return {
+      unitsPerEm,
+      advance(cp) {
+        const id = g.glyph(cp);
+        return id === 0 ? null : dv.getUint16(hmtx + Math.min(id, own - 1) * 4) / unitsPerEm;
       }
     };
   }
@@ -137,5 +177,5 @@
     return out.sort((a, b) => a.char.codePointAt(0) - b.char.codePointAt(0));
   }
 
-  root.kdpFontCmap = { parse, collect, missing, TYPST_ADDS };
+  root.kdpFontCmap = { parse, widths, collect, missing, TYPST_ADDS };
 })(globalThis);
