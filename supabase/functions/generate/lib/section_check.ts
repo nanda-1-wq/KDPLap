@@ -10,6 +10,7 @@
 
 import { asData, cleanLine, cutWords, obj, type Outcome, readReply, str } from "./common.ts";
 import { briefAndResearch, positioningBlock, positioningValues } from "./context.ts";
+import { drop } from "./figures.ts";
 import { CHECK, CHECK_TYPES, type CheckType } from "./limits.ts";
 import { keyHash } from "./outline_check.ts";
 import { unsourcedList } from "./numbers.ts";
@@ -93,9 +94,9 @@ export function checkKeyOf(ctx: WriteContext): string {
  * The sources for the number rule on AI check messages (G3 P4): the Brief,
  * Research and outline (writeKnown), plus the checked text, so a message
  * that quotes the text's own number is not flagged twice (the code checks
- * already flag it in "In your text").
+ * already flag it in "In your text"). The digits in a figure's code are no source.
  */
-export const checkKnown = (ctx: WriteContext, text: string) => [writeKnown(ctx), text].join("\n");
+export const checkKnown = (ctx: WriteContext, text: string) => [writeKnown(ctx), drop(text)].join("\n");
 
 /** This book's chapter and section numbers, as 06 Write shows them: chapters 1..n (intro and conclusion have none), sections "1.2". */
 export type SectionRefs = { chapters: Set<string>; sections: Set<string> };
@@ -199,7 +200,7 @@ export function checkUserMessage(ctx: WriteContext): string {
     ] : []),
     `<word_target>${asData(target)}</word_target>`,
     "</section>",
-    `<section_text>${asData(ctx.current!.content)}</section_text>`,
+    `<section_text>${asData(drop(ctx.current!.content))}</section_text>`,
     "",
     "Check the text in <section_text> following the rules.",
   ].join("\n");

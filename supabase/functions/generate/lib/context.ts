@@ -190,8 +190,15 @@ export function knownText(ctx: PositioningContext): string {
   const o = obj(b.options);
   return [
     b.topic_text, b.target_reader, b.reader_problem, b.promise_draft, str(o.stance), str(o.standout), str(o.references),
-    ...insightTexts(ctx.insights?.loves), ...insightTexts(ctx.insights?.hates), ...insightTexts(ctx.insights?.gaps),
-    ...ctx.competitors.map((c) => c.title),
-    ...ctx.sources.flatMap((s) => [s.body, s.citation]),
+    ...researchLines(ctx),
   ].map((t) => str(t)).join("\n");
 }
+
+const researchLines = (ctx: PositioningContext) => [
+  ...insightTexts(ctx.insights?.loves), ...insightTexts(ctx.insights?.hates), ...insightTexts(ctx.insights?.gaps),
+  ...ctx.competitors.map((c) => c.title),
+  ...ctx.sources.flatMap((s) => [s.body, s.citation]),
+];
+
+/** Research alone, the second half of knownText: the number sources of figure_suggest (v4). Never in its prompt. */
+export const researchText = (ctx: PositioningContext): string => researchLines(ctx).map((t) => str(t)).join("\n");

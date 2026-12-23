@@ -9,6 +9,7 @@
 
 import { asData, cleanLine, cutWords, type Outcome, readReply, str } from "./common.ts";
 import { positioningBlock, type PositioningRow, positioningValues } from "./context.ts";
+import { drop } from "./figures.ts";
 import { PROMISE, PROMISE_VERDICTS, type PromiseVerdict } from "./limits.ts";
 import { keyHash } from "./outline_check.ts";
 import { unsourcedList } from "./numbers.ts";
@@ -98,7 +99,7 @@ export function promiseKnown(positioning: PositioningRow | null, chapter: WriteC
     ...Object.values(positioningValues(positioning)).flat(),
     str(chapter.objective),
     str(chapter.title),
-    ...sections.flatMap((s) => [str(s.title), s.text]),
+    ...sections.flatMap((s) => [str(s.title), drop(s.text)]),
   ].join("\n");
 }
 
@@ -151,7 +152,7 @@ export function promiseUserMessage(job: Pick<PromiseJob, "ctx" | "chapter" | "nu
     `<objective>${asData(str(job.chapter.objective))}</objective>`,
     "</chapter>",
     "<chapter_text>",
-    ...job.sections.flatMap((s) => [`<section number="${s.number}" title="${asAttr(str(s.title))}">`, asData(s.text), "</section>"]),
+    ...job.sections.flatMap((s) => [`<section number="${s.number}" title="${asAttr(str(s.title))}">`, asData(drop(s.text)), "</section>"]),
     "</chapter_text>",
     "",
     "Check the chapter in <chapter_text> following the rules.",

@@ -223,9 +223,9 @@ Deno.test("words: every case of figure-words.json in the real browser counter", 
   for (const [name, tok] of UNREADABLE) assertEquals(W.count(`Sit tall.\n${tok}\nLift.`), 3, name);
 });
 
-Deno.test("words: waits for Part 4: the server's counter still reads a figure line as one word", () => {
-  // The day Part 4 changes section_write.ts this test says so: then the two counters are one again.
-  for (const c of WORDS.figures) assertEquals(mdWords(c.text), c.old, c.name);
+Deno.test("words: the server's counter (mdWords, Part 4) and the browser's are one: a figure line is no words", () => {
+  for (const c of [...WORDS.plain, ...WORDS.not_figures, ...WORDS.figures]) assertEquals([mdWords(c.text), W.count(c.text)], [c.words, c.words], c.name);
+  for (const [name, tok] of UNREADABLE) assertEquals(mdWords(`Sit tall.\n${tok}\nLift.`), 3, name);
 });
 
 /* ── sentences.js ── */

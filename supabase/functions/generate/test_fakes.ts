@@ -179,6 +179,18 @@ export const iid = {
 export const IMPROVED = "Now lift your shoulders toward your ears, then roll them back and down in a slow circle. Do this five times, then rest.";
 export const improveReply = (text: unknown = IMPROVED) => () => Promise.resolve(anthropic("end_turn", { text }));
 
+/* ── figure_suggest (v4 Part 4): the same section and passage as section_improve ── */
+
+export const fgid = {
+  stage: "figure_suggest" as const, bookId: BOOK_ID, sectionId: SECTION_ID, selection: IMPROVE_SEL, before: IMP_BEFORE, after: IMP_AFTER,
+  family: "diagram" as const, type: "steps" as const,
+};
+/** The AI's reply for that passage: 3 steps, every number in the passage. */
+export const FIGURE_OUT = {
+  fits: true, other_types: [], type: "steps", labels: ["Lift your shoulders toward your ears", "Roll them back and down", "Repeat 5 times"],
+  caption: "A slow shoulder roll", alt: "Three steps in order: lift the shoulders, roll them back and down, repeat five times.",
+};
+
 /* ── part_improve (E17 Part 6) ── */
 
 export const PART_ID = "b0000006-0000-4000-8000-000000000000";

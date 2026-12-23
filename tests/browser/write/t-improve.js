@@ -642,5 +642,13 @@ const test = async page => {
     && await has('[data-imp] .alert-warning') && await has('[data-imp-retry]'), `selection_not_in_text: ${await txt('[data-imp] .alert')}`);
   await shots('not-in-text');
 
+  // v4: the passage holds a figure: a warning without Try again (the same passage is refused again), not counted.
+  await page.click('[data-imp-retry]');
+  await until(() => window.__imp.requests.length === 3);
+  await reply(422, { error: 'selection_has_figure' });
+  await waitCard('error');
+  ok(/Your selection has a figure\. Select the text above or below it\. Your text is safe\. This attempt was not counted in your usage\./.test(await txt('[data-imp] .alert'))
+    && await has('[data-imp] .alert-warning') && !(await has('[data-imp-retry]')), `selection_has_figure: ${await txt('[data-imp] .alert')}`);
+
   return log.join('\n');
 };

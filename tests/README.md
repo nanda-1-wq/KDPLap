@@ -122,6 +122,8 @@ deno test --allow-read tests/aplus-download.test.js
 deno test --allow-read tests/figures.test.js        # v4: the figure format, its limits, the line rule against 0045_figures.sql, numbering
 deno test --allow-read tests/figures-layout.test.js # v4: where everything in a figure goes (11 types, 4 styles, 6 trims, narrow), the heights and the named exceptions, KDP's line, text and gray rules, the icons
 node tools/figure-widths.mjs --check                # v4: tests/fixtures/font-widths.json equals a fresh build from the pinned TTFs. Without --check it makes the file again: do that when a font in js/format/files.js changes
+deno test --allow-read tests/figures-server.test.js # v4 Part 4: generate's lib/figures.ts, word count and sentence count against the browser's; the icon names of figure_suggest against 09's set
+deno test --allow-read tests/figure-numbers.test.js # v4 Part 4: numbers in a figure that have no source (js/shared/figure-numbers.js = generate's lib/figure_numbers.ts), the number words
 deno test --allow-read tests/figures-text.test.js   # v4: a figure line in markdown-lite, word-budget, sentences, text-checks and qc-rules
 deno test --allow-read tests/figures-typst.test.js  # v4: a figure as Typst source (11 types, 4 styles, 6 trims), hostile labels stay strings
 deno test --allow-read tests/shared-png.test.js     # v4: the PNG writer (js/shared/png.js) and its place before js/cover/export.js on every page

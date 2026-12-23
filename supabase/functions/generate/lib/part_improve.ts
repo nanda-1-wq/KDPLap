@@ -13,6 +13,7 @@
 
 import { asData, type Outcome, str } from "./common.ts";
 import { knownText, type PositioningContext, positioningBlock, positioningValues } from "./context.ts";
+import { drop, dropCut } from "./figures.ts";
 import type { ImproveAction } from "./limits.ts";
 import { MARKER, numbersIn, sentencesOf, withoutFigures } from "./numbers.ts";
 import { voiceBlock, writeVoice } from "./section_write.ts";
@@ -84,6 +85,8 @@ export const partImproveSystem = (kind: string) => (kind === "about_author" ? AB
 export function partImproveUserMessage(job: Pick<PartImproveJob, "ctx" | "kind" | "action" | "instruction" | "selection" | "before" | "after" | "words">): string {
   const ctx = job.ctx;
   const b = ctx.brief;
+  // v4: no figure code in a prompt, as section_improve. A book part has no figures; pasted code goes too.
+  const before = dropCut(job.before), after = dropCut(job.after);
   return [
     // A short Brief block, as section_improve (CLAUDE.md §5). No chapter text.
     "<brief>",
@@ -97,9 +100,9 @@ export function partImproveUserMessage(job: Pick<PartImproveJob, "ctx" | "kind" 
     `<kind>${PART_NAME[job.kind] ?? "Book part"}</kind>`,
     `<pen_name>${asData(str(ctx.penName))}</pen_name>`,
     "</part>",
-    `<before>${job.before.trim() ? asData(job.before) : "(start of the part)"}</before>`,
-    `<passage>${asData(job.selection)}</passage>`,
-    `<after>${job.after.trim() ? asData(job.after) : "(end of the part)"}</after>`,
+    `<before>${before.trim() ? asData(before) : "(start of the part)"}</before>`,
+    `<passage>${asData(drop(job.selection))}</passage>`,
+    `<after>${after.trim() ? asData(after) : "(end of the part)"}</after>`,
     ...(job.action === "custom" ? [`<instruction>${asData(job.instruction ?? "")}</instruction>`] : []),
     "",
     improveTask(job.action, job.words),

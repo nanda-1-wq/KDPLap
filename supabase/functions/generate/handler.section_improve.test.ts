@@ -96,6 +96,9 @@ Deno.test("section_improve refusals before the call: the AI is never called and 
     ["positioning_not_locked", { write: { ...ctx, positioning: { ...ctx.positioning!, locked_at: null } } }, iid, 409, { error: "positioning_not_locked" }],
     ["version_conflict", { write: ctx }, { ...iid, baseVersionId: null }, 409, { error: "version_conflict" }],
     ["run_in_progress", { write: { ...ctx, run: fresh } }, iid, 409, { error: "run_in_progress" }],
+    // v4: Accept would replace the passage with a text that has no figure. Before the word count, as figure_suggest.
+    ["selection_has_figure", { write: ctx }, { ...iid, selection: `${iid.selection}\n\n{{figure:a.eyJ2IjoxfQ}}\n\nThen rest here.` }, 422, { error: "selection_has_figure" }],
+    ["selection_has_figure (cut short, 1 word)", { write: ctx }, { ...iid, selection: "Rest {{figure:a.eyJ2" }, 422, { error: "selection_has_figure" }],
     ["selection_too_short", { write: ctx }, { ...iid, selection: "Sit up." }, 422, { error: "selection_too_short", words: 2 }],
     ["selection_too_long (Expand over 1,000)", { write: ctx }, { ...iid, action: "expand", selection: "Sit tall. ".repeat(501) }, 422, { error: "selection_too_long", words: 1002 }],
     ["selection_not_in_text (G3 P9)", { write: ctx }, { ...iid, selection: "Roll your hips in a slow circle, five times each way." }, 409, { error: "selection_not_in_text" }],

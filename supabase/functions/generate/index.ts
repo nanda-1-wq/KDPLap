@@ -44,6 +44,11 @@
                                                   each role: { headline, line, items, alt, prompt, unsourced }
                                                   (A+ Content, v3 stage 3; not streamed; nothing is saved but the
                                                   ai_usage row; null = dropped, the book's own text stays)
+   POST { stage: "figure_suggest", bookId, sectionId, selection, before, after, family, type }
+                                                 → { stage, fits: true, figure, numbers: [{ text, place }] }
+                                                  or { stage, fits: false, others: [type] } (at most 2)
+                                                  (Create image, v4; not streamed; nothing is saved but the
+                                                  ai_usage row; numbers = the numbers with no source)
    or { error: <code> }.
    Deploy with verify_jwt ON (the default; never --no-verify-jwt).
    Secret: ANTHROPIC_API_KEY. SUPABASE_URL, SUPABASE_ANON_KEY and
@@ -341,8 +346,8 @@ function openStore(authHeader: string): Store {
       return data as { checked_at: string; inputs_key: string };
     },
 
-    // section_write (E10.2) and section_improve (E10.3), all through RLS as
-    // the caller: the positioning read, the approval, the pen name, the
+    // section_write (E10.2), section_improve (E10.3) and figure_suggest (v4), all
+    // through RLS as the caller: the positioning read, the approval, the pen name, the
     // outline (0016 outline_json), the section's current version and draft,
     // the previous section's current version (in reading order) and the
     // section's last run. null = not the caller's book or a section that is

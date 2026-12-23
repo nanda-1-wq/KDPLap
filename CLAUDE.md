@@ -53,6 +53,9 @@ Keep them working. Do not change them unless asked.
   Accepted exception, C3 (step A, Oct 31): the 09 back blurb (`cover_blurb`) reads the locked Positioning, the
   title and subtitle, and the pen name with its bio. It reads no Brief or Research and returns no drift flags.
   Numbers without a source still get the Verify flag.
+  Accepted exception, v4 Create image (`figure_suggest`, Dec 23): it reads only the selected passage, the chapter
+  title and the section title. No Brief, no Positioning, no Research, and no drift flags. The server looks for the
+  figure's numbers in the passage and the Research; a number with no source is reported, never taken out.
 - The AI may quote facts only from the user's Research sources. Any number or claim without a source gets a "Verify: no source" flag.
 - Bios use only facts the user entered. No invented credentials.
 - A failed or stopped generation keeps the partial text as a version. A failed generation, or one stopped by the server, is not counted in usage. One stopped by the user (Stop, a closed tab or a lost connection) counts the tokens used.

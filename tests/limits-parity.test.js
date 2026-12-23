@@ -896,6 +896,14 @@ Deno.test("A+ words: Settings names the stage; the output cap costs 5 cents at m
   assertEquals([L.APLUS.alt, L.APLUS.roles.length], [globalThis.kdpAplusRules.LIMITS.alt, 5]);
 });
 
+// v4 Part 4: figure_suggest. The figure's own limits are held equal in tests/figures-server.test.js.
+Deno.test("Create image: Settings names the stage; the output cap is about 1 cent; the passage limits are Improve's", () => {
+  const U = globalThis.kdpUsage, price = U.PRICES[L.MODEL_FOR_STAGE.figure_suggest];
+  assertEquals(U.STAGE_NAMES.figure_suggest, "Create image");
+  assertEquals((L.MAX_TOKENS.figure_suggest * price.out) / 1e6, 0.012);
+  assertEquals([L.FIGURE.minSentences, L.FIGURE.maxWords], [2, L.IMPROVE.maxWords]);
+});
+
 Deno.test("stock: the 600 of 0043 is the 600 in the words of assets_full", async () => {
   const S = await import("../supabase/functions/stock/lib.ts");
   assertEquals(S.ERROR_WORDS.assets_full, "You have 600 pictures, the most you can keep. Remove some in Uploads, then try again.");

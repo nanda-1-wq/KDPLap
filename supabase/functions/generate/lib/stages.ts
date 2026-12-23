@@ -5,7 +5,7 @@
      check      pre-checks before any money is spent; the Job, or an error code
      prompt     [system, schema, user message]
      interpret  the provider reply as an Outcome
-     save       optional (the 4 meta_ stages of 10 Metadata and aplus_words save nothing): drift_check, title_ideas, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check and promise_check save their own results
+     save       optional (the 4 meta_ stages of 10 Metadata, aplus_words and figure_suggest save nothing): drift_check, title_ideas, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check and promise_check save their own results
                 (cover_blurb saves nothing: the browser saves the version when the writer accepts;
                 cover_suggest saves nothing: the browser builds the covers from the ideas)
      reply      the 200 body
@@ -27,7 +27,7 @@ import { interpretOutlineCheck, OUTLINE_CHECK_SCHEMA, OUTLINE_CHECK_SYSTEM, type
 import { locateSection, mdWords, runIsFresh, WRITE_SYSTEM, type WriteContext, writeAim, writeUserMessage, estimateTokens } from "./section_write.ts";
 import type { WriteJob } from "./write_run.ts";
 import { IMPROVE_SCHEMA, IMPROVE_SYSTEM, improveMaxTokens, improveMaxWords, type ImproveJob, improveUserMessage, improveWords, interpretImprove, selectionInText } from "./section_improve.ts";
-import { APLUS, CHECK, IMPROVE, META, partCanDraft, partCanImprove, PROMISE, SECTION_MAX_CHARS } from "./limits.ts";
+import { APLUS, CHECK, FIGURE, IMPROVE, META, partCanDraft, partCanImprove, PROMISE, SECTION_MAX_CHARS } from "./limits.ts";
 import { interpretPartImprove, type PartContext, type PartImproveJob, partImproveSystem, partImproveUserMessage } from "./part_improve.ts";
 import { interpretPartDraft, isBlankText, type PartDraftContext, type PartDraftJob, type PartDraftKind, partDraftSchema, partDraftSystem, partDraftUserMessage } from "./part_draft.ts";
 import { checkKeyOf, type CheckJob, checkKnown, checkUserMessage, hasVoice, interpretSectionCheck, SECTION_CHECK_SCHEMA, SECTION_CHECK_SYSTEM, sectionRefs } from "./section_check.ts";
@@ -42,6 +42,7 @@ import {
 } from "./metadata_ai.ts";
 import { size } from "./metadata_words.ts";
 import { APLUS_WORDS_SCHEMA, aplusBriefDone, aplusChapters, type AplusContext, type AplusWordsJob, aplusWordsSystem, aplusWordsUserMessage, interpretAplusWords } from "./aplus_ai.ts";
+import { countSentences, type FigureJob, figureSchema, figureSystem, figureUserMessage, holdsFigure, interpretFigureSuggest } from "./figure_suggest.ts";
 import type { SavedTitleOption, Store } from "./types.ts";
 
 export type Job =
@@ -67,7 +68,8 @@ export type Job =
   | MetaShortenJob
   | MetaKeywordsJob
   | MetaCategoriesJob
-  | AplusWordsJob;
+  | AplusWordsJob
+  | FigureJob;
 
 /** A pre-check that stops the call: the error code and any extra reply fields. */
 export type StageFail = { fail: ErrorCode; extra?: Record<string, unknown> };
@@ -346,8 +348,9 @@ const sectionWrite: StageDef<"section_write", WriteContext> = {
  * the section is in the outline; Write is open (outline approved, or any
  * writing); the positioning is locked; the base the browser started from is
  * still current (version_conflict: another tab saved); no fresh Generate run
- * (run_in_progress); the selection has 3 to 1,500 words (Expand 1,000); the
- * selection and its before and after are in the draft or the current version
+ * (run_in_progress); the selection holds no figure (selection_has_figure, v4);
+ * the selection has 3 to 1,500 words (Expand 1,000); the selection and its
+ * before and after are in the draft or the current version
  * (selection_not_in_text, G3 P9).
  * Unsaved typing is not checked: the draft is this tab's own, and Accept
  * saves it first. The server saves the suggestion (service role); when that
@@ -363,6 +366,8 @@ const sectionImprove: StageDef<"section_improve", WriteContext> = {
     if (!ctx.positioning?.locked_at) return { fail: "positioning_not_locked" };
     if ((ctx.current?.id ?? null) !== input.baseVersionId) return { fail: "version_conflict" };
     if (runIsFresh(ctx.run)) return { fail: "run_in_progress" };
+    // v4: Accept replaces the passage, so a figure in it would be lost. Only this code, so no other text is refused.
+    if (input.selection.includes("{{figure:")) return { fail: "selection_has_figure" };
     const words = mdWords(input.selection);
     if (words < IMPROVE.minWords) return { fail: "selection_too_short", extra: { words } };
     if (words > improveMaxWords(input.action)) return { fail: "selection_too_long", extra: { words } };
@@ -845,6 +850,35 @@ const aplusWords: StageDef<"aplus_words", AplusContext> = {
   reply: (_job, out) => ({ stage: "aplus_words", ...out.aplusWords! }),
 };
 
+/* ── Create image (v4, Part 4) ──
+   figure_suggest: the words of one figure from one passage, one call, not streamed, nothing saved but ai_usage.
+   Checks before any money is spent, in the order of section_improve: the section is in the book (not_found), Write is
+   open (outline_not_approved), the positioning is locked, no Generate run is alive, the passage holds no figure
+   (selection_has_figure), has at least 2 sentences and at most 1,500 words, and is in the section's text with its
+   before and after (selection_not_in_text). These two are for that check only: they do not go to the AI.
+   No base version (section_improve has one): that one keeps an Accept from replacing a text that moved. Here nothing
+   is saved or replaced. The passage is in the draft or the current version now, and Insert (Part 5) finds its place
+   again in the text of that moment.
+   A passage that does not fit the type is an answer (fits false, up to 2 other types), so it is counted. */
+const figureSuggest: StageDef<"figure_suggest", WriteContext> = {
+  read: (store, input) => store.getWriteContext(input.bookId, input.sectionId),
+  check: (input, ctx) => {
+    if (!locateSection(ctx)) return { fail: "not_found" };
+    if (!ctx.book.outline_approved_at && !outlineHasWriting(ctx.outline)) return { fail: "outline_not_approved" };
+    if (!ctx.positioning?.locked_at) return { fail: "positioning_not_locked" };
+    if (runIsFresh(ctx.run)) return { fail: "run_in_progress" };
+    if (holdsFigure(input.selection)) return { fail: "selection_has_figure" };
+    const sentences = countSentences(input.selection), words = mdWords(input.selection);
+    if (sentences < FIGURE.minSentences) return { fail: "selection_too_short", extra: { sentences } };
+    if (words > FIGURE.maxWords) return { fail: "selection_too_long", extra: { words } };
+    if (!selectionInText([ctx.draft, ctx.current?.content], input.selection, input.before, input.after)) return { fail: "selection_not_in_text" };
+    return { stage: "figure_suggest", ctx, type: input.type, selection: input.selection };
+  },
+  prompt: (job) => [figureSystem(job.type), figureSchema(job.type), figureUserMessage(job)],
+  interpret: (job, httpOk, body) => metaLogged("figure_suggest", interpretFigureSuggest(job, httpOk, body)),
+  reply: (_job, out) => ({ stage: "figure_suggest", ...out.figureSuggest! }),
+};
+
 // deno-lint-ignore no-explicit-any
 export const STAGE_TABLE: { [S in Stage]: StageDef<S, any> } = {
   bio,
@@ -870,6 +904,7 @@ export const STAGE_TABLE: { [S in Stage]: StageDef<S, any> } = {
   meta_keywords: metaKeywords,
   meta_categories: metaCategories,
   aplus_words: aplusWords,
+  figure_suggest: figureSuggest,
 };
 
 // deno-lint-ignore no-explicit-any
@@ -920,7 +955,7 @@ export function interpretJob(job: Job, httpOk: boolean, body: unknown): Outcome 
 /**
  * Map a reply without the job. Only for bio, amazon_import, brief_help (no
  * sources) and review_insights. positioning_help, drift_check, title_ideas,
- * competitor_import, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check, promise_check, cover_blurb, cover_suggest, the 4 meta_ stages and aplus_words need their job's data: they throw (use interpretJob).
+ * competitor_import, outline_ideas, outline_check, section_improve, part_improve, part_draft, section_check, promise_check, cover_blurb, cover_suggest, the 4 meta_ stages, aplus_words and figure_suggest need their job's data: they throw (use interpretJob).
  */
 export function interpretResponse(stage: Stage, httpOk: boolean, body: unknown, books: Competitor[] = []): Outcome {
   const def = stageDef(stage);

@@ -15,6 +15,7 @@ import {
   ptid, partCtx, pdid, partDraftCtx, PREFACE, THANKS, IDEAS, draftReply,
   block, mcid, mdid, META_CAT_OUT, META_DESC_OUT, META_KEY_OUT, META_SHORT_OUT, metaCatCtx, metaCtx, metaShortCtx, mkid, msid,
   APLUS_OUT, aplusCtx, awid,
+  fgid, FIGURE_OUT,
 } from "./test_fakes.ts";
 
 /* ── buildRequest: the full provider request for every stage ── */
@@ -469,6 +470,34 @@ Deno.test("snapshot: aplus_words, the request and the replies", async (t) => {
     ["aplus_words two chapters", { aplus: aplusCtx({ outline: outlineRows().slice(0, 3) }) }, () => post(awid)],
     ["aplus_words not visible", { aplus: null }, () => post(awid)],
     ["aplus_words extra key", {}, () => post({ ...awid, max_tokens: 9000 })],
+  ];
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    for (const [name, s, req] of cases) await assertSnapshot(t, await run(s, req()), { name: `handler ${name}` });
+  } finally { console.warn = warn; }
+});
+
+/* ── Create image (v4 Part 4): the request, the system text and the schema of every type, and every reply shape ── */
+
+Deno.test("snapshot: figure_suggest, the request and the replies", async (t) => {
+  const write = improveCtx();
+  const job = L.stageDef("figure_suggest").check(L.parseInput(JSON.stringify(fgid))!, write) as L.Job;
+  await assertSnapshot(t, L.buildRequest(job), { name: "buildRequest figure_suggest" });
+  for (const type of ["auto", "cycle", "comparison", "timeline", "tree", "matrix", "pyramid", "venn", "bars", "numbers", "icons"] as const) {
+    await assertSnapshot(t, [L.figureSystem(type), L.figureSchema(type)], { name: `figure_suggest ${type}, the system text and the schema` });
+  }
+  const cases: [string, Setup, () => Request][] = [
+    ["figure_suggest success", { write, provider: reply("end_turn", FIGURE_OUT) }, () => post(fgid)],
+    ["figure_suggest a number with no source", { write, provider: reply("end_turn", { ...FIGURE_OUT, labels: ["Lift for 47 seconds", "Rest"] }) }, () => post(fgid)],
+    ["figure_suggest does not fit", { write, provider: reply("end_turn", { ...FIGURE_OUT, fits: false, other_types: ["comparison", "timeline"], labels: [], caption: "", alt: "" }) }, () => post(fgid)],
+    ["figure_suggest wrong form", { write, provider: reply("end_turn", { ...FIGURE_OUT, labels: ["One"] }) }, () => post(fgid)],
+    ["figure_suggest max_tokens", { write, provider: reply("max_tokens", '{"fits":tr') }, () => post(fgid)],
+    ["figure_suggest refusal", { write, provider: reply("refusal", "") }, () => post(fgid)],
+    ["figure_suggest timeout", { write, provider: timeout }, () => post(fgid)],
+    ["figure_suggest a figure in the passage", { write }, () => post({ ...fgid, selection: "Sit tall. Lift.\n\n{{figure:a.eyJ2IjoxfQ}}" })],
+    ["figure_suggest not visible", { write: null }, () => post(fgid)],
+    ["figure_suggest extra key", { write }, () => post({ ...fgid, max_tokens: 9000 })],
   ];
   const warn = console.warn;
   console.warn = () => {};

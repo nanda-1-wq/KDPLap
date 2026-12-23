@@ -6,6 +6,7 @@
 
 import { asData, cutWords, obj, oneLine, str } from "./common.ts";
 import { briefAndResearch, knownText, positioningBlock, type PositioningContext, positioningValues } from "./context.ts";
+import { drop, withoutTokens } from "./figures.ts";
 import { MAX_TOKENS, RUN_STALE, SECTION_MAX_CHARS, WRITE } from "./limits.ts";
 import { MARKER, sentencesOf } from "./numbers.ts";
 
@@ -69,9 +70,9 @@ export function locateSection(ctx: WriteContext) {
 
 /* ── Words ── */
 
-/** Words in a section's Markdown: the md_word_count rule (0018, 0020) and kdpWords.count. */
+/** Words in a section's Markdown: the md_word_count rule (0018, 0020, 0045) and kdpWords.count. A figure line has none. */
 export function mdWords(md: string): number {
-  const t = String(md || "").split(MARKER).join(" ")
+  const t = drop(String(md || "")).split(MARKER).join(" ")
     .replace(/^[ \t]*(#{1,6}|[-+]|[0-9]{1,9}[.)])[ \t]+/gm, "")
     .replace(/\*/g, "");
   return t.split(/[ \t\n\r\f\v]+/).filter(Boolean).length;
@@ -255,10 +256,11 @@ const ITEM_LINE = /^\s*(?:[-+*]|[0-9]{1,9}[.)])\s/;
 /**
  * True when the last line with text is a paragraph whose end has no end mark
  * (. ! ? …), with Verify marks, closing quotes, brackets and * or _ set
- * aside. A heading or a list item counts as complete; a colon does not.
+ * aside. A heading or a list item counts as complete; a colon does not. A
+ * figure line is not text: the line before it is read (js/text-checks.js too).
  */
 export function endsMidSentence(md: string): boolean {
-  const lines = String(md || "").split("\n").filter((l) => l.split(MARKER).join("").trim());
+  const lines = drop(String(md || "")).split("\n").filter((l) => l.split(MARKER).join("").trim());
   const last = lines[lines.length - 1];
   if (!last || HEADING_LINE.test(last) || ITEM_LINE.test(last)) return false;
   return !/[.!?…]$/.test(last.split(MARKER).join("").replace(/[\s"'”’)\]*_]+$/u, ""));
@@ -311,7 +313,7 @@ const plain = (t: string) => oneLine(t.split(MARKER).join("").replace(/\*+/g, ""
  * words of each list item. Verify marks, ** and source labels are left out.
  */
 export function soFarItem(title: string, text: string, sources: PositioningContext["sources"]): string {
-  const md = completeEnd(stripSourceLabels(String(text || "")));
+  const md = completeEnd(stripSourceLabels(drop(String(text || ""))));
   const lines = md.split("\n").map((l) => l.trim()).filter((l) => l && l.split(MARKER).join("").trim());
   const paras = lines.filter((l) => !/^#{1,6}\s/.test(l) && !/^(?:[-+*]|[0-9]{1,9}[.)])\s/.test(l));
   const first = paras.length ? plain(sentencesOf(paras[0])[0] ?? "") : "";
@@ -340,7 +342,7 @@ export function bookSoFar(ctx: WriteContext): string {
   const at = order.findIndex((x) => x.s.id === ctx.sectionId);
   const items = (ctx.soFar ?? [])
     .map((w) => ({ i: order.findIndex((x) => x.s.id === w.sectionId), text: w.text }))
-    .filter((w) => w.i >= 0 && w.i !== at && str(w.text))
+    .filter((w) => w.i >= 0 && w.i !== at && str(drop(w.text)))
     .map((w) => {
       const { s, c } = order[w.i];
       const title = str(s.title) || (c.kind === "intro" ? "Introduction" : c.kind === "conclusion" ? "Conclusion" : "Untitled section");
@@ -366,11 +368,12 @@ export function writeUserMessage(ctx: WriteContext, aim: number): string {
   const c = loc.chapter;
   const isLast = loc.index === c.sections.length - 1;
   // Fix batch 2, item 9: old text may hold source labels; the AI never sees them.
-  const own = ctx.current ? stripSourceLabels(ctx.current.content) : "";
+  // v4: no figure code in a prompt. The lines are dropped, never turned into spaces.
+  const own = ctx.current ? stripSourceLabels(drop(ctx.current.content)) : "";
   const soFar = tailText(own, WRITE.ownTailChars);
   const heads = headingsIn(own);
   // M4: never hand the AI half a sentence to finish (a stopped Generate in the previous section).
-  const prev = tailText(completeEnd(stripSourceLabels(ctx.previous)), WRITE.previousChars);
+  const prev = tailText(completeEnd(stripSourceLabels(drop(ctx.previous))), WRITE.previousChars);
   const hasText = !!soFar;
   return [
     ...withoutShortVoice(briefAndResearch(ctx)),
@@ -420,7 +423,8 @@ export function writeRequest(model: string, system: string, user: string, maxTok
  * Puts the AI text into the section format (js/markdown-lite.js): "# " to
  * "###### " → "## ", "* " and "+ " bullets → "- ", block quotes, tables, code
  * fences and links → plain text, HTML entities decoded, a first line equal to
- * the section title dropped.
+ * the section title dropped. Last, any figure code the AI wrote goes (v4): only
+ * the author puts a figure in a text.
  */
 export function cleanSubset(text: string, title: string | null): string {
   let t = String(text || "").replace(/\r\n?/g, "\n");
@@ -438,7 +442,7 @@ export function cleanSubset(text: string, title: string | null): string {
   // Drop a first line that repeats the section title (with or without "## ").
   const first = lines.findIndex((l) => l.trim());
   if (first >= 0 && title && lines[first].replace(/^##\s+/, "").replace(/[*_]/g, "").trim().toLowerCase() === title.trim().toLowerCase()) lines.splice(first, 1);
-  return stripSourceLabels(lines.join("\n")).replace(/\n{3,}/g, "\n\n").trim();
+  return withoutTokens(stripSourceLabels(lines.join("\n"))).replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /**

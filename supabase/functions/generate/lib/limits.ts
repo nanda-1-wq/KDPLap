@@ -1,9 +1,11 @@
 /* generate lib: Stages, models, limits, error codes, CORS and input checks.
    Moved from lib.ts in Batch B1 without changes. lib.ts re-exports the public names. */
 
+import { type FigureType, TYPES } from "./figures.ts";
+
 /* ── Stages and models ───────────────────── */
 
-export const STAGES = ["bio", "amazon_import", "brief_help", "review_insights", "positioning_help", "drift_check", "title_ideas", "competitor_import", "outline_ideas", "outline_check", "section_write", "section_improve", "part_improve", "part_draft", "section_check", "promise_check", "cover_blurb", "cover_suggest", "meta_description", "meta_shorten", "meta_keywords", "meta_categories", "aplus_words"] as const;
+export const STAGES = ["bio", "amazon_import", "brief_help", "review_insights", "positioning_help", "drift_check", "title_ideas", "competitor_import", "outline_ideas", "outline_check", "section_write", "section_improve", "part_improve", "part_draft", "section_check", "promise_check", "cover_blurb", "cover_suggest", "meta_description", "meta_shorten", "meta_keywords", "meta_categories", "aplus_words", "figure_suggest"] as const;
 export type Stage = (typeof STAGES)[number];
 
 // Model IDs from https://platform.claude.com/docs/en/models/overview (checked 2026-09-29).
@@ -36,17 +38,18 @@ export const MODEL_FOR_STAGE: Record<Stage, string> = {
   meta_keywords: MODELS.sonnet,
   meta_categories: MODELS.sonnet,
   aplus_words: MODELS.sonnet,
+  figure_suggest: MODELS.sonnet,
 };
 
 /* ── Limits ──────────────────────────────── */
 
 // The request reader stops at the largest stage cap; each stage then checks its own.
-export const BODY_BYTES: Record<Stage, number> = { bio: 2048, amazon_import: 262_144, brief_help: 2048, review_insights: 2048, positioning_help: 2048, drift_check: 2048, title_ideas: 2048, competitor_import: 262_144, outline_ideas: 2048, outline_check: 2048, section_write: 2048, section_improve: 65_536, part_improve: 65_536, part_draft: 2048, section_check: 2048, promise_check: 2048, cover_blurb: 2048, cover_suggest: 2048, meta_description: 2048, meta_shorten: 2048, meta_keywords: 2048, meta_categories: 2048, aplus_words: 2048 };
+export const BODY_BYTES: Record<Stage, number> = { bio: 2048, amazon_import: 262_144, brief_help: 2048, review_insights: 2048, positioning_help: 2048, drift_check: 2048, title_ideas: 2048, competitor_import: 262_144, outline_ideas: 2048, outline_check: 2048, section_write: 2048, section_improve: 65_536, part_improve: 65_536, part_draft: 2048, section_check: 2048, promise_check: 2048, cover_blurb: 2048, cover_suggest: 2048, meta_description: 2048, meta_shorten: 2048, meta_keywords: 2048, meta_categories: 2048, aplus_words: 2048, figure_suggest: 65_536 };
 export const MAX_BODY_BYTES = Math.max(...Object.values(BODY_BYTES));
 export const CALLS_PER_MINUTE = 10;
 export const DEFAULT_MONTHLY_LIMIT = 2_000_000; // user_settings default (0001)
-export const TIMEOUT_MS: Record<Stage, number> = { bio: 60_000, amazon_import: 120_000, brief_help: 60_000, review_insights: 120_000, positioning_help: 90_000, drift_check: 60_000, title_ideas: 90_000, competitor_import: 120_000, outline_ideas: 120_000, outline_check: 60_000, section_write: 100_000, section_improve: 120_000, part_improve: 120_000, part_draft: 60_000, section_check: 90_000, promise_check: 60_000, cover_blurb: 60_000, cover_suggest: 60_000, meta_description: 90_000, meta_shorten: 90_000, meta_keywords: 60_000, meta_categories: 60_000, aplus_words: 90_000 };
-export const MAX_TOKENS: Record<Stage, number> = { bio: 600, amazon_import: 8000, brief_help: 1200, review_insights: 2000, positioning_help: 2000, drift_check: 1200, title_ideas: 3000, competitor_import: 4000, outline_ideas: 8000, outline_check: 1500, section_write: 4600, section_improve: 4800, part_improve: 4800, part_draft: 1000, section_check: 1500, promise_check: 500, cover_blurb: 800, cover_suggest: 600, meta_description: 1500, meta_shorten: 1800, meta_keywords: 800, meta_categories: 400, aplus_words: 5000 };
+export const TIMEOUT_MS: Record<Stage, number> = { bio: 60_000, amazon_import: 120_000, brief_help: 60_000, review_insights: 120_000, positioning_help: 90_000, drift_check: 60_000, title_ideas: 90_000, competitor_import: 120_000, outline_ideas: 120_000, outline_check: 60_000, section_write: 100_000, section_improve: 120_000, part_improve: 120_000, part_draft: 60_000, section_check: 90_000, promise_check: 60_000, cover_blurb: 60_000, cover_suggest: 60_000, meta_description: 90_000, meta_shorten: 90_000, meta_keywords: 60_000, meta_categories: 60_000, aplus_words: 90_000, figure_suggest: 60_000 };
+export const MAX_TOKENS: Record<Stage, number> = { bio: 600, amazon_import: 8000, brief_help: 1200, review_insights: 2000, positioning_help: 2000, drift_check: 1200, title_ideas: 3000, competitor_import: 4000, outline_ideas: 8000, outline_check: 1500, section_write: 4600, section_improve: 4800, part_improve: 4800, part_draft: 1000, section_check: 1500, promise_check: 500, cover_blurb: 800, cover_suggest: 600, meta_description: 1500, meta_shorten: 1800, meta_keywords: 800, meta_categories: 400, aplus_words: 5000, figure_suggest: 1200 };
 export const MAX_BIO_CHARS = 3000; // same as the browser (js/pen-name-common.js)
 
 // Amazon import: pasted page text and extracted books (same caps as js/topic-import.js and 0006).
@@ -338,6 +341,13 @@ export const APLUS = {
   rawChars: 4000,   // a longer field is not read
 } as const;
 
+// Create image (v4 Part 4, stage figure_suggest, not streamed): the passage is at least 2 sentences and at most
+// 1,500 words. The characters of the passage, before and after are IMPROVE's. The author picks a type; "auto"
+// (the AI picks) is for diagrams only (design 100). The limits of the figure itself are in lib/figures.ts.
+export const FIGURE = { minSentences: 2, maxWords: 1500 } as const;
+export type FigureFamily = keyof typeof TYPES;
+export type FigureChoice = FigureType | "auto";
+
 export const WRITE_TIMING = {
   beatMs: 1000,            // heartbeat, crash copy, stop check
   flushMs: 150,            // text to the browser in batches
@@ -375,6 +385,7 @@ export const ERROR_STATUS = {
   selection_too_short: 422,
   selection_too_long: 422,
   selection_not_in_text: 409,
+  selection_has_figure: 422, // figure_suggest (v4): a figure is not made from a figure
   part_no_improve: 422,
   part_no_draft: 422,      // part_draft (E18): not the preface, dedication or acknowledgments
   part_off: 422,           // part_draft (E18), part_improve (G3 K7): the part is turned off
@@ -388,7 +399,7 @@ export const ERROR_STATUS = {
   ai_stopped: 502,
   ai_declined: 502,
   ai_new_facts: 502,       // part_improve: About the author added a fact (E17 Part 6), or a blank changed (E18 C4); part_draft: a name or number (E18)
-  ai_bad_shape: 502,       // part_draft, cover_suggest, promise_check (G3 K6), the 4 meta_ stages, aplus_words: the reply has the wrong form (N3)
+  ai_bad_shape: 502,       // part_draft, cover_suggest, promise_check (G3 K6), the 4 meta_ stages, aplus_words, figure_suggest: the reply has the wrong form (N3)
 } as const;
 export type ErrorCode = keyof typeof ERROR_STATUS;
 
@@ -444,6 +455,10 @@ export type GenerateInput =
   | { stage: "meta_categories"; bookId: string }
   | { stage: "aplus_words"; bookId: string }
   | {
+    stage: "figure_suggest"; bookId: string; sectionId: string; selection: string; before: string; after: string;
+    family: FigureFamily; type: FigureChoice;
+  }
+  | {
     stage: "section_improve"; bookId: string; sectionId: string; baseVersionId: string | null; action: ImproveAction;
     selection: string; before: string; after: string; instruction: string | null;
   }
@@ -483,6 +498,9 @@ const sameKeys = (o: Record<string, unknown>, want: string[]) =>
  *   cover_suggest:   { stage, bookId }              at most 2 KB (E20; the server reads the book and its Positioning)
  *   meta_description, meta_shorten, meta_keywords, meta_categories, aplus_words:
  *                    { stage, bookId }              at most 2 KB (v3 stage 1; no text and no limit is taken from the request)
+ *   figure_suggest:  { stage, bookId, sectionId, selection, before, after, family, type }   at most 64 KB (v4);
+ *                    the three texts as section_improve; family "diagram" or "infographic", type one of that
+ *                    family (TYPES, lib/figures.ts) or, for a diagram, "auto". No version: nothing is saved
  * Anything else is null.
  */
 export function parseInput(raw: string): GenerateInput | null {
@@ -572,6 +590,24 @@ export function parseInput(raw: string): GenerateInput | null {
       action: o.action as ImproveAction, selection: o.selection, before: o.before as string, after: o.after as string, instruction,
     };
     return stage === "part_improve" ? { stage, partId: id.toLowerCase(), ...common } : { stage, sectionId: id.toLowerCase(), ...common };
+  }
+
+  if (stage === "figure_suggest") {
+    if (!sameKeys(o, ["stage", "bookId", "sectionId", "selection", "before", "after", "family", "type"])) return null;
+    for (const k of ["bookId", "sectionId"] as const) {
+      if (typeof o[k] !== "string" || !UUID_RE.test(o[k] as string)) return null;
+    }
+    if (typeof o.selection !== "string" || o.selection.length < 1 || o.selection.length > IMPROVE.selectionChars) return null;
+    for (const k of ["before", "after"] as const) {
+      if (typeof o[k] !== "string" || (o[k] as string).length > IMPROVE.contextChars) return null;
+    }
+    if (o.family !== "diagram" && o.family !== "infographic") return null;
+    if (typeof o.type !== "string") return null;
+    if (!(TYPES[o.family] as readonly string[]).includes(o.type) && !(o.family === "diagram" && o.type === "auto")) return null;
+    return {
+      stage, bookId: (o.bookId as string).toLowerCase(), sectionId: (o.sectionId as string).toLowerCase(),
+      selection: o.selection, before: o.before as string, after: o.after as string, family: o.family, type: o.type as FigureChoice,
+    };
   }
 
   if (stage === "part_draft") {

@@ -8,6 +8,7 @@
 
 import { asData, type Outcome, obj, readReply, str } from "./common.ts";
 import { positioningBlock, positioningValues } from "./context.ts";
+import { drop, dropCut } from "./figures.ts";
 import { IMPROVE, IMPROVE_GROWTH, type ImproveAction, MAX_TOKENS } from "./limits.ts";
 import {
   cleanSubset, FORMAT, locateSection, MARKER, markUnsourced, mdWords, NO_NUMBERS, otherSectionsLine, PART, POINT_OF_VIEW, sentencesOf, STYLE, voiceBlock, type WriteContext,
@@ -156,6 +157,8 @@ export function improveUserMessage(job: Pick<ImproveJob, "ctx" | "action" | "ins
   const c = loc.chapter;
   const b = ctx.brief;
   const target = loc.section.word_target && loc.section.word_target > 0 ? String(loc.section.word_target) : "";
+  // v4: no figure code in a prompt. The place check (selectionInText) reads the text as it was sent.
+  const before = dropCut(job.before), after = dropCut(job.after);
   return [
     // A short Brief block (owner decision 1, CLAUDE.md §5).
     "<brief>",
@@ -177,9 +180,9 @@ export function improveUserMessage(job: Pick<ImproveJob, "ctx" | "action" | "ins
     ] : []),
     `<word_target>${asData(target)}</word_target>`,
     "</section>",
-    `<before>${job.before.trim() ? asData(job.before) : "(start of the section)"}</before>`,
-    `<passage>${asData(job.selection)}</passage>`,
-    `<after>${job.after.trim() ? asData(job.after) : "(end of the section)"}</after>`,
+    `<before>${before.trim() ? asData(before) : "(start of the section)"}</before>`,
+    `<passage>${asData(drop(job.selection))}</passage>`,
+    `<after>${after.trim() ? asData(after) : "(end of the section)"}</after>`,
     ...(job.action === "custom" ? [`<instruction>${asData(job.instruction ?? "")}</instruction>`] : []),
     "",
     improveTask(job.action, job.words),
@@ -229,7 +232,7 @@ const WORD = /[\p{L}\p{M}]+/gu;
 export function newNames(output: string, job: Pick<ImproveJob, "ctx" | "selection" | "before" | "after">): string[] {
   const ctx = job.ctx;
   const p = positioningValues(ctx.positioning);
-  return namesNotIn(output, [job.selection, job.before, job.after, writeKnown(ctx), p.one_sentence, p.reader_promise, p.approach, ...p.lacks, ...p.selling_points, ...p.focus_tags,
+  return namesNotIn(output, [drop(job.selection), dropCut(job.before), dropCut(job.after), writeKnown(ctx), p.one_sentence, p.reader_promise, p.approach, ...p.lacks, ...p.selling_points, ...p.focus_tags,
     str(ctx.pen?.niche), writeVoice(ctx.pen?.voice).sample, str(ctx.penName), str(ctx.book.title), str(ctx.book.subtitle)].join("\n"));
 }
 
@@ -308,7 +311,7 @@ export function interpretImproveWith(
     notes: {
       markersLost: Math.max(0, markers(job.selection) - marked.flagged),
       newNames: o.names(marked.text),
-      structureChanged: structureChange(job.selection, marked.text, job.action),
+      structureChanged: structureChange(drop(job.selection), marked.text, job.action),
     },
   });
 }

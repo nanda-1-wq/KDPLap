@@ -612,6 +612,7 @@
         outline_not_approved: 'Approve the outline in 05 to use Improve.',
         unauthorized: 'Your session ended. Sign in again, then try again.',
         selection_too_short: 'Select at least 3 words.',
+        selection_has_figure: 'Your selection has a figure. Select the text above or below it.',   // v4: Accept would lose the figure
         selection_not_in_text: `We couldn’t find the selected text in your saved ${what}. Try again.`,
         // E17 Part 6: parts only.
         part_no_improve: 'Improve is off for this part.',
@@ -626,8 +627,8 @@
       const sub = code === 'network'
         ? 'Your text is safe. If the AI had already finished, this call may still count.'
         : 'Your text is safe. This attempt was not counted in your usage.';
-      const retry = !['positioning_not_locked', 'outline_not_approved', 'unauthorized', 'selection_too_short', 'selection_too_long', 'monthly_limit', 'run_in_progress', 'part_no_improve', 'part_off'].includes(code);
-      const warn = ['monthly_limit', 'rate_limited', 'run_in_progress', 'positioning_not_locked', 'outline_not_approved', 'selection_too_short', 'selection_too_long', 'selection_not_in_text', 'part_no_improve', 'part_off', 'ai_new_facts'].includes(code);
+      const retry = !['positioning_not_locked', 'outline_not_approved', 'unauthorized', 'selection_too_short', 'selection_too_long', 'selection_has_figure', 'monthly_limit', 'run_in_progress', 'part_no_improve', 'part_off'].includes(code);
+      const warn = ['selection_has_figure', 'monthly_limit', 'rate_limited', 'run_in_progress', 'positioning_not_locked', 'outline_not_approved', 'selection_too_short', 'selection_too_long', 'selection_not_in_text', 'part_no_improve', 'part_off', 'ai_new_facts'].includes(code);
       return { line, sub, retry, kind: warn ? 'warning' : 'error' };
     }
 

@@ -178,5 +178,13 @@ Tests also prove that the longest labels of every type, at its full limit, stay 
 - **Part 8:** a set space above the figure and between the figure and its caption. Caption in italic, as in design 100c.
 - **Before Part 9:** fix the unstable `tests/browser/cover/t-palettes.js` as a small job.
 
+## Decided at STOP 4 (Dec 23)
+- **What the AI reads:** only the passage and the two titles. `before` and `after` are for the place check only.
+- **Numbers:** a number with no source is reported with its place, never removed. A number in a sentence marked [Verify: no source] is no source. Numbers in the titles are no source. Units are not compared.
+- **Names** never refuse a figure (measured: 9 right, 7 wrong, 4 missed).
+- **No base version check** in `figure_suggest`, because nothing is saved.
+- **Improve:** `section_improve` refuses a passage with a figure (`selection_has_figure`, 422, before the AI call).
+- **Settings names:** "Create image" and "images".
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.
