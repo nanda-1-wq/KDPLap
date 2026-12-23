@@ -4,6 +4,7 @@ import { K } from "./cover-load.js";
 import "../../js/cover/icon-set.js";
 import "../../js/cover/flatten.js";
 import "../../js/shared/zip.js";
+import "../../js/shared/png.js";
 import "../../js/cover/image-prep.js";
 import "../../js/cover/export.js";
 import "../../js/title-checks.js";

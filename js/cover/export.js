@@ -2,6 +2,7 @@
    NicheInk · 09 Cover: the export builders (E16 Part 2, plan §5)
    /js/cover/export.js   (browser; needs every js/cover file, js/format/files.js,
                           typst-run.js, engine.js, pdf-check.js and font-cmap.js;
+                          js/shared/png.js must be loaded before it;
                           Part 10 wires it to the Export dialog)
 
    The design's step list (plan §5):
@@ -26,7 +27,7 @@
    kdpCover.export.checkPrint(pdf, cover, typst, build) → [{ key, name, pass, detail }]
    kdpCover.export.image(cover, { format: 'png' | 'jpg', images, quality }) → { bytes, w, h, ms, type }
    kdpCover.export.kindle(cover, { images }) → { bytes, w, h, color, ms }
-   kdpCover.export.png(width, height, rows)       → PNG bytes; rows(y0, y1) → Promise<RGBA rows>
+   kdpCover.export.png(width, height, rows)       → kdpPng.png (js/shared/png.js), kept for A+: PNG bytes; rows(y0, y1) → Promise<RGBA rows>
    kdpCover.export.PATCH_MAX                      → the largest patch canvas (bigger patches are split in strips)
 ═══════════════════════════════════════════════════ */
 (function (root) {
@@ -149,62 +150,6 @@
     return list;
   }
 
-  /* ── PNG writer (any size, row by row; zlib by CompressionStream) ── */
-
-  function chunk(type, data) {
-    const t = new TextEncoder().encode(type);
-    const out = new Uint8Array(12 + data.length);
-    const dv = new DataView(out.buffer);
-    dv.setUint32(0, data.length);
-    out.set(t, 4); out.set(data, 8);
-    const crcIn = new Uint8Array(4 + data.length); crcIn.set(t, 0); crcIn.set(data, 4);
-    dv.setUint32(8 + data.length, C.zip.crc32(crcIn));
-    return out;
-  }
-
-  /**
-   * rows(y0, y1) → Promise<Uint8ClampedArray> RGBA of rows y0..y1-1 (full width).
-   * RGB, 8 bit, filter Up, sRGB chunk, 300 DPI (pHYs 11811 px a meter).
-   */
-  async function png(width, height, rows, band = 256) {
-    const cs = new root.CompressionStream('deflate');
-    const writer = cs.writable.getWriter();
-    const outChunks = [];
-    const reading = (async () => { const r = cs.readable.getReader(); for (;;) { const { done, value } = await r.read(); if (done) break; outChunks.push(value); } })();
-    let prev = new Uint8Array(width * 3);
-    for (let y0 = 0; y0 < height; y0 += band) {
-      const y1 = Math.min(height, y0 + band);
-      const rgba = await rows(y0, y1);
-      const buf = new Uint8Array((y1 - y0) * (1 + width * 3));
-      for (let y = 0; y < y1 - y0; y++) {
-        const o = y * (1 + width * 3);
-        buf[o] = 2;   // Up
-        const cur = new Uint8Array(width * 3);
-        for (let x = 0; x < width; x++) {
-          const s = (y * width + x) * 4;
-          cur[x * 3] = rgba[s]; cur[x * 3 + 1] = rgba[s + 1]; cur[x * 3 + 2] = rgba[s + 2];
-        }
-        for (let i = 0; i < width * 3; i++) buf[o + 1 + i] = (cur[i] - prev[i]) & 255;
-        prev = cur;
-      }
-      await writer.write(buf);
-    }
-    await writer.close();
-    await reading;
-    const idat = new Uint8Array(outChunks.reduce((n, c) => n + c.length, 0));
-    let at = 0; for (const c of outChunks) { idat.set(c, at); at += c.length; }
-    const ihdr = new Uint8Array(13);
-    const dv = new DataView(ihdr.buffer);
-    dv.setUint32(0, width); dv.setUint32(4, height); ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-    const phys = new Uint8Array(9); const pv = new DataView(phys.buffer); pv.setUint32(0, 11811); pv.setUint32(4, 11811); phys[8] = 1;
-    const parts = [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('sRGB', new Uint8Array([0])), chunk('pHYs', phys)];
-    for (let i = 0; i < idat.length; i += 1 << 20) parts.push(chunk('IDAT', idat.subarray(i, Math.min(idat.length, i + (1 << 20)))));
-    parts.push(chunk('IEND', new Uint8Array(0)));
-    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-    at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
-    return out;
-  }
-
   async function image(cover, o) {
     const t0 = now();
     await prepare(cover);
@@ -231,7 +176,7 @@
         }
         return strip.subarray((y0 - sy) * P.w * 4, (y1 - sy) * P.w * 4);
       };
-      const bytes = await png(P.w, P.h, rows, 256);
+      const bytes = await root.kdpPng.png(P.w, P.h, rows, 256);
       return { bytes, w: P.w, h: P.h, type: 'image/png', ms: now() - t0 };
     }
     // JPG: one canvas of the whole image (the canvas's own JPEG writer).
@@ -260,5 +205,5 @@
     return { bytes, w: S.w, h: S.h, mode: kp.mode, color: C.imagePrep.jpegColor(bytes), size: C.imagePrep.sniff(bytes), ms: now() - t0 };
   }
 
-  C.export = { PATCH_MAX, PATCH_QUALITY, prepare, print, checkPrint, image, kindle, png, splitBox, charsByFace };
+  C.export = { PATCH_MAX, PATCH_QUALITY, prepare, print, checkPrint, image, kindle, png: root.kdpPng.png, splitBox, charsByFace };
 })(globalThis);

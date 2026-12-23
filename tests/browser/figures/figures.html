@@ -5,8 +5,8 @@
 <title>NicheInk figures test page</title>
 </head>
 <body>
-<!-- v4 Create image, Part 3a: the figure drawing code with the real book fonts, for t-widths.mjs, t-svg.mjs
-     and make-sheet.mjs (no app UI, no Supabase). The fonts are the pinned files of js/format/files.js, read
+<!-- v4 Create image, Parts 3a and 3b: the figure drawing code with the real book fonts, for the tests and the
+     picture sheets of this folder (no app UI, no Supabase). The fonts are the pinned files of js/format/files.js, read
      from the test cache (tests/browser/format/cache-files.mjs checks each sha384). -->
 <div id="stage"></div>
 <script src="../../../js/format-rules.js"></script>
@@ -17,6 +17,24 @@
 <script src="../../../js/figures/icons.js"></script>
 <script src="../../../js/figures/layout.js"></script>
 <script src="../../../js/figures/paint-svg.js"></script>
+<!-- Part 3b: the PNG and the Typst painter, with the real print engine -->
+<script src="../../../js/shared/zip.js"></script>
+<script src="../../../js/shared/png.js"></script>
+<script src="../../../js/figures/paint-canvas.js"></script>
+<script src="../../../js/markdown-lite.js"></script>
+<script src="../../../js/word-budget.js"></script>
+<script src="../../../js/sentences.js"></script>
+<script src="../../../js/text-checks.js"></script>
+<script src="../../../js/export-rules.js"></script>
+<script src="../../../js/shared/md-grammar.js"></script>
+<script src="../../../js/export-build.js"></script>
+<script src="../../../js/format/md2typst.js"></script>
+<script src="../../../js/cover/shapes.js"></script>
+<script src="../../../js/figures/paint-typst.js"></script>
+<script src="../../../js/format/typst-run.js"></script>
+<script src="../../../js/format/engine.js"></script>
+<script src="../format/placeholder.js"></script>
+<script src="harness.js"></script>
 <script>
   // figFonts(style) → { regular, bold } for the layout, with the same files loaded for the page as "fig-<style>".
   globalThis.figFonts = async (style) => {

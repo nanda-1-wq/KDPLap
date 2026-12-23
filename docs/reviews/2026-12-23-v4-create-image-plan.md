@@ -169,5 +169,14 @@ Tests also prove that the longest labels of every type, at its full limit, stay 
 - **Part 5:** the card waits a moment after typing before it draws again.
 - **Later (low):** the speed test in `tests/text-checks.test.js` depends on the load of the Mac.
 
+## Decided at STOP 3b (Dec 23)
+- **The painters:** PDF, PNG and SVG show the same picture for all 11 types. 09 and A+ PNG files: 13 of 13 byte-equal, old code against new.
+- **Letters the book font lacks** (emoji, Arabic) print as empty boxes.
+  - Part 7: 07's own rules `emoji` and `missing_char` also read figure labels and captions (no new rule, no migration).
+  - Part 8: 08's missing letters check reads them too.
+- **Emoji** stay coloured in the PNG.
+- **Part 8:** a set space above the figure and between the figure and its caption. Caption in italic, as in design 100c.
+- **Before Part 9:** fix the unstable `tests/browser/cover/t-palettes.js` as a small job.
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

@@ -123,6 +123,9 @@ deno test --allow-read tests/figures.test.js        # v4: the figure format, its
 deno test --allow-read tests/figures-layout.test.js # v4: where everything in a figure goes (11 types, 4 styles, 6 trims, narrow), the heights and the named exceptions, KDP's line, text and gray rules, the icons
 node tools/figure-widths.mjs --check                # v4: tests/fixtures/font-widths.json equals a fresh build from the pinned TTFs. Without --check it makes the file again: do that when a font in js/format/files.js changes
 deno test --allow-read tests/figures-text.test.js   # v4: a figure line in markdown-lite, word-budget, sentences, text-checks and qc-rules
+deno test --allow-read tests/figures-typst.test.js  # v4: a figure as Typst source (11 types, 4 styles, 6 trims), hostile labels stay strings
+deno test --allow-read tests/shared-png.test.js     # v4: the PNG writer (js/shared/png.js) and its place before js/cover/export.js on every page
+deno test --allow-read tests/pdf-marks.test.js      # v4: the reader the figure PDF tests use (tests/lib/pdf-marks.js): line widths, type sizes, grays, tags
 ```
 
 - Rename to NicheInk (design 40): `brand-name.test.js` scans every served
@@ -440,6 +443,11 @@ COVER_OUT=<scratch> node tests/browser/cover/safari-editor.mjs   # real Safari, 
 node tests/browser/figures/t-widths.mjs    # v4 Part 3a, Chrome: our line widths against Chrome's with the real book fonts, and every drawn line inside its box
 node tests/browser/figures/t-svg.mjs       # v4 Part 3a, Chrome: hostile labels stay text in the SVG, one element for each shape
 node tests/browser/figures/make-sheet.mjs <a scratch folder>   # v4 Part 3a: the picture sheet; with no folder it writes docs/reviews/v4-create-image/part3a
+node tests/browser/figures/t-pdf.mjs       # v4 Part 3b, Playwright's Chromium: figures in a real Print PDF, read from its bytes: KDP's line, text and gray rules, fonts, alt text, one page each, every shape and line at its place
+node tests/browser/figures/t-png.mjs       # v4 Part 3b, Playwright's Chromium: size, 300 DPI, RGB, gray pixels, the same file twice, the error codes, the largest file and the slowest picture
+node tests/browser/figures/t-same.mjs      # v4 Part 3b, Playwright's Chromium: the SVG, the PNG and the PDF of one drawing, compared pixel by pixel
+node tests/browser/figures/t-safari.mjs    # v4 Part 3b, real Safari (fully quit before): a book equal to Chromium's bytes, 5 PNG files
+node tests/browser/figures/make-sheet-3b.mjs <a scratch folder>   # v4 Part 3b: PDF pages and PNG files next to the SVG; with no folder it writes docs/reviews/v4-create-image/part3b
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-engine-real.mjs   # Chrome: sizes, times, SRI on both CDNs, 5 fonts, 07 glyph table, 4 styles x 6 trims, 17 checks, group A golden bytes
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-fallback.mjs      # Chrome: the main-thread fallback, forced with the test-only flag
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-safari.mjs        # real Safari: a 212-page book falls back by itself

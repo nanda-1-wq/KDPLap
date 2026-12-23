@@ -356,5 +356,5 @@ Deno.test("pages: figures.js is loaded before the files that use it, everywhere 
     const at = src.findIndex((s) => s.endsWith("/js/shared/figures.js"));
     assert(at >= 0 && at < first, `${p}: figures.js at ${at}, first use at ${first}`);
   }
-  assertEquals(hit.sort(), ["app/book.html", "app/dashboard.html", "tests/browser/aplus/engine.html", "tests/browser/format/engine.html"]);
+  assertEquals(hit.sort(), ["app/book.html", "app/dashboard.html", "tests/browser/aplus/engine.html", "tests/browser/figures/figures.html", "tests/browser/format/engine.html"]);
 });
