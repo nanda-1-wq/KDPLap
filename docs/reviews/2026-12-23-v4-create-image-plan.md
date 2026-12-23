@@ -195,5 +195,13 @@ Tests also prove that the longest labels of every type, at its full limit, stay 
 - **Icon labels:** when the passage gives each thing a time, a place or a reason, the label keeps it, within its length.
 - **Caption:** no period at the end.
 
+## Decided after the second test (Dec 23)
+- **Result:** good enough for Part 5. The report is `docs/reviews/2026-12-23-v4-figure-early-test.md`.
+- **A total the passage does not give** ("3 min") is accepted: the author reads the card before Insert. Units stay not compared.
+- **Part 5:** more nouns in the count rule, in both number files (techniques, practices, methods, exercises, habits, tips). One entry is easy to delete in the card.
+- **Part 6, with the part_improve refusal:** prompt lines: a tree has no root and the joining idea goes in the caption; keep what a number counts; do not leave out a main number. Deployed in Part 10.
+- **Part 7:** a higher warning length for Comparison cells than 40.
+- **Part 10:** first real calls for matrix, pyramid, venn and bars with amounts.
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.
