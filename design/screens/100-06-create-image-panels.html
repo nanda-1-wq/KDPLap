@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Create image: menu and panels</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+.k{font:500 12px "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:#55554F}
+.btn{height:44px;padding:0 16px;border:1px solid #D9D9D5;border-radius:8px;background:#FFFFFF;font:500 15px "IBM Plex Sans",sans-serif;color:#1C1C1A;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.pri{background:#1C1C1A;color:#FFFFFF;border-color:#1C1C1A}
+.row{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:8px;min-height:60px}
+.row b{display:block;font-weight:500;font-size:16px;color:#1C1C1A}
+.row span{display:block;font-size:14px;color:#55554F;margin-top:2px}
+.off b,.off span{color:#75756F}
+.chip{font:500 12px "IBM Plex Sans",sans-serif;padding:2px 9px;border:1px solid #B8B8B3;border-radius:99px;color:#55554F;white-space:nowrap}
+.tile{border:1px solid #D9D9D5;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#FFFFFF;min-height:96px}
+.tile.on{border:2px solid #1C1C1A;background:#F8F8F6}
+.tile b{font-size:14px;font-weight:500}
+.mini{display:flex;gap:4px;align-items:center}
+.mini i{display:block;border:1px solid #55554F;border-radius:2px;height:12px;flex:1}
+.card{background:#FFFFFF;border:1px solid #D9D9D5;border-radius:12px;padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+.note{font-size:13px;color:#55554F}
+</style>
+</head>
+<body>
+<div style="width:1440px;min-height:1700px;background:#F3F3F1;font-family:'IBM Plex Sans',sans-serif;color:#1C1C1A;font-size:14px">
+<div style="display:flex;height:900px;border-bottom:1px solid #B8B8B3;overflow:hidden">
+<div style="width:76px;flex-shrink:0;background:#FFFFFF;border-right:1px solid #D9D9D5;padding:20px 8px;display:flex;flex-direction:column;align-items:center;gap:8px">
+<div style="width:46px;height:69px;border-radius:3px 5px 5px 3px;background:#E6E6E2;margin-top:52px"></div>
+<div style="width:52px;height:52px;border-radius:8px;background:#E6E6E2;display:flex;align-items:center;justify-content:center;font:500 12px 'IBM Plex Mono'">06</div>
+</div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<div style="height:80px;display:flex;align-items:center;gap:16px;padding:0 40px;border-bottom:1px solid #D9D9D5;background:#FFFFFF">
+<button class="btn">Back</button>
+<div style="flex:1;text-align:center"><div class="k">Produce · step 6 of 11</div><h1 style="margin:2px 0 0;font-size:20px;font-weight:600">Write</h1></div>
+<button class="btn pri">Next</button>
+</div>
+<div style="flex:1;display:grid;grid-template-columns:260px minmax(0,1fr);min-height:0">
+<div style="background:#F8F8F6;border-right:1px solid #D9D9D5;padding:20px 20px">
+<div class="k" style="margin-bottom:16px">Manuscript</div>
+<div style="padding:10px 8px;border-radius:8px;background:#E6E6E2;font-weight:600">1 · Start From Your Real Day</div>
+<div style="padding:10px 8px 10px 24px;color:#3D3D39">1.1 The problem you face</div>
+</div>
+<div style="position:relative;padding:16px 32px 24px;display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="font-size:14px;color:#55554F">Chapter 1 · Section 1.1</div>
+<h2 style="margin:0;font-size:22px;font-weight:600">The problem you face</h2>
+<div style="flex:1;background:#FFFFFF;border:1px solid #D9D9D5;border-radius:12px;padding:36px 120px 24px;font-family:'Source Serif 4',serif;font-size:19px;line-height:1.7;color:#1C1C1A">
+<p style="margin:0 0 16px">You come home at seven. You eat, you tidy up, and it is nine.</p>
+<p style="margin:0 0 16px"><mark style="background:#B9D3F5">First you plan one small block. Then you study for ten minutes. Then you review what you learned the next morning, before work.</mark></p>
+<p style="margin:0;color:#3D3D39">A plan this small still counts. The point is to start, not to be perfect.</p>
+</div>
+<div style="position:absolute;top:300px;left:290px;width:380px;background:#FFFFFF;border:1px solid #D9D9D5;border-radius:12px;box-shadow:0 8px 24px rgba(28,28,26,.14);padding:8px">
+<div style="padding:10px 16px;font-size:15px"><b style="font-weight:600">3 sentences</b> <span style="color:#55554F">· 29 words</span></div>
+<div style="border-top:1px solid #E6E6E2;margin:4px 0"></div>
+<div class="row"><div><b>Edit and format</b><span>Grammar and readability</span></div></div>
+<div class="row"><div><b>Improve</b><span>Clearer wording, same meaning</span></div></div>
+<div class="row"><div><b>Custom instruction</b><span>Tell the AI what to change</span></div></div>
+<div style="border-top:1px solid #E6E6E2;margin:4px 0"></div>
+<div class="row" style="background:#E6E6E2;border:2px solid #1C1C1A"><div style="flex:1"><b>Create image</b><span>A diagram or chart from the selected text</span></div><span style="font-size:18px">›</span></div>
+</div>
+<div style="position:absolute;top:300px;left:686px;width:380px;background:#FFFFFF;border:1px solid #D9D9D5;border-radius:12px;box-shadow:0 8px 24px rgba(28,28,26,.14);padding:8px">
+<div style="display:flex;align-items:center;gap:8px;padding:6px 8px"><button class="btn" style="width:44px;padding:0;justify-content:center" aria-label="Back">‹</button><b style="font-size:18px;font-weight:600">Create image</b></div>
+<div style="border-top:1px solid #E6E6E2;margin:4px 0"></div>
+<div class="row" style="background:#F8F8F6"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3D3D39" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1"/><rect x="14" y="14" width="7" height="6" rx="1"/><path d="M10 7h4v7"/></svg><div style="flex:1"><b>Diagram</b><span>Steps, cycles, comparisons and timelines</span></div><span>›</span></div>
+<div class="row"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3D3D39" stroke-width="1.8" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><div style="flex:1"><b>Infographic</b><span>Charts and key numbers</span></div><span>›</span></div>
+<div style="border-top:1px solid #E6E6E2;margin:4px 0"></div>
+<div class="row"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3D3D39" stroke-width="1.8" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg><div style="flex:1"><b>Line drawing</b><span>Ink, sketch or technical lines</span></div><span>›</span></div>
+<div class="row"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3D3D39" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-2h4l2 2"/></svg><div style="flex:1"><b>Photo style</b><span>Looks like a real photo</span></div><span>›</span></div>
+<div class="row"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3D3D39" stroke-width="1.8" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.2-1.6-.4-1 .3-2 1.4-2H17a4 4 0 0 0 4-4c0-5-4-10.4-9-10.4z"/><circle cx="7.5" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/></svg><div style="flex:1"><b>Your own style</b><span>Describe the look you want</span></div><span>›</span></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div style="padding:32px 40px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start">
+<div class="card">
+<div class="k">S3 · Diagram</div>
+<div style="display:flex;align-items:center;gap:8px"><button class="btn" style="width:44px;padding:0;justify-content:center" aria-label="Back">‹</button><b style="font-size:18px;font-weight:600">Diagram</b></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+<div class="tile on"><svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#3D3D39" stroke-width="1.6" aria-hidden="true"><rect x="2" y="13" width="16" height="14" rx="2"/><rect x="28" y="13" width="16" height="14" rx="2"/><rect x="54" y="13" width="16" height="14" rx="2"/><path d="M18 20h10M44 20h10"/></svg><b>Steps</b></div>
+<div class="tile"><svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#3D3D39" stroke-width="1.6" aria-hidden="true"><path d="M24 13a14 14 0 0 1 24 0M50 24a14 14 0 0 1-11 10M33 34a14 14 0 0 1-11-10"/><circle cx="36" cy="5" r="3"/><circle cx="51" cy="19" r="3"/><circle cx="21" cy="19" r="3"/><circle cx="36" cy="35" r="3"/></svg><b>Cycle</b></div>
+<div class="tile"><svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#3D3D39" stroke-width="1.6" aria-hidden="true"><rect x="10" y="4" width="52" height="32" rx="2"/><path d="M36 4v32M10 13h52M10 24h52"/></svg><b>Comparison</b></div>
+<div class="tile"><svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#3D3D39" stroke-width="1.6" aria-hidden="true"><path d="M4 20h64"/><circle cx="14" cy="20" r="4" fill="#FFFFFF"/><circle cx="36" cy="20" r="4" fill="#FFFFFF"/><circle cx="58" cy="20" r="4" fill="#FFFFFF"/></svg><b>Timeline</b></div>
+<div class="tile"><svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#3D3D39" stroke-width="1.6" aria-hidden="true"><rect x="28" y="3" width="16" height="10" rx="2"/><rect x="6" y="27" width="16" height="10" rx="2"/><rect x="28" y="27" width="16" height="10" rx="2"/><rect x="50" y="27" width="16" height="10" rx="2"/><path d="M36 13v14M14 27v-7h44v7"/></svg><b>Tree</b></div>
+<div class="tile"><svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#3D3D39" stroke-width="1.6" aria-hidden="true"><path d="M16 3v33h42"/><path d="M37 5v28M19 19h36"/></svg><b>Matrix 2×2</b></div>
+<div class="tile"><svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#3D3D39" stroke-width="1.6" aria-hidden="true"><path d="M36 3 60 37H12Z"/><path d="M28 14.500h16M20 26h32"/></svg><b>Pyramid</b></div>
+<div class="tile"><svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#3D3D39" stroke-width="1.6" aria-hidden="true"><circle cx="28" cy="20" r="15"/><circle cx="44" cy="20" r="15"/></svg><b>Venn</b></div>
+<div class="tile"><svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#3D3D39" stroke-width="1.6" aria-hidden="true"><path d="M36 6l3.500 10.500L50 20l-10.500 3.500L36 34l-3.500-10.500L22 20l10.500-3.500Z"/></svg><b>Let AI pick</b></div>
+</div>
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn pri">Suggest from my text</button><span class="note">Uses AI · about 1 cent</span></div>
+<button class="btn" style="align-self:flex-start">Start empty</button>
+<div class="note">Labels come only from your selected text. You check and edit them before the figure goes in.</div>
+</div>
+<div class="card">
+<div class="k">S4 · Infographic</div>
+<div style="display:flex;align-items:center;gap:8px"><button class="btn" style="width:44px;padding:0;justify-content:center" aria-label="Back">‹</button><b style="font-size:18px;font-weight:600">Infographic</b></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+<div class="tile on"><svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#3D3D39" stroke-width="1.6" aria-hidden="true"><path d="M10 37h52"/><rect x="16" y="22" width="9" height="15"/><rect x="31" y="6" width="9" height="31"/><rect x="46" y="14" width="9" height="23"/></svg><b>Bar chart</b></div>
+<div class="tile"><svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#3D3D39" stroke-width="1.6" aria-hidden="true"><rect x="6" y="7" width="27" height="26" rx="2"/><rect x="39" y="7" width="27" height="26" rx="2"/><path d="M13 17h13M46 17h13" stroke-width="4"/><path d="M13 26h13M46 26h13"/></svg><b>Key numbers</b></div>
+<div class="tile"><svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#3D3D39" stroke-width="1.6" aria-hidden="true"><circle cx="16" cy="8" r="4"/><circle cx="16" cy="20" r="4"/><circle cx="16" cy="32" r="4"/><path d="M27 8h32M27 20h32M27 32h32"/></svg><b>Icon list</b></div>
+</div>
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn pri">Suggest from my text</button><span class="note">Uses AI · about 1 cent</span></div>
+<button class="btn" style="align-self:flex-start">Start empty</button>
+<div class="note">Every number must be in your selected text or in 02 Research. Any other number shows "Verify: no source".</div>
+</div>
+<div class="card">
+<div class="k">S5 · Working</div>
+<div style="display:flex;align-items:center;gap:12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C1C1A" stroke-width="2" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg><b style="font-size:16px;font-weight:500">Reading your text…</b></div>
+<div style="height:180px;border:1px dashed #B8B8B3;border-radius:8px;background:#F8F8F6"></div>
+<div class="note">This takes a few seconds. You can keep reading; nothing changes in your section until you press Insert.</div>
+<button class="btn" style="align-self:flex-start">Cancel</button>
+</div>
+</div>
+<div style="padding:0 40px 40px">
+<h3 style="margin:0 0 8px;font-size:18px;font-weight:600">F1 · Create image: menu and panels</h3>
+<div class="note">S1: "Create image" sits in the Improve menu, no "v2" pill. S2: its panel lists 5 rows and all 5 open their own panel (rows 3 to 5: boards F5, F6, F7). While stage 2 is being built, the app shows S14. S3, S4: pick a type, then "Suggest from my text" (1 AI call, cost shown) or "Start empty" (no AI). "Suggest" needs at least 2 selected sentences. The 06 toolbar's "Insert figure" opens S2 with no text: Diagram and Infographic then offer only "Start empty".</div>
+</div>
+</div>
+</body>
+</html>

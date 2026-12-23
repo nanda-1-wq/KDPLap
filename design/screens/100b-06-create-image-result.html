@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Create image: result card</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+.k{font:500 12px "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:#55554F}
+.btn{height:44px;padding:0 16px;border:1px solid #D9D9D5;border-radius:8px;background:#FFFFFF;font:500 15px "IBM Plex Sans",sans-serif;color:#1C1C1A;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.pri{background:#1C1C1A;color:#FFFFFF;border-color:#1C1C1A}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld label{font-size:13px;font-weight:500;color:#3D3D39}
+.fld input,.fld textarea{height:40px;border:1px solid #D9D9D5;border-radius:8px;padding:0 12px;font:400 14px "IBM Plex Sans",sans-serif;color:#1C1C1A;background:#FFFFFF}
+.fld textarea{height:64px;padding:10px 12px;resize:none}
+.seg{display:flex;border:1px solid #D9D9D5;border-radius:8px;overflow:hidden}
+.seg span{flex:1;text-align:center;padding:10px 0;font-size:14px;color:#3D3D39;border-right:1px solid #D9D9D5}
+.seg span:last-child{border-right:0}
+.seg .on{background:#1C1C1A;color:#FFFFFF;font-weight:500}
+.box{border:1.5px solid #1C1C1A;border-radius:6px;padding:10px 12px;font:500 14px/1.3 "Source Serif 4",serif;text-align:center;background:#FFFFFF;width:150px}
+.off{color:#75756F;background:#F3F3F1}
+.arr{font-size:20px;color:#55554F}
+.note{font-size:13px;color:#55554F;line-height:1.45}
+.warn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:#8A5A00;background:#FDF3DC;border-radius:99px;padding:3px 10px}
+.card{background:#FFFFFF;border:1px solid #D9D9D5;border-radius:12px;box-shadow:0 8px 24px rgba(28,28,26,.10);padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+</style>
+</head>
+<body>
+<div style="width:1440px;min-height:1180px;background:#F3F3F1;font-family:'IBM Plex Sans',sans-serif;color:#1C1C1A;font-size:14px;padding:40px;display:flex;flex-direction:column;gap:32px">
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;align-items:start">
+<div class="card">
+<div class="k">S6 · Result card · Diagram</div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><b style="font-size:18px;font-weight:600">Check your diagram</b><span class="note">Nothing is saved until you press Insert.</span></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"><button class="btn pri" style="font-size:14px;padding:0 8px;justify-content:center">Steps</button><button class="btn" style="font-size:14px;padding:0 8px;justify-content:center">Cycle</button><button class="btn" style="font-size:14px;padding:0 8px;justify-content:center">Comparison</button><button class="btn" style="font-size:14px;padding:0 8px;justify-content:center">Timeline</button><button class="btn" style="font-size:14px;padding:0 8px;justify-content:center">Tree</button><button class="btn off" style="font-size:14px;padding:0 8px;justify-content:center" disabled>Matrix 2×2</button><button class="btn" style="font-size:14px;padding:0 8px;justify-content:center">Pyramid</button><button class="btn" style="font-size:14px;padding:0 8px;justify-content:center">Venn</button></div>
+<div class="note" style="margin-top:-8px">Switching type keeps your labels. No new AI call. Matrix needs 4 labels, so it is off here.</div>
+<div style="border:1px solid #E6E6E2;border-radius:8px;background:#F8F8F6;padding:28px 16px;display:flex;align-items:center;justify-content:center;gap:12px">
+<div class="box">Plan one small block</div><span class="arr" aria-hidden="true">→</span>
+<div class="box">Study for ten minutes</div><span class="arr" aria-hidden="true">→</span>
+<div class="box">Review the next morning</div>
+</div>
+<div class="k" style="margin-top:4px">Labels · 3 of 8</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div class="fld"><label for="l1">Step 1</label><input id="l1" value="Plan one small block"></div>
+<div class="fld"><label for="l2">Step 2</label><input id="l2" value="Study for ten minutes"></div>
+<div class="fld"><label for="l3">Step 3</label><input id="l3" value="Review the next morning"></div>
+</div>
+<button class="btn" style="align-self:flex-start">Add a step</button>
+<div class="fld"><label for="cap">Caption · prints as "Figure 1.1"</label><input id="cap" value="Your evening study routine"></div>
+<div class="fld"><label for="alt">Alt text · read aloud on Kindle</label><textarea id="alt">Three steps in order: plan one small block, study for ten minutes, review the next morning.</textarea></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #E6E6E2;padding-top:16px"><button class="btn pri">Insert</button><button class="btn">Try again</button><button class="btn">Cancel</button><span class="note" style="margin-left:auto;align-self:center">Try again uses AI · about 1 cent</span></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:32px">
+<div class="card">
+<div class="k">S10 · Verify: no source · Infographic</div>
+<b style="font-size:18px;font-weight:600">Check your key numbers</b>
+<div style="border:1px solid #E6E6E2;border-radius:8px;background:#F8F8F6;padding:24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<div style="background:#FFFFFF;border:1.5px solid #1C1C1A;border-radius:6px;padding:16px;text-align:center"><div style="font:600 32px 'Source Serif 4',serif">10 min</div><div style="font:400 14px 'Source Serif 4',serif;color:#3D3D39">a day is enough to start</div></div>
+<div style="background:#FFFFFF;border:1.5px dashed #8A5A00;border-radius:6px;padding:16px;text-align:center"><div style="font:600 32px 'Source Serif 4',serif">80%</div><div style="font:400 14px 'Source Serif 4',serif;color:#3D3D39">of adult learners quit in month one</div></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;align-items:center;gap:8px"><span style="flex:1">10 min · from your selected text</span><span class="note">OK</span></div>
+<div style="display:flex;align-items:center;gap:8px"><span style="flex:1">80% · not in your text or 02 Research</span><span class="warn">Verify: no source</span></div>
+</div>
+<div class="note">You can still insert it. 07 Check lists it until you add a source in 02 or change the number.</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri">Insert</button><button class="btn">Remove this number</button><button class="btn">Cancel</button></div>
+</div>
+<div class="card">
+<div class="k">S8 · Edit a figure already in the book</div>
+<b style="font-size:18px;font-weight:600">Edit figure 1.1</b>
+<div class="note">Same card as S6, opened from the figure's Edit button. Labels, type, caption and alt text can change. Try again is hidden: no AI on edit.</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #E6E6E2;padding-top:16px"><button class="btn pri">Save</button><button class="btn">Cancel</button></div>
+</div>
+</div>
+</div>
+<div>
+<h3 style="margin:0 0 8px;font-size:18px;font-weight:600">F2 · Result card, edit, Verify</h3>
+<div class="note" style="max-width:1100px">The card opens where the panel was. Labels come only from the selected text; a label is at most about 40 characters. Insert puts the figure under the selected paragraph as one Undo step. Limits: 8 steps, 6 cycle items, a 4 by 6 table, 10 timeline points, 12 tree boxes, 4 matrix boxes, 5 pyramid levels, 3 Venn circles, 5 figures per section. Alt text is required: Insert stays off while it is empty.</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,155 @@
+# v4 "Create image" in 06 Write, stage 1 (Diagram + Infographic): plan
+
+Approved by the owner on Dec 23, 2026, with the answers to Q1 to Q9.
+
+## Context
+The owner wants figures inside chapters: diagrams and small infographics made from the author's own text, checked by the author, then printed in the book. Today a section holds text only, and about 25 places read that text. The risk is not the drawing. It is a figure that gets counted as words, sent to the AI, lost in an edit, or printed as code. So the plan starts with the format and the readers.
+Designs: 100 to 100d, and card S14 on 101 (hashes: `docs/reviews/v4-create-image-design.sha256`). Stage 2 (pictures, S25, the rest of 101 to 103) gets no code here, only room in the format.
+Base: main `5fd564a`. Functions tree `91611c63`. Next migration: 0045.
+
+## Decisions
+
+**1. Format: one line, its own paragraph, no spaces:** `{{figure:<origin>.<base64url of JSON>}}`
+Origin is one letter SQL can count: `a` = AI suggested the words, `m` = made by hand. It stays `a` after edits. Stage 2 adds its own letter for AI pictures.
+JSON: `{v:1, kind:"drawing", type, items, caption, alt}`. Stage 2 adds `kind:"picture"` with an asset id. At most 8,000 characters.
+
+| | One line, base64url (**chosen**) | Fenced block with JSON | One line, readable JSON or HTML comment |
+|---|---|---|---|
+| Cut at 100,000 (`write_cut` 0023:32, `cutText` section_write.ts:479) | kept or dropped whole (no spaces) | can be cut in half | can be cut at a space |
+| `normalize`, `fromDom`, `*` and marker escapes (markdown-lite.js) | nothing to change | many lines to protect | `*`, `--`, spaces break it |
+| Live HTML or Typst | not possible: only A-Z a-z 0-9 - _ . | must be escaped everywhere | must be escaped everywhere |
+| Readable in the database | no | yes | yes |
+
+No square brackets, because blank-rules.js:29 and the link rule read them. A token we cannot read (other `v`, `kind` or broken) shows a gray "This figure can't be shown" box, is kept byte for byte, and is left out of the files with a 07 row.
+
+**2. One shared file, `js/shared/figures.js` (`kdpFigures`):** find, decode with a strict whitelist, encode, `mask` (same length in spaces, so every offset stays right, as qc-rules.js:123 does; **browser code that needs offsets only**), `drop` (the line and one blank line go; **every AI prompt uses this**), count, `fits(type)`, limits, numbering. A Deno twin sits in `generate/lib/figures.ts`, with a parity test.
+
+**3. One drawing source, `js/figures/layout.js`:** figure + width + font widths → a list of simple shapes in points (rect, line, polygon, circle, icon path, one text line). Three small painters use it: SVG (screen), canvas (PNG), native Typst shapes and text (print).
+- Not SVG inside Typst: Typst 0.14 takes SVG, but how our web engine picks the book font for SVG text is not proven. Native text uses the fonts it already has, and stays real text. The figure gets Typst's `alt`.
+- Font widths come from the TTF bytes that font-cmap.js:25 already parses (add `hmtx`). Arrows are drawn as shapes, because a book font may lack them.
+- PNG: canvas, written by 09's PNG writer (js/cover/export.js:167, RGB, no transparent areas, 300 DPI), moved to `js/shared/png.js`.
+- **Two layouts from the same source:**
+
+| | Print layout (Print PDF and DOCX) | Narrow layout (Kindle PNG) |
+|---|---|---|
+| Width | the text width of the trim (3.75 in at 5 x 8) | 360 units, drawn at 4x = 1,440 px |
+| Labels | 9 pt, down to 7 pt, never less | 16 units, never under 14 |
+| Direction | rows that wrap | Steps, Cycle and Timeline go down the page; Tree is an indented list; Matrix, Pyramid and Venn keep their shape; Comparison is an HTML table in the EPUB, not a PNG (Q8) |
+| Tallest | half a page, then up to one full page (Q5) | 1.6 x the width (1,440 x 2,304 px) |
+
+  How the narrow one reads: the EPUB shows it at 100% of the text width (KDP: "at least 80% width of the screen"). On a phone with a text column of about 340 px, labels show at about 15 px (never under 13), close to normal body text at 16 px. The height cap keeps it on one phone screen, because a taller picture would be shrunk to fit. These are calculations, not measurements; STOP 3 shows it at phone size, and Part 10 opens it in Kindle Previewer (owner, if installed). The caption is real HTML text, as KDP asks.
+- **KDP's print rules, held by tests in Parts 3 and 8** (kdp.amazon.com/en_US/help/topic/G201857950, read Dec 23):
+  - Lines: "give the lines a minimum thickness/weight of 0.75 point or 0.01" (0.3 mm)." So every line is at least 0.75 pt.
+  - Text: "Minimum font size: 7 points". The floor is 7 pt after the 1.1 scale of the large trims.
+  - Gray: "we recommend a minimum grayscale fill of 10%." So no fill between white and 10%.
+  - "Flatten transparent objects": Venn overlaps are drawn as solid shapes, never see-through.
+
+**4. Undo:** the figure is `<div contenteditable="false" data-fig="…">`. Its drawing sits in a shadow root, so the editor's HTML holds only the token and Chrome has no `<svg>` to split (the trap noted at book-write.js:1019-1053). Insert, Edit and Remove are each one `execCommand`. Undo brings back the element, and an observer draws it again. **Not proven yet:** Part 6 starts with a trial in Chrome and Safari's engine.
+- **Copy and cut** write two things: the caption as plain text (for Word or mail) and our own clipboard type with the figure (for NicheInk). Today's paste takes plain text only (book-write.js:1799), so without this a cut and paste would lose the figure. Paste reads our type through the same whitelist and stops at 5 figures.
+- **Drag:** a figure cannot be dragged. Text dropped on a figure is refused and nothing changes.
+
+**4b. Where a figure goes.** Always between blocks, never inside one.
+
+| Place | Insert (from selected text) | Toolbar "Insert figure" (cursor) |
+|---|---|---|
+| Paragraph | under the last selected paragraph | under the cursor's paragraph, which is not split |
+| List item | under the whole list (inside it would split the list, and a numbered list would start again at 1) | the same |
+| Heading | **above** it, under the last selected paragraph or list, because the heading opens the next topic. Only headings selected: under the last one | under the heading |
+| Right before another figure | between the text and that figure; the new one takes the lower number | figure selected: under it |
+| Empty line, empty section, or no cursor | does not happen | in the empty line; else at the end of the section |
+
+After Insert there is always a line under the figure to type in. The place is kept while the card is open and found again before Insert, as Improve does (`locate`, write-improve.js:188). If it is gone, nothing is inserted and the card says so.
+
+**5. AI stage `figure_suggest`** (Sonnet 5.5, not streamed, JSON schema, no thinking up front):
+- Input: `{stage, bookId, sectionId, selection, before, after, family, type|"auto"}`. The server runs `selectionInText` (section_improve.ts:70), at least 2 sentences, at most 1,500 words, and the locks and monthly limits of `section_improve` (stages.ts:352).
+- The prompt holds the passage, the chapter title and the section title. Nothing else.
+- Output: `{fits, type, items, caption, alt}`. `fits:false` is a valid, counted answer ("Your text does not list steps…"). A wrong form is `ai_bad_shape`: not shown, not counted.
+- Our code checks labels and numbers against the passage and Research (`claimNumbers`/`haveOf`, numbers.ts). In a figure every number counts, not only "claim" numbers.
+- **Cost:** $2 in and $10 out per million (Anthropic's price page, same as usage-rules.js:40). Estimate: 150 words = about 1,400 in + 300 out = $0.006. 1,500 words = about 3,800 in + 450 out = $0.012. The design's **"about 1 cent" is right**. With `max_tokens` 1,200 the most is $0.02. Part 10 measures it.
+
+**6. 10 Metadata's AI answers.** KDP (help/topic/G200672390): AI-generated is "text, images, or translations created by an AI-based tool", "even if you applied substantial edits afterwards", and images "include cover and interior images and artwork". **KDP does not say what a diagram is when AI suggests the words and normal code draws it.** The owner chose the careful reading (Q9):
+- **AI_IMAGES: None** for these figures. No AI tool makes the picture. (Stage 2 pictures will count.)
+- **AI_TEXT: "Some sections"**: AI wrote the caption, the alt text and the short labels. Figures made with Start empty do not count.
+- The author still gives the answer. Change: `metadata_json` gains `ai.figures_ai`, the figures with origin `a` in the current text (0045, Part 1). `aiSuggestion` (metadata-rules.js:541) adds "2 figures" to its line, and book-metadata.js adds a hint: "NicheInk drew these figures. AI suggested their words. KDP does not name this case." (Part 7).
+
+## Find-out: who reads or writes section text, and what a figure does today
+
+| Reader or writer | Today with a figure line | Change |
+|---|---|---|
+| Editor: `toHtml`, `fromDom`, `fromDomMap`, `normalize`, `toPlain` (markdown-lite.js) | shows the code as text, saves it back unchanged | a block of its own, 1 position, like the Verify pill |
+| Autosave, drafts, versions, Restore (book-write.js:100-260, :424, :490; 0041:25; 0020:221) | kept byte for byte | none |
+| Compare (book-write.js:1688-1709) | shows the code | caption and labels as words |
+| Copy, paste, drop (book-write.js:1796) | plain text only | see "Undo": our own clipboard type; a pasted token is checked like any other |
+| Word count: `md_word_count` (0020:172), word-budget.js:86, `mdWords` (section_write.ts:73) | **1 word too many** | leave the line out |
+| **`write_join` (0020:287)** | **glues Generate's new text onto a figure at the end of the text, which breaks it** | a figure line ends a paragraph |
+| `text_is_blank` (0019:30), `write_cut` | right as they are | none |
+| Improve (write-improve.js:140-186, :542, :690) | a selection over a figure sends it to the AI and **can lose it** | see "Improve and Generate" |
+| `apply_suggestion` (0021:195) | text outside the selection stays | none |
+| Generate (section_write.ts:361: own text, previous section, `bookSoFar`) | the code goes into the prompt | drop figures from every prompt text |
+| `endsMidSentence` (section_write.ts:260, text-checks.js:171) | says "ends mid-sentence" | server: drop; browser: mask |
+| AI section check, promise check (section_check.ts:202, promise_check.ts:154) | the code goes into the prompt | **drop** the figure; `findQuote` (:218) still searches the stored text, so quotes place |
+| Their cache keys, 07's keys, 08's `format_key` | use version ids, so a new version makes them out of date | none |
+| 06 Checks and 07 (text-checks.js, qc-rules.js:123) | long word, wrong rows | mask, plus the figure rows |
+| 08 print, EPUB, DOCX, Markdown (md2typst.js, epub.js:491, export-build.js:75, :237) | **prints the code** | draw it (Part 8) |
+| Glyph check (font-cmap.js:120), Kindle notes (kindle-warnings.js:35) | reads the code | read the labels; skip |
+| 11 zip and A+ page picture (made by js/format/build.js) | follow 08 | none |
+| 10 Metadata, A+ words | do not read section text | 10: one more count (decision 6); A+ none |
+| Page counts in 08 | come from the made PDF | right by themselves |
+
+**Improve and Generate.** A selection that touches a figure turns the actions off: "Your selection has a figure. Select the text above or below it." The `before` and `after` context stops at a figure, so the server's place check still holds; the server also drops any figure from them before the prompt. A token written by the AI is removed from every reply. Generate only adds text after what is there, so figures stay.
+
+**0045 word count, exact change:** in front of today's expression, `t` becomes `regexp_replace(coalesce(t,''), '^[ \t]*\{\{figure:[a-z]\.[A-Za-z0-9_-]+\}\}[ \t]*$', '', 'gn')`. **Proof:** with no figure line nothing matches, so the old expression gets the same input and gives the same count. Tested old against new on the whole word-count corpus in SQL, JS and Deno. Saved counts are not touched.
+
+**Stored figure numbers: none.** Chapter figures are "Figure <chapter>.<n>". 06 needs counts for the other sections, so `outline_json` (0018:633) gains `figures` and `draft_figures`. Files number with `fileNumber`, as "Chapter N" already does.
+
+## Must stay equal for books with no figure
+The 3 print fingerprints (`6c329ff7`, `5979bce3`, `818d16ad`; checked Dec 23, all equal), golden-group-a.json, 09's goldens, the EPUB and DOCX parity tests, md-grammar.test.js, the `generate` snapshots of all old stages, limits-parity, and every old browser count.
+Baseline: browser 8,313 / 0 in 218 files, Deno `tests/` 2,832, `generate` 595, `stock` 154, SQL 5,101. These come from the stage 3 reports, not from a new run. Part 1 runs Deno and SQL again before any change.
+
+## Security
+- Labels, caption and alt are plain text: control characters removed, length limits, set by `textContent` or escaped. Never `innerHTML`.
+- SVG is built by `createElementNS` from numbers and our own paths. No SVG or HTML is ever read from stored text or from the AI. Icons are stored by name and looked up in 09's set (js/cover/icon-set.js).
+- Typst gets text only through `str()` (md2typst.js). EPUB alt text goes through its XML escape.
+- The browser can save any text (`save_version`), so every reader decodes with the whitelist and trusts nothing.
+- The passage goes to the AI as data (`asData`), and the reply is checked by our code. The SQL pattern is linear (no slow regex).
+
+## Parts (each ends with a STOP and no commit before Claude chat's review)
+
+**Part 1. Migration 0045.** `md_word_count`, `md_figure_count` (new), `write_join`, `outline_json`, `metadata_json` (`figures_ai`), `qc_rule_ok` and the `qc_dismissed` check with the new rule ids. Files: `supabase/migrations/0045_figures.sql`, a new SQL test, `tests/word-count.test.js`. Risk: a changed count; covered by the proof above.
+**Proof that today's live app (main `5fd564a`) and generate 49 (tree `91611c63`) work the same:** (a) every replaced function runs old and new on the same rows: equal, apart from the 3 new keys (`figures`, `draft_figures`, `figures_ai`); (b) all SQL tests of 0044 pass unchanged; (c) main's own code, unchanged, passes its `generate` tests and its write, outline, metadata, publish and aplus suites with the 3 keys added to the mocks. Claude chat applies it on "apply", after a security read. **STOP 1.**
+
+**Part 2. Format and rules.** `js/shared/figures.js`; markdown-lite.js; word-budget.js; masks in sentences.js, text-checks.js and qc-rules.js. Tests: round trip, broken and hostile tokens, offsets, the 100,000 limit, old versions. Risk: markdown-lite.js is under everything; its old tests must pass unchanged. **STOP 2.**
+
+**Part 3. Drawing code.** `js/figures/layout.js`, `paint-svg.js`, `paint-canvas.js`, `paint-typst.js`, `icons.js`, `js/shared/png.js`. All 11 types, 4 styles, all trims, longest labels. Both layouts. Tests: nothing overlaps or leaves the box, black and gray only, same input gives the same shapes; KDP's rules (lines, 7 pt, 10%, nothing see-through); the longest labels of every type fit one full page at 5 x 8. A picture sheet for the owner's eyes, print and phone size. Risk: long labels on a 5 x 8 page (Q5).
+Tests also prove that the longest labels of every type, at its full limit, stay inside the NARROW layout's height cap with labels never under 14 units. **STOP 3.**
+
+**Part 4. AI stage.** `generate/lib/figures.ts`, `figure_suggest.ts`, limits.ts, stages.ts, figures dropped in the Write, Improve, Check and Promise prompts, usage-rules.js (the stage's name), limits-parity. Tests: lib and handler files, new snapshots only added; no prompt ever holds `{{figure:` or a run of spaces in its place; **a quote right before and right after a figure is found in the stored text, in both checks**. A quote that runs across a figure is not found, so that finding is left out, as for any quote that does not match today. Risk: old prompts change; the snapshots prove they do not. **No deploy here: Parts 5 to 9 use mocks. STOP 4.**
+
+**Part 5. Panels and result card (S1 to S6, S8 to S10, S13, S14).** `js/figures/panel.js`, `card.js`, `css/figures.css`, write-improve.js:465, the toolbar (book-write.js:1300). Every state of 100d. Insert stays off until Part 6. Tests: `tests/browser/write/t-fig-*.js`, keyboard, 900 px, 200% text. **STOP 5.**
+
+**Part 6. Figure in the editor (S7).** First the trial, shown to the owner as a pass or fail table for Chrome and Safari's engine: one Undo and Redo for Insert, Edit and Remove; copy, cut and paste of a figure (alone, inside selected text, in another section); selecting text with the mouse across a figure; dropping text on a figure. Then `js/figures/editor-figure.js` and book-write.js: Insert, Edit, Remove, numbering, Compare, Improve off on a figure. Tests: one Undo each, every row of table 4b, typing and Backspace around a figure, two tabs, Restore, Generate after a figure. Risk: the highest of all Parts. If the trial fails, the fallback is our own undo step for figures only. **STOP 6.**
+
+**Part 7. 07 rows (S12).** Rules `figure_no_source`, `figure_empty_label`, `figure_alt`, `figure_label_long`, `figure_many`, `figure_unreadable`. qc-rules.js, book-qc.js, write-qc.js ("Open in 06" selects the figure). Warnings only. Also 10's AI line and hint (decision 6): metadata-rules.js, book-metadata.js. **STOP 7.**
+
+**Part 8. Outputs (S11).** md2typst.js and book.typ (a figure keeps with its caption), epub.js and build.js (PNGs made first, then the zip; Comparison as a real HTML table, Q8), epub-check.js (every picture is in the list, is a real PNG, has alt text), kindle-preview.js, export-build.js (DOCX picture with alt text for all types; Markdown "Figure 1.1: caption" and alt), font-cmap.js. pdf-check.js needs no picture rule, because print stays vector; a new test reads the made PDF with `inspect` (pdf-check.js:27): no image, no color, nothing see-through, no line under 0.75 pt, no text under 7 pt, no fill under 10%. DOCX uses the print layout, EPUB the narrow one. EPUBCheck 5.4.0 on a book with all 11 types.
+08's Kindle preview shows Comparison as the same HTML table as the EPUB, with header cells (`th`, `scope`). If a 4 x 6 table is too wide for a phone, STOP 8 shows how it reads. **STOP 8. Nothing merges before this.**
+
+**Part 9. Full proof and security.** All suites, all byte proofs, security review, docs (CLAUDE.md, tests/README.md). **STOP 9.**
+
+**Part 10. Deploy, then live check.** The one `generate` deploy, by Claude chat on the owner's word. Today's app keeps working with it: the stage is new, and old prompts are equal by snapshot. Then: test account only, a named test book, never 919ca117, AI cap of 5 calls, write allow-list. Measures the real cost. **STOP 10**, then push and merge on the owner's word.
+
+**Going back:** after figures are saved in a book, an older app version would print their code. So after the merge we fix forward and do not roll back the app.
+
+## Owner's answers (Dec 23): Q1 to Q9 all as advised
+1. **What the AI reads.** An exception to CLAUDE.md §5, as for the back blurb: a figure only reshapes words the author already wrote, so it reads no Brief and no Positioning. The Positioning must still be locked.
+2. **Research numbers.** The AI does not get the Research. Our code uses it to check numbers, and the author can type a number from it into a label.
+3. **Introduction and Conclusion.** Figures are allowed there, as "Figure 1", "Figure 2", counted across both.
+4. **Mark as OK in 07.** Yes for no source, long label and more than 5 figures. No for empty label, missing alt text and a figure that can't be read.
+5. **When labels are too long for half a page.** Boxes wrap into rows, type goes from 9 down to 7 pt, and only then may the figure pass half a page. A figure is never taller than one full page.
+6. **Kindle.** Steps go down the page, and Timeline too.
+7. **Font in 06.** 06 shows figures in the editor's own serif font, and 08 shows the exact one.
+8. **Comparison table on Kindle.** A real HTML table in the EPUB, for Comparison only. The other types stay PNG, and DOCX stays PNG for all. KDP: "Amazon recommends using HTML <table> layouts for tabular content and not rendering tables as images" (help/topic/GZ8BAXASXKB5JVML).
+9. **AI words in a figure.** The careful reading in decision 6: Text "Some sections", Images "None". The author can still change both.
+
+## Verification
+Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

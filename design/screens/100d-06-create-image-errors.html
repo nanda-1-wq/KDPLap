@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Create image: errors and limits</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+.k{font:500 12px "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:#55554F}
+.btn{height:44px;padding:0 16px;border:1px solid #D9D9D5;border-radius:8px;background:#FFFFFF;font:500 15px "IBM Plex Sans",sans-serif;color:#1C1C1A;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.dis{color:#75756F;background:#F8F8F6}
+.card{background:#FFFFFF;border:1px solid #D9D9D5;border-radius:12px;padding:20px 24px;display:flex;flex-direction:column;gap:12px}
+.msg{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:#3D3D39;line-height:1.45}
+.err{background:#FDECEA;color:#B42318;border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.45}
+.note{font-size:13px;color:#55554F;line-height:1.45}
+</style>
+</head>
+<body>
+<div style="width:1440px;min-height:1290px;background:#F3F3F1;font-family:'IBM Plex Sans',sans-serif;color:#1C1C1A;font-size:14px;padding:40px;display:flex;flex-direction:column;gap:32px">
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start">
+<div class="card">
+<div class="k">S9 · Too little text selected</div>
+<button class="btn dis">Suggest from my text</button>
+<div class="msg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#55554F" stroke-width="2" aria-hidden="true" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>Select at least 2 sentences. Start empty still works.</div>
+</div>
+<div class="card">
+<div class="k">S9 · Monthly AI limit</div>
+<button class="btn dis">Suggest from my text</button>
+<div class="msg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#55554F" stroke-width="2" aria-hidden="true" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>You have used your AI for this month. It resets on Jan 1. Start empty still works.</div>
+</div>
+<div class="card">
+<div class="k">S9 · Section full</div>
+<button class="btn dis">Create image</button>
+<div class="msg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#55554F" stroke-width="2" aria-hidden="true" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>This section has 5 figures, the most allowed. Remove one to add another.</div>
+</div>
+<div class="card">
+<div class="k">S9 · Book part, not a chapter</div>
+<button class="btn dis">Create image</button>
+<div class="msg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#55554F" stroke-width="2" aria-hidden="true" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>Figures go in chapters only.</div>
+</div>
+<div class="card">
+<div class="k">S9 · AI call failed</div>
+<div class="err">The diagram could not be made. Nothing changed in your section, and you were not charged.</div>
+<div style="display:flex;gap:8px"><button class="btn">Try again</button><button class="btn">Start empty</button><button class="btn">Cancel</button></div>
+</div>
+<div class="card">
+<div class="k">S9 · No connection</div>
+<div class="err">No connection. Check your internet and try again.</div>
+<div style="display:flex;gap:8px"><button class="btn">Try again</button><button class="btn">Cancel</button></div>
+</div>
+<div class="card">
+<div class="k">S9 · Over a type's limit</div>
+<button class="btn dis">Add a step</button>
+<div class="msg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#55554F" stroke-width="2" aria-hidden="true" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>Steps can have 8 boxes at most. Split it into two figures.</div>
+</div>
+<div class="card">
+<div class="k">S9 · Text has no steps the AI can find</div>
+<div class="err" style="background:#FDF3DC;color:#8A5A00">Your text does not list steps. Try Comparison or Timeline, or Start empty.</div>
+<div style="display:flex;gap:8px"><button class="btn">Pick another type</button><button class="btn">Start empty</button></div>
+</div>
+<div class="card">
+<div class="k">S25 · Picture · blocked by the safety filter</div>
+<div class="err">This picture can't be made. Change what it shows and try again. You were not charged.</div>
+<div style="display:flex;gap:8px"><button class="btn">Change the words</button><button class="btn">Cancel</button></div>
+</div>
+<div class="card">
+<div class="k">S25 · Picture · service down</div>
+<div class="err">The picture service is not working right now. You were not charged. Diagram and Infographic still work.</div>
+<div style="display:flex;gap:8px"><button class="btn">Try again</button><button class="btn">Cancel</button></div>
+</div>
+<div class="card">
+<div class="k">S25 · Picture · monthly limit</div>
+<button class="btn dis" disabled>Make 2 pictures</button>
+<div class="msg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#55554F" stroke-width="2" aria-hidden="true" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>You made 30 of 30 pictures this month. It resets on Jan 1. Diagram and Infographic still work.</div>
+</div>
+<div class="card">
+<div class="k">S25 · Picture · only 1 came back</div>
+<div class="err" style="background:#FDF3DC;color:#8A5A00">Only 1 of 2 pictures was made. You were charged for 1.</div>
+<div style="display:flex;gap:8px"><button class="btn">Use this one</button><button class="btn">Try again</button></div>
+</div>
+</div>
+<div>
+<h3 style="margin:0 0 8px;font-size:18px;font-weight:600">F4 · Errors and limits</h3>
+<div class="note" style="max-width:1100px">Off buttons stay visible with one line why, like design 85. A failed call costs nothing and changes nothing. The AI never invents labels: when it finds none, it says so and offers another type.</div>
+</div>
+</div>
+</body>
+</html>
