@@ -67,10 +67,16 @@
    kdpTextChecks.paragraphs(md) → [{ start, end, text }]: the runs of plain lines
      between blank lines, headings and list items (07 Quality Control).
    kdpTextChecks.forms(w) → w and its singular forms ("habits" → "habit").
+
+   A figure line (v4, js/shared/figures.js) is read as a line of spaces of the same length, so it is
+   in no finding, a section that ends with a figure never "ends mid-sentence", and every offset stays
+   right. A section with only a figure is not empty.
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
   const MARKER = '[Verify: no source]';
+  /** The text with its figure lines as spaces. */
+  const mask = (md) => { const t = String(md || ''); return root.kdpFigures ? root.kdpFigures.mask(t) : t; };
   const split = (line) => root.kdpSentences.split(line);
   const str = (v) => (typeof v === 'string' ? v.trim() : '');
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -137,11 +143,12 @@
     return new Set([...numbersIn(known), ...ratios]);
   }
 
-  /** The server's markUnsourced, line for line. */
+  /** The server's markUnsourced, line for line. A figure line is never marked (v4). */
   function mark(text, known) {
     const have = haveOf(String(known || ''));
-    const out = String(text || '').split('\n').map((line) => {
-      if (!line.trim() || /^##\s/.test(line)) return line;
+    const masked = mask(text).split('\n');
+    const out = String(text || '').split('\n').map((line, i) => {
+      if (!masked[i].trim() || /^##\s/.test(line)) return line;
       return split(line).map((p) => {
         if (p.includes(MARKER) || !/\d/.test(p) || !claimNumbers(p, have).length) return p;
         const sentence = p.replace(/\s+$/, '');
@@ -177,12 +184,11 @@
    * at its end, Verify marks, closing quotes, brackets and * or _ aside.
    */
   function ending(md) {
-    const text = String(md || '');
-    const lines = text.split('\n');
+    const lines = mask(md).split('\n');
     let i = lines.length - 1;
     // Source labels are not text (fix batch 2, item 9): "…the minimum. [S3]" ends complete. The server
     // never saves a label, so this is its endsMidSentence on the text without labels.
-    while (i >= 0 && !stripLabels(lines[i].split(MARKER).join('')).trim()) i--;
+    while (i >= 0 && (!lines[i].trim() || !stripLabels(lines[i].split(MARKER).join('')).trim())) i--;
     if (i < 0) return null;
     const last = lines[i];
     if (/^\s*#{1,6}\s/.test(last) || /^\s*(?:[-+*]|[0-9]{1,9}[.)])\s/.test(last)) return null;
@@ -362,7 +368,7 @@
 
   /** Every sentence of 8 or more words in paragraphs and list items, with its key. */
   function sentenceKeys(md) {
-    const text = String(md || '');
+    const text = mask(md);
     const out = [];
     for (const l of linesOf(text)) {
       if (l.kind !== 'para' && l.kind !== 'item') continue;
@@ -376,7 +382,7 @@
 
   /** The runs of plain lines between blank lines, headings and list items. */
   function paragraphs(md) {
-    const text = String(md || '');
+    const text = mask(md);
     const out = [];
     let run = null;
     for (const l of linesOf(text)) {
@@ -450,9 +456,9 @@
   /* ── All eleven ── */
 
   function check(md, opts = {}) {
-    const text = String(md || '');
+    const text = mask(md);
     const rows = [];
-    if (!text.trim()) return { rows, warnings: 0, empty: true };
+    if (!String(md || '').trim()) return { rows, warnings: 0, empty: true };
     const lines = linesOf(text);
     const have = haveOf(String(opts.known || ''));
 

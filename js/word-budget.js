@@ -23,7 +23,8 @@
    kdpWords.count(md)        words in a section's Markdown text (E10.1). Same
      rule as md_word_count in migration 0018, which sets the saved count:
      markers at the start of a line (# to ######, -, +, 1. or 1)) and every *
-     are not words; the rest is split on ASCII whitespace.
+     are not words; the rest is split on ASCII whitespace. A figure line is
+     no words either (0045, js/shared/figures.js).
    kdpWords.bookProgress(book) → { text, pct } for a Books card (E12 fix
      batch 3, item 1; design 01b). book is a kdp.listBooks() row. Words =
      the sum of each section's current version word_count (saved words; a
@@ -88,7 +89,9 @@
   // The source flag is not words (0020 md_word_count, owner E10.2 answer 7).
   const FLAG = /\[Verify: no source\]/g;
   function count(md) {
-    const t = String(md || '').replace(FLAG, ' ').replace(MARKER, '').replace(/\*/g, '');
+    // A figure line is not words (0045 md_word_count, v4). js/shared/figures.js holds the line rule.
+    const s = String(md || '');
+    const t = (root.kdpFigures ? root.kdpFigures.mask(s) : s).replace(FLAG, ' ').replace(MARKER, '').replace(/\*/g, '');
     return t.split(/[ \t\n\r\f\v]+/).filter(Boolean).length;
   }
 

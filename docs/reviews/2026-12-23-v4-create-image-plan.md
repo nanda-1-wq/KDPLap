@@ -151,5 +151,13 @@ Tests also prove that the longest labels of every type, at its full limit, stay 
 8. **Comparison table on Kindle.** A real HTML table in the EPUB, for Comparison only. The other types stay PNG, and DOCX stays PNG for all. KDP: "Amazon recommends using HTML <table> layouts for tabular content and not rendering tables as images" (help/topic/GZ8BAXASXKB5JVML).
 9. **AI words in a figure.** The careful reading in decision 6: Text "Some sections", Images "None". The author can still change both.
 
+## Decided at STOP 2 (Dec 23)
+- **Infographic limits (owner: yes).** Bar chart 2 to 8 bars, one unit, 0 to 1,000,000,000, 2 decimals, no negative values. Key numbers 1 to 4, value 12 characters. Icon list 2 to 6.
+- **Label cap (owner: yes).** 07 warns above 40, 80 is the most.
+- **Part 3:** prove 80-character labels in every type, above all Venn, Pyramid and Cycle. If a type cannot hold them, lower its cap before the merge.
+- **Part 5:** the card stops at 80 and says so, never cuts silently. It has words for the "size" error (over 8,000 characters).
+- **Part 6:** Compare shows a change of only the alt text or only the figure type. Today it says "No changes: the texts are the same."
+- **Later (low, older than v4):** the `js/word-budget.js` count differs from SQL when a text holds `\r`, U+2028 or U+2029 before a list or heading mark.
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

@@ -28,17 +28,42 @@
    Deleting the pill deletes the flag.
    kdpMarkdown.normalize(md)   → \r\n to \n, no trailing spaces, at most one
                                  blank line between blocks, trimmed.
+
+   A figure (v4) is one line of the text, "{{figure:…}}" (js/shared/figures.js,
+   which holds the line rule and the format; it loads before this file). Here it
+   is a block of its own: toHtml shows a gray box that is not editable, with the
+   caption, or words that say it can't be shown; the token is in data-fig. fromDom
+   reads only that attribute, so the token comes back byte for byte, also one we
+   cannot read. In fromDomMap a figure is 1 position, like the flag. normalize
+   puts a blank line on each side of it. toPlain gives its caption and labels.
+   A block of parse() that is a figure is { type: 'p', lines: [token], figure: token }:
+   the Word file reads it as a paragraph until it knows figures (v4 Part 8).
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ESC[c]);
 
+  /** The figure lines of a text (none when js/shared/figures.js is not loaded). */
+  const figuresIn = (md) => (root.kdpFigures ? root.kdpFigures.find(md) : []);
+
   const HEADING = /^#{1,6}[ \t]+(.*)$/;
   const BULLET = /^[ \t]*[-+*][ \t]+(.*)$/;
   const NUMBERED = /^[ \t]*[0-9]{1,9}[.)][ \t]+(.*)$/;
 
   function normalize(md) {
+    const text = tidy(md);
+    const figs = figuresIn(text);
+    if (!figs.length) return text;
+    let out = '', at = 0;
+    for (const f of figs) {
+      out += `${text.slice(at, f.lineStart)}\n\n${f.token}\n\n`;
+      at = f.lineEnd;
+    }
+    return (out + text.slice(at)).replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function tidy(md) {
     return String(md || '')
       .replace(/\r\n?/g, '\n')
       .replace(/ /g, ' ')
@@ -47,12 +72,27 @@
       .trim();
   }
 
-  /** Blocks: { type: 'h2' | 'p', lines } or { type: 'ul' | 'ol', items }. */
+  /**
+   * Blocks: { type: 'h2' | 'p', lines } or { type: 'ul' | 'ol', items }; a figure: { type: 'p', lines: [token], figure: token }.
+   * The figures are found in the text as it is stored, as SQL finds them. tidy() makes \r a line end, SQL does not.
+   */
   function parse(md) {
+    const text = String(md || '');
     const blocks = [];
+    let at = 0;
+    for (const f of figuresIn(text)) {
+      parseText(text.slice(at, f.lineStart), blocks);
+      blocks.push({ type: 'p', lines: [f.token], figure: f.token });
+      at = f.lineEnd;
+    }
+    parseText(at ? text.slice(at) : text, blocks);
+    return blocks;
+  }
+
+  function parseText(md, blocks) {
     let cur = null;
     const close = () => { cur = null; };
-    for (const line of normalize(md).split('\n')) {
+    for (const line of tidy(md).split('\n')) {
       if (!line.trim()) { close(); continue; }
       let m;
       if ((m = line.match(HEADING))) {
@@ -69,7 +109,6 @@
         cur.lines.push(line);
       }
     }
-    return blocks;
   }
 
   /** "\- ", "\## ", "1\. " at the start of a paragraph line → the plain marker text. */
@@ -108,8 +147,17 @@
     return flags(s.replace(/\u0000/g, '*'));
   }
 
+  /** A figure in the editor: a plain gray box with its words. The drawing comes with v4 Part 6. Every word is escaped. */
+  function figureHtml(token) {
+    const F = root.kdpFigures;
+    const f = F.decode(token);
+    const words = f ? f.caption || F.NAMES[f.type] : F.UNREADABLE;
+    return `<div class="md-figure" contenteditable="false" data-fig="${escapeHtml(token)}">${escapeHtml(words)}</div>`;
+  }
+
   function toHtml(md) {
     return parse(md).map((b) => {
+      if (b.figure) return figureHtml(b.figure);
       if (b.type === 'h2') return `<h2>${inline(b.lines[0])}</h2>`;
       if (b.type === 'p') return `<p>${b.lines.map(inline).join('<br>')}</p>`;
       return `<${b.type}>${b.items.map((i) => `<li>${inline(i)}</li>`).join('')}</${b.type}>`;
@@ -118,6 +166,7 @@
 
   function toPlain(md) {
     return parse(md).map((b) => {
+      if (b.figure) return root.kdpFigures.words(b.figure);
       const strip = (t) => unescapeStart(t).replace(/\\\*/g, '\u0000').replace(/\*/g, '').replace(/\u0000/g, '*');
       if (b.type === 'ul' || b.type === 'ol') return b.items.map(strip).join('\n');
       return b.lines.map(strip).join('\n');
@@ -135,8 +184,20 @@
   /** Text as stored: no line breaks, NBSP as a space, a literal * escaped. */
   const textOf = (s) => String(s).replace(/ /g, ' ').replace(/[\r\n\t]+/g, ' ').replace(/\*/g, '\\*');
 
+  /** The token of a figure in the editor, or null. An attribute that is not one whole token is not a figure. */
+  function figOf(node) {
+    if (!isEl(node) || typeof node.getAttribute !== 'function' || node.getAttribute('data-flag')) return null;
+    const token = node.getAttribute('data-fig');
+    return token && root.kdpFigures && root.kdpFigures.isToken(token) ? token : null;
+  }
+  // A figure inside a paragraph, a list item or a heading is a line of its own that starts with FIG_AT, so it
+  // is not taken for the same letters typed as text. It never stays in the Markdown.
+  const FIG_AT = '\u0001';
+  const isFigLine = (l) => l.startsWith(FIG_AT) && !!root.kdpFigures && root.kdpFigures.isToken(l.slice(1));
+
   /** Wraps inner text in a marker, keeping edge spaces outside ("** bold**" is not bold). */
   function wrap(inner, mark) {
+    if (isFigLine(inner)) return inner;
     const m = inner.match(/^(\s*)([\s\S]*?)(\s*)$/);
     if (!m[2]) return inner;
     return `${m[1]}${mark}${m[2]}${mark}${m[3]}`;
@@ -148,6 +209,8 @@
     if (!isEl(node)) return '';
     // The source flag pill (E10.2): read back as the flag, whatever is inside it.
     if (typeof node.getAttribute === 'function' && node.getAttribute('data-flag')) return FLAG;
+    const fig = figOf(node);
+    if (fig) return `\n${FIG_AT}${fig}\n`;
     const tag = node.nodeName.toUpperCase();
     if (DROP.has(tag)) return '';
     if (tag === 'BR') return '\n';
@@ -167,6 +230,13 @@
     return l.replace(/^(#{1,6}|[-+])(?=[ \t])/, '\\$1').replace(/^([0-9]{1,9})([.)])(?=[ \t])/, '$1\\$2');
   }
 
+  /** The words of one heading or list item, on one line. Its figures go to figs: they come after the heading or the list. */
+  function oneLine(text, figs) {
+    const words = [];
+    for (const l of lines(text)) isFigLine(l) ? figs.push(l.slice(1)) : words.push(l);
+    return words.join(' ');
+  }
+
   function blocksOf(node, out) {
     let run = [];
     const flush = () => {
@@ -174,21 +244,25 @@
       const text = run.map((n) => inlineMd(n, false, false)).join('');
       run = [];
       const ls = lines(text);
-      if (ls.length) out.push(ls.map(safeLine).join('\n'));
+      if (ls.length) out.push(ls.map((l) => (isFigLine(l) ? l.slice(1) : safeLine(l))).join('\n'));   // normalize parts them
     };
     for (const k of kids(node)) {
       const tag = isEl(k) ? k.nodeName.toUpperCase() : '';
       if (DROP.has(tag)) continue;
+      const figs = [];
+      if (figOf(k)) { flush(); out.push(figOf(k)); continue; }
       if (!BLOCK.has(tag)) { run.push(k); continue; }
       flush();
       if (/^H[1-6]$/.test(tag)) {
-        const t = lines(inlineMd(k, false, false)).join(' ');
+        const t = oneLine(inlineMd(k, false, false), figs);
         if (t) out.push(`## ${t}`);
+        out.push(...figs);
       } else if (tag === 'UL' || tag === 'OL') {
         const items = [];
-        listItems(k, items);
+        listItems(k, items, figs);
         let n = 0;
         if (items.length) out.push(items.map((t) => (tag === 'OL' ? `${++n}. ${t}` : `- ${t}`)).join('\n'));
+        out.push(...figs);
       } else {
         blocksOf(k, out);
       }
@@ -197,19 +271,20 @@
   }
 
   /** List items, nested lists flattened in order. */
-  function listItems(list, items) {
+  function listItems(list, items, figs) {
     for (const li of kids(list)) {
       if (!isEl(li)) {
         const t = isText(li) ? lines(textOf(li.nodeValue)).join(' ') : '';
         if (t) items.push(t);
         continue;
       }
+      if (figOf(li)) { figs.push(figOf(li)); continue; }
       const tag = li.nodeName.toUpperCase();
-      if (tag === 'UL' || tag === 'OL') { listItems(li, items); continue; }
+      if (tag === 'UL' || tag === 'OL') { listItems(li, items, figs); continue; }
       const own = kids(li).filter((k) => !(isEl(k) && /^(UL|OL)$/.test(k.nodeName.toUpperCase())));
-      const t = lines(own.map((k) => inlineMd(k, false, false)).join('')).join(' ');
+      const t = oneLine(own.map((k) => inlineMd(k, false, false)).join(''), figs);
       if (t) items.push(t);
-      for (const k of kids(li)) if (isEl(k) && /^(UL|OL)$/.test(k.nodeName.toUpperCase())) listItems(k, items);
+      for (const k of kids(li)) if (isEl(k) && /^(UL|OL)$/.test(k.nodeName.toUpperCase())) listItems(k, items, figs);
     }
   }
 
@@ -222,9 +297,10 @@
   /* ── DOM → Markdown with a map (E10.3) ─────
      The same walk as fromDom, on "mapped strings": every Markdown character
      keeps where it came from. A position is a count of characters in the
-     DOM's text, in document order (a flag pill counts as 1). Characters we
-     add (markers, line breaks, escapes) come from nowhere (-1); the flag's
-     characters all come from its pill. fromDomMap(root).md === fromDom(root)
+     DOM's text, in document order (a flag pill counts as 1, and so does a
+     figure). Characters we add (markers, line breaks, escapes) come from
+     nowhere (-1); the flag's characters all come from its pill, a token's
+     from its figure. fromDomMap(root).md === fromDom(root)
      (tests/markdown-lite.test.js and the browser suite check it). */
 
   const NOWHERE = -1;
@@ -271,11 +347,14 @@
   function fromDomMap(rootNode) {
     // Positions: each node's start and end in the DOM's text (document order).
     const span = new Map();
-    const pills = new Set();
+    const pills = new Set();       // what counts as 1: the flags and the figures
+    const figs = new Map();        // a figure's element → its token
     let pos = 0;
     (function visit(n) {
       const start = pos;
+      const fig = figOf(n);
       if (isText(n)) pos += String(n.nodeValue).length;
+      else if (fig) { pills.add(n); figs.set(n, fig); pos += 1; }
       else if (isEl(n) && typeof n.getAttribute === 'function' && n.getAttribute('data-flag')) { pills.add(n); pos += 1; }
       else kids(n).forEach(visit);
       span.set(n, { start, end: pos });
@@ -289,7 +368,10 @@
       x = mreplace(x, /[\r\n\t]+/g, one(' '));
       return mreplace(x, /\*/g, (m) => mstr('\\*', [m.o[0], m.o[0]]));
     };
+    /** One flag or figure: every character comes from its element. */
+    const unitM = (n, s) => mstr(s, new Array(s.length).fill(span.get(n).start));
     function wrapM(inner, mark) {
+      if (isFigLine(inner.s)) return inner;
       const m = inner.s.match(/^(\s*)([\s\S]*?)(\s*)$/);
       if (!m[2]) return inner;
       const a = m[1].length, b = a + m[2].length;
@@ -298,7 +380,8 @@
     function inlineM(node, bold, italic) {
       if (isText(node)) return textM(node);
       if (!isEl(node)) return lit('');
-      if (pills.has(node)) return mstr(FLAG, new Array(FLAG.length).fill(span.get(node).start));
+      if (figs.has(node)) return cat([lit('\n'), unitM(node, FIG_AT + figs.get(node)), lit('\n')]);
+      if (pills.has(node)) return unitM(node, FLAG);
       const tag = node.nodeName.toUpperCase();
       if (DROP.has(tag)) return lit('');
       if (tag === 'BR') return lit('\n');
@@ -317,19 +400,25 @@
       if (m) return cat([mslice(l, 0, m[1].length), lit('\\'), mslice(l, m[1].length)]);
       return l;
     };
-    function listItemsM(list, items) {
+    function oneLineM(x, after) {
+      const words = [];
+      for (const l of linesM(x)) isFigLine(l.s) ? after.push(mslice(l, 1)) : words.push(l);
+      return mjoin(words, ' ');
+    }
+    function listItemsM(list, items, after) {
       for (const li of kids(list)) {
         if (!isEl(li)) {
           const t = isText(li) ? mjoin(linesM(textM(li)), ' ') : lit('');
           if (t.s) items.push(t);
           continue;
         }
+        if (figs.has(li)) { after.push(unitM(li, figs.get(li))); continue; }
         const tag = li.nodeName.toUpperCase();
-        if (tag === 'UL' || tag === 'OL') { listItemsM(li, items); continue; }
+        if (tag === 'UL' || tag === 'OL') { listItemsM(li, items, after); continue; }
         const own = kids(li).filter((k) => !(isEl(k) && /^(UL|OL)$/.test(k.nodeName.toUpperCase())));
-        const t = mjoin(linesM(cat(own.map((k) => inlineM(k, false, false)))), ' ');
+        const t = oneLineM(cat(own.map((k) => inlineM(k, false, false))), after);
         if (t.s) items.push(t);
-        for (const k of kids(li)) if (isEl(k) && /^(UL|OL)$/.test(k.nodeName.toUpperCase())) listItemsM(k, items);
+        for (const k of kids(li)) if (isEl(k) && /^(UL|OL)$/.test(k.nodeName.toUpperCase())) listItemsM(k, items, after);
       }
     }
     function blocksM(node, out) {
@@ -339,21 +428,25 @@
         const text = cat(run.map((n) => inlineM(n, false, false)));
         run = [];
         const ls = linesM(text);
-        if (ls.length) out.push(mjoin(ls.map(safeM), '\n'));
+        if (ls.length) out.push(mjoin(ls.map((l) => (isFigLine(l.s) ? mslice(l, 1) : safeM(l))), '\n'));
       };
       for (const k of kids(node)) {
         const tag = isEl(k) ? k.nodeName.toUpperCase() : '';
         if (DROP.has(tag)) continue;
+        const after = [];
+        if (figs.has(k)) { flush(); out.push(unitM(k, figs.get(k))); continue; }
         if (!BLOCK.has(tag)) { run.push(k); continue; }
         flush();
         if (/^H[1-6]$/.test(tag)) {
-          const t = mjoin(linesM(inlineM(k, false, false)), ' ');
+          const t = oneLineM(inlineM(k, false, false), after);
           if (t.s) out.push(cat([lit('## '), t]));
+          out.push(...after);
         } else if (tag === 'UL' || tag === 'OL') {
           const items = [];
-          listItemsM(k, items);
+          listItemsM(k, items, after);
           let n = 0;
           if (items.length) out.push(mjoin(items.map((t) => cat([lit(tag === 'OL' ? `${++n}. ` : '- '), t])), '\n'));
+          out.push(...after);
         } else {
           blocksM(k, out);
         }
@@ -367,8 +460,19 @@
     x = mreplace(x, /\r\n?/g, one('\n'));
     x = mreplace(x, / /g, (m) => mstr(' ', m.o));
     x = mreplace(x, /[ \t]+$/gm, () => lit(''));
-    x = mreplace(x, /\n{3,}/g, (m) => mstr('\n\n', m.o.slice(0, 2)));
-    x = mtrim(x);
+    const oneBlank = (y) => mreplace(y, /\n{3,}/g, (m) => mstr('\n\n', m.o.slice(0, 2)));
+    x = mtrim(oneBlank(x));
+    const found = figuresIn(x.s);
+    if (found.length) {
+      const parts = [];
+      let at = 0;
+      for (const f of found) {
+        parts.push(mslice(x, at, f.lineStart), lit('\n\n'), mslice(x, f.start, f.end), lit('\n\n'));
+        at = f.lineEnd;
+      }
+      parts.push(mslice(x, at));
+      x = mtrim(oneBlank(cat(parts)));
+    }
     const md = x.s, o = x.o;
 
     /** The DOM position of a boundary (node, offset), as the selection API gives it. */

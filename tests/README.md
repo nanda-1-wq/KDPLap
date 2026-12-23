@@ -119,6 +119,8 @@ deno test --allow-read tests/aplus-templates.test.js
 deno test --allow-read tests/aplus-own.test.js
 deno test --allow-read tests/aplus-draft.test.js
 deno test --allow-read tests/aplus-download.test.js
+deno test --allow-read tests/figures.test.js        # v4: the figure format, its limits, the line rule against 0045_figures.sql, numbering
+deno test --allow-read tests/figures-text.test.js   # v4: a figure line in markdown-lite, word-budget, sentences, text-checks and qc-rules
 ```
 
 - Rename to NicheInk (design 40): `brand-name.test.js` scans every served
@@ -397,6 +399,9 @@ tests/browser/run.sh write t-shots-e17.js   # STOP 3 compare shots (78, 78b at 1
 # E18 Part 3 (plan docs/reviews/2026-11-30-e18-plan.md; the write mock answers part_draft through window.__drf and runs apply_part_draft as 0036)
 tests/browser/run.sh write t-e18-draft.js   # designs 85, 85b, 86: the AI button on an empty Preface, Dedication, Acknowledgments only, typing hides it, gray states, writing, cards, errors, Accept, the C2 refusals, 1287 x 728
 tests/browser/run.sh write t-shots-e18.js   # STOP 3 compare shots (85, 85b, 86 at 1440 and 900, 1287 x 728) → docs/reviews/e18-stop3/ (never in a sweep)
+# v4 Create image, Part 2 (plan docs/reviews/2026-12-23-v4-create-image-plan.md; tests/fixtures/figure-cases.js has the figures and the bad tokens)
+tests/browser/run.sh write t-fig-block.js   # a figure line in the real editor: the gray box, a broken one, tokens kept byte for byte, words, Checks, Show, Improve, Compare
+tests/browser/run.sh write t-shots-v4-p2.js # pictures of 06 at 1440 and 900 → docs/reviews/v4-create-image/part2/ (never in a sweep)
 # E18 Part 4 ([ ] blanks: js/blank-rules.js, the same rule as generate lib/blanks.ts; deno test --allow-read tests/blank-rules.test.js)
 tests/browser/run.sh write t-e18-blanks.js    # design 87: the kdp-blank marks, the bar words (singular), typing updates, sections untouched, Final not blocked, AI DRAFT tag and foot, 1287 x 728
 tests/browser/run.sh qc t-e18-blanks.js       # design 88: part_blanks in group 4 for parts in the files only, no Mark as OK (the mock refuses it as 0036), clears when filled or off, Open in 06

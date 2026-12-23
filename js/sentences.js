@@ -18,9 +18,15 @@
    kdpSentences.context(md, start, end) → { before, after }: about 300 words
      of the text on each side, at most 2,500 characters, cut to a sentence or
      paragraph edge (the server's tailText rule). Empty at the section edges.
+   A figure line (v4, js/shared/figures.js) is no sentence: snap reads it as a
+     blank line, so a passage never starts or ends on one, and context stops at
+     one on both sides. So no figure goes to the AI as "before" or "after", and
+     the server still finds the place of the passage in the stored text.
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
+  /** The text with its figure lines as spaces: every offset stays. */
+  const mask = (md) => (root.kdpFigures ? root.kdpFigures.mask(md) : md);
   // Same as generate/lib/section_write.ts (SENTENCE_END, ABBREVIATIONS, endsSentence).
   const SENTENCE_END = /[.!?]+["”’)\]]*(?:\s*\[Verify: no source\])?(?=\s+["“‘(]?[A-Z]|\s*$)/g;
   const ABBREVIATIONS = new Set('mr mrs ms dr prof st jr sr vs etc approx no fig vol inc ltd co ca'.split(' '));
@@ -78,14 +84,15 @@
   /** Sentences in a passage: a heading line is one, other lines by the rule. */
   function countSentences(text) {
     let n = 0;
-    for (const l of text.split('\n')) {
+    for (const l of mask(text).split('\n')) {
       if (!l.trim()) continue;
       n += HEADING.test(l) ? 1 : split(l).filter((s) => s.trim()).length;
     }
     return n;
   }
 
-  function snap(md, start, end) {
+  function snap(stored, start, end) {
+    const md = mask(stored);
     let s = Math.max(0, Math.min(start, end, md.length));
     let e = Math.min(md.length, Math.max(start, end, 0));
     // Blank edges first, so a space or a blank line never pulls in a whole sentence.
@@ -104,8 +111,7 @@
     while (s < e && /\s/.test(md[s])) s++;
     while (e > s && /\s/.test(md[e - 1])) e--;
     if (s >= e) return null;
-    const text = md.slice(s, e);
-    return { start: s, end: e, text, sentences: countSentences(text) };
+    return { start: s, end: e, text: stored.slice(s, e), sentences: countSentences(md.slice(s, e)) };
   }
 
   /** The last `words` words of `text`, at most `chars` characters, starting at a paragraph or sentence (tailText). */
@@ -140,7 +146,12 @@
   }
 
   function context(md, start, end) {
-    return { before: tail(md.slice(0, start), CONTEXT.words, CONTEXT.chars), after: head(md.slice(end), CONTEXT.words, CONTEXT.chars) };
+    let from = 0, to = md.length;
+    for (const f of root.kdpFigures ? root.kdpFigures.find(md) : []) {
+      if (f.lineEnd <= start) from = f.lineEnd;
+      else if (f.lineStart >= end) { to = f.lineStart; break; }
+    }
+    return { before: tail(md.slice(from, start), CONTEXT.words, CONTEXT.chars), after: head(md.slice(end, to), CONTEXT.words, CONTEXT.chars) };
   }
 
   root.kdpSentences = { split, snap, context, countSentences, CONTEXT };

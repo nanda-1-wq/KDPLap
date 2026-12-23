@@ -108,6 +108,9 @@
   const HEADING_LINE = /^#{1,6}[ \t].*$/gm;
   const LETTERS = /^\p{L}+$/u;
   const SKIP_CHAR = /[\s\p{Cf}]/u;
+  // The source label without the spaces before it: read() turns it into spaces, so they do not matter there, and on
+  // a figure line (thousands of spaces) that part took 25 ms each (v4: 263 figures, 10 s).
+  const LABEL = new RegExp(T.SOURCE_LABEL.source.replace(/^\[ \\t\]\*/, ''), 'g');
 
   function linksIn(md) {
     const out = [];
@@ -118,12 +121,16 @@
     return out;
   }
 
-  /** What one section holds, read once: its words without marks, labels and links. */
+  /**
+   * What one section holds, read once: its words without marks, labels and links.
+   * md has its figure lines as spaces (v4, js/shared/figures.js): a figure is in no finding here, and every offset
+   * is still one of the stored text, where the quotes come from. 07's own figure rules come with v4 Part 7.
+   */
   function read(sec) {
-    const md = sec.content;
+    const md = root.kdpFigures ? root.kdpFigures.mask(sec.content) : sec.content;
     const links = linksIn(md);
     const emoji = [...md.matchAll(EMOJI)].map((m) => ({ start: m.index, end: m.index + m[0].length, text: m[0] }));
-    let prose = md.split(MARKER).join(blank(MARKER)).replace(T.SOURCE_LABEL, blank);
+    let prose = md.split(MARKER).join(blank(MARKER)).replace(LABEL, blank);
     for (const l of links) prose = `${prose.slice(0, l.start)}${blank(l.text)}${prose.slice(l.end)}`;
     const heads = [...prose.matchAll(HEADING_LINE)].map((m) => [m.index, m.index + m[0].length]);
     const forms = new Map();     // whole token in lower case → { n, start, end, text }

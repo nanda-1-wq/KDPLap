@@ -33,8 +33,9 @@ const setup = async page => {
   const minsAgo = (m) => new Date(Date.now() - m * 60e3).toISOString();
   let seq = 0;
   const uid = (p) => `${p}${String(++seq).padStart(7, '0')}-0000-4000-8000-000000000000`;
-  // The 0018 word rule (same as js/word-budget.js count and md_word_count).
-  const count = (md) => String(md || '').replace(/^[ \t]*(#{1,6}|[-+]|[0-9]{1,9}[.)])[ \t]+/gm, '').replace(/\*/g, '').split(/[ \t\n\r\f\v]+/).filter(Boolean).length;
+  // The 0018 word rule (same as js/word-budget.js count and md_word_count). 0045: a figure line is no words.
+  const FIGURE = /(?<![^\n])[ \t]*\{\{figure:[a-z]\.[A-Za-z0-9_-]+\}\}[ \t]*(?![^\n])/g;
+  const count = (md) => String(md || '').replace(FIGURE, ' ').replace(/^[ \t]*(#{1,6}|[-+]|[0-9]{1,9}[.)])[ \t]+/gm, '').replace(/\*/g, '').split(/[ \t\n\r\f\v]+/).filter(Boolean).length;
   const brief = () => ({ topic_text: 'Chair yoga for seniors with stiff joints', target_reader: 'Adults over 60 with stiff knees, hips or shoulders', reader_problem: 'Floor poses hurt and classes move too fast.', promise_draft: 'After this book, the reader can follow a safe 15-minute chair routine at home.', book_type: 'beginner_guide',
     trim_size: '6x9', length_range: '8-12k', target_words: null, chapter_count: 8, options: {}, updated_at: ago(3) });
   const pos = (locked) => ({ one_sentence: 'A chair yoga guide for adults over 60 with stiff joints.', reader_promise: 'After finishing this book, you can follow a safe 15-minute chair routine at home, every day, without help.', approach: 'Seated poses.', lacks: ['Too hard'], selling_points: ['Safe'], focus_tags: [], drift_flags: [], drift_checked_at: ago(1), locked_at: locked ? ago(1) : null, updated_at: ago(1) });
