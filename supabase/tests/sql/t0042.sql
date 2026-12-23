@@ -443,7 +443,7 @@ insert into public.chapters (id, user_id, book_id, position, kind, title) values
 insert into public.sections (id, user_id, chapter_id, position, title) select ('d0000000-0000-4000-8000-00000000000' || i)::uuid, :A, 'c0000000-0000-4000-8000-000000000001', i, 'S' || i from generate_series(1, 4) i;
 :ASA
 select public.metadata_json(:K1) as j \gset
-select pg_temp.chk('metadata_json: no AI yet: 0 of 4 sections, 0 parts, no back cover', :'j'::jsonb -> 'ai' = '{"sections": 4, "sections_ai": 0, "parts_ai": 0, "back_cover_ai": false}', :'j'::jsonb ->> 'ai');
+select pg_temp.chk('metadata_json: no AI yet: 0 of 4 sections, 0 parts, no back cover', :'j'::jsonb -> 'ai' = '{"sections": 4, "sections_ai": 0, "parts_ai": 0, "back_cover_ai": false, "figures_ai": 0}', :'j'::jsonb ->> 'ai');
 select pg_temp.chk('metadata_json: the keys', (select array_agg(k order by k) from jsonb_object_keys(:'j'::jsonb) k) = array['ai', 'book', 'metadata', 'missing', 'now', 'print']);
 select pg_temp.chk('metadata_json: the book values, read where they live', :'j'::jsonb -> 'book' = jsonb_build_object('id', :K1, 'title', 'Chair Yoga for Seniors', 'subtitle', 'Gentle moves at home', 'series_name', 'S', 'series_number', 2,
   'pen_name_id', :P3, 'pen_name', 'Third Pen'), :'j'::jsonb ->> 'book');
@@ -466,7 +466,7 @@ update public.book_parts set enabled = true where book_id = :K1 and kind in ('pr
 insert into public.cover_blurbs (book_id, body, source) values (:K1, 'AI blurb', 'ai');
 select public.metadata_json(:K1) as j \gset
 select pg_temp.chk('metadata_json: a first draft in 2 of 4 sections (edits do not count), in 2 parts of the book (a part that is off does not count), and the back cover',
-  :'j'::jsonb -> 'ai' = '{"sections": 4, "sections_ai": 2, "parts_ai": 2, "back_cover_ai": true}', :'j'::jsonb ->> 'ai');
+  :'j'::jsonb -> 'ai' = '{"sections": 4, "sections_ai": 2, "parts_ai": 2, "back_cover_ai": true, "figures_ai": 0}', :'j'::jsonb ->> 'ai');
 select pg_temp.chk('metadata_json: the same section rule as export_json',
   (:'j'::jsonb #>> '{ai,sections_ai}')::int = (select count(*) from jsonb_path_query(public.export_json(:K1), '$.chapters[*].sections[*] ? (@.ai == "draft")')));
 -- The history rule, as for sections: an edit after an AI draft does not make it the writer's.
@@ -474,7 +474,7 @@ insert into public.cover_blurbs (book_id, body, source) values (:K1, 'My blurb',
 select pg_temp.chk('metadata_json: an AI blurb in the history counts, though the newest is the writer''s', public.metadata_json(:K1) #> '{ai,back_cover_ai}' = 'true', public.metadata_json(:K1) ->> 'ai');
 insert into public.cover_blurbs (book_id, body, source) values (:K4, 'Only mine', 'manual');
 select pg_temp.chk('metadata_json: only the writer''s blurbs: no back cover', public.metadata_json(:K4) #> '{ai,back_cover_ai}' = 'false');
-select pg_temp.chk('metadata_json: another book counts nothing of it', public.metadata_json(:K2) -> 'ai' = '{"sections": 0, "sections_ai": 0, "parts_ai": 0, "back_cover_ai": false}');
+select pg_temp.chk('metadata_json: another book counts nothing of it', public.metadata_json(:K2) -> 'ai' = '{"sections": 0, "sections_ai": 0, "parts_ai": 0, "back_cover_ai": false, "figures_ai": 0}');
 insert into public.book_formats (book_id, paper, isbn) values (:K1, 'cream', '9780306406157');
 :OWNER
 update public.sections set status = 'final', current_version_id = (select id from public.section_versions v where v.section_id = sections.id and version_no = 1) where id = 'd0000000-0000-4000-8000-000000000001';

@@ -719,6 +719,43 @@ Deno.test("99 A+ limits in 0043 and 0044: the text caps, and they are over the K
   }
 });
 
+// v4 Part 1: 0045. The browser learns the 6 rules in Part 7 (js/qc-rules.js); until then 0040's list is the browser's.
+Deno.test("0045: the rule list is 0040's and the 6 figure rules; Mark as OK is refused for 0040's four and 3 of the 6 (owner Q4)", () => {
+  const s40 = read(M("0040_references.sql")), s45 = read(M("0045_figures.sql"));
+  const list = (s) => [...s.match(/select coalesce\(p = any \(array\[([\s\S]*?)\]\), false\)/)[1].replace(/--[^\n]*/g, "").matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  const refused = (s) => [...s.match(/check \(\(public\.qc_rule_ok\(rule\) and rule not in \(([^)]*)\)\) or rule = 'promise_drift'\)/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  const six = ["figure_no_source", "figure_empty_label", "figure_alt", "figure_label_long", "figure_many", "figure_unreadable"];
+  assertEquals(list(s45), [...list(s40), ...six]);
+  assertEquals(refused(s45), [...refused(s40), "figure_empty_label", "figure_alt", "figure_unreadable"]);
+});
+
+Deno.test("0045: five functions are replaced from their newest body, one is new, and nothing else is touched", () => {
+  const five = { md_word_count: "0020_generate_section.sql", write_join: "0020_generate_section.sql", outline_json: "0018_write_versions.sql", metadata_json: "0042_book_metadata.sql", qc_rule_ok: "0040_references.sql" };
+  const sql = read(M("0045_figures.sql"));
+  const body = (s, f) => s.match(new RegExp(String.raw`create (?:or replace )?function public\.${f}\([\s\S]*?\nas \$\$\n[\s\S]*?\n\$\$;`))[0];
+  assertEquals([...sql.matchAll(/^create (or replace )?function public\.(\w+)/gm)].map((m) => m[2]), ["md_word_count", "md_figure_count", "write_join", "outline_json", "metadata_json", "qc_rule_ok"]);
+  const files = [...Deno.readDirSync(new URL("../supabase/migrations/", import.meta.url))].map((f) => f.name).filter((n) => n.endsWith(".sql")).sort();
+  for (const [f, from] of Object.entries(five)) {
+    // The newest file before 0045 that names it after "function" (create, replace, drop or alter) is the one it was copied from.
+    const by = files.filter((n) => n < "0045" && new RegExp(String.raw`(?:create or replace|create|drop|alter) function (?:if exists )?public\.${f}\b`).test(read(M(n))));
+    assertEquals(by.at(-1), from, f);
+    // Only the lines marked "v4 0045", and the code lines they changed, differ from that body.
+    const old = body(read(M(from)), f).split("\n"), now = body(sql, f).split("\n");
+    assertEquals(now.slice(0, now.indexOf("as $$") + 1), old.slice(0, old.indexOf("as $$") + 1), `${f}: the header`);
+    const changed = { md_word_count: [1, 2], write_join: [2, 3], outline_json: [1, 3], metadata_json: [1, 7], qc_rule_ok: [1, 2] }[f];
+    assertEquals([old.filter((l) => !now.includes(l)).length, now.filter((l) => !old.includes(l)).length], changed, `${f}: the changed lines`);
+  }
+  const code = sql.replace(/--.*$/gm, "");
+  assertEquals(code.match(/\b(?:definer|create table|create policy|create trigger|insert into|update public|delete from|drop function|alter function)\b/gi), null);
+  assertEquals([...code.matchAll(/^(revoke|grant|comment|alter)[^;]*;/gm)].map((m) => m[0].replace(/\s+/g, " ").slice(0, 100)), [
+    "comment on function public.md_figure_count(text, text) is 'v4 0045: figure lines in a section''s Mar",
+    "revoke execute on function public.md_figure_count(text, text) from public, anon;",
+    "grant execute on function public.md_figure_count(text, text) to authenticated;",
+    "alter table public.qc_dismissed drop constraint qc_dismissed_rule_check;",
+    "alter table public.qc_dismissed add constraint qc_dismissed_rule_check check ((public.qc_rule_ok(rul",
+  ]);
+});
+
 Deno.test("99 A+ checks: 0044 is the last word on aplus_picture_ok, aplus_modules_ok and aplus_stamp, and touches nothing else", () => {
   const names = (f) => [...read(f).matchAll(/create or replace function public\.(\w+)/g)].map((m) => m[1]);
   assertEquals(names(M44), ["aplus_picture_ok", "aplus_modules_ok", "aplus_stamp"]);

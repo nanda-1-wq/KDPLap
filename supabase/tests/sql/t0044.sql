@@ -26,9 +26,9 @@ select pg_temp.chk(sig || ': anon and public cannot run it, authenticated can', 
       and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0) from pg_proc p where p.oid = to_regprocedure('public.' || sig)), false))
   from unnest(array['aplus_picture_ok(jsonb)', 'aplus_modules_ok(jsonb)', 'aplus_stamp(jsonb,jsonb)']) sig;
 select pg_temp.chk('one version of each: no second signature is left', (select count(*) = 3 from pg_proc where pronamespace = 'public'::regnamespace and proname in ('aplus_picture_ok', 'aplus_modules_ok', 'aplus_stamp')));
-select pg_temp.chk('43 tables, 174 functions, 10 definers, 124 policies, 89 triggers: as after 0043',
+select pg_temp.chk('43 tables, 174 functions and the one of 0045, 10 definers, 124 policies, 89 triggers: as after 0043',
   (select count(*) = 43 from pg_tables where schemaname = 'public')
-  and (select count(*) = 174 and count(*) filter (where prosecdef) = 10 from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f')
+  and (select count(*) filter (where proname <> 'md_figure_count') = 174 and count(*) filter (where prosecdef) = 10 from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f')
   and (select count(*) = 124 from pg_policies where schemaname = 'public')
   and (select count(*) = 89 from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = 'public'::regnamespace and not t.tgisinternal));
 
