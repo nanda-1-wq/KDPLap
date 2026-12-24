@@ -246,5 +246,18 @@ Tests also prove that the longest labels of every type, at its full limit, stay 
 - **Part 6:** S8 is placed like the other cards (one whole field visible at 1287 x 728 and 900); the line "comes in the next build step" goes out.
 - **Part 6: Try again** sends the type shown in the card when the author switched it. If not switched, it sends the first choice again, also "Let AI pick".
 
+## Decided at STOP 6a (Dec 24)
+The trial: `docs/reviews/2026-12-24-v4-figure-editor-trial.md`. "Section 8" below is its list of today's bugs.
+- **Way C** (the owner's choice): our own block change, plus a number typed in a hidden box, so the browser keeps the order. A is out (wrong text). B is out (Safari's Edit menu Undo is not reached).
+- **Three holes in the trial's way C,** found by reading the code. 6b1 closes each one, with a test that fails first:
+  - a. The number does not go into the hidden box (`execCommand` gives false, or the box does not hold the new number), but the step is still counted.
+  - b. Our block change fails after the number went in, so the box and the list of steps disagree.
+  - c. Undo or Redo of a figure step while the section is read only (Final, being written, open in another tab) must change nothing.
+- **S7:** buttons 44 px, the drawing at book size, the figure moves down when it is selected, as in the design.
+- **6b1:** the figure element, way C, keys, mouse, clipboard, drop, Insert, Remove, numbering, Improve's answer with more than one paragraph as our own step (section 8, bug 3), bugs 1 and 2 of section 8, the 79 cases for Chromium and real Safari, the random test with a fixed seed.
+- **6b2:** the edit card S8 with Save, Try again sends the card's type when the author switched it, Compare shows a change of only alt text or type, Improve off on a figure, bug 6 (toolbar jump at 1440 px), the server bundle (part_improve refuses a figure, the 3 prompt lines). No deploy before Part 10.
+- **By hand before Part 6 is done:** Arabic and Japanese beside a figure in Safari, Undo and Redo from Safari's Edit menu, one VoiceOver check of the hidden box.
+- **Later list:** bugs 4, 5, 7 and 8 of section 8.
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.
