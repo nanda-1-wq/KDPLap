@@ -35,6 +35,7 @@
      longest(d)                 the names of the longest labels
      altKey(d)                  changes when the alt text may be out of date
      placeLabel(chapters, sectionId, md, at) → "Figure 1.1", the number it gets there
+     sectionLabels(chapters, sectionId, count) → the names of the figures of one section, in order
 ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -394,21 +395,27 @@
   const altKey = (d) => words(d.type === 'icons' ? { type: d.type, items: labels(d) } : d);
 
   /**
-   * "Figure 1.1": the number a figure gets at the place `at` of the open section's text md (null: its end).
+   * "Figure 1.1", "Figure 1.2", …: the names of the figures of one section, when it has `count` of them.
    * chapters: the rows of outline_json. A draft that waits counts as it is on the screen of 06.
    */
+  function sectionLabels(chapters, id, count) {
+    const i = chapters.findIndex((c) => c.sections.some((s) => s.id === id));
+    if (i < 0) return [];
+    const first = F().numbering(chapters.map((c) => ({ kind: c.kind, sections: c.sections.map((s) => ({ figures: s.id === id ? count : s.draft_figures ?? s.figures ?? 0 })) })));
+    const from = first[i][chapters[i].sections.findIndex((s) => s.id === id)];
+    const own = chapters[i].kind === 'chapter' ? chapters.slice(0, i + 1).filter((c) => c.kind === 'chapter').length : null;
+    return Array.from({ length: count }, (_, n) => F().label(own, from + n));
+  }
+
+  /** The name a figure gets at the place `at` of the open section's text md (null: its end). */
   function placeLabel(chapters, id, md, at) {
     const mine = F().find(md);
-    const first = F().numbering(chapters.map((c) => ({ kind: c.kind, sections: c.sections.map((s) => ({ figures: s.id === id ? mine.length : s.draft_figures ?? s.figures ?? 0 })) })));
-    const i = chapters.findIndex((c) => c.sections.some((s) => s.id === id));
-    if (i < 0) return '';
     const before = at === null || at === undefined ? mine.length : mine.filter((f) => f.start < at).length;
-    const own = chapters[i].kind === 'chapter' ? chapters.slice(0, i + 1).filter((c) => c.kind === 'chapter').length : null;
-    return F().label(own, first[i][chapters[i].sections.findIndex((s) => s.id === id)] + before);
+    return sectionLabels(chapters, id, mine.length + 1)[before] || '';
   }
 
   root.kdpFigureCardRules = Object.freeze({
-    altKey, placeLabel, draftOf, figureOf, title, short, countLine, nameOf, fields, set, size, fit, lengthWords, readNumber, addOff, removeOff, removeName, add, remove,
+    altKey, sectionLabels, placeLabel, draftOf, figureOf, title, short, countLine, nameOf, fields, set, size, fit, lengthWords, readNumber, addOff, removeOff, removeName, add, remove,
     typeOff, typeLine, switchTo, hidden, insertOff, isWork, changed, words, researchText, numberLines, entryAt, longest, count,
     addName: (d) => `Add ${WORDS[d.type][1]}`
   });

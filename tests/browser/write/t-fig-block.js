@@ -1,10 +1,10 @@
-// Step 06 Write (v4 Create image, Part 2): a figure line in the real editor.
-// A readable figure is a gray box with its caption, one with no caption shows its kind, a broken one says it can't be
-// shown; none is editable, and nothing in a token becomes markup. Opening writes nothing. Typing next to a figure is
-// saved with every token byte for byte (draft and version). The words count leaves the figures out. No Checks row comes
-// from a figure at the end, and Show still marks the right words after a figure. Improve sends no token around a
-// passage. Compare shows the caption, not the code. fromDomMap reads the real DOM as fromDom does.
-// Nothing to press yet: no new button or menu (Part 5).
+// Step 06 Write (v4 Create image, Parts 2 and 6b1): a figure line in the real editor.
+// A readable figure is drawn with its number and caption, one with no caption shows only its number, a broken one says it
+// can't be shown; none is editable, no word of one stands in the editor's own text, and nothing in a token becomes markup.
+// Opening writes nothing. Typing next to a figure is saved with every token byte for byte (draft and version). The words
+// count leaves the figures out. No Checks row comes from a figure at the end, and Show still marks the right words after
+// a figure. Improve sends no token around a passage. Compare shows the caption, not the code. fromDomMap reads the real
+// DOM as fromDom does. Insert, Remove, Undo and the rest: t-fig-ed-*.js.
 // Run: tests/browser/run.sh write t-fig-block.js
 const test = async page => {
   const log = globalThis.__log = [];
@@ -48,17 +48,24 @@ const test = async page => {
   await open(W1, st.s43);
 
   // 1. What the author sees.
-  const figs = await page.$$eval('[data-editor] .md-figure', (l) => l.map((e) => ({ text: e.textContent, edit: e.isContentEditable, tag: e.parentElement.hasAttribute('data-editor'), kids: e.childElementCount })));
-  ok(figs.length === 4 && figs.every((f) => !f.edit && f.tag && f.kids === 0), `4 figures, each a block of its own that is not editable: ${figs.length}`);
-  ok(figs[0].text === 'Three moves <b onclick="x">for</b> a stiff neck', `the caption, as plain text: "${figs[0].text}"`);
-  ok(figs[1].text === "This figure can't be shown", `a broken one: "${figs[1].text}"`);
-  ok(figs[2].text === 'Steps', `no caption: "${figs[2].text}"`);
-  ok(!/\{\{figure/.test(await g(() => document.body.innerText)), 'no code of a figure anywhere on the page');
-  ok(await g(() => !window.__hit && !document.querySelector('[data-editor] img, [data-editor] b')), 'nothing in a token became markup');
+  await until(() => [...document.querySelectorAll('[data-editor] .md-figure')].every((e) => e.shadowRoot));
+  // What it shows is in its shadow root. The element itself holds nothing, not even a text node.
+  const figs = await page.$$eval('[data-editor] .md-figure', (l) => l.map((e) => ({ text: e.shadowRoot.querySelector('[part="caption"]').textContent, labels: [...e.shadowRoot.querySelectorAll('svg text')].map((q) => q.textContent).join(' '), edit: e.isContentEditable, tag: e.parentElement.hasAttribute('data-editor'), kids: e.childNodes.length, attrs: e.getAttributeNames().sort().join(' ') })));
+  ok(figs.length === 4 && figs.every((f) => !f.edit && f.tag && f.kids === 0 && f.attrs === 'class contenteditable data-fig'), `4 figures, each a block of its own that is not editable and holds only its token: ${figs.length}, ${figs[0].attrs}`);
+  ok(figs[0].text === 'Figure 4.1 · Three moves <b onclick="x">for</b> a stiff neck', `the caption, as plain text: "${figs[0].text}"`);
+  ok(figs[1].text === "Figure 4.2 · This figure can't be shown" && figs[1].labels === '', `a broken one: "${figs[1].text}"`);
+  ok(figs[2].text === 'Figure 4.3' && /Sit tall/.test(figs[2].labels), `no caption: "${figs[2].text}", and it is drawn (${figs[2].labels})`);
+  ok(!/\{\{figure/.test(await g(() => document.body.innerText + [...document.querySelectorAll('.md-figure')].map((e) => e.shadowRoot.textContent).join(' '))), 'no code of a figure anywhere on the page');
+  ok(await g(() => !window.__hit && !document.querySelector('[data-editor] img, [data-editor] b') && ![...document.querySelectorAll('.md-figure')].some((e) => e.shadowRoot.querySelector('img, b, script, a, [onclick], [onerror]'))), 'nothing in a token became markup');
+  ok(await g(() => !/stiff neck|Sit tall Lift|can't be shown/.test(document.querySelector('[data-editor]').textContent)), "no word of a figure in the editor's own text");
   const order = await page.$$eval('[data-editor] > *', (l) => l.map((e) => e.className === 'md-figure' ? 'FIG' : e.tagName).join(' '));
   ok(order === 'H2 P FIG UL FIG UL H2 FIG P FIG', `the order of the blocks: ${order}`);
-  const look = await g(() => { const e = document.querySelector('.md-figure'), s = getComputedStyle(e), p = getComputedStyle(document.querySelector('.wr-editor p')); return [s.backgroundColor, s.borderTopStyle, e.getBoundingClientRect().width <= document.querySelector('.wr-editor').getBoundingClientRect().width, s.fontFamily !== p.fontFamily]; });
-  ok(look[0] === 'rgb(248, 248, 246)' && look[1] === 'solid' && look[2] && look[3], `a plain gray box: ${look.join(' ')}`);
+  // 100c S7: the drawing on the page itself, no box around it, its caption in italics in the middle, and no buttons yet.
+  const look = await g(() => {
+    const e = document.querySelector('.md-figure'), q = (s) => e.shadowRoot.querySelector(s), f = getComputedStyle(q('[part="frame"]')), c = getComputedStyle(q('[part="caption"]')), svg = q('svg').getBoundingClientRect(), col = document.querySelector('.wr-editor p').getBoundingClientRect();
+    return { back: f.backgroundColor, line: f.borderTopColor, caption: `${c.fontStyle} ${c.fontSize} ${c.color} ${c.textAlign}`, row: getComputedStyle(q('[part="row"]')).display, inside: svg.left >= col.left && svg.right <= col.right && svg.width > 300, middle: Math.abs((svg.left + svg.right) / 2 - (col.left + col.right) / 2) < 1 };
+  });
+  ok(JSON.stringify(look) === JSON.stringify({ back: 'rgba(0, 0, 0, 0)', line: 'rgba(0, 0, 0, 0)', caption: 'italic 14px rgb(61, 61, 57) center', row: 'none', inside: true, middle: true }), `a plain figure: ${JSON.stringify(look)}`);
 
   // 2. Opening writes nothing, and the real DOM reads back as the stored text, in both walks.
   const read = await g(() => { const ed = document.querySelector('[data-editor]'); return [window.kdpMarkdown.fromDom(ed), window.kdpMarkdown.fromDomMap(ed).md]; });
@@ -129,9 +136,13 @@ const test = async page => {
   ok(!/\{\{figure|eyJ/.test(cmp.text) && /stiff neck/.test(cmp.text) && !cmp.img, 'Compare: the caption, no code, no markup');
   await page.click('.wr-cmp [data-close]');
 
-  // 7. The one new button is the toolbar's Insert figure (Part 5a). The figure itself has none before Part 6.
-  const news = await g(() => [...document.querySelectorAll('button,[role="menuitem"]')].map((b) => `${b.innerText} ${b.getAttribute('aria-label') || ''}`.trim()).filter((t) => /create image|figure/i.test(t)));
-  ok(news.join('|') === 'Insert figure', `Insert figure is the only new button (${news.join('|')})`);
+  // 7. The buttons: Insert figure in the toolbar (Part 5a), and Edit and Remove on each figure (6b1, seen when it is selected).
+  const news = await g(() => {
+    const name = (b) => `${b.innerText} ${b.getAttribute('aria-label') || ''}`.trim();
+    return [[...document.querySelectorAll('button,[role="menuitem"]')].map(name).filter((t) => /create image|figure/i.test(t)).join('|'), ...[...document.querySelectorAll('.md-figure')].map((f) => [...f.shadowRoot.querySelectorAll('button')].map((b) => `${b.textContent} ${b.getAttribute('aria-label') || ''}`.trim()).join('|'))];
+  });
+  ok(news[0] === 'Insert figure', `Insert figure is the only new button of the page (${news[0]})`);
+  ok(news.slice(1).join(' ; ') === [1, 2, 3, 4].map((n) => `Edit|Remove Remove Figure 4.${n}`).join(' ; '), `each figure has Edit and Remove (${news[1]})`);
 
   return log.join('\n');
 };

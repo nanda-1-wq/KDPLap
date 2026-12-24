@@ -69,19 +69,27 @@ function trip(md) {
 
 /* ── markdown-lite.js ── */
 
-Deno.test("editor: a figure is a block of its own, a gray box with its caption and its token", () => {
+Deno.test("editor: a figure is a block of its own that holds only its token, and no word of the figure", () => {
   assertEquals(M.toHtml(`Sit tall.\n\n${FIG}\n\nThen lift.`),
-    `<p>Sit tall.</p><div class="md-figure" contenteditable="false" data-fig="${FIG}">Two moves</div><p>Then lift.</p>`);
-  assertEquals(M.toHtml(BROKEN), `<div class="md-figure" contenteditable="false" data-fig="${BROKEN}">This figure can&#39;t be shown</div>`);
-  // No caption yet: the name of its type.
-  const bare = F.encode({ ...GOOD, caption: "" }, "m");
-  assert(M.toHtml(bare).endsWith(">Steps</div>"));
+    `<p>Sit tall.</p><div class="md-figure" contenteditable="false" data-fig="${FIG}"></div><p>Then lift.</p>`);
+  assertEquals(M.toHtml(BROKEN), `<div class="md-figure" contenteditable="false" data-fig="${BROKEN}"></div>`);
   // Without blank lines around it too, as SQL counts it.
   assertEquals(M.toHtml(`Sit tall.\n${FIG}\nThen lift.`), M.toHtml(`Sit tall.\n\n${FIG}\n\nThen lift.`));
   assertEquals(M.parse(`- one\n${FIG}\n- two`).map((b) => b.figure || b.type), ["ul", FIG, "ul"]);
   // What SQL does not count is text, as before.
   for (const c of WORDS.not_figures) assertEquals(M.toHtml(c.text).includes("data-fig"), false, c.name);
   for (const c of WORDS.figures) assertEquals(figures(readHtml(M.toHtml(c.text))).length, c.figures, c.name);
+});
+
+Deno.test("outside the editor (the Generate box, a kept text): a line with the caption, and no token", () => {
+  const words = (md) => M.toHtml(md, { figures: "words" });
+  assertEquals(words(`Sit tall.\n\n${FIG}\n\nThen lift.`), '<p>Sit tall.</p><p class="md-figure-words">Figure · Two moves</p><p>Then lift.</p>');
+  // No caption yet: the name of its type. One we cannot read says so.
+  assertEquals(words(F.encode({ ...GOOD, caption: "" }, "m")), '<p class="md-figure-words">Figure · Steps</p>');
+  assertEquals(words(BROKEN), '<p class="md-figure-words">Figure · This figure can&#39;t be shown</p>');
+  // A text with no figure is the same both ways.
+  for (const c of WORDS.not_figures) assertEquals(words(c.text), M.toHtml(c.text), c.name);
+  for (const [name, tok] of UNREADABLE) assertEquals(words(tok), words(BROKEN), name);
 });
 
 Deno.test("editor: the token comes back byte for byte: all 11 types in 7 scripts, and every token we cannot read", () => {
@@ -100,10 +108,14 @@ Deno.test("editor: nothing in a token reaches the HTML unescaped", () => {
     const tok = F.encode({ ...GOOD, caption, items: [caption, caption], alt: caption }, "a");
     const html = M.toHtml(`Sit.\n\n${tok}\n\nLift.`);
     assertEquals([...html.matchAll(/<\/?(\w+)/g)].map((m) => m[1]), ["p", "p", "div", "div", "p", "p"], caption);
-    assertEquals(textNodes(figures(readHtml(html))[0]).map((n) => n.nodeValue).join(""), caption);
+    // In the editor no word of the figure at all; outside it the caption, every sign of it as text.
+    assertEquals(textNodes(figures(readHtml(html))[0]), []);
     assertEquals(trip(tok), tok);
+    const read = M.toHtml(`Sit.\n\n${tok}\n\nLift.`, { figures: "words" });
+    assertEquals([...read.matchAll(/<\/?(\w+)/g)].map((m) => m[1]), ["p", "p", "p", "p", "p", "p"], caption);
+    assertEquals(textNodes(readHtml(read).childNodes[1]).map((n) => n.nodeValue).join(""), `Figure · ${caption}`);
   }
-  for (const [name, tok] of UNREADABLE) assertEquals(M.toHtml(tok).replace(tok, ""), '<div class="md-figure" contenteditable="false" data-fig="">This figure can&#39;t be shown</div>', name);
+  for (const [name, tok] of UNREADABLE) assertEquals(M.toHtml(tok).replace(tok, ""), '<div class="md-figure" contenteditable="false" data-fig=""></div>', name);
 });
 
 Deno.test("editor: normalize puts a blank line on each side of a figure, once is enough, and changes no other text", () => {
@@ -166,8 +178,12 @@ Deno.test("offsets: text before and after a figure maps both ways, with several 
       assertEquals(map.domPoint(f.start + 20, "end"), { node: tree, offset: i + 1 });   // never a place inside the code
       const next = map.md.slice(f.end).search(/[^\n#\-0-9. ]/);
       assertEquals(map.mdOffset(tree, i + 1) >= f.end, true);
-      const inBox = map.mdOffset(b.childNodes[0], 3);                                      // a click on the caption
-      assertEquals(inBox, map.mdOffset(tree, i + 1));
+      assertEquals(map.mdOffset(b, 0), f.start);                                           // the element is empty: its start is before it
+      const full = link(t("Two moves"), b);                                                // words that something put into it: after it
+      b.childNodes.push(full);
+      const again = M.fromDomMap(tree), inBox = again.mdOffset(full, 3);
+      assertEquals([again.md, inBox], [md, again.mdOffset(tree, i + 1)]);
+      b.childNodes.pop();
       if (next < 0) assertEquals(inBox, md.length);
     });
     if (md.length > FIG.length + 20) assert(seen > 10);

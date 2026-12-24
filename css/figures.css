@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════
-   NicheInk · Create image in 06 Write (v4, Parts 5a and 5b; designs 100, 100b, 100c S13, 100d, 101 S14)
+   NicheInk · Create image in 06 Write (v4, Parts 5a, 5b and 6b1; designs 100, 100b, 100c S7 and S13, 100d, 101 S14)
    /css/figures.css   (used by app/book.html, after app.css)
 
    The panel floats like the Improve menu. js/figures/panel.js keeps it inside
@@ -26,7 +26,49 @@
   --app-fig-short-w: 9.5rem;   /* a time, a value, a number, a unit */
   --app-fig-num-min: 12rem;    /* a number's words, before its button goes to the next line */
   --app-fig-count-track: 0.04em; /* 100b: "LABELS · 3 OF 8" */
+  --app-fig-row-gap: 6px;      /* 100c S7: between Edit, Remove and the frame */
 }
+
+/* ── A figure in the editor (100c S7) ──
+   What it shows is in its shadow root (js/figures/editor-figure.js), so the parts are named there. */
+.wr-editor .md-figure { display: block; margin: 0 0 var(--space-4); cursor: default; }
+.md-figure::part(figure) { -webkit-user-select: none; user-select: none; }
+.md-figure::part(row) { display: none; }
+.md-figure::part(row-on) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--app-fig-row-gap);
+  margin-bottom: var(--app-fig-row-gap);
+  font-family: var(--font-ui);
+}
+.md-figure::part(note) { margin-right: var(--space-2); font-size: var(--text-sm); line-height: 1.5; color: var(--graphite); }
+.md-figure::part(button) {
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--stone);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font: 500 var(--text-md) var(--font-ui);
+  color: var(--ink);
+  cursor: pointer;
+}
+.md-figure::part(button):hover { background: var(--paper); }
+.md-figure::part(button):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.md-figure::part(button off) { color: var(--muted); cursor: not-allowed; }
+.md-figure::part(button off):hover { background: var(--surface); }
+.md-figure::part(frame) { padding: calc(var(--space-4) + 1px) calc(var(--space-6) + 1px); border: 1px solid transparent; border-radius: var(--radius-md); }
+.md-figure::part(frame-on) { padding: var(--space-4) var(--space-6); border: 2px solid var(--ink); background: var(--surface-2); }
+.md-figure::part(picture) { display: block; max-width: 100%; margin: 0 auto var(--space-2); }
+.md-figure::part(caption) { font: italic 400 var(--text-md)/1.5 var(--font-read); text-align: center; overflow-wrap: anywhere; color: var(--ink-2); }
+.is-fig-picked { caret-color: transparent; }   /* Safari blinks a caret beside a selected figure */
+/* A figure where nothing draws it: the text while it is written, and the first draft of a book part. */
+.md-figure-words { font-style: italic; text-align: center; color: var(--ink-2); }
+
+/* The Undo steps' hidden box (js/figures/editor-steps.js). It stands in the middle of the window, because the
+   browser scrolls to it when Undo changes it. */
+.fig-steps { position: fixed; top: 50%; left: 50%; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; white-space: pre; }
 
 .wr-imp-menu[hidden] { display: none; }
 .wr-imp-go { font-size: var(--text-xl); }
@@ -202,3 +244,4 @@
 .fig-foot .fig-buttons .fig-note { margin-left: auto; }
 .fig-foot [aria-disabled="true"] { border-color: var(--stone); background: var(--surface-2); color: var(--muted); cursor: default; }
 .fig-foot-why { font-weight: 500; color: var(--ink); }
+.fig-foot > .fig-note:empty, .fig-foot > div:empty { display: none; }

@@ -3196,20 +3196,6 @@ div.delete-text p { margin: 0; }
   background: var(--warning-bg);
   user-select: all;
 }
-/* A figure in the text (v4 Part 2): a plain gray box with its caption. The drawing comes with v4 Part 6. */
-.md-figure {
-  margin: 0 0 var(--space-4);
-  padding: var(--space-5) var(--space-4);
-  border: 1px solid var(--stone);
-  border-radius: var(--radius-md);
-  font-family: var(--font-ui);
-  font-size: var(--text-md);
-  line-height: 1.5;
-  text-align: center;
-  overflow-wrap: anywhere;
-  color: var(--graphite);
-  background: var(--surface-2);
-}
 @media (max-width: 900px) {
   .wr-stream { padding: 0 var(--space-5) var(--space-5); }
   .wr-hint { padding: 0 var(--space-5) var(--space-5); }

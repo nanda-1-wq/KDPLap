@@ -4,13 +4,18 @@
                           tested by tests/browser/write/t-fig-card*.js)
 
    The author checks and changes the figure here: the type, the picture, the
-   labels, the caption, the alt text, and the numbers with no source. Nothing is
-   written to the book here. Insert and Save show, and stay off until Part 6.
+   labels, the caption, the alt text, and the numbers with no source. Insert puts the
+   figure into the text (Part 6b1). When it cannot, the card stays open with everything in
+   it and says why. Save (S8) shows, and stays off until Part 6b2.
 
+   kdpFigureCard.faces()     the two weights of the book's font, as the browser has them now
+   kdpFigureCard.loadFonts(limit)   when they are loaded, or after limit ms
+   kdpFigureCard.picture(figure, trim, faces) → { svg, layout }   as printed, and 9 pt shows as 14 px
    kdpFigureCard.create(host) → { open, close, hold, back, drawn, isWork, changed, value }
      host: box() the element it draws in · trim() the book's trim · drawn() the size changed
            say(text) announces · cancel() · failed() the first picture could not be drawn
            again() one new call: "" when it started, else why not
+           insert({ figure, origin }) → "" when the figure is in the text and the card is closed, else why not
            bookId() · section() the open section's text · label(place) "Figure 1.1"
      open({ figure, numbers, origin, place, mode, number })
        figure   a figure that passed kdpFigures.check, or an empty one
@@ -58,6 +63,24 @@
       }
       return seen.get(cp);
     } };
+  }
+
+  const family = () => getComputedStyle(document.documentElement).getPropertyValue('--font-read').trim() || 'serif';
+  function faces() {
+    const name = family();
+    return { name, regular: face(name, 400), bold: face(name, 700) };
+  }
+  function loadFonts(limit) {
+    const load = Promise.all([400, 700].map((w) => document.fonts.load(`${w} 14px ${family()}`))).then(() => {}, () => {});
+    return limit ? Promise.race([load, new Promise((r) => setTimeout(r, limit))]) : load;
+  }
+
+  function picture(figure, trim, font) {
+    const layout = root.kdpFigureLayout.layout(figure, { mode: 'print', ...root.kdpFigureLayout.page(trim), fonts: { regular: font.regular, bold: font.bold }, icon: root.kdpFigureIcons.get });
+    const svg = root.kdpFigureSvg.draw(layout, { font: font.name, label: figure.alt });
+    svg.setAttribute('width', String(Math.round(layout.w * PX)));
+    svg.removeAttribute('height');             // the viewBox gives it, also when the space is narrower
+    return { svg, layout };
   }
 
   function create(host) {
@@ -219,9 +242,11 @@
     /** The lines that depend on the words: hidden parts, the alt text, the foot. */
     function paint() {
       const { d } = C, off = R.insertOff(d), old = !!d.alt.trim() && R.altKey(d) !== C.altFor;
-      const word = edit() ? 'Save' : 'Insert';
       put('[data-fig-alt-say]', old ? `<p class="fig-warn">${ICON.warn(16)}<span>${ALT_OLD}</span></p>` : '');
-      put('[data-fig-foot-say]', `${off ? `<span class="fig-foot-why">${esc(off)}</span> ` : ''}${word} comes in the next build step.`);
+      put('[data-fig-foot-say]', `${off ? `<span class="fig-foot-why">${esc(off)}</span>` : ''}${edit() ? `${off ? ' ' : ''}Save comes in the next build step.` : ''}`);
+      const go = $('[data-fig-insert]');
+      if (off || edit()) { go.setAttribute('aria-disabled', 'true'); go.setAttribute('aria-describedby', 'figFootSay'); }
+      else { go.removeAttribute('aria-disabled'); go.removeAttribute('aria-describedby'); }
       put('[data-fig-again-say]', C.why ? `<p class="fig-why">${INFO}<span>${esc(C.why)}</span></p>` : '');
       if (diagram()) {
         put('[data-fig-type-line]', esc(R.typeLine(d)));
@@ -239,12 +264,7 @@
 
     /* ── The picture ── */
 
-    const family = () => getComputedStyle(document.documentElement).getPropertyValue('--font-read').trim() || 'serif';
-    function fonts() {
-      const name = family();
-      const load = Promise.all([400, 700].map((w) => document.fonts.load(`${w} 14px ${name}`))).catch(() => {});
-      return Promise.race([load, new Promise((r) => setTimeout(r, FONT_WAIT))]).then(() => ({ name, regular: face(name, 400), bold: face(name, 700) }));
-    }
+    const fonts = () => loadFonts(FONT_WAIT).then(faces);
 
     /** true when no icon is missing for want of the set. After one failure only the icon search tries again. */
     async function iconSet() {
@@ -281,10 +301,7 @@
         steady(() => { c.drawnFor = null; warn([wrong.length ? `The picture waits for ${wrong.map((f) => f.name).join(' and ')}.` : error === 'size' ? 'The picture waits until the words are shorter.' : 'The picture could not be drawn. Your words are still here.']); marks(); host.drawn(); });
         return;
       }
-      const layout = root.kdpFigureLayout.layout(figure, { mode: 'print', ...root.kdpFigureLayout.page(host.trim()), fonts: { regular: font.regular, bold: font.bold }, icon: root.kdpFigureIcons.get });
-      const svg = root.kdpFigureSvg.draw(layout, { font: font.name, label: figure.alt });
-      svg.setAttribute('width', String(Math.round(layout.w * PX)));
-      svg.removeAttribute('height');           // the viewBox gives it, also when the card is narrower
+      const { svg, layout } = picture(figure, host.trim(), font);
       const names = R.longest(d), less = d.type === 'matrix' ? '' : R.addName(d).replace(/^Add/, 'remove');
       steady(() => {
         const over = document.createElementNS(NS, 'svg');
@@ -510,17 +527,23 @@
         const next = box().querySelectorAll('.fig-ic')[at];
         if (next) rove(next);
         host.drawn();
-      } else if (b.hasAttribute('data-fig-again')) again();
+      } else if (b.hasAttribute('data-fig-insert')) stays(host.insert({ figure: R.figureOf(C.d), origin: C.o.origin }));
+      else if (b.hasAttribute('data-fig-again')) again();
       else if (b.hasAttribute('data-fig-cancel')) host.cancel();
     }
 
-    async function again() {
-      const c = C, why = await host.again();
-      if (C !== c || !why) return;
+    /** The card stays open as it is, with a line over the buttons that says why. "": the card did what it was asked. */
+    function stays(why) {
+      if (!why) return;
       C.why = why;
       paint();
       host.say(why);
       host.drawn();
+    }
+
+    async function again() {
+      const c = C, why = await host.again();
+      if (C === c) stays(why);
     }
 
     function rove(b) {
@@ -570,7 +593,7 @@
         ${cell(cap[1], { area: true, label: 'Alt text · read aloud on Kindle' })}
         <div data-fig-alt-say role="status"></div>
         <div class="fig-foot"><div data-fig-again-say></div><div class="fig-buttons">
-            <button type="button" class="btn btn-primary" data-fig-insert aria-disabled="true" aria-describedby="figFootSay">${word}</button>
+            <button type="button" class="btn btn-primary" data-fig-insert>${word}</button>
             ${more ? '<button type="button" class="btn btn-secondary" data-fig-again>Try again</button>' : ''}
             <button type="button" class="btn btn-secondary" data-fig-cancel>Cancel</button>
             ${more ? '<span class="fig-note">Try again uses AI · about 1 cent</span>' : ''}</div>
@@ -647,5 +670,5 @@
     };
   }
 
-  root.kdpFigureCard = { create };
+  root.kdpFigureCard = { create, faces, loadFonts, picture };
 })(globalThis);

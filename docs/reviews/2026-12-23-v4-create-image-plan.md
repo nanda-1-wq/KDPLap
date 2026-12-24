@@ -259,5 +259,35 @@ The trial: `docs/reviews/2026-12-24-v4-figure-editor-trial.md`. "Section 8" belo
 - **By hand before Part 6 is done:** Arabic and Japanese beside a figure in Safari, Undo and Redo from Safari's Edit menu, one VoiceOver check of the hidden box.
 - **Later list:** bugs 4, 5, 7 and 8 of section 8.
 
+## Built in Part 6b1 (Dec 24)
+- **Files:** `js/figures/editor-figure.js` (`kdpFigureElement`: the element, its drawing, the S7 look, table 4b), `js/figures/editor-steps.js` (`kdpFigureSteps`: way C), `js/figures/editor-rules.js` (`kdpFigureRules`: keys, mouse, clipboard, drop). `book-write.js` makes them for each editor in `bindFigures` and ends them in `dropFigures`.
+- **The element** holds only its token, as an attribute. Drawing, "Figure 1.1 · caption", Edit and Remove are in its shadow root, styled through `::part()` in `css/figures.css`.
+- **The hidden box** (`.fig-steps`) exists only after the first step in a section. Every attempt types a number that was never used before, and a map says how many steps each number stands for. That closes holes a and b: a failed attempt stands for "no new step".
+  - Left over from b: the failed number stays in the browser's own list, so one Undo press may do nothing. The text is right.
+- **Hole c:** Undo and Redo do nothing while the section is held or read only. Cmd+Z is stopped before the browser uses a step up. For the Edit menu, the number is put back with the opposite command.
+- **Loose text:** Chromium's own "List" off leaves words with no paragraph around them. Our steps take such words as one block, so they are never split or lost.
+- **Steps start new:** with each new editor element (another section, Restore, the end of Generate, a text from another tab, the pen name bio, a reload of the page) and, on the same element, after Improve's fallback and after the epigraph limit.
+- **Improve with more than one paragraph** is one step of ours, so one Undo takes it back. When the text reads back different, `innerHTML` is still used, and the steps start new.
+- **Bugs 1 and 2:** a join at a paragraph with a Verify mark is a step of ours, in both browsers, also with no figure.
+- **Undo fix (second round):** Backspace, Delete, cut, typing, Enter and paste are a step of ours, also with no figure, when the selection covers more than one line and what stays of its last line starts with a Verify mark. The browser's own delete there could not be undone. It is an old bug: it also happens with no figure and before this part.
+- **List and Heading over a Verify mark (second round, found in Safari):** they are ours, also with no figure, in these cases only. List: more than one line with a mark in one of them, or the cursor in a list item with a mark. Heading: more than one line with a mark in one of them, not all of them list items. Safari's own List deleted the author's words or the mark there. Also an old bug. Bold, Italic, Clear, and every line with no mark stay with the browser.
+- **Insert** checks again at the press. When its place is gone, the card says so and stays; the author clicks in the text and presses Insert again, and the cursor is the place. A second press within 600 ms does nothing.
+- **A book part** gets a copied figure as its words, with "Figures go in chapters only."
+- **Outside the editor** (the Generate box, a kept text, the AI draft of a book part) `toHtml(md, { figures: 'words' })` shows "Figure · caption".
+- **No rule for a drag from below:** no test needs it.
+- **Improve on a selection with a figure** is refused before any call, with today's words. A last guard in Accept keeps every figure.
+- **Real Safari:** `tests/safari/` has its own runner and README. It is never in a sweep.
+  - **Run on the final code (Dec 24, Safari 27.3):** 160 of 167 cases pass, none fail, and 7 cannot run there (an input method: they are in the hand test). 280 random actions with two seeds gave no wrong text and no failed Undo or Redo. The cases of bugs 1 and 3: 0 of 10 before, 10 of 10 after. At 99,000 characters a key press takes 7 to 8 ms, and Insert, Undo, Redo and Remove take about 50 ms (`v4-create-image/part6b1/safari.txt`, `random-safari.txt`).
+- **Chromium:** all 167 cases pass, and 4,000 random actions with four seeds gave no wrong text and no failed Undo or Redo (`v4-create-image/part6b1/random-chromium.txt`).
+- **Old bugs found, not changed** (a section with no figure must behave as today):
+  - **First:** Improve on a whole paragraph above a list or heading also takes the next line.
+  - Chromium's "List" drops a Verify mark that is alone in its paragraph.
+  - "Heading" over several lines with no mark puts them in one heading and can change their order, in both browsers.
+  - "Clear" over a list and paragraphs can change their order, in both browsers.
+  - Up and Down pass a figure without selecting it or saying it.
+  - Undo in a locked section with no figure uses up the browser's step. With a figure, Cmd+Z is safe, but Edit › Undo in the menu still does it when the last change was normal typing.
+  - At 900 x 728 the text area of 06 is only 59 px high, so a figure cannot be seen whole there.
+- **Small gap of this part, not changed:** the card checks the numbers 250 ms after the last key. When Insert is pressed and refused in that time, a screen reader can hear the number line in place of the reason. The reason still stands in the card. (One check of `t-fig-ed-refuse.js` failed once because of this.)
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

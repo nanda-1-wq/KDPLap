@@ -18,9 +18,13 @@ const test = async page => {
   ok((await txt('#figCount')) === 'LABELS · 3 OF 8' && JSON.stringify(await h.values()) === JSON.stringify({ 'Step 1': 'Sit tall', 'Step 2': 'Lift your shoulders', 'Step 3': 'Roll them back and down', 'Caption · prints as "Figure 4.1"': FIG_STEPS.caption, 'Alt text · read aloud on Kindle': FIG_STEPS.alt }), `the fields, with the real number of the figure (${JSON.stringify(await h.values())})`);
   ok((await h.words()) === 'Sit tall Lift your shoulders Roll them back and down', `the picture (${await h.words()})`);
   ok((await g(() => [...document.querySelectorAll('.fig-foot button')].map((b) => b.textContent).join('|'))) === 'Insert|Try again|Cancel' && (await txt('.fig-foot .fig-buttons .fig-note')) === 'Try again uses AI · about 1 cent', 'Insert, Try again, Cancel');
-  ok((await h.off('[data-fig-insert]')) === 'Insert comes in the next build step.', `Insert is off, and says why (${await h.off('[data-fig-insert]')})`);
+  // Since Part 6b1 Insert works (t-fig-ed-card-*.js press it). Here it is off for a real reason: no alt text.
+  ok((await h.off('[data-fig-insert]')) === '' && (await txt('[data-fig-foot-say]')) === '', `Insert is on, and says nothing (${await h.off('[data-fig-insert]')})`);
+  await page.fill('#fig-alt', '');
+  ok((await h.off('[data-fig-insert]')) === 'Write the alt text first. It is read aloud on Kindle.', `with no alt text it is off, and says why (${await h.off('[data-fig-insert]')})`);
   await page.click('[data-fig-insert]', { force: true });
-  ok((await h.state()) === 'card' && (await live()) === 'Insert comes in the next build step.' && st.versions.length === versions, 'pressing it says why and writes nothing');
+  ok((await h.state()) === 'card' && (await live()) === 'Write the alt text first. It is read aloud on Kindle.' && st.versions.length === versions && !(await has('[data-editor] .md-figure')), 'pressing it says why and writes nothing');
+  await page.fill('#fig-alt', FIG_STEPS.alt);
 
   /* ── 2. One field changes: nothing else moves ── */
   await g(() => { window.__draws = 0; const old = window.kdpFigureSvg; window.kdpFigureSvg = { draw: (...a) => { window.__draws++; return old.draw(...a); } }; window.__keep = [...document.querySelectorAll('[data-fig-field]')]; });
@@ -92,9 +96,9 @@ const test = async page => {
 
   /* ── 5. The alt text ── */
   await page.fill('#fig-alt', '');
-  ok((await txt('[data-fig-foot-say]')) === 'Write the alt text first. It is read aloud on Kindle. Insert comes in the next build step.', 'no alt text: the real reason first');
+  ok((await txt('[data-fig-foot-say]')) === 'Write the alt text first. It is read aloud on Kindle.', 'no alt text: Insert says why it is off');
   await page.fill('#fig-alt', 'Four steps.');
-  ok((await txt('[data-fig-alt-say]')) === '' && (await txt('[data-fig-foot-say]')) === 'Insert comes in the next build step.', 'a new alt text: all is well');
+  ok((await txt('[data-fig-alt-say]')) === '' && (await txt('[data-fig-foot-say]')) === '' && (await h.off('[data-fig-insert]')) === '', 'a new alt text: all is well');
   await page.fill(S(0), 'Sit down');
   ok((await txt('[data-fig-alt-say]')) === 'Check the alt text: the figure changed.' && (await val('#fig-alt')) === 'Four steps.' && (await has('[data-fig-alt-say] svg')), 'after a label it asks to check it, and never rewrites it');
   await page.fill('#fig-alt', 'Four steps, sitting.');

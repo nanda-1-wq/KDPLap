@@ -19,14 +19,18 @@
    a time. A closed panel, another section or a new text drops the answer. As
    with Improve, the server may still finish a call that was cancelled here,
    and count it: no text here says otherwise.
-   Nothing is written to the book here.
+   Only Insert writes to the text of the section, through host.insert (Part 6b1). After it the
+   panel closes with no question: the figure is in the text, so nothing is lost.
 
    kdpFigurePanel.create(host) → { open, openAtCursor, close, drop, lost, work, confirm, busy, isOpen, contains, onInput }
      host: els() · cur() · book() · flush() · otherRun() · announce(text) · confirm(question) · label(place) "Figure 1.1"
            menu() the Improve menu's element or null · placeMenu() · menuFocus() → false when it is gone
            focusBack(from) after the panel closed · changed() after a new state
-     open({ pick, figure, at })   pick: { start, end, text } in cur().text, or null; figure: only a figure is selected
-     openAtCursor(at)             at: the cursor's place in cur().text, or null
+           insert({ figure, origin, place, spot }) → { why } the figure is not in the text, or { done() } it is;
+                                                     done() runs when the panel is closed
+     open({ pick, figure, at, spot })   pick: { start, end, text } in cur().text, or null; figure: only a figure is selected
+                                        spot: where the figure goes, as kdpFigureElement.spot gives it
+     openAtCursor(at, spot)             at: the cursor's place in cur().text, or null
      busy()   a call runs, or an answer or the card is open: Improve is off then
      work()   a call runs, or the card holds a figure of the AI or a word of the author, or Try again keeps one
      confirm("leave" | "replace") → true: nothing would be lost, or the author said yes. It closes nothing
@@ -165,6 +169,7 @@
   const INFO = svg(16, 16, 1.8, '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>');
   const PAD = 8;            // px kept free inside the editor card and the window
   const LOW = 200;          // px: with less of the card in view, the panel takes the window
+  const SECOND_PRESS = 600; // ms: the time for the second press of a double click
   // [title, text, the button that goes on]
   const QUESTIONS = {
     close: ['Close without the figure?', 'Your figure is not saved. It goes away if you close it.', 'Close'],
@@ -180,7 +185,8 @@
     const { esc, ICON } = root.kdpUi;
     const say = (t) => host.announce(t);
     /**
-     * The open panel: { el, state, from: 'menu' | 'cursor', pick, figure, place, family, type, others, error, stopped, call, at: { left, top }, kept }
+     * The open panel: { el, state, from: 'menu' | 'cursor', pick, figure, place, spot, family, type, others, error, stopped, call, at: { left, top }, kept }
+     * place: in the text, for its words and its number · spot: in the editor, for Insert. It follows the author's typing by itself.
      * kept: the card that "Try again" closed (card.hold). It goes when the picture of a new figure is drawn, or after a yes.
      */
     let P = null;
@@ -198,6 +204,7 @@
       section: () => host.cur().text,
       label: (at) => host.label(at),
       cancel: () => ask('close').then((yes) => { if (yes) close(true); }),
+      insert,
       again,
       failed: () => { if (P) failed('bad_figure'); }
     });
@@ -223,6 +230,21 @@
         P.kept = null;
       }
       go();
+    }
+
+    /** "Insert" on the card: '' when the figure is in the text and the panel is closed, else why not. */
+    function insert({ figure, origin }) {
+      if (P.pick) follow();   // the passage may have moved
+      const got = host.insert({ figure, origin, place: P.place, spot: P.spot });
+      if (got.why) return got.why;
+      close(false);
+      got.done();
+      // The second press of a double click falls on the text under the card: it would select a word there.
+      const second = (e) => { if (e.detail > 1) { e.preventDefault(); e.stopPropagation(); } };
+      const types = ['mousedown', 'mouseup', 'click', 'dblclick'];
+      types.forEach((t) => document.addEventListener(t, second, true));
+      setTimeout(() => types.forEach((t) => document.removeEventListener(t, second, true)), SECOND_PRESS);
+      return '';
     }
 
     /** "Try again" on the card: '' when the call started or the author stays, else why there is no call. */
@@ -398,18 +420,18 @@
       el.setAttribute('aria-labelledby', 'figTitle');
       el.setAttribute('data-fig-panel', '');
       host.els().root.querySelector('.wr').append(el);
-      P = { el, state: 'list', from: 'menu', pick: null, figure: false, place: null, family: '', type: '', others: [], error: '', stopped: false, at: null, sid: host.cur().id, ...o };
+      P = { el, state: 'list', from: 'menu', pick: null, figure: false, place: null, spot: null, family: '', type: '', others: [], error: '', stopped: false, at: null, sid: host.cur().id, ...o };
       el.addEventListener('keydown', onKey);
       el.addEventListener('click', onClick);
       show('list');
     }
 
-    function open({ pick, figure, at }) {
-      start({ from: 'menu', pick, figure: !!figure, place: pick ? { from: 'selection', start: pick.start, end: pick.end, text: pick.text } : { from: 'cursor', at } });
+    function open({ pick, figure, at, spot }) {
+      start({ from: 'menu', pick, figure: !!figure, spot, place: pick ? { from: 'selection', start: pick.start, end: pick.end, text: pick.text } : { from: 'cursor', at } });
       readMonth();
     }
 
-    const openAtCursor = (at) => start({ from: 'cursor', place: { from: 'cursor', at } });
+    const openAtCursor = (at, spot) => start({ from: 'cursor', spot, place: { from: 'cursor', at } });
 
     /** Away without a word: another section, a new text, or a new panel. The answer goes too. */
     function drop() {

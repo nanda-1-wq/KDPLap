@@ -409,7 +409,7 @@ tests/browser/run.sh write t-shots-e17.js   # STOP 3 compare shots (78, 78b at 1
 tests/browser/run.sh write t-e18-draft.js   # designs 85, 85b, 86: the AI button on an empty Preface, Dedication, Acknowledgments only, typing hides it, gray states, writing, cards, errors, Accept, the C2 refusals, 1287 x 728
 tests/browser/run.sh write t-shots-e18.js   # STOP 3 compare shots (85, 85b, 86 at 1440 and 900, 1287 x 728) → docs/reviews/e18-stop3/ (never in a sweep)
 # v4 Create image, Part 2 (plan docs/reviews/2026-12-23-v4-create-image-plan.md; tests/fixtures/figure-cases.js has the figures and the bad tokens)
-tests/browser/run.sh write t-fig-block.js   # a figure line in the real editor: the gray box, a broken one, tokens kept byte for byte, words, Checks, Show, Improve, Compare
+tests/browser/run.sh write t-fig-block.js   # a figure line in the real editor: the drawing in its shadow root, a broken one, tokens kept byte for byte, words, Checks, Show, Improve, Compare
 # v4 Part 5a: the write mock answers figure_suggest through window.__fig (reply, fail, aborted); fixture-figures.js has the shared helpers and the made-up figures
 tests/browser/run.sh write t-fig-panel.js   # Create image in the menu, the 5 rows, the types, keyboard, what is off and why, the toolbar's Insert figure, where the panel stands (1440, 1287 x 728, 900, 200% zoom)
 tests/browser/run.sh write t-fig-suggest.js # the call (8 keys, once), Cancel, every answer and error, hostile labels, Start empty for 11 types, typing and leaving
@@ -420,6 +420,18 @@ tests/browser/run.sh write t-fig-card-numbers.js # Verify: no source: at open, a
 tests/browser/run.sh write t-fig-card-leave.js   # the question before a figure is lost, Try again, a text replaced by another tab
 tests/browser/run.sh write t-fig-card-again.js   # Try again keeps the figure: Cancel, Back, Esc, an error, does not fit, a figure we cannot draw
 tests/browser/run.sh write t-fig-card-again-leave.js # what makes that figure go away, leaving, 02 Research that comes during the call
+# v4 Part 6b1, the figure inside the editor. The cases are in fixture-fig-editor.js (the 79 of the Part 6a trial, the player, the random test) and fixture-fig-more.js; tests/safari runs the same ones in real Safari
+for f in insert undo keys clip mouse around; do tests/browser/run.sh write t-fig-ed-$f.js; done   # the 79 cases
+for n in 1 2; do tests/browser/run.sh write t-fig-ed-card-$n.js; done   # Insert from the real card: every row of table 4b, a double click, Enter
+tests/browser/run.sh write t-fig-ed-refuse.js    # each reason that refuses Insert: the card stays, and works when the reason is gone
+tests/browser/run.sh write t-fig-ed-holes.js     # the three holes of STOP 6a: no number in the box, a change that fails, Undo in a locked section
+tests/browser/run.sh write t-fig-ed-old.js       # a join at a Verify mark, Undo after Improve gives more than one paragraph
+tests/browser/run.sh write t-fig-ed-new.js       # the steps start new (another section, Restore, Improve's fallback), the numbers, markup in a figure
+tests/browser/run.sh write t-fig-ed-mark.js      # a change over a selection of two lines that ends right before a Verify mark
+tests/browser/run.sh write t-fig-ed-tools.js     # List and Heading over lines with a Verify mark
+for n in 1 2 3 4 5; do tests/browser/run.sh write t-fig-ed-random-$n.js; done   # 25 rounds of 20 random actions with fixed seeds, then Undo and Redo all the way
+tests/browser/run.sh write t-fig-ed-random-6.js  # one fixed round (seed 7, round 14) whose Undo stopped early
+# Real Safari, never in a sweep: it comes to the front and writes over the clipboard. Read tests/safari/README.md first.
 # pictures: t-shots-v4-p5b.js, then t-shots-v4-p5b-types.js, then t-shots-v4-p5b-sheet.js (never in a sweep)
 tests/browser/run.sh write t-shots-v4-p5a.js # pictures of 14 states at 3 sizes and 2 sheets beside the design → docs/reviews/v4-create-image/part5a/ (never in a sweep)
 tests/browser/run.sh write t-shots-v4-p2.js # pictures of 06 at 1440 and 900 → docs/reviews/v4-create-image/part2/ (never in a sweep)

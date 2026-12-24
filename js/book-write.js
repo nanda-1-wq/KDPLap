@@ -247,7 +247,7 @@
       if (p) Object.assign(p, { has_draft: true, draft_words: W.count(d.content) });
     } else {
       const hit = findSection(d.id);
-      if (hit) Object.assign(hit.s, { has_draft: true, has_writing: true, draft_words: W.count(d.content), draft_at: res.data.saved_at || new Date().toISOString() });
+      if (hit) Object.assign(hit.s, { has_draft: true, has_writing: true, draft_words: W.count(d.content), draft_figures: kdpFigures.count(d.content), draft_at: res.data.saved_at || new Date().toISOString() });
     }
     if (cur && cur.id === d.id) cur.hasDraft = true;
     ctx.refresh({ draft: true });
@@ -396,7 +396,8 @@
         cur.text = draft.content;
       }
     }
-    if (hit) Object.assign(hit.s, { current_version_id: base, words: version ? version.word_count : 0, version_at: version ? version.created_at : null });
+    // v4: the figures of each section are counted here too, so the numbers in the next sections are right ("Figure 1.3").
+    if (hit) Object.assign(hit.s, { current_version_id: base, words: version ? version.word_count : 0, version_at: version ? version.created_at : null, figures: kdpFigures.count(savedText), draft_figures: draft ? kdpFigures.count(draft.content) : null });
     if (part) Object.assign(part, { version_id: base, words: version ? version.word_count : 0, has_draft: !!draft, draft_words: draft ? W.count(draft.content) : null });
     if (!part) Q.arrive(id);
     if (active()) renderAll();
@@ -468,7 +469,7 @@
       cur.version = { id: v.id, version_no: v.version_no, word_count: v.word_count, created_at: v.created_at, content: sent };
       const hit = isPart() ? null : findSection(id);
       if (hit) {
-        Object.assign(hit.s, { current_version_id: v.id, has_writing: true, has_draft: false, draft_words: null, draft_at: null, words: v.word_count, version_at: v.created_at });
+        Object.assign(hit.s, { current_version_id: v.id, has_writing: true, has_draft: false, draft_words: null, draft_figures: null, draft_at: null, words: v.word_count, figures: kdpFigures.count(sent), version_at: v.created_at });
         if (hit.s.status === 'not_started') hit.s.status = 'draft';
       }
       const p = partOf();
@@ -1007,6 +1008,7 @@
       const ro = locked();
       ed.setAttribute('contenteditable', ro ? 'false' : 'true');
       ed.setAttribute('aria-readonly', String(ro));
+      figs.look.mark();   // v4: no Remove button on a figure while the text is held
     }
     if (!level) { renderHead(); renderFoot(); }
   }
@@ -1028,13 +1030,14 @@
    * The passage replaced in the editor as one undo step: when the passage and
    * the new text each fit on one line (the usual case), only that range is
    * replaced with inline HTML. Chrome's insertHTML merges block HTML into the
-   * block around it, so anything else (or a result that reads back different)
-   * sets the editor HTML directly: undo is lost for that step; the text is
-   * right either way (plan §7).
+   * block around it, so any other change goes in as one step of our own (v4
+   * Part 6b1, js/figures/editor-steps.js). When the text reads back different,
+   * the editor HTML is set directly: undo is lost then, but the text is right
+   * (plan §7).
    */
   function replacePassage(ed, full, edit) {
     const LINE_MARK = /^(#{1,6} |[-+] |[0-9]{1,9}[.)] )/;
-    let ok = false;
+    let ok = false, tried = false;
     const oldLine = edit && edit.selection, newLine = edit && edit.output;
     if (edit && !/\n/.test(oldLine) && !/\n/.test(newLine)) {
       const m1 = oldLine.match(LINE_MARK), m2 = newLine.match(LINE_MARK);
@@ -1056,6 +1059,7 @@
             // The pill's icon is an <svg>, which Chrome inserts as a block (it splits the
             // paragraph): the pills go in without it and get it right after.
             const icon = (inner.match(/<svg[\s\S]*?<\/svg>/) || [''])[0];
+            tried = true;
             ok = document.execCommand('insertHTML', false, inner.replace(/<svg[\s\S]*?<\/svg>/g, ''));
             ed.querySelectorAll('.md-flag').forEach((f) => { if (!f.querySelector('svg')) f.insertAdjacentHTML('afterbegin', icon); });
             ok = ok && MD.fromDom(ed) === full;
@@ -1063,7 +1067,9 @@
         }
       }
     }
-    if (!ok) ed.innerHTML = MD.toHtml(full);
+    // held: Accept itself holds the lock now.
+    if (!ok && !tried) ok = figs.steps.rewrite(full, { held: true, quiet: true }) && MD.fromDom(ed) === full;
+    if (!ok) { ed.innerHTML = MD.toHtml(full); figs.steps.reset(); }
     ed.classList.toggle('is-empty', !full);
     return ok;
   }
@@ -1078,7 +1084,7 @@
     cur.version = { id: v.id, version_no: v.version_no, word_count: v.word_count, created_at: v.created_at, content: full, source };
     const hit = isPart() ? null : findSection(id);
     if (hit) {
-      Object.assign(hit.s, { current_version_id: v.id, has_writing: true, has_draft: false, draft_words: null, draft_at: null, words: v.word_count, version_at: v.created_at });
+      Object.assign(hit.s, { current_version_id: v.id, has_writing: true, has_draft: false, draft_words: null, draft_figures: null, draft_at: null, words: v.word_count, figures: kdpFigures.count(full), version_at: v.created_at });
       if (hit.s.status === 'not_started') hit.s.status = 'draft';
     }
     const p = partOf();
@@ -1279,6 +1285,7 @@
 
   function renderMainShell() {
     if (!els) return;
+    dropFigures();
     if (!cur) {
       els.main.innerHTML = `<div class="wr-top">${toggleHtml()}</div><div data-notes></div><p class="wr-empty-pick">Pick a section in the manuscript list to start writing.</p>`;
       renderNotes();
@@ -1809,7 +1816,56 @@
     root.addEventListener('mousedown', (e) => { if (e.target.closest('[data-cmd]')) e.preventDefault(); });
   }
 
+  /* ── A figure in the editor (v4 Part 6b1, js/figures/editor-*.js) ── */
+
+  let figs = null;   // { ed, steps, look, rules } of the editor on the screen
+
+  /** The author's Undo steps start new with each editor element: an old step never acts on a new text. */
+  function dropFigures() {
+    if (!figs) return;
+    figs.rules.stop();
+    figs.look.stop();
+    figs.steps.stop();
+    figs = null;
+  }
+
+  function bindFigures(ed) {
+    dropFigures();
+    const E = kdpFigureElement;
+    const canEdit = () => !!cur && cur.state === 'ready' && ed.isConnected && !locked() && cur.busy !== 'restore' && ed.getAttribute('contenteditable') === 'true';
+    const tell = (text) => { note = { kind: 'warning', text }; renderNotes(); announce(text); };
+    const steps = kdpFigureSteps.create(ed, { canEdit, failed: tell });
+    const look = E.watch(ed, {
+      canEdit,
+      labels: (n) => (sec() ? kdpFigureCardRules.sectionLabels(chapters, cur.id, n) : []),
+      trim: () => (one(book.book_briefs) || {}).trim_size || '6x9',
+      pickedNow: (words) => announce(`Selected: ${words}`)
+    });
+    const rules = kdpFigureRules.bind(ed, steps, {
+      canEdit,
+      room: () => (isPart() ? 0 : kdpFigures.CAPS.perSection),
+      plain: epigraph,
+      say: announce,
+      tell
+    });
+    figs = { ed, steps, look, rules };
+  }
+
+  /** After Insert: the figure and the line under it are on the screen, and a screen reader hears where the cursor is. */
+  function figureIn() {
+    if (!figs) return;
+    const E = kdpFigureElement, { ed } = figs, r = E.range();
+    const line = r && E.topOf(ed, r.startContainer), figure = E.picked(ed) || (line && line.previousSibling);
+    if (!E.isFigure(figure)) return;
+    figs.look.paint();   // drawn now, so its height is right
+    if (line && line.nodeType === 1) line.scrollIntoView({ block: 'nearest' });
+    figure.scrollIntoView({ block: 'nearest' });
+    const all = E.all(ed), name = kdpFigureCardRules.sectionLabels(chapters, cur.id, all.length)[all.indexOf(figure)];
+    announce(`${name || 'The figure'} is in your text. The cursor is in the line under it.`);
+  }
+
   function bindEditor(ed) {
+    bindFigures(ed);   // first: its paste goes before the plain text one
     ed.addEventListener('input', onInput);
     ed.addEventListener('paste', (e) => {
       // Plain text only: pasted markup never reaches the stored text.
@@ -1860,6 +1916,7 @@
     // The last guard (an input that got past beforeinput, as a drop or an undo): the text goes back.
     if (epigraph() && md.length > P.EPIGRAPH_MAX) {
       ed.innerHTML = MD.toHtml(cur.text);
+      figs.steps.reset();
       const end = document.createRange();
       end.selectNodeContents(ed);
       end.collapse(false);
@@ -1916,7 +1973,13 @@
     const ed = els.main.querySelector('[data-editor]');
     if (!ed || ed.getAttribute('contenteditable') !== 'true') return;
     ed.focus();
-    if (cmd === 'bold' || cmd === 'italic') document.execCommand(cmd);
+    if (kdpFigureElement.picked(ed)) return;   // a figure has no format
+    // v4: over a figure the browser would put it inside a heading or a list, and over lines with a Verify mark Safari's List
+    // deletes words. Ours goes block by block.
+    const ours = figs.steps.formats(cmd);
+    if (ours && cmd === 'clear') document.execCommand('removeFormat');
+    if (ours && cmd !== 'bold' && cmd !== 'italic') figs.steps.format(cmd);
+    else if (cmd === 'bold' || cmd === 'italic') document.execCommand(cmd);
     else if (cmd === 'h2') {
       const inH2 = document.queryCommandValue('formatBlock').toLowerCase() === 'h2';
       document.execCommand('formatBlock', false, inH2 ? 'p' : 'h2');
@@ -2056,6 +2119,9 @@
       confirm: confirmDialog,
       chapters: () => chapters,
       figureLost,
+      // v4 Part 6b1: Insert in the card. It works like typing: the draft save, no version. true: it is in the text.
+      insertFigure: (token, spot) => !!figs && figs.steps.insert(token, spot, { quiet: true }),
+      figureIn,
       // G5: the Checks tab follows Improve (Fix off while a suggestion is open, the Fix major queue).
       // The Needs review alert's Run AI check is off while a Fix major queue runs (G5 live note 3).
       checksChanged: () => { if (chk) chk.refresh(); if (active()) renderNotes(); },

@@ -1,0 +1,37 @@
+The final code of the second round, four seeds: 200 rounds, 4,000 actions.
+
+Chromium 154.0.8037.0 · 2026-12-24 · seed 1, rounds 0 to 49, 20 actions each · 130 s
+actions: 1000   list 55 · over 57 · edit 51 · del 51 · redo 44 · card 53 · type 109 · overdel 50 · two 59 · insert 90 · h2 55 · bold 54 · remove 48 · back 51 · pick-back 47 · lock 40 · enter 41 · undo 45
+rounds with a wrong text: 0 of 50
+Undo all did not reach the first text: 0 of 50 (986 presses)
+Redo all did not reach the last text: 0 of 50 (1234 presses)
+what is saved was not the text: 0 of 50
+page errors: none
+calls that left the page: 0
+
+Chromium 154.0.8037.0 · 2026-12-24 · seed 7, rounds 0 to 49, 20 actions each · 131 s
+actions: 1000   redo 49 · pick-back 40 · edit 52 · del 72 · type 120 · insert 99 · remove 45 · undo 42 · over 41 · list 42 · lock 46 · two 68 · overdel 51 · h2 59 · bold 37 · enter 46 · back 47 · card 44
+rounds with a wrong text: 0 of 50
+Undo all did not reach the first text: 0 of 50 (964 presses)
+Redo all did not reach the last text: 0 of 50 (1216 presses)
+what is saved was not the text: 0 of 50
+page errors: none
+calls that left the page: 0
+
+Chromium 154.0.8037.0 · 2026-12-24 · seed 11, rounds 0 to 49, 20 actions each · 129 s
+actions: 1000   bold 56 · pick-back 41 · remove 54 · insert 92 · type 95 · edit 41 · lock 57 · h2 57 · two 46 · enter 44 · card 53 · undo 37 · overdel 44 · over 55 · del 63 · back 59 · redo 50 · list 56
+rounds with a wrong text: 0 of 50
+Undo all did not reach the first text: 0 of 50 (972 presses)
+Redo all did not reach the last text: 0 of 50 (1222 presses)
+what is saved was not the text: 0 of 50
+page errors: none
+calls that left the page: 0
+
+Chromium 154.0.8037.0 · 2026-12-24 · seed 23, rounds 0 to 49, 20 actions each · 128 s
+actions: 1000   card 46 · over 49 · type 91 · pick-back 64 · list 63 · enter 35 · overdel 57 · del 60 · edit 46 · remove 62 · redo 43 · back 38 · insert 100 · two 60 · undo 46 · lock 48 · bold 50 · h2 42
+rounds with a wrong text: 0 of 50
+Undo all did not reach the first text: 0 of 50 (969 presses)
+Redo all did not reach the last text: 0 of 50 (1219 presses)
+what is saved was not the text: 0 of 50
+page errors: none
+calls that left the page: 0

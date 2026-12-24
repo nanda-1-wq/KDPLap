@@ -1,0 +1,49 @@
+Real Safari 27.3, Dec 24, 2026, on the final code of Part 6b1 (tests/safari).
+
+1. All cases in one run (node tests/safari/run.mjs safari): 167 cases, 410 s
+
+group                        pass  fail  not run
+1 Insert                       18     0        0
+2 Undo and Redo                 7     0        0
+3 Keys                         13     0        0
+4 Clipboard                     9     0        0
+5 Mouse                        11     0        0
+6 Around it                    14     0        0
+7 Input method                  0     0        6
+8 Autosave                      1     0        0
+9 Insert from the card         17     0        0
+10 Insert is refused            8     0        0
+11 The three holes              7     0        0
+12 Old bugs                    10     0        0
+13 The steps start new          3     0        0
+14 Numbers                      3     0        0
+15 Hostile text                 1     0        0
+16 Over a Verify mark          23     0        1
+17 Toolbar and a mark          15     0        0
+all                           160     0        7
+
+Not run: the 7 cases with an input method (Japanese, Arabic). safaridriver has none. They are in hand-test.md, steps 2 to 4.
+
+2. Bug 1 and bug 3, group 12 (10 cases)
+before (commit 1846574 plus only the two files that the test needs to draw and count): 0 pass, 10 fail
+after:                                                                               10 pass,  0 fail
+
+3. The random test: random-safari.txt. Seeds 1 and 7, 20 rounds, 280 actions, nothing wrong.
+
+4. Speed in a section of 99,000 characters, median / longest
+a key press, no figure      7 / 46 ms (40 presses)
+a key press, 5 figures      8 / 54 ms (40 presses)
+Insert                     50 / 51 ms (9 times)
+Undo                       50 / 54 ms (9 times)
+Redo                       49 / 51 ms (9 times)
+Remove                     47 / 57 ms (9 times)
+
+5. What failed on the way, and why
+The app was wrong (fixed, group 17):
+- Safari's own List over lines with a Verify mark deleted words or the mark.
+- After Safari's own Heading over several lines, Undo and Redo were not complete.
+The test was wrong (put right, no expected text was changed):
+- Cmd+Z in a locked section: the test's listener ended at the Cmd key, so it never saw that the app had stopped the Z. It
+  then sent its own Undo into the locked editor. Three rounds of seed 7 failed because of it.
+- Hole b made its failure at an event that Safari sends later than Chromium. Hole c held the section too short for Safari.
+- Another app came in front of Safari, so keys did not arrive. The random test now checks this before each action.

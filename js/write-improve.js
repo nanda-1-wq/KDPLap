@@ -176,6 +176,8 @@
       const r = editorRange();
       if (r) { lastRange = r; return r; }
       const ed = editor();
+      // Only a figure is selected: the toolbar button opens the menu, which says what to select. No floating button beside a figure.
+      if (ed && ed.getAttribute('contenteditable') === 'true' && kdpFigureElement.picked(ed)) { lastRange = kdpFigureElement.range().cloneRange(); return lastRange; }
       if (lastRange && ed && ed.contains(lastRange.startContainer) && ed.contains(lastRange.endContainer) && !lastRange.collapsed && lastRange.toString().trim()) return lastRange;
       lastRange = null;
       return null;
@@ -433,13 +435,14 @@
       if (!range) return;
       closeMenu(false);
       fig.close(false);
+      const own = range.cloneRange();   // v4: what the author selected, for the place of a figure. The pick can reach into the next line
       const pick = pickOf(range);
       const e = els();
       const el = document.createElement('div');
       el.className = 'wr-imp-menu';
       el.setAttribute('data-imp-menu', '');
       e.root.querySelector('.wr').append(el);
-      menu = { el, anchor, pick, custom: false };
+      menu = { el, anchor, pick, own, custom: false };
       anchor.setAttribute('aria-expanded', 'true');
       renderMenu();
       refresh();
@@ -519,6 +522,7 @@
       announce: host.announce,
       confirm: host.confirm,
       label: (place) => kdpFigureCardRules.placeLabel(host.chapters(), cur().id, cur().text, place.from === 'selection' ? place.end : place.at),
+      insert: insertFigure,
       menu: () => (menu ? menu.el : null),
       placeMenu: () => placeMenu(),
       /** Back from the panel's list: the menu again, on its row. */
@@ -550,8 +554,9 @@
     /** The menu's "Create image". A selection with nothing but a figure has no pick: the panel says so. */
     function openImage() {
       const ed = editor(), { pick } = menu;
-      const alone = !pick && !!lastRange && [...ed.querySelectorAll('.md-figure')].some((n) => lastRange.intersectsNode(n));
-      fig.open({ pick, figure: alone, at: pick ? null : offsetOf(lastRange) });
+      const alone = !pick && !!lastRange && kdpFigureElement.all(ed).some((n) => lastRange.intersectsNode(n));
+      gone = false;
+      fig.open({ pick, figure: alone, at: pick ? null : offsetOf(lastRange), spot: kdpFigureElement.spot(ed, menu.own, !!pick) });
     }
 
     /** The end of a range as an offset in the section's text, or null. */
@@ -565,10 +570,51 @@
     /** The toolbar's "Insert figure": where the cursor is, no text and no AI. */
     function openInsert() {
       if (insertWhy()) return;
-      const sel = window.getSelection();
-      const at = offsetOf(sel && sel.rangeCount ? sel.getRangeAt(0) : null);
+      const range = kdpFigureElement.range(), at = offsetOf(range), spot = kdpFigureElement.spot(editor(), range, false);
+      gone = false;
       closeMenu(false);
-      fig.openAtCursor(at);
+      fig.openAtCursor(at, spot);
+    }
+
+    const PLACE_GONE = 'The place for this figure is gone. Click in your text where it should go, then press Insert again.';
+    const NOT_IN = 'The figure did not go in, and your text did not change. Try again.';
+    const NOT_READY = 'This section is not ready. Wait a moment, then press Insert again.';
+    let gone = false;   // the last Insert of this card found no place
+
+    /** Where the figure goes now: its block, else (for a passage) the block its words are in now, else null. */
+    function spotNow(place, spot) {
+      const ed = editor(), at = spot && kdpFigureElement.standsAt(ed, spot);
+      if (at || place.from !== 'selection' || cur().text.slice(place.start, place.end) !== place.text) return at;
+      const map = MD.fromDomMap(ed);
+      const p = map.md === cur().text ? map.domPoint(place.start, 'start') : null, q = p && map.domPoint(place.end, 'end');
+      if (!q) return null;
+      const r = document.createRange();
+      r.setStart(p.node, p.offset);
+      r.setEnd(q.node, q.offset);
+      return kdpFigureElement.spot(ed, r, true);
+    }
+
+    /**
+     * Insert in the card. Everything that can have changed since it opened is checked again here:
+     * the section, its lock, the 5 figures, and the place. { why }: nothing was changed.
+     */
+    function insertFigure({ figure, origin, place, spot }) {
+      const E = kdpFigureElement, ed = editor(), why = host.why();
+      if (!ed || !cur() || why === 'loading') return { why: NOT_READY };
+      if (why && why !== 'positioning') return { why: WHY_TEXT[why] || NOT_READY };
+      if (queueOn() || busy()) return { why: queueOn() ? WHY_TEXT.queue : WHY_TEXT.open };
+      host.sync();
+      if (noFigure()) return { why: noFigure() };
+      const token = kdpFigures.encode(figure, origin);
+      if (!token) return { why: NOT_IN };
+      // After "the place is gone", the author clicks in the text: the cursor is the place then.
+      let at = spotNow(place, spot);
+      const range = E.range();
+      if (!at && gone && range && ed.contains(range.commonAncestorContainer)) at = E.spot(ed, range, false);
+      gone = !at;
+      if (!at) return { why: PLACE_GONE };
+      if (!host.insertFigure(token, at)) return { why: NOT_IN };
+      return { done: () => { closeMenu(false); host.figureIn(); } };
     }
 
     function placeMenu() {
@@ -663,6 +709,8 @@
       const my = ++token;
       const queued = inQueue();
       imp = { sid: c.id, state: 'loading', action, instruction, at: pick.start, selection: pick.text, sentences: pick.sentences, body, abort: new AbortController(), token: my, result: null, error: null, queued };
+      // v4 Part 6b1: the answer would take the place of the figure. The server refuses it too, with the same words.
+      if (kdpFigures.count(pick.text)) { imp.abort = null; return queued ? queueFailed({ code: 'selection_has_figure' }) : refused({ code: 'selection_has_figure' }); }
       // Fix major: the editor is read only while the call runs (design 22d, 7a; the look of Accept).
       if (queued) host.hold(1);
       after(`${ACT[action].doing} ${plural(pick.sentences, 'sentence', 'sentences')}.`);
@@ -819,6 +867,8 @@
       const at = locate(md);
       if (at < 0) { host.hold(0); my.state = 'changed'; after('The selected text changed while the AI was working.'); return; }
       const full = md.slice(0, at) + my.result.text + md.slice(at + my.selection.length);
+      // v4 Part 6b1: the last guard. No Accept takes a figure out of the text.
+      if (kdpFigures.count(full) < kdpFigures.count(md)) { host.hold(0); refused({ code: 'selection_has_figure' }); return; }
       // 3. Autosave paused (decision A): no draft can land before apply_suggestion.
       host.hold(2);
       let res;

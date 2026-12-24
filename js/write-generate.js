@@ -483,7 +483,7 @@
       const card = box.closest('.wr-card');
       const follow = !!card && card.scrollHeight - card.scrollTop - card.clientHeight < 80;
       const keptLabel = gen.outcome && gen.outcome.kind === 'save_failed' ? '<div class="chip-label wr-stream-label">NEW TEXT · NOT SAVED</div>' : '';
-      box.innerHTML = keptLabel + MD.toHtml(gen.text) + (gen.phase === 'writing' ? '<span class="wr-cursor" aria-hidden="true"></span>' : '');
+      box.innerHTML = keptLabel + MD.toHtml(gen.text, { figures: 'words' }) + (gen.phase === 'writing' ? '<span class="wr-cursor" aria-hidden="true"></span>' : '');
       if (follow && gen.phase === 'writing') card.scrollTop = card.scrollHeight;
       const count = els().main.querySelector('[data-gen-count]');
       if (count && gen.phase === 'writing') {

@@ -11,6 +11,7 @@
 
    kdpMarkdown.toHtml(md)      → HTML for the editor. Everything is escaped
                                  first; only our own tags are added.
+                                 toHtml(md, { figures: 'words' }): for reading only.
    kdpMarkdown.fromDom(node)   → Markdown from the editor's DOM. Only an
                                  allowlist is read (p, div, h1..h6, ul, ol, li,
                                  strong, b, em, i, br); any other element is
@@ -31,10 +32,12 @@
 
    A figure (v4) is one line of the text, "{{figure:…}}" (js/shared/figures.js,
    which holds the line rule and the format; it loads before this file). Here it
-   is a block of its own: toHtml shows a gray box that is not editable, with the
-   caption, or words that say it can't be shown; the token is in data-fig. fromDom
-   reads only that attribute, so the token comes back byte for byte, also one we
-   cannot read. In fromDomMap a figure is 1 position, like the flag. normalize
+   is a block of its own: toHtml gives an empty element that is not editable, with
+   the token in data-fig; js/figures/editor-figure.js draws the figure in its shadow
+   root. So no word of a figure stands in the editor's own text. Outside the editor
+   nothing draws it: toHtml(md, { figures: 'words' }) gives "Figure · caption" as a
+   line of text. fromDom reads only the attribute, so the token comes back byte for
+   byte, also one we cannot read. In fromDomMap a figure is 1 position, like the flag. normalize
    puts a blank line on each side of it. toPlain gives its caption and labels.
    A block of parse() that is a figure is { type: 'p', lines: [token], figure: token }:
    the Word file reads it as a paragraph until it knows figures (v4 Part 8).
@@ -147,17 +150,19 @@
     return flags(s.replace(/\u0000/g, '*'));
   }
 
-  /** A figure in the editor: a plain gray box with its words. The drawing comes with v4 Part 6. Every word is escaped. */
-  function figureHtml(token) {
+  /** A figure in the editor: only its token, as an attribute. */
+  const figureHtml = (token) => `<div class="md-figure" contenteditable="false" data-fig="${escapeHtml(token)}"></div>`;
+
+  /** A figure where nothing draws it: a line that says what stands there. Every word is escaped. */
+  function figureWords(token) {
     const F = root.kdpFigures;
     const f = F.decode(token);
-    const words = f ? f.caption || F.NAMES[f.type] : F.UNREADABLE;
-    return `<div class="md-figure" contenteditable="false" data-fig="${escapeHtml(token)}">${escapeHtml(words)}</div>`;
+    return `<p class="md-figure-words">Figure · ${escapeHtml(f ? f.caption || F.NAMES[f.type] : F.UNREADABLE)}</p>`;
   }
 
-  function toHtml(md) {
+  function toHtml(md, { figures } = {}) {
     return parse(md).map((b) => {
-      if (b.figure) return figureHtml(b.figure);
+      if (b.figure) return figures === 'words' ? figureWords(b.figure) : figureHtml(b.figure);
       if (b.type === 'h2') return `<h2>${inline(b.lines[0])}</h2>`;
       if (b.type === 'p') return `<p>${b.lines.map(inline).join('<br>')}</p>`;
       return `<${b.type}>${b.items.map((i) => `<li>${inline(i)}</li>`).join('')}</${b.type}>`;
