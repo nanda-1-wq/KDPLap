@@ -129,8 +129,9 @@ const test = async page => {
   ok(!/\{\{figure|eyJ/.test(cmp.text) && /stiff neck/.test(cmp.text) && !cmp.img, 'Compare: the caption, no code, no markup');
   await page.click('.wr-cmp [data-close]');
 
-  // 7. Nothing new to press.
-  ok(await g(() => !/create image|figure/i.test([...document.querySelectorAll('button, [role="menuitem"]')].map((b) => `${b.innerText} ${b.getAttribute('aria-label') || ''}`).join(' '))), 'no new button or menu item yet');
+  // 7. The one new button is the toolbar's Insert figure (Part 5a). The figure itself has none before Part 6.
+  const news = await g(() => [...document.querySelectorAll('button,[role="menuitem"]')].map((b) => `${b.innerText} ${b.getAttribute('aria-label') || ''}`.trim()).filter((t) => /create image|figure/i.test(t)));
+  ok(news.join('|') === 'Insert figure', `Insert figure is the only new button (${news.join('|')})`);
 
   return log.join('\n');
 };

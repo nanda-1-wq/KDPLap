@@ -203,5 +203,25 @@ Tests also prove that the longest labels of every type, at its full limit, stay 
 - **Part 7:** a higher warning length for Comparison cells than 40.
 - **Part 10:** first real calls for matrix, pyramid, venn and bars with amounts.
 
+## Built in Part 5a (Dec 24)
+- **Files:** `js/figures/panel.js` (rules and panel), `js/figures/card.js` (simple card), `css/figures.css`. `write-improve.js` makes the panel, because it holds the selection, the hint line and the gates.
+- **Place:** beside the menu when the editor card has room for both (at 1440 the menu moves left for it), else in its place. With too little height the type tiles get smaller and the empty box of the working state goes, then the panel scrolls. The card's buttons stay at the bottom.
+- **One at a time:** a running call, an answer or the card turns Improve and Insert figure off ("Finish or cancel the figure first."). A press outside closes only the rows and the types. Generate is not blocked: a new text drops the figure, without a question.
+- **Cancel, Back or Esc while it works:** back to the types, with "If the AI had already finished, this call may still count."
+- **Typing** keeps a running call and the card. The passage is found again by its place, else by its only exact copy. If it is gone, no call is made.
+- **"Not charged"** only for `ai_unavailable`, `ai_stopped`, `ai_declined` and `ai_bad_shape`. A figure that fails our own check makes no promise.
+- **"Let AI pick"** has no Start empty, so its lines say "To start empty, pick a type." It is not in the toolbar's panel, which has no text.
+- **The month** is read each time the panel opens from the menu, and after a call.
+- **Card entry for 5b:** `open({ figure, numbers, origin, place })`. `place` is `{ from: 'selection', start, end, text }` or `{ from: 'cursor', at }`, `at` null when there is no cursor.
+- **Count rule:** techniques, practices, methods, exercises, habits and tips are in both number files. The server's copy needs a deploy.
+
+## Decided at STOP 5a (Dec 24)
+- **Toolbar** 20 px taller at 1287 x 728: fine, 06 stays one screen.
+- **S5 words** "until you press Insert" stay. Nothing merges before Insert exists.
+- **5b:** ask before a paid answer or typed labels are lost (Back, Esc, another section, Generate, leaving 06).
+- **5b:** when the panel does not fit the editor card, it may use the window's height, as the Improve menu does. At 900 px with a short section Suggest and Start empty must show without a scroll.
+- **5b:** tidy `menu &&!document` in write-improve.js.
+- **Part 6 trial:** Safari too.
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

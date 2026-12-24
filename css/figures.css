@@ -1,0 +1,133 @@
+/* ═══════════════════════════════════════════════════
+   NicheInk · Create image in 06 Write (v4, Part 5a; designs 100, 100c S13, 100d, 101 S14)
+   /css/figures.css   (used by app/book.html, after app.css)
+
+   The panel floats like the Improve menu. js/figures/panel.js keeps it inside
+   the editor card and the window, and it scrolls inside itself. The picture is
+   content: js/figures/paint-svg.js draws it. Sizes with no design token are
+   --app-fig-*, named once below.
+═══════════════════════════════════════════════════ */
+
+:root {
+  --app-fig-panel-w: 380px;    /* 100 S1: the panel beside the menu */
+  --app-fig-card-w: 664px;     /* 100b S6: the card */
+  --app-fig-row-h: 60px;       /* 100: a row of the panel */
+  --app-fig-icon: 22px;        /* 100: a row's icon */
+  --app-fig-tile-h: 96px;      /* 100 S3: a type */
+  --app-fig-tile-low: 62px;    /* a type in a low window (100c S13) */
+  --app-fig-pic-low: 28px;     /* its drawing */
+  --app-fig-tile-min: 6.25rem; /* 3 tiles beside each other, fewer with large text */
+  --app-fig-wait-h: 180px;     /* 100 S5: the empty box while the AI reads */
+  --app-fig-pill-pad: 2px 9px; /* 101 S14: "Coming next" */
+}
+
+.wr-imp-menu[hidden] { display: none; }
+.wr-imp-go { font-size: var(--text-xl); }
+
+.fig-panel {
+  position: fixed;
+  z-index: 21;   /* over the Improve menu */
+  width: var(--app-fig-panel-w);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--stone);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-menu);
+  font-family: var(--font-ui);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.fig-panel > * { flex-shrink: 0; }
+.fig-panel[data-state="card"] { width: var(--app-fig-card-w); gap: var(--space-4); padding: var(--space-5); }
+.fig-panel p { margin: 0; }
+.fig-panel h3 { margin: 0; font-size: var(--text-xl); font-weight: 600; }
+.fig-panel h3:focus { outline: none; }   /* takes the focus only so that it is read out */
+.fig-panel .btn { height: auto; min-height: var(--control-h); padding: var(--space-1) var(--space-4); white-space: normal; }
+
+.fig-head { display: flex; align-items: center; gap: var(--space-2); }
+.fig-panel .fig-back { width: var(--control-h); flex-shrink: 0; padding: 0; font-size: var(--text-xl); }
+.fig-row-go { font-size: var(--text-xl); }
+
+/* The 5 rows */
+.fig-rows { display: flex; flex-direction: column; margin: 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-2)); }
+.fig-row {
+  min-height: var(--app-fig-row-h);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fig-row > svg { width: var(--app-fig-icon); height: var(--app-fig-icon); flex-shrink: 0; color: var(--ink-2); }
+.fig-row:hover, .fig-row:focus { background: var(--surface-2); }
+.fig-row:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }   /* inside: the panel scrolls and would cut it */
+.fig-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fig-row-t { font-size: var(--text-lg); font-weight: 500; }
+.fig-row-s { font-size: var(--text-md); color: var(--graphite); }
+.fig-row[aria-disabled="true"] { cursor: default; }
+.fig-row[aria-disabled="true"] .fig-row-t { color: var(--muted); }
+.fig-pill { flex-shrink: 0; padding: var(--app-fig-pill-pad); border: 1px solid var(--stone-2); border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 500; color: var(--graphite); }
+
+/* The types */
+.fig-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--app-fig-tile-min)), 1fr)); gap: var(--space-2); }
+.fig-tile {
+  min-height: var(--app-fig-tile-h);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--stone);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--text-md);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.fig-tile svg { max-width: 100%; color: var(--ink-2); }
+.fig-tile:hover { background: var(--surface-2); }
+.fig-tile[aria-checked="true"] { padding: calc(var(--space-3) - 1px); border: 2px solid var(--ink); background: var(--surface-2); }
+.fig-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Too little height for the whole panel (panel.js): smaller tiles */
+.fig-panel.is-low { gap: var(--space-2); }
+.fig-panel.is-low:not([data-state="card"]) { padding-block: var(--space-2); }
+.is-low .fig-actions { gap: var(--space-2); }
+.is-low .fig-tile { min-height: var(--app-fig-tile-low); gap: 0; padding: var(--space-1) var(--space-2); }
+.is-low .fig-tile[aria-checked="true"] { padding: calc(var(--space-1) - 1px) calc(var(--space-2) - 1px); }
+.is-low .fig-tile svg { height: var(--app-fig-pic-low); }
+.is-low .fig-wait { display: none; }   /* only decoration: Cancel must show */
+
+.fig-actions { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.fig-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.fig-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fig-note { font-size: var(--text-sm); line-height: 1.5; color: var(--graphite); }
+.fig-panel .fig-off { align-self: stretch; justify-content: flex-start; background: var(--surface-2); border-color: var(--stone); }
+.fig-why, .fig-warn { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-md); line-height: 1.45; color: var(--ink-2); }
+.fig-why svg, .fig-warn svg { flex-shrink: 0; margin-top: 2px; }
+.fig-warn { color: var(--warning); }
+
+/* Working */
+.fig-working { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-lg); font-weight: 500; }
+.fig-wait { height: var(--app-fig-wait-h); border: 1px dashed var(--stone-2); border-radius: var(--radius-md); background: var(--surface-2); }
+
+/* The card */
+.fig-picture { min-height: var(--app-fig-tile-h); display: flex; align-items: center; justify-content: center; padding: var(--space-4); border: 1px solid var(--mist); border-radius: var(--radius-md); background: var(--surface-2); }
+.fig-picture svg { display: block; max-width: 100%; height: auto; }
+.fig-caption { font-family: var(--font-read); font-size: var(--text-base); line-height: 1.5; color: var(--ink-2); text-align: center; }
+/* 100c S13: the card scrolls inside itself, its buttons stay at the bottom. */
+.fig-foot { position: sticky; bottom: calc(-1 * var(--space-5)); margin-bottom: calc(-1 * var(--space-5)); padding: var(--space-4) 0; border-top: 1px solid var(--mist); background: var(--surface); }

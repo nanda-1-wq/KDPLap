@@ -697,6 +697,19 @@ const setup = async page => {
         if (p) p.reject(new TypeError('Failed to fetch'));
         return !!p;
       } };
+    // v4 Part 5a: figure_suggest (not streamed). .requests: what the page sent (body); .reply(status, body);
+    // .fail(): the connection is lost; .aborted: how many calls the page closed.
+    const fig = window.__fig = { requests: [], pending: [], aborted: 0,
+      reply(status, body) {
+        const p = fig.pending.shift();
+        if (p) p.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
+        return !!p;
+      },
+      fail() {
+        const p = fig.pending.shift();
+        if (p) p.reject(new TypeError('Failed to fetch'));
+        return !!p;
+      } };
     const orig = window.fetch;
     window.fetch = function (url, init) {
       if (!/\/functions\/v1\/generate$/.test(String(url))) return orig.apply(this, arguments);
@@ -704,6 +717,18 @@ const setup = async page => {
       if (sent.stage === 'section_check') {
         chk.requests.push({ body: sent, at: Date.now() });
         return new Promise((resolve, reject) => chk.pending.push({ resolve, reject }));
+      }
+      if (sent.stage === 'figure_suggest') {
+        fig.requests.push(sent);
+        return new Promise((resolve, reject) => {
+          const entry = { resolve, reject };
+          fig.pending.push(entry);
+          if (init.signal) init.signal.addEventListener('abort', () => {
+            fig.aborted++;
+            fig.pending = fig.pending.filter((x) => x !== entry);
+            reject(new DOMException('aborted', 'AbortError'));
+          });
+        });
       }
       // E18: a part's first draft (not streamed). The test answers: window.__drf.reply(status, body) or .fail().
       if (sent.stage === 'part_draft') {

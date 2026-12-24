@@ -205,7 +205,7 @@
   /* ── A figure ── */
 
   const STEP_BEFORE = /\b(?:step|stage|phase|part|level|box|circle|item|point|number|no\.) ?#?$/i;
-  const NOUNS = 'steps?|stages?|phases?|parts?|levels?|layers?|circles?|boxes|bars?|columns?|rows?|options?|items?|points?|numbers?|icons?|quadrants?|squares?|dates?|events?|branches|groups?|areas?|entries|labels?|figures?|types?|kinds?|ways?|ideas?|things?|moves?|sets?|sections?|segments?';
+  const NOUNS = 'steps?|stages?|phases?|parts?|levels?|layers?|circles?|boxes|bars?|columns?|rows?|options?|items?|points?|numbers?|icons?|quadrants?|squares?|dates?|events?|branches|groups?|areas?|entries|labels?|figures?|types?|kinds?|ways?|ideas?|things?|moves?|sets?|sections?|segments?|techniques?|practices?|methods?|exercises?|habits?|tips?';
   // "Three slow, calm steps". Not "3 kg of steps", not "3 minute steps".
   const COUNT_AFTER = new RegExp(`^(?:,?[ -](?!(?:of|in|for|to|at|on|per|${UNIT})\\b)[\\p{L}-]+){0,2}?[ -](?:${NOUNS})\\b`, 'iu');
   const BY_AFTER = /^ ?-?(?:x|×|by)(?![a-z])/i, BY_BEFORE = /(?:x|×|by)[ -]?$/i;

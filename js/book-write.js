@@ -330,6 +330,7 @@
     clearIdle();
     G.dropOther(id);   // an old section's result card
     if (imp.sectionId() && imp.sectionId() !== id) imp.reset();
+    imp.dropFigure();
     const hit = type === 'section' ? findSection(id) : null;
     const part = type === 'part' ? P.byId(id) : null;
     if (hit) open.add(hit.c.id);
@@ -959,7 +960,9 @@
    */
   async function confirmLeave() {
     if (!(await imp.confirmLeave())) return false;
-    return G.leave();
+    if (!(await G.leave())) return false;
+    imp.dropFigure();   // v4: the author leaves, so a figure's answer is not waited for
+    return true;
   }
 
   /* ── Improve (E10.3) ─────────────────────── */
@@ -1303,7 +1306,7 @@
           <button type="button" class="wr-tool wr-tool-text" data-cmd="h2" aria-label="Heading" title="Heading"${ro ? ' disabled' : ''}>H2</button>
           <button type="button" class="wr-tool" data-cmd="list" aria-label="Bulleted list" title="Bulleted list"${ro ? ' disabled' : ''}>${TOOL.list}</button>
           <button type="button" class="wr-tool" data-cmd="clear" aria-label="Clear formatting" title="Clear formatting"${ro ? ' disabled' : ''}>${TOOL.clear}</button>
-          ${imp.toolbarHtml()}
+          ${imp.toolbarHtml({ figure: true })}
           <span class="wr-imp-hint" id="wrImpHint" data-imp-hint hidden></span>
           <div class="wr-words" data-words></div>
         </div>

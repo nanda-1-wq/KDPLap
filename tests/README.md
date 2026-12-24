@@ -124,6 +124,7 @@ deno test --allow-read tests/figures-layout.test.js # v4: where everything in a 
 node tools/figure-widths.mjs --check                # v4: tests/fixtures/font-widths.json equals a fresh build from the pinned TTFs. Without --check it makes the file again: do that when a font in js/format/files.js changes
 deno test --allow-read tests/figures-server.test.js # v4 Part 4: generate's lib/figures.ts, word count and sentence count against the browser's; the icon names of figure_suggest against 09's set
 deno test --allow-read tests/figure-numbers.test.js # v4 Part 4: numbers in a figure that have no source (js/shared/figure-numbers.js = generate's lib/figure_numbers.ts), the number words
+deno test --allow-read tests/figure-panel.test.js   # v4 Part 5a: the panel's rules: why Suggest is off (= the server's limits and counts), the words of every answer and error, the 11 empty figures
 deno test --allow-read tests/figures-text.test.js   # v4: a figure line in markdown-lite, word-budget, sentences, text-checks and qc-rules
 deno test --allow-read tests/figures-typst.test.js  # v4: a figure as Typst source (11 types, 4 styles, 6 trims), hostile labels stay strings
 deno test --allow-read tests/shared-png.test.js     # v4: the PNG writer (js/shared/png.js) and its place before js/cover/export.js on every page
@@ -408,6 +409,10 @@ tests/browser/run.sh write t-e18-draft.js   # designs 85, 85b, 86: the AI button
 tests/browser/run.sh write t-shots-e18.js   # STOP 3 compare shots (85, 85b, 86 at 1440 and 900, 1287 x 728) → docs/reviews/e18-stop3/ (never in a sweep)
 # v4 Create image, Part 2 (plan docs/reviews/2026-12-23-v4-create-image-plan.md; tests/fixtures/figure-cases.js has the figures and the bad tokens)
 tests/browser/run.sh write t-fig-block.js   # a figure line in the real editor: the gray box, a broken one, tokens kept byte for byte, words, Checks, Show, Improve, Compare
+# v4 Part 5a: the write mock answers figure_suggest through window.__fig (reply, fail, aborted); fixture-figures.js has the shared helpers and the made-up figures
+tests/browser/run.sh write t-fig-panel.js   # Create image in the menu, the 5 rows, the types, keyboard, what is off and why, the toolbar's Insert figure, where the panel stands (1440, 1287 x 728, 900, 200% zoom)
+tests/browser/run.sh write t-fig-suggest.js # the call (8 keys, once), Cancel, every answer and error, hostile labels, the simple card, Start empty for 11 types, typing and leaving
+tests/browser/run.sh write t-shots-v4-p5a.js # pictures of 14 states at 3 sizes and 2 sheets beside the design → docs/reviews/v4-create-image/part5a/ (never in a sweep)
 tests/browser/run.sh write t-shots-v4-p2.js # pictures of 06 at 1440 and 900 → docs/reviews/v4-create-image/part2/ (never in a sweep)
 # E18 Part 4 ([ ] blanks: js/blank-rules.js, the same rule as generate lib/blanks.ts; deno test --allow-read tests/blank-rules.test.js)
 tests/browser/run.sh write t-e18-blanks.js    # design 87: the kdp-blank marks, the bar words (singular), typing updates, sections untouched, Final not blocked, AI DRAFT tag and foot, 1287 x 728

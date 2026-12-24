@@ -144,6 +144,22 @@ Deno.test("what the layout draws or the figure counts is no claim; another count
   assertEquals(alt("timeline", [{ when: "", label: "a" }, { when: "", label: "b" }], "Two dates, 5 days apart"), ["5"]);
 });
 
+Deno.test("the count words of Part 5a: techniques, practices, methods, exercises, habits, tips, one and many", () => {
+  const table = [["Technique", "When"], ["Box breathing", "At work"], ["Slow walk", "At noon"], ["Body scan", "In bed"]];
+  const about = (caption, alt = "x") => unsourced(fig("comparison", table, caption, alt), "").map((x) => x.text);
+  for (const w of ["techniques", "practices", "methods", "exercises", "habits", "tips"]) {
+    assertEquals([about(`Three calming ${w}`), about("", `A table of 3 ${w}`), about(`Five calming ${w}`)], [[], [], ["Five"]], w);
+    // One entry: the word without its s is a count too. The number rule reads "2 habit" as "2 habits".
+    assertEquals(unsourced(fig("steps", ["Sit", "Lift"], `A 2 ${w.slice(0, -1)} plan`), ""), [], w);
+  }
+  // A comparison of three rows and two columns counts 2, 3 and, with its header, 4: "four techniques" is a claim on a list of three.
+  assertEquals(unsourced(fig("steps", ["Sit", "Lift", "Rest"], "Four techniques"), "").map((x) => x.text), ["Four"]);
+  assertEquals(unsourced(fig("steps", ["Sit", "Lift", "Rest"], "Three calming techniques"), ""), []);
+  // Only in the caption and the alt text, and never over a unit.
+  assertEquals(unsourced(fig("steps", ["3 techniques", "Lift", "Rest"]), "").map((x) => x.text), ["3"]);
+  assertEquals(about("Three minutes of exercises"), ["Three"]);
+});
+
 Deno.test("sources: Markdown bold, several texts, nothing at all; the figure is not changed", () => {
   const f = fig("venn", ["Sit 10 min", "Rest 40%"]);
   const before = JSON.stringify(f);

@@ -30,6 +30,12 @@
      opened, else why not ('missing' when the range is gone).
    imp.offText() → Improve's own off reason as words, or ''.
 
+   Create image (v4 Part 5a): the menu's last row and the toolbar's "Insert
+   figure" open the panel of js/figures/panel.js. It is made here, because it
+   shares the selection, the hint line and the gates: a figure request, answer
+   or card and an Improve suggestion are never open at the same time.
+   imp.dropFigure() closes the panel and its answer (the author leaves the section).
+
    Fix major (PRODUCE G5, design 22d, 6 to 10): a queue of major findings,
    one at a time, each as a normal Custom suggestion pre-filled with the
    finding (Send / Skip / Stop, then Accept / Reject / Stop). Before each item
@@ -64,6 +70,7 @@
   const SPARKLE = (s = 16) => svg(s, '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>');
   const INFO = (s = 16) => svg(s, '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>');
   const LOCK = (s = 16) => svg(s, '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>');
+  const FIGURE = svg(16, kdpFigurePanel.KINDS[0][3]);
   const COPY = (s = 16) => svg(s, '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>');
 
   const fmt = (n) => Number(n || 0).toLocaleString('en-US');
@@ -116,9 +123,25 @@
       if (why) return why;
       if (queueOn()) return 'queue';
       if (busy()) return 'open';
+      if (fig.busy()) return 'figure';
       return '';
     }
+
+    /** Why no figure can go in this text at all, as words, or ''. */
+    const noFigure = () => (cur().type === 'part' ? kdpFigurePanel.PART_ONLY : kdpFigures.count(cur().text) >= kdpFigures.CAPS.perSection ? kdpFigurePanel.FULL : '');
+
+    /** Why "Insert figure" is off, or ''. It needs no AI, so an unlocked positioning does not stop it. */
+    function insertWhy() {
+      const why = host.why();
+      if (why && why !== 'positioning') return why;
+      if (queueOn()) return 'queue';
+      if (busy()) return 'open';
+      if (fig.busy()) return 'figure';
+      return noFigure() ? 'full' : '';
+    }
+
     const WHY_TEXT = {
+      figure: 'Finish or cancel the figure first.',
       positioning: 'Lock the positioning in 03 to use Improve.',
       gen_here: 'Wait for the section to finish writing.',
       other_tab: 'This section is being written in another tab or window.',
@@ -220,9 +243,11 @@
 
     /* ── Trigger: toolbar button, floating button ─ */
 
-    function toolbarHtml() {
+    /** figure: with "Insert figure" beside Improve (chapter sections only). */
+    function toolbarHtml({ figure } = {}) {
       return `<span class="wr-tool-sep" aria-hidden="true"></span>
-        <button type="button" class="wr-tool wr-imp-btn" data-imp-open aria-haspopup="menu" aria-expanded="false" disabled aria-describedby="wrImpHint">${SPARKLE()}Improve</button>`;
+        <button type="button" class="wr-tool wr-imp-btn" data-imp-open aria-haspopup="menu" aria-expanded="false" disabled aria-describedby="wrImpHint">${SPARKLE()}Improve</button>
+        ${figure ? `<button type="button" class="wr-tool wr-imp-btn" data-fig-open aria-haspopup="dialog" aria-expanded="false" disabled>${FIGURE}Insert figure</button>` : ''}`;
     }
 
     /** The toolbar button, the hint under the toolbar and the floating button (reveal: the selection just changed). */
@@ -240,6 +265,14 @@
       let text = '';
       if (why) text = esc(WHY_TEXT[why] || WHY_TEXT.loading) + (why === 'positioning' ? ` <a href="?id=${encodeURIComponent(host.book().id)}&step=3" data-go-step="3">Go to 03</a>` : '');
       else if (!range) text = 'Select text to improve it.';
+      const figBtn = e.main.querySelector('[data-fig-open]');
+      if (figBtn) {
+        const off = insertWhy();
+        if (off === 'full') text = `${text} ${esc(noFigure())}`.trim();
+        figBtn.disabled = !!off;
+        figBtn.setAttribute('aria-expanded', String(fig.isOpen('cursor')));
+        if (off) figBtn.setAttribute('aria-describedby', 'wrImpHint'); else figBtn.removeAttribute('aria-describedby');
+      }
       hint.hidden = !text;
       hint.innerHTML = text ? `${why === 'positioning' ? LOCK(16) : INFO(16)}<span>${text}</span>` : '';
       if (btn.disabled) btn.setAttribute('aria-describedby', 'wrImpHint'); else btn.removeAttribute('aria-describedby');
@@ -396,6 +429,7 @@
       const range = liveRange();
       if (!range) return;
       closeMenu(false);
+      fig.close(false);
       const pick = pickOf(range);
       const e = els();
       const el = document.createElement('div');
@@ -461,8 +495,9 @@
         ${all ? `<div class="wr-imp-note" role="note">${INFO(16)}<span>${esc(all)}</span></div>` : ''}
         ${items}
         <div class="wr-imp-sep" role="separator"></div>
-        <button type="button" class="wr-imp-mi" role="menuitem" tabindex="-1" aria-disabled="true" data-imp-image>
-          <span class="wr-imp-mi-text"><span class="wr-imp-mi-t">Create image</span><span class="wr-imp-mi-s">From the selected text</span></span><span class="wr-imp-pill">v2</span></button>`;
+        <button type="button" class="wr-imp-mi" role="menuitem" tabindex="-1" aria-haspopup="dialog" aria-expanded="false"${noFigure() ? ' aria-disabled="true" aria-describedby="wrImpWhy-image"' : ''} data-imp-image>
+          <span class="wr-imp-mi-text"><span class="wr-imp-mi-t">Create image</span><span class="wr-imp-mi-s">A diagram or chart from the selected text</span></span><span class="wr-imp-go" aria-hidden="true">›</span></button>
+        ${noFigure() ? `<div class="wr-imp-why" id="wrImpWhy-image">${INFO(14)}${esc(noFigure())}</div>` : ''}`;
       placeMenu();
       const items2 = [...el.querySelectorAll('[role="menuitem"]')];
       const first = items2.find((b) => b.getAttribute('aria-disabled') !== 'true') || items2[0];
@@ -470,8 +505,69 @@
       first.focus();
     }
 
+    /* ── Create image (v4 Part 5a) ─────────── */
+
+    const imageRow = () => menu && menu.el.querySelector('[data-imp-image]');
+    const fig = kdpFigurePanel.create({
+      els, cur,
+      book: host.book,
+      flush: host.flush,
+      otherRun: host.otherRun,
+      announce: host.announce,
+      menu: () => (menu ? menu.el : null),
+      placeMenu: () => placeMenu(),
+      /** Back from the panel's list: the menu again, on its row. */
+      menuFocus: () => {
+        const row = imageRow();
+        if (!row) return false;
+        menu.el.querySelectorAll('[role="menuitem"]').forEach((b) => { b.tabIndex = b === row ? 0 : -1; });
+        row.focus();
+        return true;
+      },
+      /** The panel closed: the focus goes where the author came from. */
+      focusBack: (from) => {
+        const btn = from === 'cursor' && els().main.querySelector('[data-fig-open]');
+        if (btn && !btn.disabled) { btn.focus(); return; }
+        if (menu) { closeMenu(true); return; }
+        const ed = editor();
+        if (!ed || ed.getAttribute('contenteditable') !== 'true') return;
+        ed.focus();
+        if (lastRange && ed.contains(lastRange.startContainer)) { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(lastRange); }
+      },
+      changed: () => {
+        const row = imageRow();
+        if (row) row.setAttribute('aria-expanded', String(fig.isOpen()));
+        refresh();
+        if (host.checksChanged) host.checksChanged();
+      }
+    });
+
+    /** The menu's "Create image". A selection with nothing but a figure has no pick: the panel says so. */
+    function openImage() {
+      const ed = editor(), { pick } = menu;
+      const alone = !pick && !!lastRange && [...ed.querySelectorAll('.md-figure')].some((n) => lastRange.intersectsNode(n));
+      fig.open({ pick, figure: alone, at: pick ? null : offsetOf(lastRange) });
+    }
+
+    /** The end of a range as an offset in the section's text, or null. */
+    function offsetOf(range) {
+      const ed = editor();
+      if (!range || !ed || !ed.contains(range.endContainer)) return null;
+      const map = MD.fromDomMap(ed);
+      return map.md === cur().text ? map.mdOffset(range.endContainer, range.endOffset) : null;
+    }
+
+    /** The toolbar's "Insert figure": where the cursor is, no text and no AI. */
+    function openInsert() {
+      if (insertWhy()) return;
+      const sel = window.getSelection();
+      const at = offsetOf(sel && sel.rangeCount ? sel.getRangeAt(0) : null);
+      closeMenu(false);
+      fig.openAtCursor(at);
+    }
+
     function placeMenu() {
-      if (!menu) return;
+      if (!menu || menu.el.hidden) return;
       const { el } = menu;
       // The floating button can hide (scrolled out of view): the toolbar button is the anchor then.
       const tool = els() && els().main.querySelector('[data-imp-open]');
@@ -550,7 +646,8 @@
     async function request(action, instruction, pick) {
       const c = cur();
       // A queue item sends from its own card (the queue gates the rest of Improve).
-      if (!c || host.why() || busy() || (queueOn() && !inQueue()) || !pick) return;
+      if (!c || host.why() || busy() || fig.busy() || (queueOn() && !inQueue()) || !pick) return;
+      fig.close(false);
       const ctx = S.context(c.text, pick.start, pick.end);
       // E17 (risk P1, Part 6): a book part sends part_improve with its part id. Before the
       // deploy the server refuses the stage and the normal error with Retry shows (risk P4).
@@ -1243,7 +1340,7 @@
     window.addEventListener('resize', () => { refresh(true); placeMenu(); });
     document.addEventListener('pointerdown', (e) => {
       if (!menu) return;
-      if (menu.el.contains(e.target) || (menu.anchor && menu.anchor.contains(e.target))) return;
+      if (menu.el.contains(e.target) || (menu.anchor && menu.anchor.contains(e.target)) || fig.contains(e.target)) return;
       closeMenu(false);
     }, true);
     document.addEventListener('keydown', (e) => { if (menu && menu.el.contains(e.target)) menuKey(e); });
@@ -1255,12 +1352,14 @@
       if (fq && e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.matches && e.target.matches('[data-q-ask]')) { e.preventDefault(); queueSend(); }
     });
     // The buttons keep the editor's selection.
-    document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('[data-imp-open], [data-imp-float]')) e.preventDefault(); });
+    document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('[data-imp-open], [data-imp-float], [data-fig-open]')) e.preventDefault(); });
     document.addEventListener('click', (e) => {
       const t = e.target.closest && e.target.closest('button');
       if (!t || !els() || !els().root.contains(t)) return;
       if (t.hasAttribute('data-imp-open') || t.hasAttribute('data-imp-float')) { if (menu && menu.anchor === t) closeMenu(true); else openMenu(t); return; }
-      if (t.dataset.impAct) { pickAction(t.dataset.impAct); return; }
+      if (t.hasAttribute('data-fig-open')) { if (fig.isOpen('cursor')) fig.close(true); else openInsert(); return; }
+      if (t.hasAttribute('data-imp-image')) { if (t.getAttribute('aria-disabled') !== 'true') openImage(); return; }
+      if (t.dataset.impAct) { fig.close(false); pickAction(t.dataset.impAct); return; }
       if (t.hasAttribute('data-imp-send')) { send(); return; }
       if (t.hasAttribute('data-imp-back')) { menu.custom = false; menu.fix = false; renderMenu(); return; }
       if (t.hasAttribute('data-imp-cancel')) { cancel(); return; }
@@ -1282,7 +1381,8 @@
 
     /** Called by book-write after the main shell renders (a new editor). */
     function render() {
-      if (menu && !document.contains(menu.anchor)) { menu.el.remove(); menu = null; }
+      fig.drop();   // a new text: the figure's answer was for the old one
+      if (menu &&!document.contains(menu.anchor)) { menu.el.remove(); menu = null; }
       lastRange = null;
       bindEditor(editor());
       renderCard();
@@ -1294,6 +1394,7 @@
     let paintRaf = 0;
     function onInput() {
       if (menu) closeMenu(false);
+      fig.onInput();
       clearGap();
       if (busy() || queueOn()) { cancelAnimationFrame(paintRaf); paintRaf = requestAnimationFrame(paint); }
       refresh();
@@ -1362,6 +1463,7 @@
     }
 
     function reset() {
+      fig.drop();
       if (imp && imp.abort) imp.abort.abort();
       imp = null;
       fq = null;
@@ -1378,6 +1480,7 @@
       genWhy: genWhy2,
       confirmLeave,
       reset,
+      dropFigure: () => fig.drop(),
       openFor,
       offText: () => { const w = offWhy(); return w ? (WHY_TEXT[w] || WHY_TEXT.loading) : ''; },
       sectionId: () => (imp ? imp.sid : fq ? fq.sid : null),

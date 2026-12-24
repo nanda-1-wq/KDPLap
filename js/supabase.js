@@ -1356,6 +1356,24 @@ window.kdp = {
   },
 
   /**
+   * Create image (v4, stage figure_suggest): one figure from a passage. Not
+   * streamed, nothing is saved; a plain fetch so Cancel can abort it.
+   * input: { stage: 'figure_suggest', bookId, sectionId, selection, before,
+   *   after, family: 'diagram' | 'infographic', type } (type 'auto' only for a diagram).
+   * data: { fits: true, figure, numbers: [{ text, place }] } or { fits: false, others: [types] }.
+   * error.code: the generate codes, 'network', or 'aborted'.
+   */
+  async figureSuggest(input, { signal } = {}) {
+    const sent = await postGenerate(input, { signal });
+    if (sent.fail) return { data: null, error: { code: sent.fail } };
+    let body = null;
+    try { body = await sent.res.json(); } catch (err) {
+      if (signal && signal.aborted) return { data: null, error: { code: 'aborted' } };
+    }
+    return generateReply(sent.res, body, 'figure_suggest');
+  },
+
+  /**
    * The AI section check (E10.4, stage section_check, not streamed):
    * input { stage: 'section_check', bookId, sectionId, baseVersionId }. The
    * server reads the saved version itself and saves the result (0022).

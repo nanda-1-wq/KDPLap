@@ -138,14 +138,14 @@ const test = async page => {
   await select('lift your shoulders', 7, 'Do this', 4);
   await page.waitForSelector('[data-imp-float]:not([hidden])', { timeout: 3000 });
 
-  // 3. The menu: snapped to whole sentences, the header, 7 items, Create image off with "v2", 44 px, keyboard, Esc.
+  // 3. The menu: snapped to whole sentences, the header, 7 items, 44 px, keyboard, Esc.
   await openMenu();
   ok((await selected()) === 'Now lift your shoulders up toward your ears, then roll them back and down in a slow circle. Do this five times.', `snapped: "${await selected()}"`);
   ok((await txt('.wr-imp-head')) === '2 sentences · 22 words', `menu header: "${await txt('.wr-imp-head')}"`);
   const items = await page.$$eval('[data-imp-menu] [role="menuitem"]', (bs) => bs.map((b) => ({ t: b.querySelector('.wr-imp-mi-t').innerText, s: b.querySelector('.wr-imp-mi-s').innerText, off: b.getAttribute('aria-disabled') === 'true', h: b.getBoundingClientRect().height, pill: (b.querySelector('.wr-imp-pill') || {}).innerText || '' })));
   ok(items.length === 7 && items.map((i) => i.t).join('|') === 'Edit and format|Improve|Expand|Shorten|Humanize|Custom instruction|Create image', `items: ${items.map((i) => i.t).join('|')}`);
   ok(items[4].s === 'Natural reading in your voice', `Humanize subtitle: ${items[4].s}`);
-  ok(items[6].off && items[6].pill === 'v2' && items.slice(0, 6).every((i) => !i.off), 'only Create image is off, with "v2"');
+  ok(!items[6].pill && items[6].s === 'A diagram or chart from the selected text' && items.every((i) => !i.off), 'every item is on, Create image too (v4 Part 5a: no "v2" any more)');
   ok(items.every((i) => i.h >= 44), `every item 44 px: ${items.map((i) => Math.round(i.h)).join(',')}`);
   ok(await g(() => document.activeElement.dataset.impAct === 'edit_format'), 'focus on the first item');
   await page.keyboard.press('ArrowDown');

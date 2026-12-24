@@ -151,13 +151,13 @@ const test = async page => {
   const grey = await g(() => getComputedStyle(document.querySelector('[data-gen-chapter]')).color === getComputedStyle(document.querySelector('[data-generate]:disabled') || document.querySelector('.btn:disabled') || document.body).color);
   ok(grey || await g(() => getComputedStyle(document.querySelector('[data-gen-chapter]')).cursor === 'not-allowed'), 'Generate chapter looks grey (the disabled look)');
 
-  /* "Select text to improve it." in the toolbar, next to Improve. */
+  /* "Select text to improve it." in the toolbar, next to Improve and Insert figure (v4 Part 5a: both use this line). */
   const hint = await g(() => {
     const h = document.querySelector('[data-imp-hint]'), b = document.querySelector('[data-imp-open]');
-    const hr = h.getBoundingClientRect(), br = b.getBoundingClientRect();
+    const hr = h.getBoundingClientRect(), br = document.querySelector('[data-imp-open] + [data-fig-open]').getBoundingClientRect();
     return { inBar: !!h.closest('.wr-tools[role="toolbar"]'), text: h.textContent.trim(), shown: !h.hidden, sameRow: hr.top < br.bottom && hr.bottom > br.top, after: hr.left >= br.right, gap: hr.left - br.right, desc: b.getAttribute('aria-describedby') };
   });
-  ok(hint.inBar && hint.shown && hint.text === 'Select text to improve it.' && hint.sameRow && hint.after && hint.gap < 24, `hint in the toolbar, right of Improve (${JSON.stringify(hint)})`);
+  ok(hint.inBar && hint.shown && hint.text === 'Select text to improve it.' && hint.sameRow && hint.after && hint.gap < 24, `hint in the toolbar, right of Improve and Insert figure (${JSON.stringify(hint)})`);
   ok(hint.desc === 'wrImpHint', 'Improve is still described by the hint');
 
   /* ── 1440 open (78b): head wraps, panel at the right ── */
