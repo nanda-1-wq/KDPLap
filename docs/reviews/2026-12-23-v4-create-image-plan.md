@@ -223,5 +223,28 @@ Tests also prove that the longest labels of every type, at its full limit, stay 
 - **5b:** tidy `menu &&!document` in write-improve.js.
 - **Part 6 trial:** Safari too.
 
+## Built in Part 5b (Dec 24)
+- **Files:** `js/figures/card.js` (the card), `js/figures/card-rules.js` (`kdpFigureCardRules`, pure: names, limits, add and remove, type switch, `insertOff`, work, Research text, `placeLabel`). `book.html` also loads `js/shared/figure-numbers.js`.
+- **Too long:** what fits is kept, and the line says "Too long: 80 characters at most. The rest was left out." The same for every field. The words that stood there before stay; only the new part is shortened.
+- **Type switch:** a type is off only when the labels do not all fit. Times, table cells and tree groups have no place in most types, so a line says they come back with their type. Entries keep an id, so they come back to the right label, also after that label was edited.
+- **Alt text:** "Check the alt text: the figure changed." goes when the author types in the alt text.
+- **Numbers:** at open the server's list. After an edit our own check, with 02 Research read once a card. While Research is on its way it says "Checking the numbers against 02 Research…" and guesses nothing. "Remove this number" is on the line of its number; at the type's minimum it goes to the field. "OK" lines only for a value of Key numbers and a number of a Bar chart. A number with no source always has its line, also in a label, the unit, the caption and the alt text.
+- **Bar numbers:** a blank one draws as 0 and keeps Insert off. A wrong one says why, and the picture waits.
+- **Too tall:** the picture still shows, with the two longest labels by name. A figure in a 6 x 9 book does not get there; a 5 x 8 book with wide letters does.
+- **Picture size:** 9 pt shows as 14 px, smaller when the window is low, so that a field shows too.
+- **Questions:** Close, Leave, Go on without the figure, Stop the AI, Try again, Go on without your figure (Pick another type and Start empty after Try again). Generate and Restore ask through `imp.replaceText(run)`. Closing the browser tab asks nothing, as Improve today.
+- **Text from outside:** the card goes, with an amber note on the page and an announcement. When only the page around the same text is drawn again, the card stays.
+- **Try again** with the month used up or the passage gone: said in the card, the figure stays. A call that started keeps the whole figure before it until the picture of a new one is drawn. Cancel, Back and Esc bring it back at once, with "Stopped. If the AI had already finished, this call may still count." An error and "does not fit" have "Back to my figure" first, in the place of Cancel.
+- **For Part 6:** `value()` gives `{ figure, off }`; `open({ figure, mode: 'edit', number: 'Figure 1.1' })` is S8. Take the line "comes in the next build step" out.
+
+## Decided at STOP 5b (Dec 24)
+- **Type switch** stays as built: times, table cells and tree groups hide with a line and come back with their type.
+- **Try again** keeps the figure before it until a new one comes.
+- **OK lines** only for values. A number with no source always shows.
+- **Generate chapter** may close the figure before its own dialog: the author said yes.
+- **CLAUDE.md section 9** gets its js/figures row in Part 9.
+- **Part 6:** S8 is placed like the other cards (one whole field visible at 1287 x 728 and 900); the line "comes in the next build step" goes out.
+- **Part 6: Try again** sends the type shown in the card when the author switched it. If not switched, it sends the first choice again, also "Let AI pick".
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

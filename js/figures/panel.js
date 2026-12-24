@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════
-   NicheInk · Create image: the panel in 06 Write (v4, Part 5a; designs 100 S1 to S5, 100c S13, 100d S9, 101 S14)
+   NicheInk · Create image: the panel in 06 Write (v4, Parts 5a and 5b; designs 100 S1 to S5, 100c S13, 100d S9, 101 S14)
    /js/figures/panel.js   (made by js/write-improve.js, loaded before it; needs card.js;
                            tested by tests/figure-panel.test.js and tests/browser/write/t-fig-*.js)
 
@@ -12,7 +12,8 @@
      nofit    the passage does not fit the type: an answer, and it is counted
      error    a refusal or a failure
      card     js/figures/card.js
-   Back and Esc go one step back; from the list they close.
+   Back and Esc go one step back; from the list they close. After Try again on the card,
+   "one step back" is the figure from before it: it is kept until a new one is drawn.
 
    The newest typing is saved first (host.flush), as Improve does. One call at
    a time. A closed panel, another section or a new text drops the answer. As
@@ -20,13 +21,16 @@
    and count it: no text here says otherwise.
    Nothing is written to the book here.
 
-   kdpFigurePanel.create(host) → { open, openAtCursor, close, drop, busy, isOpen, contains, onInput }
-     host: els() · cur() · book() · flush() · otherRun() · announce(text)
+   kdpFigurePanel.create(host) → { open, openAtCursor, close, drop, lost, work, confirm, busy, isOpen, contains, onInput }
+     host: els() · cur() · book() · flush() · otherRun() · announce(text) · confirm(question) · label(place) "Figure 1.1"
            menu() the Improve menu's element or null · placeMenu() · menuFocus() → false when it is gone
            focusBack(from) after the panel closed · changed() after a new state
      open({ pick, figure, at })   pick: { start, end, text } in cur().text, or null; figure: only a figure is selected
      openAtCursor(at)             at: the cursor's place in cur().text, or null
      busy()   a call runs, or an answer or the card is open: Improve is off then
+     work()   a call runs, or the card holds a figure of the AI or a word of the author, or Try again keeps one
+     confirm("leave" | "replace") → true: nothing would be lost, or the author said yes. It closes nothing
+     lost()   closes; true when work went with it (another tab changed the text), so the caller can say so
 
    THE PURE PART (kdpFigurePanel.*), tested without a page:
      LIMITS · KINDS (the 5 rows) · FULL · PART_ONLY (why the entries are off)
@@ -161,11 +165,24 @@
   const INFO = svg(16, 16, 1.8, '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>');
   const PAD = 8;            // px kept free inside the editor card and the window
   const LOW = 200;          // px: with less of the card in view, the panel takes the window
+  // [title, text, the button that goes on]
+  const QUESTIONS = {
+    close: ['Close without the figure?', 'Your figure is not saved. It goes away if you close it.', 'Close'],
+    leave: ['Leave without the figure?', 'Your figure is not saved. It goes away if you leave.', 'Leave'],
+    replace: ['Go on without the figure?', 'This section gets another text, and your figure goes away. It is not saved.', 'Go on'],
+    running: ['Stop the AI and go on?', 'The AI is still reading your text for a figure. Its answer will not be kept, and this call may still count.', 'Stop and go on'],
+    again: ['Try again?', 'A new figure takes the place of this one, with your changes. If the call fails, you keep this one. Uses AI · about 1 cent.', 'Try again'],
+    lose: ['Go on without your figure?', 'Your figure is not saved. It goes away if you go on.', 'Go on']
+  };
+  const STOPPED = 'Stopped. If the AI had already finished, this call may still count.';
 
   function create(host) {
     const { esc, ICON } = root.kdpUi;
     const say = (t) => host.announce(t);
-    /** The open panel: { el, state, from: 'menu' | 'cursor', pick, figure, place, family, type, others, error, stopped, call, at: { left, top } } */
+    /**
+     * The open panel: { el, state, from: 'menu' | 'cursor', pick, figure, place, family, type, others, error, stopped, call, at: { left, top }, kept }
+     * kept: the card that "Try again" closed (card.hold). It goes when the picture of a new figure is drawn, or after a yes.
+     */
     let P = null;
     let token = 0;
     let usage = { full: false, resets: '' };
@@ -175,10 +192,53 @@
         const b = host.book() && host.book().book_briefs, brief = Array.isArray(b) ? b[0] : b;
         return (brief && brief.trim_size) || '6x9';
       },
-      drawn: () => place(),
-      cancel: () => close(true),
+      drawn: () => { if (P && P.kept && P.state === 'card' && card.drawn()) P.kept = null; place(); },
+      say,
+      bookId: () => host.book().id,
+      section: () => host.cur().text,
+      label: (at) => host.label(at),
+      cancel: () => ask('close').then((yes) => { if (yes) close(true); }),
+      again,
       failed: () => { if (P) failed('bad_figure'); }
     });
+
+    /* ── Ask before work is lost (Part 5b) ── */
+
+    /** A running call is work only for an author who leaves: Cancel in the panel stops it without a question. */
+    const running = () => !!P && P.state === 'working';
+    /** The page's own dialog. html, not text: then its title stands over the words, not beside them. */
+    const question = (why) => { const [title, text, ok] = QUESTIONS[why]; return host.confirm({ title, html: esc(text), ok, cancel: 'Stay' }); };
+    const work = () => running() || (!!P && (!!P.kept || (P.state === 'card' && card.isWork())));
+    /** true: nothing would be lost, or the author said yes. Stay keeps every word. */
+    async function ask(why) {
+      if (!work()) return true;
+      const p = P;
+      return (await question(running() && !P.kept ? 'running' : why)) && (P === p || !P);
+    }
+    /** After Try again: go() makes the kept figure go away, so it asks first. */
+    async function losing(go) {
+      if (P.kept) {
+        const p = P, { state } = P;
+        if (!(await question('lose')) || P !== p || P.state !== state) return;
+        P.kept = null;
+      }
+      go();
+    }
+
+    /** "Try again" on the card: '' when the call started or the author stays, else why there is no call. */
+    async function again() {
+      const p = P;
+      const why = () => (usage.full ? `You have used your AI for this month. It resets on ${usage.resets}. You can still change this figure.`
+        : follow() ? '' : 'The text you selected has changed, so the AI cannot read it again. You can still change this figure.');
+      if (why()) return why();
+      if (card.changed()) {
+        if (!(await question('again')) || P !== p || P.state !== 'card') return '';
+        if (why()) return why();
+      }
+      P.kept = card.hold();
+      suggest();
+      return '';
+    }
 
     const editor = () => host.els() && host.els().main.querySelector('[data-editor]');
     const $ = (s) => (P ? P.el.querySelector(s) : null);
@@ -241,9 +301,10 @@
       if (P.state === 'list') return listHtml();
       if (P.state === 'type') return typeHtml();
       if (P.state === 'working') return workingHtml();
-      if (P.state === 'nofit') return noteHtml('warning', noFit(P.type, P.others), button('other', 'Pick another type') + (P.type === 'auto' ? '' : button('empty', 'Start empty')));
+      const mine = P.kept ? button('kept', 'Back to my figure') : '';   // in the place of Cancel: the card has its own
+      if (P.state === 'nofit') return noteHtml('warning', noFit(P.type, P.others), mine + button('other', 'Pick another type') + (P.type === 'auto' ? '' : button('empty', 'Start empty')));
       const e = errorWords();
-      return noteHtml(e.kind, e.text, (e.retry && !P.empty ? button('suggest', 'Try again') : '') + (e.empty ? button('empty', 'Start empty') : '') + button('close', 'Cancel'));
+      return noteHtml(e.kind, e.text, mine + (e.retry && !P.empty ? button('suggest', 'Try again') : '') + (e.empty ? button('empty', 'Start empty') : '') + (mine ? '' : button('close', 'Cancel')));
     }
 
     /** A new state: drawn, placed, said, and focused unless the author is typing. */
@@ -275,24 +336,33 @@
 
     /* ── Place (design 100c S13) ── */
 
-    /** What the panel may cover: the editor card, cut by the window. */
-    function region() {
+    /** What the panel may cover: the editor card, cut by the window. tall: the window's whole height. */
+    function region(tall) {
       const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
       const c = host.els().main.querySelector('.wr-card');
       const b = c ? c.getBoundingClientRect() : { left: 0, top: 0, right: vw, bottom: vh };
       const r = { left: Math.max(b.left, 0) + PAD, right: Math.min(b.right, vw) - PAD, top: Math.max(b.top, 0) + PAD, bottom: Math.min(b.bottom, vh) - PAD };
-      if (r.bottom - r.top < LOW) { r.top = PAD; r.bottom = vh - PAD; }
+      if (tall || r.bottom - r.top < LOW) { r.top = PAD; r.bottom = vh - PAD; }
       return r;
     }
 
     function place() {
       if (!P || !P.el.isConnected) return;
-      const { el } = P, R = region(), menu = host.menu();
-      el.style.maxWidth = `${Math.floor(R.right - R.left)}px`;
-      el.style.maxHeight = `${Math.floor(R.bottom - R.top)}px`;
-      // Too little height: smaller tiles, so that the buttons and why one is off show without a scroll.
-      el.classList.remove('is-low');
-      if (el.scrollHeight > el.clientHeight + 1) el.classList.add('is-low');
+      const { el } = P, menu = host.menu(), isCard = P.state === 'card', scrolled = el.scrollTop;
+      let R;
+      // Too little height: smaller tiles, then the window's height, then both, so that the buttons and why one is
+      // off show without a scroll. A card that took the window keeps it, so it does not jump while the author types.
+      for (const [tall, low] of P.tall && isCard ? [[true, false]] : [[false, false], ...(isCard ? [] : [[false, true]]), [true, false], ...(isCard ? [] : [[true, true]])]) {
+        R = region(tall);
+        el.style.maxWidth = `${Math.floor(R.right - R.left)}px`;
+        el.style.maxHeight = `${Math.floor(R.bottom - R.top)}px`;
+        el.classList.toggle('is-low', low);
+        P.tall = tall;
+        if (el.scrollHeight <= el.clientHeight + 1) break;
+      }
+      el.scrollTop = scrolled;
+      const foot = el.querySelector('.fig-foot');
+      el.style.scrollPaddingBottom = foot ? `${foot.offsetHeight + PAD}px` : '';   // a field with the focus is never under the buttons
       const w = el.offsetWidth, h = el.offsetHeight;
       if (menu) {
         // Beside the menu when the card has room for both (the menu moves left for it), else in its place.
@@ -314,7 +384,8 @@
       }
       const at = P.at || R;
       el.style.left = `${Math.round(Math.max(R.left, Math.min(at.left, R.right - w)))}px`;
-      el.style.top = `${Math.round(Math.max(R.top, Math.min(at.top, R.bottom - h)))}px`;
+      // The card grows and shrinks with its fields: it stands at the top, so only its lower edge moves.
+      el.style.top = `${Math.round(isCard ? R.top : Math.max(R.top, Math.min(at.top, R.bottom - h)))}px`;
     }
 
     /* ── Open and close ── */
@@ -361,6 +432,13 @@
       if (focus) host.focusBack(from);
     }
 
+    /** The text of the section is replaced: away without a question. true: a figure or a running call went with it. */
+    function lost() {
+      const was = work();
+      drop();
+      return was;
+    }
+
     /** One step back; from the list the panel closes, and the menu has the focus again when it is there. */
     function back() {
       if (P.state === 'list') {
@@ -370,6 +448,8 @@
         if (from !== 'menu' || !host.menuFocus()) host.focusBack(from);
       } else if (P.state === 'type') show('list');
       else if (P.state === 'working') cancel();
+      else if (P.kept && P.state !== 'card') giveBack('');
+      else if (P.state === 'card') ask('close').then((yes) => { if (yes && P && P.state === 'card') show('type'); });
       else show('type');
     }
 
@@ -409,7 +489,10 @@
 
     async function suggest() {
       if (!P || P.state === 'working' || P.from !== 'menu') return;
-      if (suggestWhy()) { if (P.state !== 'type') show('type'); return; }   // the month filled up since: the types say why
+      if (suggestWhy()) {   // the month filled up since: the types say why, or the error when a figure waits behind it
+        if (P.kept) failed('monthly_limit'); else if (P.state !== 'type') show('type');
+        return;
+      }
       P.empty = false;
       const c = host.cur();
       if (!follow()) { failed('text_changed'); return; }
@@ -451,18 +534,33 @@
       token++;
       if (P.call) P.call.abort();
       P.call = null;
+      if (P.kept) { giveBack(STOPPED); return; }
       P.stopped = true;
       show('type');
       say('Stopped. Your section did not change.');
     }
 
-    function openCard(o) {
-      P.empty = o.origin === 'm';   // Start empty used no AI, so a failure offers no AI "Try again"
-      show('card', `Check your ${familyOf(o.figure.type)}. ${o.figure.caption}`.trim());
-      card.open(o);
+    /** The card in the panel. fill() draws it. */
+    function showCard(words, fill) {
+      P.tall = false;
+      show('card', words);
+      fill();
       const t = $('#figTitle'), ed = editor();
       if (t && !(ed && ed.contains(document.activeElement))) t.focus({ preventScroll: true });
       place();
+    }
+
+    function openCard(o) {
+      P.empty = o.origin === 'm';   // Start empty used no AI, so a failure offers no AI "Try again"
+      showCard(`${root.kdpFigureCardRules.title(o.figure.type)}. ${o.figure.caption}`.trim(), () => card.open(o));
+    }
+
+    /** The figure from before Try again, with every change in it. why: a line for its foot, or "". */
+    function giveBack(why) {
+      const { kept } = P, words = `${why} Your figure is back.`.trim();
+      P.kept = null;
+      follow();   // the author may have typed above the passage
+      showCard(words, () => card.back(kept, P.place, why, words));
     }
 
     /* ── Events ── */
@@ -495,8 +593,9 @@
       if (act === 'suggest') suggest();
       else if (act === 'cancel') cancel();
       else if (act === 'close') close(true);
-      else if (act === 'other') openFamily(P.others.length ? familyOf(P.others[0]) : P.family, P.others[0] || P.type);
-      else if (act === 'empty') openCard({ figure: emptyFigure(P.type), numbers: [], origin: 'm', place: P.place });
+      else if (act === 'kept') giveBack('');
+      else if (act === 'other') losing(() => openFamily(P.others.length ? familyOf(P.others[0]) : P.family, P.others[0] || P.type));
+      else if (act === 'empty') losing(() => openCard({ figure: emptyFigure(P.type), numbers: [], origin: 'm', place: P.place }));
     }
 
     function onKey(e) {
@@ -504,11 +603,12 @@
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); return; }
       if (e.key === 'Tab') {
         // The focus stays in the panel; Back and Esc leave it.
-        const all = [...P.el.querySelectorAll('button')].filter((b) => b.tabIndex >= 0);
+        const all = [...P.el.querySelectorAll('button, input, textarea')].filter((b) => b.tabIndex >= 0 && b.getClientRects().length);
         const i = all.indexOf(document.activeElement);
         if (all.length && (e.shiftKey ? i <= 0 : i === all.length - 1)) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
         return;
       }
+      if (P.state === 'card') return;   // card.js has its own keys
       const set = [...P.el.querySelectorAll(P.state === 'list' ? '.fig-row' : '[role="radio"]')];
       const i = set.indexOf(document.activeElement);
       if (i < 0) return;
@@ -531,7 +631,8 @@
     document.addEventListener('scroll', (e) => { if (P && !(e.target.nodeType === 1 && P.el.contains(e.target))) soon(); }, true);
 
     return {
-      open, openAtCursor, close, drop,
+      open, openAtCursor, close, drop, lost, work,
+      confirm: ask,
       busy: answered,
       /** from: "menu" or "cursor", to ask about one way in. */
       isOpen: (from) => !!P && (!from || P.from === from),

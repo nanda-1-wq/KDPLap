@@ -189,13 +189,15 @@ const test = async page => {
 
   /* ── 8. Where it stands (100c S13) ── */
   await h.text(FIG_TEXT);
-  const fits = (b) => b.card && b.win && !b.side && !b.page && !b.over;
+  // Decided at STOP 5a: what does not fit the editor card may use the window's height. The card with the figure always
+  // may; the list and the types stay inside the editor card where they fit (1440 and 1287).
+  const fits = (b, s, w) => (b.card || s === 'card' || w <= 900) && b.win && !b.side && !b.page && !b.over;
   // A room of 1440 px (720 × 450) is what 200% zoom leaves.
   for (const [w, ht, name] of [[1440, 900, '1440'], [1287, 728, '1287 × 728'], [900, 728, '900'], [720, 450, '200% zoom']]) {
     await page.setViewportSize({ width: w, height: ht });
     await page.waitForTimeout(150);
     const bad = [];
-    const look = async (s) => { await page.waitForTimeout(60); const x = await h.box(); if (!(ht < 500 ? x.win && !x.side && !x.page && !x.over : fits(x))) bad.push(`${s} ${JSON.stringify(x)}`); };
+    const look = async (s) => { await page.waitForTimeout(60); const x = await h.box(); if (!(ht < 500 ? x.win && !x.side && !x.page && !x.over : fits(x, s, w))) bad.push(`${s} ${JSON.stringify(x)}`); };
     await h.menu(A, B);
     await page.click('[data-imp-image]'); await look('list');
     await page.click('[data-fig-kind="diagram"]'); await look('types');
@@ -222,7 +224,7 @@ const test = async page => {
       ok((await small()) === 0, `${name}: the tiles stay 44 px or more`);
       await page.mouse.click(w - 700, 20);
     }
-    ok(!bad.length && seen && pic, `${name}: inside the editor card and the window, over nothing, all of it reachable${bad.length ? ` (${bad.join(' ; ')})` : ''}`);
+    ok(!bad.length && seen && pic, `${name}: inside the editor card or the window's height, over nothing, all of it reachable${bad.length ? ` (${bad.join(' ; ')})` : ''}`);
     if (ht === 728 && w > 1000) ok(await g(() => document.documentElement.scrollHeight <= innerHeight), '1287 × 728: 06 is still one screen');
   }
   // Beside the menu when there is room: the menu at the floating button of a passage near the left edge.

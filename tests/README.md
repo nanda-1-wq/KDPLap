@@ -125,6 +125,7 @@ node tools/figure-widths.mjs --check                # v4: tests/fixtures/font-wi
 deno test --allow-read tests/figures-server.test.js # v4 Part 4: generate's lib/figures.ts, word count and sentence count against the browser's; the icon names of figure_suggest against 09's set
 deno test --allow-read tests/figure-numbers.test.js # v4 Part 4: numbers in a figure that have no source (js/shared/figure-numbers.js = generate's lib/figure_numbers.ts), the number words
 deno test --allow-read tests/figure-panel.test.js   # v4 Part 5a: the panel's rules: why Suggest is off (= the server's limits and counts), the words of every answer and error, the 11 empty figures
+deno test --allow-read tests/figure-card.test.js    # v4 Part 5b: the card's rules: every pair of the 8 diagram types both ways, limits, numbers of a bar, insertOff, what counts as work, the Research text = the server's
 deno test --allow-read tests/figures-text.test.js   # v4: a figure line in markdown-lite, word-budget, sentences, text-checks and qc-rules
 deno test --allow-read tests/figures-typst.test.js  # v4: a figure as Typst source (11 types, 4 styles, 6 trims), hostile labels stay strings
 deno test --allow-read tests/shared-png.test.js     # v4: the PNG writer (js/shared/png.js) and its place before js/cover/export.js on every page
@@ -411,7 +412,15 @@ tests/browser/run.sh write t-shots-e18.js   # STOP 3 compare shots (85, 85b, 86 
 tests/browser/run.sh write t-fig-block.js   # a figure line in the real editor: the gray box, a broken one, tokens kept byte for byte, words, Checks, Show, Improve, Compare
 # v4 Part 5a: the write mock answers figure_suggest through window.__fig (reply, fail, aborted); fixture-figures.js has the shared helpers and the made-up figures
 tests/browser/run.sh write t-fig-panel.js   # Create image in the menu, the 5 rows, the types, keyboard, what is off and why, the toolbar's Insert figure, where the panel stands (1440, 1287 x 728, 900, 200% zoom)
-tests/browser/run.sh write t-fig-suggest.js # the call (8 keys, once), Cancel, every answer and error, hostile labels, the simple card, Start empty for 11 types, typing and leaving
+tests/browser/run.sh write t-fig-suggest.js # the call (8 keys, once), Cancel, every answer and error, hostile labels, Start empty for 11 types, typing and leaving
+# v4 Part 5b, the card with the figure
+tests/browser/run.sh write t-fig-card.js         # limits and pastes, a fast typist, input methods, the picture, alt text, the foot, keyboard, sizes, S8
+tests/browser/run.sh write t-fig-card-types.js   # fields, add and remove for the 11 types, the type switch, bar numbers, the icon search, too tall, too many characters, the answers of the early test
+tests/browser/run.sh write t-fig-card-numbers.js # Verify: no source: at open, after an edit, 02 Research slow or not there, the dashed edge, Remove this number
+tests/browser/run.sh write t-fig-card-leave.js   # the question before a figure is lost, Try again, a text replaced by another tab
+tests/browser/run.sh write t-fig-card-again.js   # Try again keeps the figure: Cancel, Back, Esc, an error, does not fit, a figure we cannot draw
+tests/browser/run.sh write t-fig-card-again-leave.js # what makes that figure go away, leaving, 02 Research that comes during the call
+# pictures: t-shots-v4-p5b.js, then t-shots-v4-p5b-types.js, then t-shots-v4-p5b-sheet.js (never in a sweep)
 tests/browser/run.sh write t-shots-v4-p5a.js # pictures of 14 states at 3 sizes and 2 sheets beside the design → docs/reviews/v4-create-image/part5a/ (never in a sweep)
 tests/browser/run.sh write t-shots-v4-p2.js # pictures of 06 at 1440 and 900 → docs/reviews/v4-create-image/part2/ (never in a sweep)
 # E18 Part 4 ([ ] blanks: js/blank-rules.js, the same rule as generate lib/blanks.ts; deno test --allow-read tests/blank-rules.test.js)

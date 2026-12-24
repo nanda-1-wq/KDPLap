@@ -15,6 +15,9 @@ const test = async page => {
   const drawn = () => page.waitForSelector('[data-fig-picture] svg', { timeout: 5000 });
   /** From the working state: an answer, then the state it leads to. */
   const answer = async (status, body, next) => { await h.reply(status, body); await h.waitState(next); };
+  // Part 5b: a figure of the AI is work, so closing it asks first.
+  const drop = async (how) => { await (how ? page.click(how) : page.keyboard.press('Escape')); await h.answer('Close'); };
+  const caption = () => page.inputValue('#fig-caption');
   await page.setViewportSize({ width: 1440, height: 900 });
   await h.text(FIG_TEXT);
   const versions = st.versions.length;
@@ -49,18 +52,18 @@ const test = async page => {
   await h.fits({ ...FIG_STEPS, type: 'comparison', items: [['Way', 'Chair'], ['Safe', 'Yes']], caption: 'Chair and floor' });
   await h.waitState('card');
   await drawn();
-  ok((await txt('#figTitle')) === 'Check your diagram' && (await txt('[data-fig-caption]')) === 'Chair and floor' && (await h.buttons()) === 'Cancel' && (await h.focus()) === 'title', `the card: title, caption, only Cancel (${await h.buttons()})`);
+  ok((await txt('#figTitle')) === 'Check your diagram' && (await caption()) === 'Chair and floor' && (await has('[data-fig-again]')) && (await has('[data-fig-cancel]')) && (await h.focus()) === 'title', 'the card: title, caption, Try again and Cancel');
   const pic = await g(() => { const s = document.querySelector('[data-fig-picture] svg'), v = s.getAttribute('viewBox').split(' ').map(Number), r = s.getBoundingClientRect(); return { k: r.width / v[2], ratio: r.width / r.height - v[2] / v[3], in: r.right <= document.querySelector('[data-fig-panel]').getBoundingClientRect().right }; });
   ok(Math.abs(pic.k - 14 / 9) < 0.01 && Math.abs(pic.ratio) < 0.05 && pic.in, `9 pt shows as 14 px (${JSON.stringify(pic)})`);
   ok((await live()).startsWith('Check your diagram'), 'announced');
-  await page.keyboard.press('Escape');
-  ok((await state()) === 'type', 'Esc on the card: one step back');
+  await drop();
+  ok((await state()) === 'type', 'Esc on the card, then Close: one step back');
   await page.click('[data-fig-type="steps"]');
   await h.ask();
   await h.fits(FIG_STEPS);
   await h.waitState('card');
-  await page.click('[data-fig-cancel]');
-  ok((await state()) === '' && (await h.focus()) === 'editor' && !(await dis('[data-imp-open]')), 'Cancel on the card closes everything, the editor has the focus');
+  await drop('[data-fig-cancel]');
+  ok((await state()) === '' && (await h.focus()) === 'editor' && !(await dis('[data-imp-open]')), 'Cancel on the card, then Close: everything closes, the editor has the focus');
   ok(st.versions.length === versions, 'nothing was written to the book');
 
   /* ── 4. Hostile and wrong answers ── */
@@ -71,8 +74,8 @@ const test = async page => {
   await h.waitState('card');
   await drawn();
   await page.waitForTimeout(150);
-  ok(!(await has('[data-fig-panel] img, [data-fig-panel] script')) && !(await g(() => window.__evil)) && (await txt('[data-fig-caption]')) === EVIL, 'hostile labels, caption and alt text stay text');
-  await page.keyboard.press('Escape');
+  ok(!(await has('[data-fig-panel] img, [data-fig-panel] script')) && !(await g(() => window.__evil)) && (await caption()) === EVIL, 'hostile labels, caption and alt text stay text');
+  await drop();
   for (const [name, body] of [
     ['a figure that does not pass the check', { fits: true, figure: { ...FIG_STEPS, items: 'x' }, numbers: [] }],
     ['no figure', { fits: true, numbers: [] }],
@@ -100,7 +103,7 @@ const test = async page => {
   n = await nofit([EVIL, 'constructor', 'steps', 7]);
   ok(n === 'Your text does not list steps. Pick another type, or Start empty.' && !(await has('[data-fig-panel] img')), `unknown types from the server are left out (${n})`);
   await h.act('empty');
-  ok((await state()) === 'card' && (await txt('[data-fig-caption]')) === 'No labels yet.', 'Start empty from there');
+  ok((await state()) === 'card' && (await caption()) === '' && !(await has('[data-fig-again]')), 'Start empty from there: no Try again');
   await page.keyboard.press('Escape');
   await page.click('[data-fig-type="auto"]');
   n = await nofit([]);
@@ -111,7 +114,7 @@ const test = async page => {
   await h.fits(FIG_STEPS);
   await h.waitState('card');
   ok(true, 'and any diagram type is right for it');
-  await page.keyboard.press('Escape');
+  await drop();
   await page.click('[data-fig-type="steps"]');
 
   /* ── 6. Refusals and failures ── */
@@ -167,11 +170,13 @@ const test = async page => {
       await page.click(`[data-fig-type="${t}"]`);
       await h.act('empty');
       await drawn();
-      if ((await txt('[data-fig-caption]')) !== 'No labels yet.' || (await txt('#figTitle')) !== `Check your ${family}` || (await h.buttons()) !== 'Cancel') empty.push(t);
+      // S10 names the infographic; a diagram has its type row for that.
+      const title = `Check your ${{ bars: 'bar chart', numbers: 'key numbers' }[t] || family}`;
+      if ((await caption()) !== '' || (await txt('#figTitle')) !== title || (await has('[data-fig-again]'))) empty.push(t);
       await page.keyboard.press('Escape');
     }
   }
-  ok(!empty.length, `Start empty draws the empty picture, "No labels yet." and no AI (${empty})`);
+  ok(!empty.length, `Start empty draws the empty picture, its title, no AI, and Esc asks nothing (${empty})`);
   ok(!icons.length && !(await g(() => !!(window.kdpCover && kdpCover.iconSet))), 'the 540 KB icon set was not loaded so far');
   await page.click('[data-fig-type="icons"]');
   await h.act('empty');
@@ -183,8 +188,8 @@ const test = async page => {
   await h.fits({ ...FIG_STEPS, type: 'icons', items: [{ icon: 'armchair', label: 'Sit' }, { icon: 'heart', label: 'Breathe' }, { icon: '', label: 'Rest' }] });
   await h.waitState('card');
   await drawn();
-  ok(icons.length === 1 && (await txt('#figTitle')) === 'Check your infographic', `an Icon list loads it, once (${icons.length})`);
-  await page.click('[data-fig-cancel]');
+  ok(icons.length === 1 && (await txt('#figTitle')) === 'Check your icon list', `an Icon list loads it, once (${icons.length}, ${await txt('#figTitle')})`);
+  await drop('[data-fig-cancel]');
 
   // The drawing fails: Start empty offers no AI call, a suggestion does. The month fills up before "Try again".
   await g(() => { window.__svg = window.kdpFigureSvg; window.kdpFigureSvg = { draw: () => { throw new Error('test'); } }; });
@@ -237,11 +242,12 @@ const test = async page => {
   await h.fits(FIG_STEPS);
   await h.waitState('card');
   ok((await h.focus()) === 'editor', 'the card opens, and the focus stays where the author types');
-  await page.click('[data-fig-cancel]');
+  await drop('[data-fig-cancel]');
   await h.panel('Turn it', 'need to.', 'diagram');
   await h.ask();
   const gone = await aborted();
   await page.click(`[data-section="${st.s43}"]`);
+  await h.answer('Stop and go on');   // Part 5b: a running call asks too
   await h.until(() => !document.querySelector('[data-fig-panel]'));
   await h.fits(FIG_STEPS);
   await page.waitForTimeout(150);
@@ -249,9 +255,11 @@ const test = async page => {
   await h.text(FIG_TEXT);
   await h.panel(A, B, 'diagram');
   await h.ask();
-  await page.click('[data-go-step="5"], [data-step="5"]').catch(() => {});
-  await h.until(() => !document.querySelector('[data-fig-panel]'), null, 3000).catch(() => {});
-  ok((await state()) === '' && (await aborted()) >= 1, 'another step: the same');
+  const last = await aborted();
+  await page.click('[data-step="5"]');
+  await h.answer('Stop and go on');
+  await h.until(() => !document.querySelector('[data-fig-panel]'));
+  ok((await state()) === '' && (await aborted()) === last + 1, 'another step: the same');
   return log.join('\n');
 
   function dis(s) { return g((x) => { const e = document.querySelector(x); return !e ? null : e.disabled || e.getAttribute('aria-disabled') === 'true'; }, s); }

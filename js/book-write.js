@@ -324,18 +324,27 @@
    */
   const openSection = (id, opts) => openTarget('section', id, opts);
 
+  const FIGURE_LOST = 'Your open figure is closed, because the text of this section changed. The figure was not saved.';
+  /** v4: the text was replaced while a figure was open. Said on the page, never silently. */
+  function figureLost() {
+    note = { kind: 'warning', text: FIGURE_LOST };
+    if (active()) renderNotes();
+    announce(FIGURE_LOST);
+  }
+
   /** E17: a section or a book part (type 'part') in the same editor. */
   async function openTarget(type, id, opts = {}) {
     const token = ++sectionToken;
     clearIdle();
     G.dropOther(id);   // an old section's result card
     if (imp.sectionId() && imp.sectionId() !== id) imp.reset();
-    imp.dropFigure();
+    const lost = imp.loseFigure();   // the author was not asked, so this text came from outside
     const hit = type === 'section' ? findSection(id) : null;
     const part = type === 'part' ? P.byId(id) : null;
     if (hit) open.add(hit.c.id);
     cur = { type, id, kind: part ? part.kind : null, state: 'loading', versions: null, versionsState: 'idle' };
     if (!opts.keepNote) note = null;
+    if (lost) figureLost();
     if (active()) {
       renderAll();
       history.replaceState(history.state, '', `?id=${encodeURIComponent(book.id)}&step=6${query()}`);
@@ -488,7 +497,10 @@
     }
   }
 
-  async function restore(versionId) {
+  /** An open figure is asked about first (v4 Part 5b). */
+  const restore = (versionId) => { if (cur && cur.state === 'ready' && !cur.conflict && !genBusy()) imp.replaceText(() => restoreNow(versionId)); };
+
+  async function restoreNow(versionId) {
     if (!cur || cur.state !== 'ready' || cur.conflict || genBusy()) return;
     const ok = await makeVersion('restore');
     if (!ok) return;
@@ -592,8 +604,9 @@
     if (!cur || cur.id !== id || cur.state !== 'ready' || cur.conflict) return;
     const what = noun();
     if (!dirty() && !cur.hasDraft && !saver.hasUnsaved()) {
+      const figure = imp.figureWork();
       await openTarget(cur.type, id, { keepNote: true });
-      announce(`This ${what} was updated in another tab. The newest text is shown.`);
+      announce(`This ${what} was updated in another tab. The newest text is shown.${figure ? ` ${FIGURE_LOST}` : ''}`);
       return;
     }
     let base = serverBase;
@@ -2041,6 +2054,8 @@
       noun,
       otherRun: () => { if (cur) { cur.otherRun = true; if (active()) { renderHead(); G.render(); imp.refresh(); } } },
       confirm: confirmDialog,
+      chapters: () => chapters,
+      figureLost,
       // G5: the Checks tab follows Improve (Fix off while a suggestion is open, the Fix major queue).
       // The Needs review alert's Run AI check is off while a Fix major queue runs (G5 live note 3).
       checksChanged: () => { if (chk) chk.refresh(); if (active()) renderNotes(); },

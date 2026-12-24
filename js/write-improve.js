@@ -35,6 +35,9 @@
    shares the selection, the hint line and the gates: a figure request, answer
    or card and an Improve suggestion are never open at the same time.
    imp.dropFigure() closes the panel and its answer (the author leaves the section).
+   Part 5b: imp.confirmLeave() asks first when a figure or a running call would be lost.
+   imp.replaceText(run) asks the same before Generate and Restore. When the text is replaced
+   from outside, imp.loseFigure() says true (or host.figureLost() is called), and 06 says so.
 
    Fix major (PRODUCE G5, design 22d, 6 to 10): a queue of major findings,
    one at a time, each as a normal Custom suggestion pre-filled with the
@@ -514,6 +517,8 @@
       flush: host.flush,
       otherRun: host.otherRun,
       announce: host.announce,
+      confirm: host.confirm,
+      label: (place) => kdpFigureCardRules.placeLabel(host.chapters(), cur().id, cur().text, place.from === 'selection' ? place.end : place.at),
       menu: () => (menu ? menu.el : null),
       placeMenu: () => placeMenu(),
       /** Back from the panel's list: the menu again, on its row. */
@@ -1379,10 +1384,16 @@
       }
     });
 
+    let seen = null;   // the section and its text at the last edit or draw
+    const see = () => { const c = cur(); seen = c ? { id: c.id, text: c.text } : null; };
+
     /** Called by book-write after the main shell renders (a new editor). */
     function render() {
-      fig.drop();   // a new text: the figure's answer was for the old one
-      if (menu &&!document.contains(menu.anchor)) { menu.el.remove(); menu = null; }
+      // The figure stays when only the page around the same text was drawn again (a run's card was closed).
+      const same = seen && seen.id === cur().id && seen.text === cur().text && fig.busy() && !['conflict', 'gen_here', 'loading'].includes(host.why());
+      if (!same && fig.lost()) host.figureLost();
+      see();
+      if (menu && !document.contains(menu.anchor)) { menu.el.remove(); menu = null; }
       lastRange = null;
       bindEditor(editor());
       renderCard();
@@ -1393,6 +1404,7 @@
     /** Called on every edit: the passage may have moved or gone (the highlight follows, once a frame). */
     let paintRaf = 0;
     function onInput() {
+      see();
       if (menu) closeMenu(false);
       fig.onInput();
       clearGap();
@@ -1441,6 +1453,7 @@
     }
 
     async function confirmLeave() {
+      if (!(await fig.confirm('leave'))) return false;   // the caller closes the figure when the author really leaves
       if (queueOn()) {
         if (imp && imp.queued && imp.state === 'applying') return false;
         const yes = await host.confirm({ title: 'Leave and stop Fix major?', text: 'Accepted changes stay.', ok: 'Leave', cancel: 'Stay' });
@@ -1462,6 +1475,12 @@
       return true;
     }
 
+    /** Generate and Restore put another text in the section: run() starts at once, or after the author gives up the figure. */
+    function replaceText(run) {
+      if (!fig.work()) return run();
+      return fig.confirm('replace').then((yes) => { if (!yes) return undefined; fig.drop(); refresh(); return run(); });
+    }
+
     function reset() {
       fig.drop();
       if (imp && imp.abort) imp.abort.abort();
@@ -1481,6 +1500,9 @@
       confirmLeave,
       reset,
       dropFigure: () => fig.drop(),
+      loseFigure: () => fig.lost(),
+      figureWork: () => fig.work(),
+      replaceText,
       openFor,
       offText: () => { const w = offWhy(); return w ? (WHY_TEXT[w] || WHY_TEXT.loading) : ''; },
       sectionId: () => (imp ? imp.sid : fq ? fq.sid : null),

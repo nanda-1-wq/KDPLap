@@ -4,7 +4,7 @@
 
    The same rule as supabase/functions/generate/lib/figure_numbers.ts, line for line
    (the test runs both on the same cases). The server uses it on the AI's figure; the
-   browser uses it after an edit (Parts 5 and 7). Not loaded on a page yet.
+   browser uses it after an edit (the card of 06, Part 5b; 07, Part 7).
 
    kdpFigureNumbers.unsourced(figure, sources) → [{ text, place }]
      figure: a clean figure (kdpFigures.check). sources: texts (the passage, Research).

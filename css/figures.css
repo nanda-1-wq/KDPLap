@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════
-   NicheInk · Create image in 06 Write (v4, Part 5a; designs 100, 100c S13, 100d, 101 S14)
+   NicheInk · Create image in 06 Write (v4, Parts 5a and 5b; designs 100, 100b, 100c S13, 100d, 101 S14)
    /css/figures.css   (used by app/book.html, after app.css)
 
    The panel floats like the Improve menu. js/figures/panel.js keeps it inside
@@ -19,6 +19,13 @@
   --app-fig-tile-min: 6.25rem; /* 3 tiles beside each other, fewer with large text */
   --app-fig-wait-h: 180px;     /* 100 S5: the empty box while the AI reads */
   --app-fig-pill-pad: 2px 9px; /* 101 S14: "Coming next" */
+  --app-fig-kind-min: 7.5rem;  /* 100b S6: 4 types beside each other, fewer with large text */
+  --app-fig-pic-max: max(9rem, calc(100vh - 34rem)); /* the picture leaves room for a field in a low window (100c S13) */
+  --app-fig-warn-room: 3rem;   /* and for a warning under it */
+  --app-fig-label-h: 1.25rem;  /* the line of a field's name */
+  --app-fig-short-w: 9.5rem;   /* a time, a value, a number, a unit */
+  --app-fig-num-min: 12rem;    /* a number's words, before its button goes to the next line */
+  --app-fig-count-track: 0.04em; /* 100b: "LABELS · 3 OF 8" */
 }
 
 .wr-imp-menu[hidden] { display: none; }
@@ -125,9 +132,73 @@
 .fig-working { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-lg); font-weight: 500; }
 .fig-wait { height: var(--app-fig-wait-h); border: 1px dashed var(--stone-2); border-radius: var(--radius-md); background: var(--surface-2); }
 
-/* The card */
+/* The card (js/figures/card.js; 100b S6, S8, S10) */
+.fig-panel[data-state="card"] { overflow-anchor: none; scroll-padding-top: var(--space-5); }   /* card.js keeps the field with the focus in its place */
+.fig-panel [role="status"]:empty, .fig-panel [data-fig-hidden]:empty, .fig-panel [data-fig-numbers]:empty, .fig-panel [data-fig-again-say]:empty { display: none; }
+.fig-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+
+.fig-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--app-fig-kind-min)), 1fr)); gap: var(--space-2); }
+.fig-kind { min-height: var(--control-h); padding: var(--space-1) var(--space-3); border: 1px solid var(--stone); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font-family: inherit; font-size: var(--text-md); font-weight: 500; cursor: pointer; }
+.fig-kind:hover { background: var(--surface-2); }
+.fig-kind[aria-checked="true"] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.fig-kind[aria-disabled="true"] { background: var(--surface-2); color: var(--muted); cursor: default; }
+.fig-kind:focus-visible, .fig-ic:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
 .fig-picture { min-height: var(--app-fig-tile-h); display: flex; align-items: center; justify-content: center; padding: var(--space-4); border: 1px solid var(--mist); border-radius: var(--radius-md); background: var(--surface-2); }
-.fig-picture svg { display: block; max-width: 100%; height: auto; }
-.fig-caption { font-family: var(--font-read); font-size: var(--text-base); line-height: 1.5; color: var(--ink-2); text-align: center; }
+.fig-canvas { position: relative; min-width: 0; }
+.fig-canvas svg { display: block; max-width: 100%; height: auto; max-height: var(--app-fig-pic-max); }
+.fig-picture:has(+ :not(:empty)) svg { max-height: calc(var(--app-fig-pic-max) - var(--app-fig-warn-room)); }
+.fig-canvas .fig-over.fig-over { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; overflow: visible; pointer-events: none; }
+.fig-mark { fill: none; stroke: var(--warning); stroke-width: 1.5; stroke-dasharray: 4 3; }
+
+/* Numbers and their sources */
+.fig-nums { list-style: none; display: flex; flex-direction: column; margin: 0 0 var(--space-2); padding: 0; }
+.fig-num { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--mist); font-size: var(--text-md); }
+.fig-num-t { flex: 1 1 var(--app-fig-num-min); min-width: 0; color: var(--ink-2); }
+.fig-ok, .fig-verify { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); font-weight: 500; }
+.fig-ok { color: var(--success); }
+.fig-verify { padding: var(--app-fig-pill-pad); border: 1px solid currentColor; border-radius: var(--radius-pill); background: var(--warning-bg); color: var(--warning); }
+
+/* The fields */
+.fig-fields { display: flex; flex-direction: column; gap: var(--space-3); }
+.fig-count { font-family: var(--font-label); font-size: var(--text-xs); letter-spacing: var(--app-fig-count-track); color: var(--graphite); }
+.fig-item { display: flex; align-items: flex-start; gap: var(--space-2); }
+.fig-field { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.fig-field label, .fig-lab { font-size: var(--text-sm); line-height: var(--app-fig-label-h); font-weight: 500; }
+.fig-panel .fig-field input, .fig-panel .fig-field textarea { width: 100%; min-width: 0; }
+.fig-panel .fig-field input { height: auto; min-height: var(--control-h); }
+.fig-field [aria-invalid="true"] { border-color: var(--danger); }
+.fig-msg { font-size: var(--text-xs); line-height: 1.4; color: var(--graphite); }
+.fig-msg.is-wrong { color: var(--danger); }
+.fig-w-short { flex: 0 1 var(--app-fig-short-w); }
+.fig-w-icon { flex: 0 0 var(--control-h); }
+.fig-beside { align-self: flex-end; flex: 1 1 0; }
+.fig-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.fig-panel .fig-x, .fig-panel .fig-icon { flex-shrink: 0; width: var(--control-h); padding: 0; }
+.fig-item > .fig-x { margin-top: calc(var(--app-fig-label-h) + var(--space-1)); }   /* beside the field, under its label's line */
+.fig-panel .fig-x[aria-disabled="true"] { color: var(--stone-2); cursor: default; }
+.fig-x-room { flex: 0 0 var(--control-h); }
+.fig-col { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
+.fig-branch { display: flex; flex-direction: column; gap: var(--space-2); }
+.fig-under { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-left: var(--space-3); padding-left: var(--space-4); border-left: 1px solid var(--stone); }
+.fig-under > .fig-item { align-self: stretch; }
+.fig-adds { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fig-adds .fig-off { flex: 1 1 auto; }
+
+/* The icon search */
+.fig-dot { width: var(--space-2); height: var(--space-2); border-radius: 50%; background: currentColor; }
+.fig-pick { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--stone); border-radius: var(--radius-md); background: var(--surface-2); }
+.fig-pick-head { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fig-pick-head input { flex: 1 1 var(--app-fig-num-min); min-width: 0; }
+.fig-pick-list { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.fig-ics { align-self: stretch; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--control-h), 1fr)); gap: var(--space-1); }
+.fig-ic { min-height: var(--control-h); display: flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--ink); cursor: pointer; }
+.fig-ic:hover { background: var(--mist); }
+.fig-ic[aria-pressed="true"] { border: 2px solid var(--ink); }
+
 /* 100c S13: the card scrolls inside itself, its buttons stay at the bottom. */
-.fig-foot { position: sticky; bottom: calc(-1 * var(--space-5)); margin-bottom: calc(-1 * var(--space-5)); padding: var(--space-4) 0; border-top: 1px solid var(--mist); background: var(--surface); }
+.fig-foot { position: sticky; bottom: calc(-1 * var(--space-5)); z-index: 1; display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: calc(-1 * var(--space-5)); padding: var(--space-3) 0; border-top: 1px solid var(--mist); background: var(--surface); }
+.fig-foot .fig-buttons { align-items: center; }
+.fig-foot .fig-buttons .fig-note { margin-left: auto; }
+.fig-foot [aria-disabled="true"] { border-color: var(--stone); background: var(--surface-2); color: var(--muted); cursor: default; }
+.fig-foot-why { font-weight: 500; color: var(--ink); }

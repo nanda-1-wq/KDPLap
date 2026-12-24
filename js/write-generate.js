@@ -829,16 +829,17 @@
       if (b && !b.disabled) b.focus();
     }
 
-    /** Clicks on the Generate button and the run's cards. True when handled. */
+    /** Clicks on the Generate button and the run's cards. True when handled. What puts another text in asks about an open figure first. */
     function handleClick(t) {
-      if (t.hasAttribute('data-gen-chapter')) { if (t.getAttribute('aria-disabled') !== 'true') openChapterDialog(); return true; }
+      const start = (run) => { host.imp().replaceText(run); return true; };
+      if (t.hasAttribute('data-gen-chapter')) { if (t.getAttribute('aria-disabled') !== 'true') start(openChapterDialog); return true; }
       if (t.hasAttribute('data-chap-stop')) { stopChapter(); return true; }
       if (t.hasAttribute('data-chap-close')) { closeChapter(); return true; }
-      if (t.hasAttribute('data-chap-retry')) { if (chap && !genBlock()) { chap.state = 'run'; chap.stop = false; chap.error = ''; chap.items[chap.k].status = 'wait'; runChapter(); } return true; }
-      if (t.hasAttribute('data-chap-rest')) { chap = null; renderGenShell(); openChapterDialog(); return true; }
-      if (t.hasAttribute('data-generate') || t.hasAttribute('data-gen-retry')) { if (gen && gen.phase === 'ended') gen = null; generate(false); return true; }
+      if (t.hasAttribute('data-chap-retry')) return start(() => { if (chap && !genBlock()) { chap.state = 'run'; chap.stop = false; chap.error = ''; chap.items[chap.k].status = 'wait'; runChapter(); } });
+      if (t.hasAttribute('data-chap-rest')) return start(() => { chap = null; renderGenShell(); openChapterDialog(); });
+      if (t.hasAttribute('data-generate') || t.hasAttribute('data-gen-retry')) return start(() => { if (gen && gen.phase === 'ended') gen = null; generate(false); });
       if (t.hasAttribute('data-gen-stop')) { stopGen(); return true; }
-      if (t.hasAttribute('data-gen-keep')) { keepPartial(); return true; }
+      if (t.hasAttribute('data-gen-keep')) return start(keepPartial);
       if (t.hasAttribute('data-gen-discard')) { discardPartial(); return true; }
       if (t.hasAttribute('data-gen-copy')) { copyGenText(); return true; }
       if (t.hasAttribute('data-gen-close')) { gen = null; renderGenShell(); const b = els().main.querySelector('[data-generate]'); if (b && !b.disabled) b.focus(); return true; }
