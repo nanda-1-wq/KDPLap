@@ -134,7 +134,7 @@ Tests also prove that the longest labels of every type, at its full limit, stay 
 **Part 8. Outputs (S11).** md2typst.js and book.typ (a figure keeps with its caption), epub.js and build.js (PNGs made first, then the zip; Comparison as a real HTML table, Q8), epub-check.js (every picture is in the list, is a real PNG, has alt text), kindle-preview.js, export-build.js (DOCX picture with alt text for all types; Markdown "Figure 1.1: caption" and alt), font-cmap.js. pdf-check.js needs no picture rule, because print stays vector; a new test reads the made PDF with `inspect` (pdf-check.js:27): no image, no color, nothing see-through, no line under 0.75 pt, no text under 7 pt, no fill under 10%. DOCX uses the print layout, EPUB the narrow one. EPUBCheck 5.4.0 on a book with all 11 types.
 08's Kindle preview shows Comparison as the same HTML table as the EPUB, with header cells (`th`, `scope`). If a 4 x 6 table is too wide for a phone, STOP 8 shows how it reads. **STOP 8. Nothing merges before this.**
 
-**Part 9. Full proof and security.** All suites, all byte proofs, security review, docs (CLAUDE.md, tests/README.md). **STOP 9.**
+**Part 9. Full proof and security.** All suites, all byte proofs, security review, docs (CLAUDE.md, tests/README.md). Safari: Open in 06 on a figure row. **STOP 9.**
 
 **Part 10. Deploy, then live check.** The one `generate` deploy, by Claude chat on the owner's word. Today's app keeps working with it: the stage is new, and old prompts are equal by snapshot. Then: test account only, a named test book, never 919ca117, AI cap of 5 calls, write allow-list. Measures the real cost. **STOP 10**, then push and merge on the owner's word.
 
@@ -314,6 +314,38 @@ The trial: `docs/reviews/2026-12-24-v4-figure-editor-trial.md`. "Section 8" belo
 - **Later list:** Insert card: 5 numbers with no source hide the fields at 1287 x 728.
 - **Owner's hand test in Safari** (`part6b1/hand-test.md`): PASS, Dec 25 06:41, all 8 steps, on the code of 6b1. Option+E, E (é) was used in place of Japanese. Edit itself was not in it.
 - **Later list:** a refused Try again after a mouse press in Safari does not get the focus back.
+
+## Built in Part 7 (Dec 25)
+- **07, the rules:** `js/figures/qc-figures.js` (`kdpFigureQc`, pure), used by `js/qc-rules.js`. All are warnings. One row for each figure and each problem, with the figure's printed name, the first place and "and 2 more".
+
+  | Rule | Group | Words | Mark as OK |
+  |---|---|---|---|
+  | `figure_no_source` | 2 Sources | Figure 1.1: no source for "80%" in Value 2, and 2 more. Add a source in 02 Research, or change the number. | yes |
+  | `figure_empty_label` | 1 Complete | Figure 2.3: Step 2 is empty, and 1 more. Fill them in. | no |
+  | `figure_alt` | 1 Complete | Figure 2.3 has no alt text. Write what it shows. It is read aloud on Kindle. | no |
+  | `figure_unreadable` | 1 Complete | Figure 2.3 can't be shown, so it does not print. Remove it, and make it again. | no |
+  | `figure_label_long` | 1 Complete | Figure 4.1: Step 2 is over 40 characters, and 2 more. Make them shorter. (75 in a Comparison) | yes |
+  | `figure_many` | 1 Complete | This section has 6 figures. Keep 5 or fewer: move one to another section, or remove one. | yes |
+  | `emoji` | 7 KDP rules | Figure 2.3: an emoji in Step 2, and 1 more. They print as empty boxes. Use words. | yes |
+  | `missing_char` | 7 KDP rules | Figure 2.3: "語" (U+8A9E) in Step 2. Not in EB Garamond, the font of your 08 style, so it prints as an empty box. | yes |
+
+  - Decided at STOP 7 (Dec 25): our own limits stand in Complete, not in KDP rules. An empty Comparison cell gives a row with no Mark as OK.
+  - **The numbers are the card's own check** (`kdpFigureNumbers.unsourced`). A test gives both the same cases. The borders 40 and 75 stand once, in `kdpFigures.labelWarn(type)`, and the card's hint uses them. Before, the card's hint for a Comparison cell came at 40.
+  - **Alt text** is read for one thing: characters that no reader can say (private use, U+FFFD). It never prints, and readers say emoji and every script.
+  - **"Too tall" is no row** (STOP 3a). `figure_unreadable` means that we cannot read the code or that the layout cannot draw it.
+  - **The key** holds the figure's content, not its number: a figure added above it keeps the mark, a changed figure ends it. Two equal figures of a section share one mark. `figure_many`: the mark holds for that many figures.
+  - The code of a figure is never in a row, a saved run or a mark. The database needs no change (0045 has the rules).
+- **Open in 06:** the figure is selected and on the screen, the editor has the focus, and it is said ("Selected: Figure 2.3."). Tab goes to Edit. The figure is found by its content, the nearest one to the old place. Gone: "This spot changed. It may be fixed."
+  - The focus goes to the figure on Previous and Next too. Shift+Tab goes back to the bar.
+  - Enter still held down from "Open in 06" is dropped, so it makes no line under the figure.
+  - 06 reads its section again when it opens, and builds the editor anew. The figure is selected again there, until the author's first key or click.
+  - Locked text: the figure is only scrolled to.
+- **10 Metadata:** `figures_ai` is in the AI line ("the words of 2 figures"), gives Text "some" and never "entire" for figures alone, and has its hint. Images has no suggestion. Nothing is saved for the author.
+- **A book with no figure is as before:** old code against new code on 3,009 books (170,227 rows), run, saved run and verdict: 0 differences. 10, 900 states: 0 differences.
+- **Speed:** 100 sections, 60,100 words, 200 figures: 50 to 74 ms more than the same book without them (170 ms). Without figures: the same time as before.
+- **The database takes it:** 400 made-up runs with 14,906 figure rows through the real `qc_results_ok` and `qc_rule_ok` in a local Postgres: none refused.
+- **Tests:** Deno 3,008, generate 718, stock 154, the 3 fingerprints equal. Chromium: qc 932, metadata 647, publish 400, write 1,902 checks, none failed. Picture sheet: `v4-create-image/part7/sheet.png`.
+- **Later list:** the "Marked as OK" list keeps the words of the day it was marked, so it can name "Figure 1.2" after the figure became 1.3 (as text rows do with a moved section).
 
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

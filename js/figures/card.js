@@ -187,7 +187,7 @@
       const input = fieldAt(f.path), p = $(`#${idOf(f.path)}-m`);
       if (!input || !p) return '';
       const wrong = f.kind === 'number' ? R.readNumber(f.value).error : '';
-      const text = wrong || R.lengthWords(R.size(f.value), f.max, f.kind, left);
+      const text = wrong || R.lengthWords(R.size(f.value), f.max, f.kind, left, C.d.type);
       p.textContent = text;
       p.hidden = !text;
       p.classList.toggle('is-wrong', !!wrong);

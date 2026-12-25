@@ -18,11 +18,17 @@
    refused leave keeps the issue. The session ends on any step change (the
    step's leave()). A reload keeps the section, through ?section=, not the bar.
 
+   v4 (design 100c S12): an issue of a figure has figure: { hash } or { nth }
+   (js/figures/qc-figures.js) and no quote. Its figure is selected, not marked:
+   the editor gets the focus, so Tab goes to its Edit. The same content twice:
+   the one nearest the old place. In a locked section it is only scrolled to.
+
    js/book-qc.js owns the session object and reads it back: index for the row to
    focus, back = true while Back to Quality Control opens 07.
 
    kdpWriteQc.create(host) → { start, setSpot, arrive, paint, render, end, on }
-     host: els, cur, active, editor, announce, sectionOf(item), moveTo(id), go(n)
+     host: els, cur, active, editor, announce, sectionOf(item), moveTo(id), go(n),
+           pickFigure(el) → selects it: { name, on }, on false when the text is locked
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -55,14 +61,50 @@
     if (r.top < 0 || r.bottom > window.innerHeight) window.scrollBy(0, r.top - window.innerHeight / 3);
   }
 
+  /** The same for a figure: all of it is seen, or its top when it is taller than the box. */
+  function revealFigure(el, from) {
+    const by = (top, bottom) => {
+      const r = el.getBoundingClientRect();
+      if (r.top >= top && r.bottom <= bottom) return 0;
+      const room = bottom - top - r.height;
+      return r.top - top - (room > 0 ? room / 2 : 0);
+    };
+    for (let n = from; n && n !== document.body; n = n.parentElement) {
+      const o = getComputedStyle(n).overflowY;
+      if ((o !== 'auto' && o !== 'scroll') || n.scrollHeight <= n.clientHeight) continue;
+      const box = n.getBoundingClientRect();
+      n.scrollTop += by(box.top, box.bottom);
+    }
+    const y = by(0, window.innerHeight);
+    if (y) window.scrollBy(0, y);
+  }
+
+  /**
+   * Calls done at the author's first key or click. Enter still held down from "Open in 06" or "Next issue" is none:
+   * it is dropped, so it makes no line under the figure. Returns what stops the wait.
+   */
+  function firstAct(done) {
+    const off = () => { document.removeEventListener('keydown', act, true); document.removeEventListener('pointerdown', act, true); };
+    const act = (e) => {
+      if (e.type === 'keydown' && e.key === 'Enter' && e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      off();
+      done();
+    };
+    document.addEventListener('keydown', act, true);
+    document.addEventListener('pointerdown', act, true);
+    return off;
+  }
+
   function create(host) {
     let s = null;        // the session (from js/book-qc.js)
-    let spot = null;     // the issue on show: { sectionId, start, end, versionId, quote }
+    let spot = null;     // the issue on show: { sectionId, start, end, versionId, quote, figure }
     let fresh = false;   // the next paint scrolls to it
     let lost = false;    // it was looked for and not found
     let moving = null;   // Previous or Next is on its way: the leave, then the section
     let said = '';       // what the live region said last
+    let held = null;     // the figure just selected: { ed, spot, off }, until the author's first key or click
 
+    const drop = () => { if (held) held.off(); held = null; };
     const barEl = () => document.querySelector('[data-qc-bar]');
     const marks = () => (window.CSS && CSS.highlights) || null;
     const clearMark = () => { const m = marks(); if (m) m.delete(NAME); };
@@ -70,10 +112,11 @@
 
     function spotOf(x) {
       const p = x.spot || {};
-      return { sectionId: host.sectionOf(x), start: p.start == null ? null : p.start, end: p.end == null ? null : p.end, versionId: p.versionId || null, quote: x.quote || '' };
+      return { sectionId: host.sectionOf(x), start: p.start == null ? null : p.start, end: p.end == null ? null : p.end, versionId: p.versionId || null, quote: x.quote || '', figure: x.figure || null };
     }
 
     function setSpot(x) {
+      drop();
       spot = spotOf(x);
       fresh = true;
       lost = false;
@@ -121,17 +164,40 @@
       }
     }
 
+    /** The figure of the spot in the editor as it is now, or null. The figures of the text and of the page have the same order. */
+    function figureAt(ed, c, x) {
+      const md = c.text === c.savedText ? c.text : kdpMarkdown.fromDomMap(ed).md;
+      const all = kdpFigureElement.all(ed), i = kdpFigureQc.pick(md, x.figure, x.start || 0);
+      return (i >= 0 && all.length === kdpFigures.count(md) && all[i]) || null;
+    }
+
+    /** After the step's own focus (its title, or a button of the bar): the figure is selected, seen and said. */
+    function takeFigure(el, ed, mine) {
+      if (!s || spot !== mine || !ed.isConnected || !ed.contains(el)) return;
+      const { name, on } = host.pickFigure(el);
+      revealFigure(el, ed);
+      drop();
+      held = { ed, spot: mine, off: firstAct(() => { held = null; }) };
+      host.announce(said = on ? `${barText()} Selected: ${name}.` : barText());   // always: 06 says "Selected: …" alone when it is drawn
+    }
+
     /** The editor was built, or the issue changed: mark the spot again. Scrolls once per arrival. */
     function paint() {
       clearMark();
       lost = false;
+      let taken = false;
       const c = host.cur();
       const here = !!s && !!spot && !!c && c.state === 'ready' && c.id === spot.sectionId;
       const ed = here ? host.editor() : null;
       if (ed) {
         const scroll = fresh;
         fresh = false;
-        if (spot.start != null || spot.quote) {
+        if (spot.figure) {
+          const el = figureAt(ed, c, spot), mine = spot;
+          if (!el) lost = true;
+          // 06 reads its section again when it opens and builds the editor anew: the figure is selected again there.
+          else if (scroll || (held && held.spot === mine && held.ed !== ed)) { taken = true; queueMicrotask(() => takeFigure(el, ed, mine)); }
+        } else if (spot.start != null || spot.quote) {
           const range = rangeOf(ed, c, spot);
           if (range) {
             show(range, ed, scroll);
@@ -142,9 +208,9 @@
         if (row) row.scrollIntoView({ block: 'nearest' });
       }
       render();
-      if (ed) {
+      if (ed && !taken) {
         const line = barText();
-        if (line !== said) host.announce(said = line);
+        if (line !== said && !(spot.figure && !lost && said.startsWith(line))) host.announce(said = line);
       }
     }
 
@@ -195,7 +261,9 @@
         fresh = false;
       }
       paint();
-      if (btn.disabled) {
+      const ed = host.editor();
+      const onFigure = !!spot && !!spot.figure && !!ed && ed.contains(document.activeElement);   // its section opened with it selected
+      if (btn.disabled && !onFigure) {
         const b = barEl();
         (b.querySelector('[data-qc-prev]:not(:disabled), [data-qc-next]:not(:disabled)') || b.querySelector('[data-qc-back]')).focus();
       }
@@ -227,6 +295,7 @@
       paint,
       render,
       end() {
+        drop();
         s = null;
         spot = null;
         fresh = false;

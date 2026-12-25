@@ -188,7 +188,11 @@
   }
 
   /** E17 (84): a part item's part, from the part id at the start of its key (today's qc_json book_parts). */
-  const isPartItem = (x) => kdpQcRules.NO_OK.includes(x.rule);
+  const isPartItem = (x) => x.rule.startsWith('part_');
+  /** Mark as OK is possible. A part item (Q-P3) and three rules of a figure (v4, plan answer 4) have none. */
+  const takesOk = (x) => !kdpQcRules.NO_OK.includes(x.rule);
+  /** The figure a row speaks of (v4), or null. */
+  const figureOf = (x) => kdpFigureQc.refOf(x);
   function partOfItem(x) {
     const id = x.key.split('|')[0];
     const p = (Array.isArray(qc && qc.book_parts) ? qc.book_parts : []).find((y) => y && y.id === id);
@@ -234,7 +238,7 @@
   function rowOf(x, i, labels) {
     const err = rowError.get(idOf(x));
     // E17 (Q-P3): no Mark as OK on a part item. It clears when the part is Final or turned off.
-    const ok = isPartItem(x) ? '' : `<button type="button" class="qc-lk2" data-ok="${i}"${run.on ? ' disabled' : ''}>Mark as OK</button>`;
+    const ok = !takesOk(x) ? '' : `<button type="button" class="qc-lk2" data-ok="${i}"${run.on ? ' disabled' : ''}>Mark as OK</button>`;
     return `<li class="qc-it" data-item="${i}">
         <span class="qc-sec">${esc(whereOf(x, labels))}</span><span class="qc-tx">${rowText(x)}${x.rule === 'promise_drift' ? P.verify(x.unsourced) : ''}</span>
         ${rowLink(x, labels)}${ok}
@@ -245,7 +249,8 @@
   /** 55 F: the row hides, this line stands in its place while the page is open. n: the places one mark hides (G3 K14). */
   function okRow(x, i, row, labels, n) {
     const err = rowError.get(idOf(x));
-    const said = n > 1 ? `Marked as OK in ${n === 2 ? 'both' : `all ${n.toLocaleString('en-US')}`} places. They stay hidden while this text stays the same.` : 'Marked as OK. It stays hidden while this text stays the same.';
+    const what = x.rule === 'figure_many' ? 'the number of figures' : figureOf(x) ? 'this figure' : 'this text';
+    const said = n > 1 ? `Marked as OK in ${n === 2 ? 'both' : `all ${n.toLocaleString('en-US')}`} places. They stay hidden while ${what} stays the same.` : `Marked as OK. It stays hidden while ${what} stays the same.`;
     return `<li class="qc-okrow" data-justok="${i}" tabindex="-1">
         <span class="qc-ok-was">${esc(`${whereOf(x, labels)} · ${x.message}`)}</span>
         <div class="qc-ok-line">${CHECK(16)}<span>${said}</span>
@@ -307,7 +312,7 @@
         <h2>Find problems before you format the book</h2>
         <p class="qc-lead">Quality Control reads every section that has text. It lists what to fix and links each problem to its place in 06 Write. It never changes your text.</p>
         <ul class="qc-list">
-          ${item(1, 'Complete.', 'Sections not Final, empty, still "Needs review", or far under target.')}
+          ${item(1, 'Complete.', 'Sections not Final, empty, still "Needs review", or far under target, and figures that are not finished.')}
           ${item(2, 'Sources.', '"Verify" marks left in the text, and the sources named.')}
           ${item(3, 'Repeats.', 'The same sentence twice, and words used too often.')}
           ${item(4, 'Pointers.', '"See Chapter 9" when there is no Chapter 9, and leftovers like [TODO].')}
@@ -636,7 +641,7 @@
   /** ref: the row's. card: Mark as OK was pressed in the promise card, so the focus stays there. */
   async function markOk(ref, card = false) {
     const x = itemAt(ref);
-    if (!x || isPartItem(x)) return;   // 0035 qc_dismissed refuses part items (Q-P3)
+    if (!x || !takesOk(x)) return;   // qc_dismissed refuses them too (0035, 0045)
     const key = idOf(x);
     if (offKeys().has(key)) return;
     const labels = sectionLabels();
@@ -703,7 +708,7 @@
     const off = offKeys();
     const labels = sectionLabels();
     const items = inRowOrder(r, x.g).filter(([y]) => !off.has(idOf(y)) && opensIn06(y, labels)).map(([y, n]) => ({
-      i: n, sectionId: sectionToOpen(y), message: y.message, quote: y.quote,
+      i: n, sectionId: sectionToOpen(y), message: y.message, quote: y.quote, figure: figureOf(y),
       spot: y.start == null ? null : { start: y.start, end: y.end, versionId: y.version_id }
     }));
     const index = items.findIndex((y) => String(y.i) === String(ref));

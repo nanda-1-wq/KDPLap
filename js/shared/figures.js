@@ -30,7 +30,8 @@
    icons        [{ icon, label }, …]  icon: a name of 09's set, or ""    2 to 6
 
    Texts, in characters (code points, so an emoji of one code point is 1):
-     a label or a cell   40 is where 07 warns (LABEL.warn); 80 is the most (LABEL.max)
+     a label   over 40 07 and the card say it is long (labelWarn(type)); a cell of a comparison: over 75.
+               80 is the most (LABEL.max)
      when 24 · value of numbers 12 · unit 12 · icon name 40 · caption 200 · alt 500
    Every text may be empty here: "Start empty" makes empty boxes, and 07 lists them.
    The whole token is at most 8,000 characters, and a section takes 5 figures.
@@ -39,6 +40,7 @@
    Combining marks, emoji joiners and Arabic direction marks stay.
 
    kdpFigures.PATTERN, LIMITS, LABEL, CAPS, TYPES, NAMES   the text and the numbers above
+   kdpFigures.labelWarn(type)   → the longest label that is not long yet: 40, and 75 in a comparison (v4 Part 7)
    kdpFigures.find(md)          → [{ start, end, lineStart, lineEnd, origin, token }]; start and end are the token's
    kdpFigures.count(md, origin) → md_figure_count of 0045
    kdpFigures.isToken(s)        → s is one whole token and nothing else
@@ -84,6 +86,9 @@
     bars: { min: 2, max: 8 }, numbers: { min: 1, max: 4 }, icons: { min: 2, max: 6 }
   });
   const LABEL = deep({ warn: 40, max: 80 });
+  // A table cell holds a short sentence (owner, after the second test). Not in LABEL: generate has the same LABEL, and never warns.
+  const CELL_WARN = 75;
+  const labelWarn = (type) => (type === 'comparison' ? CELL_WARN : LABEL.warn);
   const CAPS = deep({ token: 8000, perSection: 5, when: 24, value: 12, unit: 12, icon: 40, caption: 200, alt: 500, number: 1e9 });
   const TYPES = deep({ diagram: ['steps', 'cycle', 'comparison', 'timeline', 'tree', 'matrix', 'pyramid', 'venn'], infographic: ['bars', 'numbers', 'icons'] });
   const NAMES = deep({ steps: 'Steps', cycle: 'Cycle', comparison: 'Comparison', timeline: 'Timeline', tree: 'Tree', matrix: 'Matrix 2×2',
@@ -296,7 +301,7 @@
   const numbered = (md, chapter, first = 1) => find(md).map((f, i) => ({ ...f, n: first + i, label: labelOf(chapter, first + i), figure: decode(f.token) }));
 
   root.kdpFigures = Object.freeze({
-    PATTERN, LIMITS, LABEL, CAPS, TYPES, NAMES, UNREADABLE,
+    PATTERN, LIMITS, LABEL, CAPS, TYPES, NAMES, UNREADABLE, labelWarn,
     find, count, isToken, decode, check, encode, mask, drop, entries, fits, valueText, words,
     label: labelOf, numbering, numbered
   });

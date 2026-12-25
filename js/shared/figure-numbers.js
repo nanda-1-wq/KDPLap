@@ -14,6 +14,8 @@
      A number is reported, never changed and never taken out.
      A sentence of a source that holds "[Verify: no source]" gives no numbers. Sentences are
      cut by kdpSentences.split, so a page loads js/sentences.js too.
+   kdpFigureNumbers.known(text) → the Set of keys a source gives. unsourced takes it in place of the text, with the
+     same answer: 07 reads 02 Research once for all the figures of a book. (The server has no such need: one figure.)
    kdpFigureNumbers.numbers(text) → [{ raw, at, claims, gives }], for the tests.
 
    A number has two sides. gives: the keys it brings as a source. claims: the keys of
@@ -233,9 +235,11 @@
     return t.split('\n').map((line) => root.kdpSentences.split(line).filter((p) => !p.includes(MARKER)).join('')).join('\n');
   }
 
+  const keysOf = (s) => (s instanceof Set ? s : new Set(numbers(sourced(s)).flatMap((x) => x.gives)));
+
   function unsourced(figure, sources) {
-    const known = new Set();
-    for (const s of sources || []) for (const x of numbers(sourced(s))) for (const k of x.gives) known.add(k);
+    const all = (sources || []).map(keysOf);
+    const known = { has: (k) => all.some((s) => s.has(k)) };
     const out = [];
     const own = counts(figure);
     /** o.index: the entry's place, for "Step 2". o.about: the caption or the alt text. o.percent: a column of percents. */
@@ -292,5 +296,5 @@
     return out;
   }
 
-  root.kdpFigureNumbers = Object.freeze({ numbers, unsourced });
+  root.kdpFigureNumbers = Object.freeze({ numbers, known: keysOf, unsourced });
 })(globalThis);

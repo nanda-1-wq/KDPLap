@@ -21,7 +21,7 @@
      title(type) · countLine(d) "LABELS · 3 OF 8" · nameOf(d, path) "Step 3", "When 2"
      fields(d)                  [{ path, name, max, kind, value, entry }]
      fit(old, now, caret, max)  → { value, caret, left }: a text that is too long keeps what fits
-     lengthWords(n, max, kind, left)   the line under a field, or ""
+     lengthWords(n, max, kind, left, type)   the line under a field, or "". type: a comparison is long later
      readNumber(text)           → { value, blank, error }
      addOff(d, what) · removeOff(d, target)   why it is off, or ""
      add(d, what) → { draft, focus } · remove(d, target) → { draft, focus } · removeName(d, target)
@@ -174,10 +174,10 @@
     return { value: before + kept + after, caret: at + kept.length, left: size(typed) - size(kept) };
   }
 
-  function lengthWords(n, max, kind, left) {
+  function lengthWords(n, max, kind, left, type) {
     if (left > 1) return `Too long: ${max} characters at most. The rest was left out.`;
     if (n >= max) return `Full: ${max} characters at most.`;
-    return kind === 'label' && n > F().LABEL.warn ? `Long label: ${n} of ${max} characters.` : '';
+    return kind === 'label' && n > F().labelWarn(type) ? `Long label: ${n} of ${max} characters.` : '';
   }
 
   /** The number of a bar, as typed. It is never changed: it is read, or the error says what is wrong. */

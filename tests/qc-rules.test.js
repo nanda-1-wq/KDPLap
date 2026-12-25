@@ -185,9 +185,10 @@ Deno.test("E19 part_no_sources with Dedication (design 91): the fixed part order
   ]);
 });
 
-Deno.test("E19 part_no_sources: in RULES (last, as 0040's qc_rule_ok) and NO_OK; a dismissed row never hides it", () => {
-  assertEquals(Q.RULES.at(-1), "part_no_sources");
-  assertEquals(Q.NO_OK, ["part_empty", "part_not_final", "part_blanks", "part_no_sources"]);
+Deno.test("E19 part_no_sources: in RULES (last before v4's figure rules, as 0045's qc_rule_ok) and NO_OK; a dismissed row never hides it", () => {
+  assertEquals(Q.RULES.filter((x) => !x.startsWith("figure_")).at(-1), "part_no_sources");
+  assertEquals(Q.RULES.slice(-7), ["part_no_sources", "figure_no_source", "figure_empty_label", "figure_alt", "figure_label_long", "figure_many", "figure_unreadable"]);
+  assertEquals(Q.NO_OK, ["part_empty", "part_not_final", "part_blanks", "part_no_sources", "figure_empty_label", "figure_alt", "figure_unreadable"]);
   const q = withParts(parts9({ references: { enabled: true } }), []);
   const r = run(q);
   const x = hits(r, "part_no_sources")[0];

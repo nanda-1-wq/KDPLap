@@ -29,6 +29,7 @@
      missingForFinish(state)       codes of metadata_missing(); null without a book
      readyRows(state)              the 7 rows of "Ready for 11 Publish"
      aiSuggestion(ai)              shown next to the AI question, never saved
+     aiFiguresHint(ai)             the line under it when AI wrote the words of a figure, or ""
      TEXT_PATTERNS, bookNames      the patterns of checkDescription and the names of checkKeyword, for js/aplus-rules.js
 
    state is what metadata_json() returns: { book, metadata, print, ai }. The screen
@@ -539,11 +540,12 @@
 
   // ── The AI question: what NicheInk knows, not the answer ──
   function aiSuggestion(ai) {
-    const a = ai || {}, all = a.sections || 0, drafted = a.sections_ai || 0, parts = a.parts_ai || 0, cover = !!a.back_cover_ai;
-    const text = all > 0 && drafted >= all ? 'entire' : drafted || parts || cover ? 'some' : 'none';
+    const a = ai || {}, all = a.sections || 0, drafted = a.sections_ai || 0, parts = a.parts_ai || 0, cover = !!a.back_cover_ai, figures = a.figures_ai || 0;
+    const text = all > 0 && drafted >= all ? 'entire' : drafted || parts || cover || figures ? 'some' : 'none';
     const facts = [`${num(drafted)} of ${num(all)} section${all === 1 ? '' : 's'}`];
     if (parts) facts.push(`${num(parts)} book part${parts === 1 ? '' : 's'}`);
     if (cover) facts.push('the back cover text');
+    if (figures) facts.push(`the words of ${num(figures)} figure${figures === 1 ? '' : 's'}`);
     return {
       used: text === 'none' ? 'no' : 'yes',
       text,
@@ -551,6 +553,10 @@
       line: `AI wrote a first draft in ${facts.length > 1 ? `${facts.slice(0, -1).join(', ')} and ${facts.at(-1)}` : facts[0]}.`,
     };
   }
+
+  /** v4, owner Q9: why figures count as AI text. '' for a book with no figure of the AI (or a reply from before 0045). */
+  const aiFiguresHint = (ai) => ((ai || {}).figures_ai > 0
+    ? 'NicheInk drew these figures. AI suggested their words. KDP does not name this case, so this is the careful answer. You can change it.' : '');
 
   // ── Ready for 11 Publish (designs 97, 97b) ──
   const ROW_OF = { title: 'title', pen_name: 'title', author_last: 'title', needs_review: 'title', categories: 'categories', explicit: 'audience', rights: 'audience', isbn_choice: 'print' };
@@ -615,7 +621,7 @@
   root.kdpMetadataRules = {
     LIMITS, ...LISTS, wordsFor, KEYWORD_LISTS,
     checkKeyword, checkDescription, descriptionLength, stillUnsourced, previewText, checkCategory, checkName, splitName,
-    cleanHtml, missingForFinish, readyRows, aiSuggestion,
+    cleanHtml, missingForFinish, readyRows, aiSuggestion, aiFiguresHint,
     // for js/aplus-rules.js (A+ Content): one set of patterns and one way to read other people's book names
     TEXT_PATTERNS: Object.freeze({ EMAIL, WEB, DOMAIN, PHONES: Object.freeze([...PHONES]), ISBN, EMOJI, MONEY, QUOTE, REVIEW }), bookNames,
   };

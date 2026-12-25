@@ -8,6 +8,8 @@
    Pure, no DOM, no AI. It reads the whole book through the 06 and Export
    rules, so the screens never disagree. Offsets are in the version's Markdown,
    the same as 06 "Show". A quote is always the text at start, cut to 300.
+   v4: the rows of a figure (js/figures/qc-figures.js) have an empty quote, because
+   the text at start is the code of the figure. Their key says which figure it is.
 
    kdpQcRules.run(qcJson)   → { items, more, sources, notes, sections, words, style }
      qcJson is the qc_json() reply (migration 0028). items, more, sources and
@@ -53,10 +55,12 @@
     'web_link', 'emoji', 'missing_char', 'length', 'disclaimer',
     'part_empty', 'part_not_final',
     'part_blanks',
-    'part_no_sources'];
+    'part_no_sources',
+    'figure_no_source', 'figure_empty_label', 'figure_alt', 'figure_label_long', 'figure_many', 'figure_unreadable'];
   // E17 (design 84): book part items have no Mark as OK (owner Q-P3). 0035 qc_dismissed refuses them.
   // E18 (88): part_blanks neither; 0036 qc_dismissed refuses it too. E19 (91): part_no_sources, refused by 0040.
-  const NO_OK = ['part_empty', 'part_not_final', 'part_blanks', 'part_no_sources'];
+  // v4 (100c S12): a figure with an empty label, no alt text, or that we cannot show neither; refused by 0045.
+  const NO_OK = ['part_empty', 'part_not_final', 'part_blanks', 'part_no_sources', 'figure_empty_label', 'figure_alt', 'figure_unreadable'];
   // The numbers of 0028 (tests/limits-parity.test.js). bytes stays under its 400,000: results::text adds spaces.
   const CAPS = { perGroup: 100, total: 400, sources: 50, sourceSections: 400, citation: 200, message: 300, quote: 300, key: 300, bytes: 370000, words: 1000000 };
   // Owner Q5: 4 or more letters, 20 or more uses and 25 or more per 10,000 words, at most 5 words.
@@ -124,7 +128,7 @@
   /**
    * What one section holds, read once: its words without marks, labels and links.
    * md has its figure lines as spaces (v4, js/shared/figures.js): a figure is in no finding here, and every offset
-   * is still one of the stored text, where the quotes come from. 07's own figure rules come with v4 Part 7.
+   * is still one of the stored text, where the quotes come from. What is wrong with a figure itself: figureRows.
    */
   function read(sec) {
     const md = root.kdpFigures ? root.kdpFigures.mask(sec.content) : sec.content;
@@ -542,6 +546,32 @@
     return out;
   }
 
+  /* ── Figures (v4 Part 7, js/figures/qc-figures.js) ── */
+
+  /** The figure rows of one section, or null for a book with no figure. 02 Research is read once, at the first number that needs it. */
+  function figureRows(ctx) {
+    const F = root.kdpFigures, Q = root.kdpFigureQc;
+    if (!F || !Q) return null;
+    const textOf = (s) => str(obj(s.version).content);
+    if (![...ctx.raw.values()].some((s) => F.count(textOf(s)))) return null;
+    const list = ctx.chapters.map((c) => ({ kind: c.kind, sections: c.sections || [] }));
+    const first = F.numbering(list.map((c) => ({ kind: c.kind, sections: c.sections.map((s) => ({ content: textOf(s) })) })));
+    const at = new Map();
+    let n = 0;
+    list.forEach((c, i) => {
+      const chapter = c.kind === 'chapter' ? ++n : null;
+      c.sections.forEach((s, j) => at.set(s.id, { chapter, first: first[i][j] }));
+    });
+    let known = null;
+    const research = () => known || (known = root.kdpFigureNumbers.known(root.kdpFigureCardRules.researchText(obj(obj(ctx.data.known).research))));
+    const has = new Map();
+    const o = {
+      research, style: ctx.style, font: G.FONT[ctx.style], tools: { EMOJI, SKIP_CHAR, shown, code, hash },
+      has: (cp) => { if (!has.has(cp)) has.set(cp, G.has(ctx.style, cp)); return has.get(cp); }
+    };
+    return (sec) => Q.rows(sec, { ...o, ...at.get(sec.id) });
+  }
+
   /* ── The run ── */
 
   function context(qc) {
@@ -592,6 +622,16 @@
         order: RULES.indexOf(rule)
       });
     }
+    const figuresOf = figureRows(ctx);
+    const figureItems = [];
+    /** The figure rows of a group. The quote stays empty: the text there is the figure's code. */
+    const addFigures = (group) => {
+      for (const { sec, x } of figureItems) {
+        if (x.g !== group) continue;
+        add(x.g, x.rule, x.key, sec, x.message, { start: x.start, end: x.end });
+        all[all.length - 1].quote = '';
+      }
+    };
 
     yield { group: 0 };
 
@@ -602,6 +642,7 @@
       const s = ctx.raw.get(sec.id) || {};
       const out = T.check(sec.content, { known: ctx.known, chapters: ctx.count, target: s.word_target || 0 });
       reads.push({ ...read(sec), index, rows: new Map(out.rows.map((r) => [r.code, r])) });
+      if (figuresOf) for (const x of figuresOf(sec)) figureItems.push({ sec, x });
     }
     const byId = new Map(reads.map((r) => [r.sec.id, r]));
 
@@ -631,6 +672,7 @@
     }
     // E17 (84): the book parts, in book order (from = the place in the list, so empty and not Final mix in order).
     ctx.parts.forEach((p, i) => { add(1, p.rule, p.key, null, p.message, null); all[all.length - 1].from = i; });
+    addFigures(1);
     yield { group: 1 };
 
     // 2. Sources.
@@ -649,6 +691,7 @@
       const src = r.rows.get('source');
       for (const x of src ? src.sents : []) add(2, 'source_not_named', `${s.id}|${hText(x.text)}`, s, 'Source not named. Name the author or the title, or cut it.', x);
     }
+    addFigures(2);
     const sources = sourcesNamed(reads, obj(ctx.data.known).research);
     yield { group: 2 };
 
@@ -701,6 +744,7 @@
       for (const e of r.emoji) add(7, 'emoji', `${r.sec.id}|${hash(e.text)}`, r.sec, 'An emoji. It prints as an empty box.', e);
     }
     missingChars(reads, ctx, add);
+    addFigures(7);
     yield { group: 7 };
 
     const off = (x) => ctx.off.has(`${x.rule}\u0000${x.key}`);

@@ -423,6 +423,27 @@ Deno.test("AI suggestion: no drafts, some, all; parts and the back cover count a
   assertEquals(R.aiSuggestion(null).text, "none");
 });
 
+Deno.test("AI suggestion, v4 figures: their words count as AI text, never as the entire work; the hint stands only with them", () => {
+  const S = (sections, sections_ai, figures_ai, more) => R.aiSuggestion({ sections, sections_ai, parts_ai: 0, back_cover_ai: false, figures_ai, ...more });
+  assertEquals(S(12, 3, 2), { used: "yes", text: "some", codes: ["some_minimal", "some_extensive"], line: "AI wrote a first draft in 3 of 12 sections and the words of 2 figures." });
+  assertEquals(S(12, 3, 1).line, "AI wrote a first draft in 3 of 12 sections and the words of 1 figure.");
+  assertEquals(S(12, 0, 2), { used: "yes", text: "some", codes: ["some_minimal", "some_extensive"], line: "AI wrote a first draft in 0 of 12 sections and the words of 2 figures." });
+  assertEquals(S(0, 0, 4).text, "some");
+  assertEquals(S(4, 4, 1).text, "entire");
+  assertEquals(S(12, 3, 2, { parts_ai: 2, back_cover_ai: true }).line, "AI wrote a first draft in 3 of 12 sections, 2 book parts, the back cover text and the words of 2 figures.");
+  // No figure of the AI, and a reply from before 0045: as it was.
+  assertEquals(S(12, 3, 0), S(12, 3, undefined));
+  assertEquals(S(12, 0, 0), { used: "no", text: "none", codes: ["none"], line: "AI wrote a first draft in 0 of 12 sections." });
+  // The hint.
+  const HINT = "NicheInk drew these figures. AI suggested their words. KDP does not name this case, so this is the careful answer. You can change it.";
+  assertEquals([1, 2, 900].map((n) => R.aiFiguresHint({ figures_ai: n })), [HINT, HINT, HINT]);
+  assertEquals([null, undefined, {}, { figures_ai: 0 }, { figures_ai: null }, { sections: 4, sections_ai: 4 }].map((x) => R.aiFiguresHint(x)), ["", "", "", "", "", ""]);
+  // The answers are checked against the suggestion as before: "none" for the text does not agree with a figure of the AI.
+  const ai = { sections: 4, sections_ai: 0, parts_ai: 0, back_cover_ai: false, figures_ai: 1 };
+  assertEquals(row(state({ ai_used: "no" }, { ai }), "ai").text, "Check your answer");
+  assertEquals(row(state({ ai_used: "yes", ai_text: "some_minimal", ai_images: "none", ai_translations: "none", ai_tools: "x" }, { ai }), "ai").text, "Answered");
+});
+
 Deno.test("code lists: every code has its words in one place", () => {
   for (const k of ["AI_TEXT", "AI_IMAGES", "AI_TRANSLATIONS", "RIGHTS", "ISBN_CHOICE", "CONTRIBUTOR_ROLES", "REVIEW_REASONS", "MISSING"]) {
     assertEquals(R[k].every(([c, w]) => /^[a-z_]+$/.test(c) && w.length > 2 && !w.includes("—")), true, k);

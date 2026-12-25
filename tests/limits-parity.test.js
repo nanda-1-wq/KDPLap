@@ -448,15 +448,20 @@ Deno.test("07 Quality Control: rule ids, groups and caps equal 0028; the shape c
   const s36 = read(M("0036_part_drafts.sql"));
   const s40 = read(M("0040_references.sql"));
   const list = (s) => s.match(/select coalesce\(p = any \(array\[([\s\S]*?)\]\), false\)/)[1].replace(/--[^\n]*/g, "").split(",").map((x) => x.trim().replace(/^'|'$/g, ""));
-  const newer = { part_blanks: 36, part_no_sources: 40 };
+  // v4: 0045 replaces both again (+ the 6 figure rules, 3 of them with no Mark as OK), so the newest list is 0045's.
+  const s45 = read(M("0045_figures.sql"));
+  const six = ["figure_no_source", "figure_empty_label", "figure_alt", "figure_label_long", "figure_many", "figure_unreadable"];
+  const newer = { part_blanks: 36, part_no_sources: 40, ...Object.fromEntries(six.map((r) => [r, 45])) };
   const upTo = (n) => (r) => !newer[r] || newer[r] <= n;
-  assertEquals(list(s40), Q.RULES);
+  assertEquals(list(s45), Q.RULES);
+  assertEquals(list(s40), Q.RULES.filter(upTo(40)));
   assertEquals(list(s36), Q.RULES.filter(upTo(36)));
   assertEquals(list(s35), Q.RULES.filter(upTo(35)));
-  assertEquals(list(sql), Q.RULES.filter((r) => !Q.NO_OK.includes(r)));
-  // No Mark as OK on part items (Q-P3, E18, E19): the qc_dismissed check of 0040 refuses exactly NO_OK.
+  assertEquals(list(sql), Q.RULES.filter((r) => !Q.NO_OK.includes(r) && !six.includes(r)));
+  // No Mark as OK on part items (Q-P3, E18, E19) and 3 figure rules (v4): the qc_dismissed check of 0045 refuses exactly NO_OK.
   const refused = (s) => s.match(/qc_dismissed_rule_check\s+check \(\(public\.qc_rule_ok\(rule\) and rule not in \(([^)]*)\)\) or rule = 'promise_drift'\)/)[1].split(",").map((x) => x.trim().replace(/'/g, ""));
-  assertEquals(refused(s40), Q.NO_OK);
+  assertEquals(refused(s45), Q.NO_OK);
+  assertEquals(refused(s40), Q.NO_OK.filter(upTo(40)));
   assertEquals(refused(s36), Q.NO_OK.filter(upTo(36)));
   assertEquals(refused(s35), Q.NO_OK.filter(upTo(35)));
   const groups = sql.match(/when e ->> 'g' not in \(([^)]*)\)/);
@@ -719,7 +724,7 @@ Deno.test("99 A+ limits in 0043 and 0044: the text caps, and they are over the K
   }
 });
 
-// v4 Part 1: 0045. The browser learns the 6 rules in Part 7 (js/qc-rules.js); until then 0040's list is the browser's.
+// v4 Part 1: 0045. The browser has the 6 rules since Part 7 (js/qc-rules.js; its list is compared in "07 Quality Control" above).
 Deno.test("0045: the rule list is 0040's and the 6 figure rules; Mark as OK is refused for 0040's four and 3 of the 6 (owner Q4)", () => {
   const s40 = read(M("0040_references.sql")), s45 = read(M("0045_figures.sql"));
   const list = (s) => [...s.match(/select coalesce\(p = any \(array\[([\s\S]*?)\]\), false\)/)[1].replace(/--[^\n]*/g, "").matchAll(/'(\w+)'/g)].map((m) => m[1]);

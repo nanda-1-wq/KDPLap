@@ -1895,6 +1895,19 @@
     announce(`${figureName(figure)} is changed. It is selected.`);
   }
 
+  /** 07 "Open in 06" on a figure row: the figure is drawn and, when the text can be changed, selected. */
+  function pickFigure(figure) {
+    if (!figs || !figs.ed.contains(figure)) return { name: '', on: false };
+    figs.look.paint();   // drawn now, so its height is right
+    const on = figs.ed.getAttribute('contenteditable') === 'true';
+    if (on) {
+      figs.ed.focus({ preventScroll: true });
+      kdpFigureElement.selectFigure(figure);
+      figs.look.mark();   // it says "Selected: …" now, not over the words of the bar
+    }
+    return { name: figureName(figure), on };
+  }
+
   function bindEditor(ed) {
     bindFigures(ed);   // first: its paste goes before the plain text one
     ed.addEventListener('input', onInput);
@@ -2127,7 +2140,8 @@
       announce,
       sectionOf: qcSection,
       moveTo: moveToSection,
-      go: (n) => ctx.go(n)
+      go: (n) => ctx.go(n),
+      pickFigure
     });
     imp = kdpWriteImprove.create({
       els: () => els,

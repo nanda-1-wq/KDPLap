@@ -127,6 +127,7 @@ deno test --allow-read tests/figure-numbers.test.js # v4 Part 4: numbers in a fi
 deno test --allow-read tests/figure-panel.test.js   # v4 Part 5a: the panel's rules: why Suggest is off (= the server's limits and counts), the words of every answer and error, the 11 empty figures
 deno test --allow-read tests/figure-card.test.js    # v4 Part 5b: the card's rules: every pair of the 8 diagram types both ways, limits, numbers of a bar, insertOff, what counts as work, the Research text = the server's
 deno test --allow-read tests/figure-compare.test.js # v4 Part 6b2: what Compare says about the figures of two texts (js/figures/compare.js)
+deno test --allow-read tests/qc-figures.test.js     # v4 Part 7: the figure rows of 07 (js/figures/qc-figures.js): every rule for 11 types, borders, broken tokens, names, keys and marks, the same numbers as the Edit card
 deno test --allow-read tests/figures-text.test.js   # v4: a figure line in markdown-lite, word-budget, sentences, text-checks and qc-rules
 deno test --allow-read tests/figures-typst.test.js  # v4: a figure as Typst source (11 types, 4 styles, 6 trims), hostile labels stay strings
 deno test --allow-read tests/shared-png.test.js     # v4: the PNG writer (js/shared/png.js) and its place before js/cover/export.js on every page
@@ -442,6 +443,13 @@ tests/browser/run.sh write t-fig-edit-ask.js     # where the Edit card stands, t
 tests/browser/run.sh write t-fig-card-again-type.js  # the type that Try again sends
 tests/browser/run.sh write t-fig-toolbar.js      # the toolbar keeps its height when text is selected (1287 x 728, 1440, 1600, 900)
 tests/browser/run.sh write t-fig-compare.js      # Compare: a new alt text, a new type, a figure that came or went, "No changes"
+# v4 Part 7 (07 and 10 know figures; the qc mock answers as 0045: the 6 rules, 3 of them with no Mark as OK)
+tests/browser/run.sh qc t-figures.js             # the rows: group, words, Mark as OK and its return, no code of a figure anywhere, hostile words, 900 px
+tests/browser/run.sh qc t-figures-open.js        # Open in 06 for each kind of row: the figure selected, seen, focused and said; two equal figures; the sixth; Tab to Edit
+tests/browser/run.sh qc t-figures-open-keys.js   # keyboard only: Next and Previous through text and figure rows, a held Enter, a spot that moved or changed, locked text, 900 px
+tests/browser/run.sh write t-fig-from-qc.js      # the same on the real 06: all 11 types, no Undo step, Edit then "This spot changed", Remove and Undo
+tests/browser/run.sh metadata t-ai-figures.js    # 10: the AI line and the hint with figures, the same card without them, nothing saved for the author
+# picture sheet of Part 7: metadata t-shots-v4-p7.js, then qc t-shots-v4-p7.js (never in a sweep)
 # picture sheet of Part 6b2: t-shots-v4-p6b2.js (never in a sweep)
 # Real Safari, never in a sweep: it comes to the front and writes over the clipboard. Read tests/safari/README.md first.
 # pictures: t-shots-v4-p5b.js, then t-shots-v4-p5b-types.js, then t-shots-v4-p5b-sheet.js (never in a sweep)

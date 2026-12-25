@@ -14,6 +14,8 @@
 //   of part_file_list, mock only); the key adds [kind, status, version] of every part that is on (qc_inputs_key);
 //   qc_dismissed refuses part_empty and part_not_final (23514, as 0035), and E18 part_blanks (as 0036). __modes.parts
 //   answers the 06 part reads.
+//   v4 Part 7 (0045): the 6 figure rules, 3 of them refused by qc_dismissed; outline_json has figures and draft_figures.
+//   QC.token(page, figure) makes a figure line with the page's own code (07 open).
 // E18.2: __modes.s0038 serves format_json as after 0038 (5 parts keys, no also_by column, no also_by_valid or
 //   candidates); the default is the live shape (7 keys, the column, both keys).
 const U = '00000000-0000-4000-8000-000000000001';
@@ -148,8 +150,11 @@ async function setupQc(page) {
     include_examples: true, include_exercise: true, unsourced: [],
     sections: c.sections.map((s) => ({ id: s.id, position: s.position, title: c.kind === 'chapter' ? s.title : null, word_target: s.word_target, status: s.status, needs_review: s.needs_review,
       current_version_id: s.version ? s.version.id : null, has_writing: !!s.version, words: s.version ? s.version.word_count : 0, version_at: s.version ? s.version.created_at : null,
-      has_draft: !!store.drafts[s.id], draft_words: null, draft_at: null }))
+      has_draft: !!store.drafts[s.id], draft_words: null, draft_at: null,
+      figures: figureCount(s.version && s.version.content), draft_figures: store.drafts[s.id] ? figureCount(store.drafts[s.id].content) : null }))   // 0045 (v4)
   }));
+  /** 0045 md_figure_count (mock mirror). */
+  const figureCount = (md) => String(md || '').split('\n').filter((l) => /^[ \t]*\{\{figure:[a-z]\.[A-Za-z0-9_-]+\}\}[ \t]*$/.test(l)).length;
   const view = () => ({
     id: QB, title: store.book.title, subtitle: store.book.subtitle, status: store.book.status, completed_at: null, current_step: store.book.current_step, updated_at: store.book.updated_at, topic_id: null,
     pen_name_id: PA, series_name: null, series_number: null, title_needs_review: false, title_examples: [], outline_approved_at: ago(2),
@@ -167,7 +172,8 @@ async function setupQc(page) {
 
   const RULES = ['not_final', 'no_text', 'needs_review', 'chapter_review', 'under_target', 'stopped_run', 'cut_off', 'verify_mark', 'number_no_source', 'source_not_named',
     'same_sentence', 'same_sentence_here', 'same_paragraph', 'overused_word', 'chapter_missing', 'section_number', 'preview', 'leftover', 'two_spellings', 'us_uk', 'web_link', 'emoji', 'missing_char', 'length', 'disclaimer',
-    'part_empty', 'part_not_final', 'part_blanks', 'part_no_sources'];   // 0040 qc_rule_ok (E18: part_blanks, E19: part_no_sources)
+    'part_empty', 'part_not_final', 'part_blanks', 'part_no_sources',   // 0040 qc_rule_ok (E18: part_blanks, E19: part_no_sources)
+    'figure_no_source', 'figure_empty_label', 'figure_alt', 'figure_label_long', 'figure_many', 'figure_unreadable'];   // 0045 (v4)
   /** The 0028 shape checks that a page can break. */
   function badRun(p) {
     if (!/^[0-9a-f]{32}$/.test(p.inputs_key)) return 'inputs_key';
@@ -244,8 +250,8 @@ async function setupQc(page) {
       if (mode('okSlow')) await wait(mode('okSlow'));
       if (mode('okFail') > 0) { globalThis.__modes.okFail--; return json(r, 500, { message: 'mock: dismiss down' }); }
       if (mode('okLimit')) return fail(r, 400, 'P0001', 'qc_dismissed_limit');
-      // 0035 qc_dismissed_rule_check: a book part item has no Mark as OK (Q-P3). E19: 0040 adds part_no_sources.
-      if (['part_empty', 'part_not_final', 'part_blanks', 'part_no_sources'].includes(p.rule)) return fail(r, 400, '23514', 'new row for relation "qc_dismissed" violates check constraint "qc_dismissed_rule_check"');
+      // 0035 qc_dismissed_rule_check: a book part item has no Mark as OK (Q-P3). E19: 0040 adds part_no_sources. v4: 0045 adds three figure rules.
+      if (['part_empty', 'part_not_final', 'part_blanks', 'part_no_sources', 'figure_empty_label', 'figure_alt', 'figure_unreadable'].includes(p.rule)) return fail(r, 400, '23514', 'new row for relation "qc_dismissed" violates check constraint "qc_dismissed_rule_check"');
       if (mode('okRace')) {
         // Another tab marked it first.
         globalThis.__modes.okRace = false;
@@ -432,6 +438,17 @@ const QC = {
     const log = globalThis.__log = [];
     return { log, ok: (cond, msg) => log.push(`${cond ? 'PASS' : 'FAIL'} ${msg}`) };
   },
+  /** v4: the token of a made-up figure. o: { type, items, caption, alt }, steps by default. */
+  token: (page, o, origin = 'a') => page.evaluate(([f, l]) => kdpFigures.encode(f, l), [{ v: 1, kind: 'drawing', type: 'steps', caption: '', alt: 'What it shows.', ...o }, origin]),
+  /** v4: which figure of the editor is selected (its place, from 0), and what stands around it. */
+  picked: (page) => page.evaluate(() => {
+    const ed = document.querySelector('[data-editor]');
+    if (!ed) return null;
+    const all = kdpFigureElement.all(ed), el = kdpFigureElement.picked(ed), r = el && el.getBoundingClientRect(), b = ed.getBoundingClientRect();
+    const row = el && el.shadowRoot && el.shadowRoot.querySelector('[part~="row"]');
+    return { n: all.length, at: all.indexOf(el), focus: document.activeElement === ed, look: !!(row && row.getAttribute('part').includes('row-on')),
+      seen: !!r && r.height > 0 && r.top >= Math.max(b.top, 0) - 1 && r.bottom <= Math.min(b.bottom, innerHeight) + 1, live: document.querySelector('[data-live]').textContent };
+  }),
   txt: (page, sel) => page.$eval(sel, (e) => e.innerText.replace(/\s+/g, ' ').trim()),
   all: (page, sel) => page.$$eval(sel, (es) => es.map((e) => e.innerText.replace(/\s+/g, ' ').trim())),
   has: async (page, sel) => !!(await page.$(sel)),

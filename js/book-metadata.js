@@ -593,7 +593,7 @@
 
   function aiHtml() {
     const sug = R().aiSuggestion(data.ai);
-    const line = sug.line.replace(/\.$/, '');
+    const line = sug.line.replace(/\.$/, ''), figures = R().aiFiguresHint(data.ai);
     return `
       <p class="meta-text" data-ai-intro>KDP asks whether AI created any text, images or translations in this book. Here is what you accepted from AI in NicheInk:</p>
       <ul class="meta-facts" data-ai-facts>
@@ -603,7 +603,8 @@
       </ul>
       <fieldset class="meta-fs"><legend class="meta-lb">Did you use AI to create text, images or translations in this book?</legend>
         <div class="meta-radios meta-radios-row">${radio('ai_used', 'no', 'No')}${radio('ai_used', 'yes', 'Yes')}</div>
-        <p class="meta-hint" data-ai-suggest>Suggested from your NicheInk history: ${sug.used === 'yes' ? 'Yes' : 'No'}. You give the answer.</p>
+        <p class="meta-hint" data-ai-suggest>Suggested from your NicheInk history: ${sug.used === 'yes' ? 'Yes' : 'No'}. You give the answer.</p>${figures ? `
+        <p class="meta-hint" data-ai-figures>${esc(figures)}</p>` : ''}
       </fieldset>
       <div data-ai-doubt-slot></div>
       <div data-ai-more-slot></div>
