@@ -5,7 +5,8 @@
                                   tests/browser/figures/t-png.mjs)
 
    Draws the shape list of js/figures/layout.js on a canvas and decides nothing itself.
-   White paper, gray ink, RGB, no alpha, 300 DPI in the file (js/shared/png.js).
+   White paper, gray ink, no alpha, 300 DPI in the file (js/shared/png.js). The file has one gray channel of 8 bits
+   when every pixel is gray, else it is RGB (Part 8b): the pixels are the same.
 
    kdpFigurePng.make(drawing, { font, doc }) → Promise<{ bytes, w, h }>
      font  the font family. The page must have added its Regular and its Bold (a FontFace for each weight);
@@ -20,7 +21,8 @@
    The picture is painted in bands of BAND rows on one small canvas, so a tall one never meets a browser's
    canvas limit, and the canvas is freed at the end, also after an error.
    Letters the font does not have come from another font of the reader's computer, as in the SVG on the screen.
-   Colour emoji keep their colours: they are the only pixels that are not gray.
+   Colour emoji keep their colours: they are the only pixels that are not gray, and such a picture is RGB. It is then
+   painted a second time, from its first band.
 ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -96,7 +98,7 @@
         if (px4[3] !== 255 || px4[px4.length - 1] !== 255) throw fail('figure_canvas', 'The picture did not paint in this browser.');
         return px4;
       };
-      return { bytes: await root.kdpPng.png(w, h, rows, BAND), w, h };
+      return { bytes: await root.kdpPng.png(w, h, rows, BAND, { gray: true }), w, h };
     } finally { cv.width = 0; cv.height = 0; }
   }
 

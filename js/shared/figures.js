@@ -52,6 +52,9 @@
    kdpFigures.drop(md)          → the text without its figure lines. EVERY AI prompt uses this one, never mask
    kdpFigures.scrub(md)         → the text with no figure code at all, also inside a sentence, a list, a quote or a
                                   title, whole or cut off. For the files: what prints no figure prints no code (Part 8a)
+   kdpFigures.captionLine(label, figure, between) → "Figure 2.3 · caption", or "Figure 2.3" with no caption: the line under
+                                  a figure in every file (Part 8b; the Markdown file writes ": " between the two)
+   kdpFigures.altLine(label, figure) → its alt text; with none, the caption's line, so a picture always has one
    kdpFigures.entries(figure)   → how many entries it has, to compare with LIMITS
    kdpFigures.fits(type, n)     → n labels can be shown as this type (the type row of design 100b). A comparison
                                   takes one row for each label, under its header
@@ -155,7 +158,17 @@
 
   /** The text with no figure code in it. For a place that prints no figure: a title, a list, a quote, a book part. */
   function scrub(md) {
-    const t = text(md);
+    // Again until nothing is cut: two halves around a code that went can be a code themselves. A loop, never a call
+    // inside a call: thousands of codes inside each other would be too many calls.
+    for (let t = text(md); ;) {
+      const left = cutCodes(t);
+      if (left === t) return t;
+      t = left;
+    }
+  }
+
+  /** One pass of scrub: every code that is whole or cut off now. The text itself when it has none. */
+  function cutCodes(t) {
     if (!t.includes(OPEN)) return t;
     const lines = [];   // [line, cut]
     for (const line of t.split('\n')) {
@@ -177,6 +190,11 @@
     }
     return out.join('\n');
   }
+
+  /** The caption and the alt text as the files print them. A code typed into them goes, as in every other text (Part 8b). */
+  const said = (s) => scrub(s).trim();
+  const captionLine = (label, figure, between = ' \u00B7 ') => [label, said(figure.caption)].filter(Boolean).join(between);
+  const altLine = (label, figure) => said(figure.alt) || captionLine(label, figure);
 
   /* ── The JSON ── */
 
@@ -335,7 +353,7 @@
 
   root.kdpFigures = Object.freeze({
     PATTERN, LIMITS, LABEL, CAPS, TYPES, NAMES, UNREADABLE, labelWarn,
-    find, count, isToken, decode, check, encode, mask, drop, scrub, entries, fits, valueText, words,
+    find, count, isToken, decode, check, encode, mask, drop, scrub, captionLine, altLine, entries, fits, valueText, words,
     label: labelOf, numbering, numbered
   });
 })(globalThis);

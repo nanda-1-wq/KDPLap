@@ -7,7 +7,12 @@
    (js/figures/paint-canvas.js). Any size, row by row; zlib by CompressionStream. RGB, 8 bit,
    no alpha, 300 DPI. The same pixels give the same bytes in the same browser.
 
-   kdpPng.png(width, height, rows, band)  → PNG bytes; rows(y0, y1) → Promise<RGBA rows>
+   kdpPng.png(width, height, rows, band, { gray }) → PNG bytes; rows(y0, y1) → Promise<RGBA rows>
+     gray: true (v4 Part 8b, only the figures use it): when every pixel is gray (r = g = b), the file has one channel
+       of 8 bits, with the same pixels in about half the bytes. One pixel with a colour: the RGB file, byte for byte.
+       How it knows: it looks at each pixel while it writes the one channel, and the header is made after the last row.
+       The first coloured pixel ends that try, and the picture is asked again from its first row, as RGB. So rows() must
+       give the same rows twice, and never more than one band is held as RGBA.
    kdpPng.chunk(type, data)               → one PNG chunk with its length and CRC
 ═══════════════════════════════════════════════════ */
 (function (root) {
@@ -26,27 +31,44 @@
 
   /**
    * rows(y0, y1) → Promise<Uint8ClampedArray> RGBA of rows y0..y1-1 (full width).
-   * RGB, 8 bit, filter Up, sRGB chunk, 300 DPI (pHYs 11811 px a meter).
+   * RGB, 8 bit, filter Up, sRGB chunk, 300 DPI (pHYs 11811 px a meter). gray: one channel, when every pixel is gray.
    */
-  async function png(width, height, rows, band = 256) {
+  async function png(width, height, rows, band = 256, { gray = false } = {}) {
+    return (gray && await write(width, height, rows, band, 1)) || write(width, height, rows, band, 3);
+  }
+
+  /** One row of RGBA (from s) into cur, as RGB or as one channel. False: one channel, and a pixel has a colour. */
+  function row(rgba, s, cur, width, ch) {
+    if (ch === 3) {
+      for (let x = 0; x < width; x++, s += 4) { cur[x * 3] = rgba[s]; cur[x * 3 + 1] = rgba[s + 1]; cur[x * 3 + 2] = rgba[s + 2]; }
+      return true;
+    }
+    for (let x = 0; x < width; x++, s += 4) {
+      const v = rgba[s];
+      if (rgba[s + 1] !== v || rgba[s + 2] !== v) return false;
+      cur[x] = v;
+    }
+    return true;
+  }
+
+  /** The file with ch channels, 3 or 1. Null: one channel is not enough, because a pixel has a colour. */
+  async function write(width, height, rows, band, ch) {
+    const line = width * ch;
     const cs = new root.CompressionStream('deflate');
     const writer = cs.writable.getWriter();
     const outChunks = [];
     const reading = (async () => { const r = cs.readable.getReader(); for (;;) { const { done, value } = await r.read(); if (done) break; outChunks.push(value); } })();
-    let prev = new Uint8Array(width * 3);
+    let prev = new Uint8Array(line);
     for (let y0 = 0; y0 < height; y0 += band) {
       const y1 = Math.min(height, y0 + band);
       const rgba = await rows(y0, y1);
-      const buf = new Uint8Array((y1 - y0) * (1 + width * 3));
+      const buf = new Uint8Array((y1 - y0) * (1 + line));
       for (let y = 0; y < y1 - y0; y++) {
-        const o = y * (1 + width * 3);
+        const o = y * (1 + line);
         buf[o] = 2;   // Up
-        const cur = new Uint8Array(width * 3);
-        for (let x = 0; x < width; x++) {
-          const s = (y * width + x) * 4;
-          cur[x * 3] = rgba[s]; cur[x * 3 + 1] = rgba[s + 1]; cur[x * 3 + 2] = rgba[s + 2];
-        }
-        for (let i = 0; i < width * 3; i++) buf[o + 1 + i] = (cur[i] - prev[i]) & 255;
+        const cur = new Uint8Array(line);
+        if (!row(rgba, y * width * 4, cur, width, ch)) { await Promise.allSettled([writer.abort(), reading]); return null; }
+        for (let i = 0; i < line; i++) buf[o + 1 + i] = (cur[i] - prev[i]) & 255;
         prev = cur;
       }
       await writer.write(buf);
@@ -57,7 +79,7 @@
     let at = 0; for (const c of outChunks) { idat.set(c, at); at += c.length; }
     const ihdr = new Uint8Array(13);
     const dv = new DataView(ihdr.buffer);
-    dv.setUint32(0, width); dv.setUint32(4, height); ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+    dv.setUint32(0, width); dv.setUint32(4, height); ihdr[8] = 8; ihdr[9] = ch === 1 ? 0 : 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
     const phys = new Uint8Array(9); const pv = new DataView(phys.buffer); pv.setUint32(0, 11811); pv.setUint32(4, 11811); phys[8] = 1;
     const parts = [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('sRGB', new Uint8Array([0])), chunk('pHYs', phys)];
     for (let i = 0; i < idat.length; i += 1 << 20) parts.push(chunk('IDAT', idat.subarray(i, Math.min(idat.length, i + (1 << 20)))));

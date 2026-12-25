@@ -3,6 +3,7 @@
 //   figureSheet.LONG     whole English sentences of exactly 80 characters
 //   figureSheet.longReal → label(i, max) for types() of figure-cases.js: LONG, cut at a word for the short texts
 //   figureSheet.NORMAL   one figure of each type as an author would write it
+//   figureSheet.many(n)  n figures, the types in turn, no two with the same words (a kept picture is never used twice)
 globalThis.figureSheet = (() => {
   const LONG = [
     "Write one line about what you did today and what you want to try again tomorrow.",
@@ -34,5 +35,15 @@ globalThis.figureSheet = (() => {
     fig("numbers", [{ value: "10 min", label: "a day is enough to start" }, { value: "80%", label: "of adult learners quit in month one" }], "Two numbers to remember"),
     fig("icons", [{ icon: "alarm", label: "Pick one fixed time" }, { icon: "book", label: "Keep the book open on the table" }, { icon: "mug", label: "Tie it to your morning coffee" }, { icon: "not-an-icon", label: "Stop while it is still easy" }], "Four small habits"),
   ];
-  return { LONG, longReal, NORMAL };
+  const many = (n) => Array.from({ length: n }, (_, i) => {
+    let done = false;
+    const f = NORMAL[i % NORMAL.length];
+    const items = JSON.parse(JSON.stringify(f.items), (key, v) => {
+      if (done || typeof v !== "string" || v.length < 3 || ["icon", "unit", "value"].includes(key)) return v;
+      done = true;
+      return `${v} ${i + 1}`;
+    });
+    return { ...f, items };
+  });
+  return { LONG, longReal, NORMAL, many };
 })();

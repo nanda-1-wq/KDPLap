@@ -33,6 +33,9 @@
      tallLines(list) → [{ text, f }], at most MOST of them, then { text: "And 2 more.", f: null }
      spot(f)         → what 06 opens (openSpot of js/book-write.js), with the figure selected
      SPACE, CAPTION_PT, MOST → the numbers below
+     For js/figures/pictures.js, the pictures of the EPUB and the DOCX (Part 8b), so there is one way to load each:
+     faces(style)    → Promise of { regular, bold, italic }, the 3 faces of the style's text, each with its file (bytes)
+     icons(list)     → Promise: 09's icon set is there, when a figure of the list has an icon
 ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -71,7 +74,7 @@
 
   /* ── One figure ── */
 
-  const lineOf = (f) => (f.figure.caption ? `${f.label} · ${f.figure.caption}` : f.label);
+  const lineOf = (f) => F().captionLine(f.label, f.figure);
 
   /** { src, tall }, or null when it cannot be drawn. */
   function one(f, { style, page, scale, faces }) {
@@ -92,7 +95,7 @@
     return { tall: false, src: [
       `#block(width: 100%, breakable: false, above: ${pt(SPACE.above * scale)}, below: ${pt(SPACE.below * scale)})[`,
       '#set block(spacing: 0pt)',
-      root.kdpFigureTypst.source(d, { style, alt: f.figure.alt }),
+      root.kdpFigureTypst.source(d, { style, alt: F().scrub(f.figure.alt) }),
       `#block(width: 100%, above: ${pt(gap)})[`,
       `#set par(justify: false, first-line-indent: 0pt, hanging-indent: 0pt, leading: ${LEADING}em)`,
       `#set text(size: ${pt(size)}, style: "italic", hyphenate: false, top-edge: ${TOP}em, bottom-edge: "baseline")`,
@@ -120,7 +123,10 @@
   function facesOf(style) {
     if (!faces.has(style)) {
       const W = root.kdpFormatFiles, set = W.FONTS[W.STYLE_FAMILIES[style][0]];
-      const face = async (name) => root.kdpFontCmap.widths((await root.kdpTypstRun.fetchChecked(set.find((x) => x.face === name))).bytes);
+      const face = async (name) => {
+        const { bytes } = await root.kdpTypstRun.fetchChecked(set.find((x) => x.face === name));
+        return { ...root.kdpFontCmap.widths(bytes), bytes };
+      };
       const p = Promise.all([face('400Regular'), face('700Bold'), face('400Regular_Italic')]).then(([regular, bold, italic]) => ({ regular, bold, italic }));
       p.catch(() => faces.delete(style));
       faces.set(style, p);
@@ -161,5 +167,5 @@
 
   const spot = (f) => ({ sectionId: f.sectionId, quote: '', figure: { hash: root.kdpSectionCheckKey.hash(f.token) }, spot: { start: f.start, end: f.end, versionId: f.versionId } });
 
-  root.kdpFigurePrint = Object.freeze({ list, words, make, prepare, tallLine, tallLines, spot, SPACE, CAPTION_PT, MOST });
+  root.kdpFigurePrint = Object.freeze({ list, words, make, prepare, tallLine, tallLines, spot, faces: facesOf, icons, SPACE, CAPTION_PT, MOST });
 })(globalThis);

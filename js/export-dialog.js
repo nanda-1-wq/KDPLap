@@ -20,6 +20,13 @@
    that read: the record's versions are exactly the file's sections, in book
    order, chosen by kdpExportRules (the same rule as export_badges), so the
    Books badge is fresh right after an export.
+
+   v4 Part 8b: a book with figures gets one more step for a .docx, "Drawing the
+   figures" (js/figures/pictures.js, with the files it needs, on both pages). The
+   font is the one of 08's text style, read with format_json; a book that never
+   opened 08 gets the default style (Classic, EB Garamond). A font, the icon set
+   or a picture that fails: the build error with the reason, Try again and
+   "Export .md instead" (Markdown has no pictures). No figure: nothing more is read.
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -380,11 +387,12 @@
       <button type="button" class="btn btn-primary" disabled>${IC.down}Export .docx</button>`;
   }
 
-  function renderError(kind) {
+  /** why (v4 Part 8b): the reason the pictures of the figures failed (kdpFigurePictures.why), with kind 'build'. */
+  function renderError(kind, why = '') {
     st.view = 'error';
     const lib = kind === 'lib';
     const title = lib ? "Error: we couldn't load the Word tool." : kind === 'read' ? "Error: we couldn't read your book." : "Error: we couldn't build the file.";
-    const text = lib ? 'Check your connection and try again.' : kind === 'read' ? 'Check your connection and try again.' : 'Try again. If it keeps failing, export Markdown.';
+    const text = lib ? 'Check your connection and try again.' : kind === 'read' ? 'Check your connection and try again.' : `${why ? `${esc(why)} ` : ''}Try again. If it keeps failing, export Markdown.`;
     const sub = lib ? 'Your book is safe. Markdown export still works without it.' : 'Your text is safe. Nothing was exported.';
     body().innerHTML = `<div class="alert alert-error" role="alert">${ICON.x(16)}<div class="alert-text">
       <p><strong>${title}</strong> ${text}</p><p>${sub}</p>
@@ -395,16 +403,19 @@
     d.querySelector('[data-exp-retry]').focus();
   }
 
-  const STEPS = (md, n) => [
+  const hasFigures = (m) => m.chapters.some((c) => c.sections.some((s) => kdpFigures.find(s.content).length));
+
+  const STEPS = (md, n, figures) => [
     !md && ['lib', 'Loading the Word tool'],
     ['read', `Reading ${plural(n, 'section')}`],
+    !md && figures && ['figures', 'Drawing the figures'],
     ['build', 'Building the file'],
     ['save', 'Saving to your downloads']
   ].filter(Boolean);
 
   function renderBuilding(now) {
     const md = st.opts.format === 'md';
-    const steps = STEPS(md, st.model.sections.length);
+    const steps = STEPS(md, st.model.sections.length, hasFigures(st.model));
     const at = steps.findIndex((s) => s[0] === now);
     body().innerHTML = `<ol class="exp-steps" role="status" aria-label="Export progress">${steps.map(([k, t], i) => {
       const state = i < at ? 'done' : i === at ? 'now' : 'todo';
@@ -474,13 +485,25 @@
       // The file and the record use this read.
       const m = st.model = R().model(st.data, st.opts);
       if (m.empty) { st.view = null; renderReady(); return; }
+      // v4 Part 8b: the pictures first, in the font of 08's style (the default style before 08 was opened). 08's row is only read.
+      let pics = null;
+      if (!md && hasFigures(m)) {
+        renderBuilding('figures');
+        let f;
+        try { f = await kdp.getFormat(st.bookId); } catch (e) { f = { error: e }; }
+        if (!live()) return;
+        if (f.error || !f.data) { renderError('read'); return; }
+        const style = (f.data.settings && f.data.settings.style) || kdpFormatRules.defaults().style;
+        try { pics = await kdpFigurePictures.prepare({ model: m, style, page: B().figurePage(m.book.trim), live }); } catch (e) { if (live()) renderError('build', kdpFigurePictures.why(e)); return; }
+        if (!live()) return;
+      }
       renderBuilding('build');
       const year = new Date().getFullYear();
       let blob;
       try {
         blob = md
           ? new Blob([B().toMarkdown(m, { year })], { type: 'text/markdown;charset=utf-8' })
-          : await lib.Packer.toBlob(B().toDocx(m, lib, { year }));
+          : await lib.Packer.toBlob(B().toDocx(m, lib, { year, figures: pics && pics.figures }));
       } catch (e) { if (live()) renderError('build'); return; }
       if (!live()) return;
       renderBuilding('save');

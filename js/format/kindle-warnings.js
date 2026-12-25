@@ -9,6 +9,8 @@
    links are the ones the EPUB really carries (kdpEpub's own reading of the
    text), read once per model. E19: the References list too (kdpEpub.refHtml),
    after the sections; its line links to 02 Research, where the sources are.
+   v4 Create image, Part 8b: figures give no line here, also not one that is
+   too tall for a printed page, and no code of a figure is read as text.
 
    S, from js/book-format.js, bound once by create (08 has one screen):
      S.STORE_HOSTS        the short list of other ebook stores
@@ -39,8 +41,8 @@
     for (const c of S.model.chapters) {
       const where = c.kind === 'intro' ? 'The Introduction' : c.kind === 'conclusion' ? 'The Conclusion' : `Chapter ${c.fileNumber || c.number}`;
       for (const s of c.sections) {
-        // The links the EPUB really carries (kdpEpub's own reading of the text).
-        const htmls = kdpEpub.blockList(kdpExportBuild.mdBody(s.content)).map((b) => b.html).join('');
+        // The links the EPUB really carries (kdpEpub's own reading of the text). No code of a figure (v4 Part 8b).
+        const htmls = kdpEpub.blockList(kdpExportBuild.mdBody(root.kdpFigures ? root.kdpFigures.scrub(s.content) : s.content)).map((b) => b.html).join('');
         for (const m of htmls.matchAll(/href="([^"]+)"/g)) {
           const host = storeHost(m[1].replace(/&amp;/g, '&'));
           if (host) { out.push({ id: s.id, where, host }); break; }

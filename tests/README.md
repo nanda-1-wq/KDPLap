@@ -131,7 +131,9 @@ deno test --allow-read tests/qc-figures.test.js     # v4 Part 7: the figure rows
 deno test --allow-read tests/figures-text.test.js   # v4: a figure line in markdown-lite, word-budget, sentences, text-checks and qc-rules
 deno test --allow-read tests/figures-typst.test.js  # v4: a figure as Typst source (11 types, 4 styles, 6 trims), hostile labels stay strings
 deno test --allow-read tests/figures-print.test.js  # v4 Part 8a: figures in the book (js/figures/print.js): numbers, order, spaces, captions, stray codes, the border of "taller than a page" for each trim and style
-deno test --allow-read tests/shared-png.test.js     # v4: the PNG writer (js/shared/png.js) and its place before js/cover/export.js on every page
+deno test --allow-read tests/figures-files.test.js  # v4 Part 8b: figures in the EPUB, the Word file and the Markdown: numbers, the table, alt text (in Markdown not twice when it is the caption), hostile words, stray codes (also 20,000 inside each other, with the time); the picture ids of the Word file, and an error when the Word library builds a picture in another way; epub-check with gray and RGB pictures, a bad, a missing and an extra picture and an empty alt; the Kindle Ready box
+deno test --allow-read tests/figures-pictures.test.js # v4 Part 8b: js/figures/pictures.js with stand-ins: what is drawn and kept, the limit, a stopped run, the errors and their words
+deno test --allow-read tests/shared-png.test.js     # v4: the PNG writer (js/shared/png.js), one gray channel only when asked and only when every pixel is gray, and its place before js/cover/export.js on every page
 deno test --allow-read tests/pdf-marks.test.js      # v4: the reader the figure PDF tests use (tests/lib/pdf-marks.js): line widths, type sizes, grays, tags
 ```
 
@@ -456,6 +458,12 @@ tests/browser/run.sh format t-fig-open.js        # 08: the links open 06 with th
 tests/browser/run.sh format t-fig-export.js      # 08: the export with figures, the words when one is too tall, the icon set that cannot load
 tests/browser/run.sh publish t-zip-figures.js    # 11: the zip with figures, and its words when one is too tall
 tests/browser/run.sh aplus t-own-tall.js         # A+: a page picture of a book with a figure that is too tall: the words, nothing saved
+# v4 Part 8b (figures in the EPUB, 08's Kindle preview, Word and Markdown; the pictures are really drawn, with the fonts of the cache)
+tests/browser/run.sh format t-fig-kindle.js      # 08's Kindle preview: pictures and table at S, M and L, the addresses freed, an older build never replaces a newer one
+tests/browser/run.sh format t-fig-epub.js        # 08: the EPUB download read back; a font, the icon set or a picture that fails: the words in the preview and in the export, no file, Try again
+tests/browser/run.sh export t-fig-word.js        # the export dialog on the Books page and the book page: the .docx read back, the font of 08's style, the new step, Cancel, what fails, Markdown
+tests/browser/run.sh publish t-fig-zip.js        # 11: the EPUB and the Print PDF of the zip are 08's bytes, with figures; a font that fails makes no zip
+# pictures of Part 8b: node tests/browser/figures/make-sheet-8b.mjs (needs LibreOffice), then format t-shots-v4-p8b.js (never in a sweep)
 # pictures of Part 8a: node tests/browser/figures/make-sheet-8a.mjs, then format t-shots-v4-p8a.js (never in a sweep)
 # picture sheet of Part 7: metadata t-shots-v4-p7.js, then qc t-shots-v4-p7.js (never in a sweep)
 # picture sheet of Part 6b2: t-shots-v4-p6b2.js (never in a sweep)
@@ -500,7 +508,8 @@ node tests/browser/figures/t-widths.mjs    # v4 Part 3a, Chrome: our line widths
 node tests/browser/figures/t-svg.mjs       # v4 Part 3a, Chrome: hostile labels stay text in the SVG, one element for each shape
 node tests/browser/figures/make-sheet.mjs <a scratch folder>   # v4 Part 3a: the picture sheet; with no folder it writes docs/reviews/v4-create-image/part3a
 node tests/browser/figures/t-pdf.mjs       # v4 Part 3b, Playwright's Chromium: figures in a real Print PDF, read from its bytes: KDP's line, text and gray rules, fonts, alt text, one page each, every shape and line at its place
-node tests/browser/figures/t-png.mjs       # v4 Part 3b, Playwright's Chromium: size, 300 DPI, RGB, gray pixels, the same file twice, the error codes, the largest file and the slowest picture
+node tests/browser/figures/t-png.mjs       # v4 Part 3b, Playwright's Chromium: size, 300 DPI, one gray channel (RGB only with a colour emoji), gray pixels, the same file twice, the error codes, the largest file and the slowest picture
+node tests/browser/figures/t-png-gray.mjs  # v4 Part 8b: every picture has the pixels of the RGB picture of commit 182d999: 11 types, print and narrow, 4 styles; a picture with a colour emoji is that file, byte for byte; the bytes before and now
 node tests/browser/figures/t-same.mjs      # v4 Part 3b, Playwright's Chromium: the SVG, the PNG and the PDF of one drawing, compared pixel by pixel
 node tests/browser/figures/t-safari.mjs    # v4 Part 3b, real Safari (fully quit before): a book equal to Chromium's bytes, 5 PNG files
 node tests/browser/figures/make-sheet-3b.mjs <a scratch folder>   # v4 Part 3b: PDF pages and PNG files next to the SVG; with no folder it writes docs/reviews/v4-create-image/part3b
@@ -508,6 +517,10 @@ node tests/browser/figures/t-book.mjs      # v4 Part 8a, Playwright's Chromium: 
 node tests/browser/figures/t-book-2.mjs    # v4 Part 8a: hostile words, long words, the tallest figure that is let through, headings, order, broken and stray codes, chapter label "none"
 node tests/browser/figures/t-book-same.mjs # v4 Part 8a: a book with no figure: the code of commit 5bd6d48 against now, main.typ and PDF bytes, 4 styles x 6 trims
 OUT=<a scratch folder> node tests/browser/figures/make-sheet-8a.mjs   # v4 Part 8a: whole pages of the made PDF and a sample book; with no OUT it writes docs/reviews/v4-create-image/part8a
+node tests/browser/figures/t-files.mjs     # v4 Part 8b: real EPUB and Word files, 11 types x 4 styles, a hostile book, a tall figure, the gray and the RGB pictures, the picture ids in Word; EPUBCheck 5.4.0 (Java 21; FILES_ONLY=1 skips it)
+node tests/browser/figures/t-files-same.mjs # v4 Part 8b: a book with no figure: the code of commit 182d999 against now: EPUB, Word, Markdown, main.typ, PDF
+node tests/browser/figures/t-pictures.mjs  # v4 Part 8b: js/figures/pictures.js with the real canvas and fonts: what is kept, the font of the style, failures
+OUT=<a scratch folder> node tests/browser/figures/make-sheet-8b.mjs [word] [quotes] [samples] [numbers]   # v4 Part 8b: Word pages from LibreOffice, curly quotes, sample files, sizes and times before and now (RGB, gray); with no OUT it writes docs/reviews/v4-create-image/part8b
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-engine-real.mjs   # Chrome: sizes, times, SRI on both CDNs, 5 fonts, 07 glyph table, 4 styles x 6 trims, 17 checks, group A golden bytes
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-fallback.mjs      # Chrome: the main-thread fallback, forced with the test-only flag
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-safari.mjs        # real Safari: a 212-page book falls back by itself

@@ -36,11 +36,15 @@
                     are taller than a page; kind 'icons': their icons did not load
      kind 'empty'   EPUB: nothing is Final
      kind 'build'   EPUB: it could not be built
+     kind 'download', 'icons', 'picture'   EPUB (v4 Part 8b, from
+                    js/figures/pictures.js): the font, the icons or one picture
+                    of the figures failed. No file is made
    kdpFormatBuild.extrasOf(fmt, year) → what the book prints besides the model
    kdpFormatBuild.errorText(file, e)  → { title, text }: the words for an error of
                                 pdf() (file 'pdf') or epub() (file 'epub'), the
-                                same in 08 and 11; for 'tall' and 'icons' also why,
-                                the reason alone (the A+ page pictures)
+                                same in 08 and 11; for 'tall' and 'icons' (and an
+                                EPUB's figure errors) also why, the reason alone
+                                (the A+ page pictures)
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
@@ -83,8 +87,12 @@
     if (model.empty) throw stop('empty');
     const extras = { ...extrasOf(fmt, o.year), bookId: o.bookId, now: fmt.now };
     await step('build');
+    // v4 Part 8b: the pictures of the figures first, then the zip. One that fails: no file at all, with its own words.
     let bytes;
-    try { bytes = root.kdpEpub.make(model, settings, extras); } catch (e) { throw stop('build', { cause: e }); }
+    try {
+      const drawn = root.kdpFigurePictures ? await root.kdpFigurePictures.prepare({ model, style: settings.style }) : null;
+      bytes = root.kdpEpub.make(model, settings, drawn ? { ...extras, figures: drawn.figures } : extras);
+    } catch (e) { throw root.kdpFigurePictures && root.kdpFigurePictures.why(e) ? e : stop('build', { cause: e }); }
     await step('check');
     let list;
     try {
@@ -116,6 +124,8 @@
       };
     }
     if (kind === 'check') return { title: `The EPUB failed a check: ${e.check}`, text: EPUB_KEPT };
+    const why = root.kdpFigurePictures ? root.kdpFigurePictures.why(e) : '';   // v4 Part 8b: a font, the icons, a picture
+    if (why) return { title: 'EPUB could not be built', text: `${why} ${EPUB_KEPT}`, why };
     return { title: 'EPUB could not be built', text: kind === 'empty' ? 'Nothing to format yet. Mark sections Final in 06 Write.' : EPUB_KEPT };
   }
 

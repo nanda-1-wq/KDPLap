@@ -7,6 +7,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 import "../js/format-rules.js";
 import "../js/format/files.js";
 import "../js/shared/figures.js";
+import "../js/shared/md-grammar.js";
 import "../js/figures/icons.js";
 import "../js/figures/layout.js";
 import "./fixtures/figure-sheet.js";
@@ -20,16 +21,16 @@ const worst = (_i, max) => "W".repeat(max);
 const draw = (f, place, style) => L.layout(f, place === "narrow" ? { mode: "narrow", fonts: FONTS[style] } : { mode: "print", ...L.page(place), fonts: FONTS[style] });
 const fig = (type, items) => ({ v: 1, kind: "drawing", type, items, caption: "", alt: "" });
 
-/** The labels of a figure in reading order, as the layout numbers them. */
+/** The labels of a figure in reading order, as the layout numbers them. Each one with curly quotes (Part 8b). */
 function texts(f) {
-  const v = f.items;
-  if (f.type === "comparison") return v.flat();
-  if (f.type === "timeline") return v.map((x) => x.when + x.label);
-  if (f.type === "tree") return v.flatMap((x) => [x.label, ...x.children]);
-  if (f.type === "numbers") return v.map((x) => x.value + x.label);
-  if (f.type === "icons") return v.map((x) => x.label);
-  if (f.type === "bars") return v.bars.map((x) => x.label + F.valueText(x.value, v.unit));
-  return v;
+  const v = f.items, c = globalThis.kdpMdGrammar.curl;
+  if (f.type === "comparison") return v.flat().map(c);
+  if (f.type === "timeline") return v.map((x) => c(x.when) + c(x.label));
+  if (f.type === "tree") return v.flatMap((x) => [x.label, ...x.children].map(c));
+  if (f.type === "numbers") return v.map((x) => c(x.value) + c(x.label));
+  if (f.type === "icons") return v.map((x) => c(x.label));
+  if (f.type === "bars") return v.bars.map((x) => c(x.label) + F.valueText(x.value, c(`0${v.unit}`).slice(1)));
+  return v.map(c);
 }
 const bare = (s) => s.replace(/\s+/g, "");
 const sorted = (s) => [...bare(s)].sort().join("");
@@ -285,6 +286,33 @@ Deno.test("no figure, an unknown type and names of Object give null; a missing f
   assertEquals([face.advance(0x627), face.advance(0x1F468), face.advance(0x8A08)], [null, null, null]);
   assert(L.measure("خطط", face) >= 3 && L.measure("👍", face) >= 1.25);
   assertEquals(L.measure("\u200D\uFE0F", face), 0);                          // joiners take no place
+});
+
+/* ── Curly quotes (Part 8b) ── */
+
+Deno.test("curly quotes: every label, value, time, unit and cell, each one a paragraph of its own; the figure keeps them as typed", () => {
+  const Q = `Don't say "no"`, C = "Don\u2019t say \u201Cno\u201D", H = `5'10"`;
+  const got = (f, place = "5x8") => {
+    const d = draw(f, place, "classic"), by = new Map();
+    for (const t of d.shapes.filter((x) => x.t === "text")) by.set(t.entry, [...(by.get(t.entry) || []), t.text]);
+    return [...by.keys()].sort((a, b) => a - b).map((k) => by.get(k).join(" "));
+  };
+  for (const place of ["5x8", "8.5x11", "narrow"]) {
+    assertEquals(got(fig("steps", [Q, H, `"open`, `close"`]), place), [C, H, "\u201Copen", "close\u201C"], place);   // a mark never pairs with one of another label
+    assertEquals(got(fig("timeline", [{ when: "The '90s", label: Q }, { when: H, label: H }]), place).map((s) => s.replace(/\s+/g, "")),
+      ["The\u201890s" + C, H + H].map((s) => s.replace(/\s+/g, "")), place);
+    assertEquals(got(fig("tree", [{ label: Q, children: [H, Q] }]), place), [C, H, C], place);
+    assertEquals(got(fig("numbers", [{ value: H, label: Q }]), place), [`${H} ${C}`], place);
+    assertEquals(got(fig("icons", [{ icon: "", label: Q }, { icon: "'", label: H }]), place), [C, H], place);
+  }
+  assertEquals(got(fig("comparison", [["Say", "Don't"], [Q, H]])), ["Say", "Don\u2019t", C, H]);
+  // A unit is read after a digit: inches stay straight, a word gets its apostrophe.
+  const bars = (unit) => got(fig("bars", { unit, bars: [{ label: "A", value: 12 }, { label: "B", value: 5 }] }));
+  assertEquals([bars(`"`), bars("days'")], [[`12 " A`, `5 " B`], ["12 days\u2019 A", "5 days\u2019 B"]]);
+  const f = fig("steps", [Q, H]), before = JSON.stringify(f);
+  Object.freeze(f); Object.freeze(f.items);
+  draw(f, "5x8", "classic");
+  assertEquals(JSON.stringify(f), before);
 });
 
 /* ── Icons ── */

@@ -3,11 +3,13 @@
 // (js/cover/export.js), so 09, the A+ pictures and the figures write PNG files with the same code. Proved here:
 // - every page and loader that loads js/cover/export.js loads zip.js, then png.js, before it;
 // - kdpCover.export.png IS kdpPng.png (A+ calls it by that name), and export.js holds no writer of its own;
-// - the file itself: signature, chunks in order with a right CRC, RGB 8 bit, 300 DPI, and the pixels read back.
+// - the file itself: signature, chunks in order with a right CRC, RGB 8 bit, 300 DPI, and the pixels read back;
+// - the option gray (Part 8b, for the figures only): one channel when every pixel is gray, with the same pixels; the
+//   RGB file byte for byte when one pixel has a colour.
 // That 09's and A+'s real files did not change was compared once in the browser at STOP 3b: 13 of 13 files byte-equal,
 // old code against new (3 full images of 09, 10 A+ pictures). tests/browser/aplus/t-templates-real.mjs keeps the A+
 // goldens.
-import { assert, assertEquals, assertStrictEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertRejects, assertStrictEquals } from "jsr:@std/assert@1";
 import "./lib/aplus-load.js";
 
 const P = globalThis.kdpPng, Z = globalThis.kdpZip;
@@ -63,11 +65,14 @@ async function parse(b) {
   const ih = new DataView(chunks[0].data.buffer, chunks[0].data.byteOffset), w = ih.getUint32(0), h = ih.getUint32(4);
   const idat = new Blob(chunks.filter((c) => c.type === "IDAT").map((c) => c.data));
   const raw = new Uint8Array(await new Response(idat.stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
-  const rgb = new Uint8Array(w * h * 3), line = w * 3;
+  const each = chunks[0].data[9] === 0 ? 1 : 3;   // numbers for one pixel: color type 0 is gray, 2 is RGB
+  const flat = new Uint8Array(w * h * each), line = w * each;
+  assertEquals(raw.length, h * (line + 1));
   for (let y = 0; y < h; y++) {
     assertEquals(raw[y * (line + 1)], 2, "filter Up");
-    for (let x = 0; x < line; x++) rgb[y * line + x] = (raw[y * (line + 1) + 1 + x] + (y ? rgb[(y - 1) * line + x] : 0)) & 255;
+    for (let x = 0; x < line; x++) flat[y * line + x] = (raw[y * (line + 1) + 1 + x] + (y ? flat[(y - 1) * line + x] : 0)) & 255;
   }
+  const rgb = each === 3 ? flat : Uint8Array.from({ length: w * h * 3 }, (_, i) => flat[Math.floor(i / 3)]);
   return { chunks, w, h, head: [...chunks[0].data.subarray(8)], rgb };
 }
 
@@ -89,6 +94,40 @@ Deno.test("the file: chunks, CRC, RGB 8 bit with no alpha, 300 DPI, the pixels, 
 Deno.test("the bands do not change the file", async () => {
   const w = 20, h = 50, px = picture(w, h);
   assertEquals((await parse(await P.png(w, h, rowsOf(px, w), 7))).rgb, (await parse(await P.png(w, h, rowsOf(px, w)))).rgb);
+});
+
+const grayPicture = (w, h) => {
+  const px = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { const v = (i * 7 + (i >> 5)) & 255; px.set([v, v, v, 255], i * 4); }
+  return px;
+};
+
+Deno.test("gray: true, and every pixel is gray: one channel of 8 bits, the same size, DPI and pixels as the RGB file", async () => {
+  for (const [w, h, band] of [[37, 600, 256], [20, 50, 7], [1, 1, 256]]) {
+    const px = grayPicture(w, h), rows = rowsOf(px, w), asked = [];
+    const g = await P.png(w, h, (a, b) => { asked.push(a); return rows(a, b); }, band, { gray: true });
+    const [a, b] = [await parse(g), await parse(await P.png(w, h, rows, band))];
+    assertEquals([a.w, a.h, a.head], [w, h, [8, 0, 0, 0, 0]]);
+    assertEquals(b.head, [8, 2, 0, 0, 0], "without the option it is RGB, as before");
+    assertEquals(a.rgb, b.rgb);
+    assertEquals(a.chunks.map((c) => c.type), b.chunks.map((c) => c.type));
+    assertEquals(a.chunks[2].data, b.chunks[2].data, "300 DPI");
+    assertEquals(asked, Array.from({ length: Math.ceil(h / band) }, (_, i) => i * band), "every band is asked once");
+    assertEquals(await P.png(w, h, rows, band, { gray: true }), g);
+  }
+});
+
+Deno.test("gray: true, and one pixel has a colour, wherever it is: the RGB file, byte for byte", async () => {
+  const w = 20, h = 50;
+  for (const at of [0, 7 * w, 26 * w + 3, w * h - 1]) for (const c of [0, 1, 2]) {
+    const px = grayPicture(w, h);
+    px[at * 4 + c] ^= 1;   // the smallest colour there is
+    assertEquals(await P.png(w, h, rowsOf(px, w), 7, { gray: true }), await P.png(w, h, rowsOf(px, w), 7), `pixel ${at}, channel ${c}`);
+  }
+});
+
+Deno.test("gray: true, and the rows fail: the error comes out", async () => {
+  await assertRejects(() => P.png(4, 9, (a) => (a ? Promise.reject(new Error("no rows")) : Promise.resolve(grayPicture(4, 3))), 3, { gray: true }), Error, "no rows");
 });
 
 Deno.test("chunk: length, name, data and CRC", () => {

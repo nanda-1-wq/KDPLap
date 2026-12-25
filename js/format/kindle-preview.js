@@ -23,6 +23,9 @@
      the same screen comes back.
    - A rebuild draws the new frame hidden, then swaps it in, so the old
      screen stays until the new one is ready.
+   - Figures (v4 Part 8b): the pictures of the EPUB itself, each with a blob
+     address of this page, freed when its frame goes away. A Comparison is the
+     EPUB's own table. The screens are counted when the pictures have their size.
 
    kdpKindlePreview.create(host, { onChange, onEscape }) → {
      show(built, style) → Promise (the first screen of this build is shown),
@@ -66,14 +69,23 @@
         `h1, h2, h3, h4, h5, h6 { break-after: avoid; -webkit-column-break-after: avoid; color: ${ink}; }`,
         // The EPUB names no font (Q3): Kindle draws "serif" headings in the reader's font (G5). Modern keeps sans-serif.
         style === 'modern' ? '' : `h1, h2, h3, h4, h5, h6, p.chapter-label, p.author { font-family: ${font}; }`,
+        // As a reader does: a picture is never taller than the screen, and it keeps its shape. The room is for its caption.
+        'figure img { max-height: calc(100vh - 4em); object-fit: contain; }',
         'a { color: inherit; text-decoration: underline; }',
         'a:not([href]) { cursor: default; }',
         `:focus-visible { outline: 2px solid ${ink}; outline-offset: 2px; }`
       ].join('\n');
     }
 
-    /** The EPUB spine as one document: a part per file, ids and links kept working, external links inert. */
-    function srcdoc(b) {
+    /** A frame and its pictures go: the addresses are freed (the frame needs them again each time it is moved). */
+    const drop = (f) => { f.remove(); (f.__kpUrls || []).forEach((u) => URL.revokeObjectURL(u)); f.__kpUrls = []; };
+
+    /**
+     * The EPUB spine as one document: a part per file, ids and links kept working, external links inert.
+     * v4 Part 8b: a picture of the EPUB gets a blob address of this page, listed in urls. Nothing comes from the network.
+     */
+    function srcdoc(b, urls) {
+      const bytes = new Map(b.files.filter((f) => f.bytes).map((f) => [f.name, f.bytes]));
       const files = new Map(b.files.map((f) => [f.name, f.text]));
       const partOf = new Map(b.spine.map((s) => [s.href, s.id]));
       const out = pdoc.implementation.createHTMLDocument('');
@@ -96,6 +108,12 @@
             continue;
           }
           a.setAttribute('href', `#${frag ? `${partOf.get(file)}--${frag}` : partOf.get(file)}`);
+        }
+        for (const img of part.querySelectorAll('img')) {
+          const png = bytes.get(`OEBPS/${img.getAttribute('src')}`);
+          if (!png) throw new Error(`kindle preview: ${img.getAttribute('src')} is not in the EPUB`);
+          urls.push(URL.createObjectURL(new Blob([png], { type: 'image/png' })));
+          img.setAttribute('src', urls[urls.length - 1]);
         }
         parts.push(part.outerHTML);
       }
@@ -202,12 +220,16 @@
       const reader = d && d.getElementById('kp-reader');
       if (reader) reader.textContent = readerCss();   // the size may have changed since the srcdoc was made
       const fonts = d && d.fonts ? d.fonts.ready : Promise.resolve();
+      // The screens are counted when every picture has its size (a frame loads its pictures before its own load event;
+      // this is for a browser that does not).
+      const sized = Promise.all([...(d ? d.images : [])].filter((i) => !i.complete)
+        .map((i) => new Promise((r) => { i.addEventListener('load', r); i.addEventListener('error', r); })));
       const settle = () => {
         if (dead || !f.isConnected) return;
         if (f === next) swapIn(f);
         else if (f === frame) place();   // the same frame loaded again (moved): back to where the reader was
       };
-      Promise.race([fonts, new Promise((r) => setTimeout(r, FONT_WAIT_MS))]).then(settle);
+      Promise.all([sized, Promise.race([fonts, new Promise((r) => setTimeout(r, FONT_WAIT_MS))])]).then(settle);
       fonts.then(() => { if (!dead && f === frame && f.isConnected) remeasure(); });
     }
 
@@ -223,7 +245,7 @@
       f.removeAttribute('aria-hidden');
       f.tabIndex = 0;
       goTo(placeFor(mm), { quiet: true });
-      if (old) old.remove();
+      if (old) drop(old);
       const done = f.__kpDone;
       f.__kpDone = null;
       onChange(state());
@@ -267,8 +289,9 @@
       f.setAttribute('aria-hidden', 'true');
       f.tabIndex = -1;
       f.__kpGen = ++gen;
-      f.srcdoc = srcdoc(b);
-      if (next) { const n = next; next = null; if (n.__kpDone) n.__kpDone({ superseded: true }); n.remove(); }
+      f.__kpUrls = [];
+      try { f.srcdoc = srcdoc(b, f.__kpUrls); } catch (e) { drop(f); throw e; }
+      if (next) { const n = next; next = null; if (n.__kpDone) n.__kpDone({ superseded: true }); drop(n); }
       next = f;
       const p = new Promise((res) => { f.__kpDone = res; });
       f.addEventListener('load', () => onLoad(f));
@@ -308,7 +331,7 @@
       dead = true;
       cancelAnimationFrame(raf);
       if (ro) ro.disconnect();
-      for (const f of [frame, next]) if (f) f.remove();
+      for (const f of [frame, next]) if (f) drop(f);
       if (next && next.__kpDone) next.__kpDone({ superseded: true });
       frame = next = null;
     }

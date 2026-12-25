@@ -13,8 +13,9 @@ import "../js/shared/md-grammar.js";
 const G = globalThis.kdpMdGrammar;
 const JS = new URL("../js/", import.meta.url);
 // G3 K19: LABEL, REAL_WEB, REAL_MAIL moved in from js/format/epub.js (the DOCX reads them too).
+// v4 Part 8b: smarten, the curly quotes, moved in from js/format/epub.js as is; curl is smarten for one plain text.
 const NAMES = ["CONTROL", "HEADING", "BULLET", "NUMBERED", "QUOTE", "LINK", "SAFE_URL", "LABEL", "REAL_WEB", "REAL_MAIL", "BOLD", "ITALIC",
-  "STAR", "B_OPEN", "B_CLOSE", "I_OPEN", "I_CLOSE", "normalize", "unescapeStart", "s0"];
+  "STAR", "B_OPEN", "B_CLOSE", "I_OPEN", "I_CLOSE", "normalize", "unescapeStart", "s0", "smarten", "curl"];
 const GLOBAL = Object.keys(G).filter((k) => G[k] instanceof RegExp && G[k].global);
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

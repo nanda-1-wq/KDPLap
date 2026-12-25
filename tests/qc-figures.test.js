@@ -14,6 +14,7 @@ import "../js/qc-lists.js";
 import "../js/qc-glyphs.js";
 import "../js/format-rules.js";
 import "../js/shared/figure-numbers.js";
+import "../js/shared/md-grammar.js";
 import "../js/figures/layout.js";
 import "../js/figures/card-rules.js";
 import "../js/figures/qc-figures.js";

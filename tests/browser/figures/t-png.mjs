@@ -1,12 +1,14 @@
 // node tests/browser/figures/t-png.mjs   (from the repo root; Playwright's Chromium, about 30 s)
 // v4 Create image, Part 3b: a figure as a PNG file (js/figures/paint-canvas.js, js/shared/png.js). Made-up words only.
 //   A. 11 types in 4 styles, narrow and print (5 x 8), with normal labels and with sentences of 80 characters:
-//      the size, 300 DPI, RGB without alpha, and every pixel gray (R = G = B);
+//      the size, 300 DPI, one gray channel of 8 bits without alpha (Part 8b; it was RGB), and every pixel gray
+//      (R = G = B). That the pixels are the ones of the RGB file: t-png-gray.mjs;
 //   B. the same picture twice is the same file;
 //   C. a picture taller than its limit is drawn whole, down to its last line;
 //   D. a font that is not there, has no Bold, or fails gives "figure_font"; no canvas gives "figure_canvas"; the
 //      canvas is freed each time, also after an error;
-//   E. colour emoji: they are the only coloured pixels. This also shows that the gray check can fail.
+//   E. colour emoji: they are the only coloured pixels, and that picture is RGB. This also shows that the gray check
+//      can fail.
 // Prints the largest file and the slowest picture.
 import '../../fixtures/figure-sheet.js';
 import { LABELS, types } from '../../fixtures/figure-cases.js';
@@ -40,7 +42,7 @@ try {
       const h = head(r.b64), k = mode === 'narrow' ? 4 : 300 / 72, name = `${f.type} ${set} ${style} ${mode}`; n++;
       const width = mode === 'narrow' ? 1440 : 1125, height = Math.ceil(Number((r.d.h * k).toFixed(3)));
       if (h.w !== width || h.h !== height || h.w !== r.w || h.h !== r.h) bad.push(`${f.type}: ${h.w} x ${h.h}, not ${width} x ${height}`);
-      if (h.bits !== 8 || h.color !== 2 || h.chunks.includes('tRNS') || r.px.clear) bad.push(`${f.type}: not RGB without alpha`);
+      if (h.bits !== 8 || h.color !== 0 || h.chunks.includes('tRNS') || r.px.clear) bad.push(`${f.type}: not one gray channel without alpha`);
       if (h.ppm !== 11811 || h.ppmY !== 11811 || h.unit !== 1) bad.push(`${f.type}: ${h.ppm} pixels per meter`);
       if (r.px.coloured) bad.push(`${f.type}: ${r.px.coloured} coloured pixels, ${r.px.worst}`);
       if (r.px.dark < 300) bad.push(`${f.type}: almost nothing is drawn`);
@@ -49,7 +51,7 @@ try {
       if (r.ms > slow.ms) Object.assign(slow, { ms: r.ms, name });
       (sums[`${mode} ${set}`] = sums[`${mode} ${set}`] || []).push(h.bytes);
     }
-    ok(!bad.length, `A B ${style} ${mode} ${set}: ${n} pictures: size, 300 DPI, RGB, every pixel gray, the same file twice`, bad.slice(0, 3).join(' | '));
+    ok(!bad.length, `A B ${style} ${mode} ${set}: ${n} pictures: size, 300 DPI, one channel, every pixel gray, the same file twice`, bad.slice(0, 3).join(' | '));
   }
   for (const [k, v] of Object.entries(sums)) console.log(`     ${k}: ${Math.round(Math.min(...v) / 1024)} to ${Math.round(Math.max(...v) / 1024)} KB, middle ${Math.round(v.sort((a, b) => a - b)[v.length >> 1] / 1024)} KB`);
   ok(big.bytes < 1024 * 1024 && slow.ms < 3000, 'A the largest file and the slowest picture', `${Math.round(big.bytes / 1024)} KB, ${big.w} x ${big.h}: ${big.name}; ${Math.round(slow.ms)} ms: ${slow.name}`);
@@ -97,9 +99,11 @@ try {
     const cv = document.createElement('canvas'); cv.width = 600; cv.height = 80;
     const g = cv.getContext('2d', { alpha: false, willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 80); g.fillStyle = '#000'; g.font = '32px fig-modern'; g.fillText('Will it have coloured edges?', 10, 50);
     const p = g.getImageData(0, 0, 600, 80).data; let opaque = 0; for (let i = 0; i < p.length; i += 4) if (p[i] !== p[i + 1] || p[i] !== p[i + 2]) opaque++;
-    return { all, without: await figLab.pixels(none.b64), opaque };
+    return { all, b64: r.b64, none: none.b64, without: await figLab.pixels(none.b64), opaque };
   }, { v: 1, kind: 'drawing', type: 'steps', items: [0, 1, 2, 3].map((i) => LABELS.emoji(i, 80)), caption: '', alt: '' });
   ok(emoji.all.coloured > 500 && !emoji.without.coloured && !emoji.all.clear, 'E colour emoji are the only coloured pixels', `${emoji.all.coloured} coloured with emoji, ${emoji.without.coloured} without`);
+  const [he, hn] = [head(emoji.b64), head(emoji.none)];
+  ok(he.color === 2 && he.bits === 8 && !he.chunks.includes('tRNS') && hn.color === 0, 'E a picture with colour emoji is RGB, the same one without them has one channel', `color types ${he.color} and ${hn.color}`);
   console.log(`     an opaque canvas (alpha: false) in this browser: ${emoji.opaque} coloured pixels in one line of text`);
   ok(!c.errors.length, 'no page error, nothing from the network', c.errors.join(' | '));
   code = T.end();

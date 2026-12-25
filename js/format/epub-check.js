@@ -9,6 +9,7 @@
    check: no download, "The EPUB failed a check: <name>" and Try again.
 
    kdpEpubCheck.read(bytes)            → { entries: [{ name, method, localExtra, crcOk, data }], files: Map(name → text) }
+                                         text is null for a file that is no UTF-8 text (a picture)
    kdpEpubCheck.checks(info, { expect, wellFormed }) → [{ key, name, pass, detail }]
      expect      { title, subtitle, author, isbn } from that export's format_json
                  (title: 04 Title, author: the pen name, isbn: the print ISBN or null)
@@ -18,7 +19,10 @@
        structure  File structure: mimetype first, stored, "application/epub+zip";
                   container.xml → the OPF; manifest = the zip's files, both ways;
                   every XML file well-formed; ids unique; fewer than 300 XHTML
-                  files, each under 30 MB (Kindle Publishing Guidelines §9)
+                  files, each under 30 MB (Kindle Publishing Guidelines §9).
+                  v4 Part 8b: every img shows a PNG of the manifest and has an alt
+                  text; every picture is shown by a page and is a whole PNG with a
+                  size; no text file has the code of a figure in it
        contents   Contents: nav toc and NCX have the same entries in spine order,
                   at most 2 levels, the contents page lists them too; every link
                   lands on a file and an id; a contents link never lands on an
@@ -173,6 +177,38 @@
   const pass = (key, name, detail) => ({ key, name, pass: true, detail });
   const NAMES = { structure: 'File structure', contents: 'Contents', details: 'Book details' };
 
+  /** A whole PNG with a size: the signature, IHDR first with a width and a height, IEND last. */
+  function isPng(data) {
+    const at = (i, s) => [...s].every((c, k) => data[i + k] === c.charCodeAt(0));
+    if (data.length < 45 || !at(0, '\u0089PNG\r\n\u001A\n') || !at(12, 'IHDR') || !at(data.length - 8, 'IEND')) return false;
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    return dv.getUint32(16) > 0 && dv.getUint32(20) > 0;
+  }
+
+  /** v4 Part 8b: the pictures of the figures. What is wrong, or null. (The manifest and the zip are the same by now.) */
+  function pictures(info, items, xhtml, trees) {
+    const used = new Set();
+    for (const x of xhtml) {
+      for (const img of all(trees.get(x.file), (n) => n.name === 'img')) {
+        const src = img.attrs.src || '', file = src && !external(src) ? resolve(x.file, src).file : '';
+        const item = items.find((y) => y.file === file);
+        if (!item) return `${x.file}: the picture ${src || '(no address)'} is not in the manifest`;
+        if (item['media-type'] !== 'image/png') return `${file} is not a PNG in the manifest`;
+        if (!String(img.attrs.alt || '').trim()) return `${x.file}: the picture ${src} has no alt text`;
+        used.add(file);
+      }
+    }
+    for (const x of items) {
+      if (!/^image\//.test(x['media-type'] || '') && !/\.(png|jpe?g|gif|svg|webp)$/i.test(x.file)) continue;
+      if (!used.has(x.file)) return `${x.file} is in the file, but no page shows it`;
+      if (!isPng(info.entries.find((e) => e.name === x.file).data)) return `${x.file} is not a whole PNG picture`;
+    }
+    for (const [name, text] of info.files) {
+      if (text != null && root.kdpFigures && root.kdpFigures.scrub(text) !== text) return `${name}: the code of a figure is in the text`;
+    }
+    return null;
+  }
+
   function structure(info, wellFormed, ctx) {
     const N = NAMES.structure;
     const first = info.entries[0];
@@ -220,6 +256,8 @@
       const ids = all(trees.get(x.file), (n) => n.attrs.id != null).map((n) => n.attrs.id);
       if (new Set(ids).size !== ids.length) return fail('structure', N, `${x.file}: an id is used twice`);
     }
+    const wrong = pictures(info, items, xhtml, trees);
+    if (wrong) return fail('structure', N, wrong);
     Object.assign(ctx, { trees, opf, opfName, items, spine, nav: navs[0], ncx });
     return pass('structure', N, `${info.entries.length} files, ${xhtml.length} XHTML`);
   }

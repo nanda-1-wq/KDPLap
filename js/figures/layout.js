@@ -37,6 +37,10 @@
    figure pass half a page. It is never taller than a full page less CAPTION, the room for its caption
    (200 characters, 4 lines), which stays on the same page. The caption is NOT in the drawing.
 
+   CURLY QUOTES (Part 8b): the layout curls a copy of the labels, values and cells before it measures them, with the
+   one rule of js/shared/md-grammar.js (needed when layout() runs, not when this file loads). So 06, print, Kindle
+   and Word show the same marks. The fields of the card, the saved text and the numbers check keep the text as typed.
+
    KDP's print rules (help topic G201857950): lines at least 0.75 pt, text at least 7 pt, no fill between
    white and 10% gray, nothing see-through. So the overlaps of a Venn are shapes of their own.
 
@@ -570,6 +574,21 @@
     icons: (v, narrow, icon) => [(s) => iconList(s, v, icon)]
   };
 
+  /* ── Curly quotes ── */
+
+  /**
+   * A copy of the items with curly quotes: the one rule of js/shared/md-grammar.js, each text a paragraph of its own.
+   * The figure itself never changes. The name of an icon is no text. A unit stands after a number, so it is read
+   * after a digit: 12" keeps its straight mark, as in the text of the book.
+   */
+  function curled(type, items) {
+    const curl = root.kdpMdGrammar.curl;
+    if (type === 'bars') return { unit: curl(`0${items.unit}`).slice(1), bars: items.bars.map((b) => ({ ...b, label: curl(b.label) })) };
+    const deepCurl = (v) => (typeof v === 'string' ? curl(v) : Array.isArray(v) ? v.map(deepCurl)
+      : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'icon' ? x : deepCurl(x)])));
+    return deepCurl(items);
+  }
+
   /* ── The choice ── */
 
   function layout(figure, { mode = 'print', width, height, fonts, icon }) {
@@ -577,7 +596,7 @@
     if (!figure || !Object.prototype.hasOwnProperty.call(WAYS, figure.type) || (narrow && figure.type === 'comparison')) return null;
     const W = narrow ? NARROW.width : width, full = narrow ? NARROW.height : height - CAPTION, half = narrow ? full : height / 2;
     const get = icon || root.kdpFigureIcons.get;
-    const ways = WAYS[figure.type](figure.items, narrow, get), least = M.sizes[M.sizes.length - 1];
+    const ways = WAYS[figure.type](curled(figure.type, figure.items), narrow, get), least = M.sizes[M.sizes.length - 1];
     const cache = new Map();
     const run = (way, size, cap) => {
       const key = `${ways.indexOf(way)} ${size} ${cap}`;

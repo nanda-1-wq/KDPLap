@@ -6,7 +6,7 @@
                           tests/docx-parity.test.js)
 
    kdpExportBuild.toMarkdown(model, { year })  → the .md text
-   kdpExportBuild.toDocx(model, docx, { year }) → a docx Document (docx 9.5.1, global "docx")
+   kdpExportBuild.toDocx(model, docx, { year, figures }) → a docx Document (docx 9.5.1, global "docx")
      Page size from the Brief (trim, inches × 1440 twips). Equal margins of
      0.75 in: docx 9.5.1 has no mirrored-margins option (owner choice 4).
      E13.2b (owner Q5): on the large trims (8 × 10, 8.5 × 11) the side margins
@@ -29,6 +29,17 @@
    on both sides, as book.typ), only in a file that holds a quote. A link is a Word
    hyperlink when SAFE_URL and REAL_WEB or REAL_MAIL take it (the EPUB rule);
    any other stays text as typed.
+   v4 Part 8b, figures (js/shared/figures.js; the same numbers as in print):
+   - Word: every type is a picture, made BEFORE this runs (js/figures/pictures.js,
+     toDocx(…, { year, figures }) as [chapter][section] → [entry or null]), at the
+     width of the Word page, with its alt text and the caption under it, centered
+     and italic, on the same page. A figure with no picture ready is an error.
+     Each picture has its own id, 1, 2, 3 and on (numberPicture).
+     kdpExportBuild.figurePage(trim) → { width, height, under } in pt, for the pictures.
+   - Markdown: "Figure 1.1: caption", then the alt text as its own paragraph, both as
+     typed. No picture, no labels. An alt text that says the caption again is left out.
+   - One that cannot be read is left out and keeps its number. The code of a figure in
+     any other place (a title, a list, a quote, a book part) is taken out.
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
@@ -86,7 +97,70 @@
   const partOf = (m, kind) => (m.bookParts ? m.bookParts.find((p) => p.kind === kind) || null : null);
   const contentsParts = (m, front) => (m.bookParts || []).filter((p) => p.title && p.front === front);
 
-  function toMarkdown(m, { year }) {
+  /* ── Figures (v4 Part 8b) ──────────────── */
+
+  /** Text with no code of a figure in it, for every place that prints no figure (as the 08 print and EPUB builders). */
+  const noCode = (s) => (root.kdpFigures && typeof s === 'string' ? root.kdpFigures.scrub(s) : s);
+
+  /** The model with no code of a figure in a title, a pen name or a book part. The text of the sections stays: it has the figures. */
+  function printed(m) {
+    const all = (o, keys) => ({ ...o, ...Object.fromEntries(keys.filter((k) => typeof o[k] === 'string').map((k) => [k, noCode(o[k])])) });
+    return {
+      ...m, book: m.book ? all(m.book, ['title', 'subtitle', 'pen_name']) : m.book,
+      chapters: m.chapters.map((c) => ({ ...all(c, ['title']), sections: c.sections.map((s) => all(s, ['title'])) })),
+      bookParts: m.bookParts && m.bookParts.map((p) => ({ ...all(p, ['content']),
+        ...(p.entries ? { entries: p.entries.map((e) => (typeof e === 'string' ? noCode(e) : all(e, ['title', 'subtitle']))) } : {}) }))
+    };
+  }
+
+  /** A section's text cut at its figure lines: [{ text }, { fig: 0 }, { text }, …], fig: which one of the section. */
+  function pieces(content) {
+    const found = root.kdpFigures ? root.kdpFigures.find(content) : [];
+    if (!found.length) return [{ text: noCode(content) }];
+    const out = [];
+    let at = 0;
+    found.forEach((f, i) => { out.push({ text: noCode(content.slice(at, f.lineStart)) }, { fig: i }); at = f.lineEnd; });
+    return [...out, { text: noCode(content.slice(at)) }];
+  }
+
+  // The Word picture and its caption (twips): the space above, between them and under them, as in the Print PDF.
+  const FIGURE = { above: 320, gap: 160, below: 320, size: 20 };
+  /**
+   * The text area of the Word page in pt, for the pictures (js/figures/pictures.js). under(figure): the room its caption
+   * needs on the same page, a little more than it takes: nobody knows the widths of the reader's own Georgia.
+   */
+  function figurePage(trim) {
+    const { size, margin } = pageFor(trim), width = (size.width - margin.left - margin.right) / 20;
+    const em = (c) => (c.codePointAt(0) > 0x2E7F ? 1.1 : /[A-Z@%\u2014]/.test(c) ? 0.9 : 0.55);
+    return {
+      width, height: (size.height - margin.top - margin.bottom) / 20,
+      under: (f) => (FIGURE.above + FIGURE.gap) / 20
+        + (Math.ceil([...root.kdpFigures.captionLine(f.label, f.figure)].reduce((n, c) => n + em(c), 0) * (FIGURE.size / 2) / width) + 1) * FIGURE.size * 0.6
+    };
+  }
+
+  /**
+   * Gives a picture of the Word library its own id. docx 9.5.1 starts a new count for each picture, so each one had
+   * id="1", and Word wants them all different. The library has no option for it, so this sets the number in the
+   * ImageRun, before the file is made. Only the pictures count together: the bookmarks have a count of their own in
+   * Word, so a picture and a bookmark may both be 1. A library that looks different is an error, never one id for all.
+   */
+  function numberPicture(run, id) {
+    const found = [];
+    const walk = (x) => { if (x && x.rootKey === 'wp:docPr') found.push(x); else if (x && Array.isArray(x.root)) x.root.forEach(walk); };
+    walk(run);
+    const ids = found.flatMap((x) => (Array.isArray(x.root) ? x.root : [])).map((a) => a && a.root && a.root.id).filter((a) => a && a.key === 'id' && 'value' in a);
+    if (found.length !== 1 || ids.length !== 1) throw new Error('This version of the Word library builds a picture in another way (js/export-build.js, numberPicture).');
+    ids[0].value = id;
+    return run;
+  }
+
+  /** The alt text says the caption again: the same words, whatever the case, with or without one period at the end. */
+  const sameWords = (a, b) => { const [x, y] = [a, b].map((s) => s.trim().replace(/\.$/, '').toLowerCase()); return x === y; };
+
+  function toMarkdown(model, { year }) {
+    const m = printed(model);
+    const firsts = root.kdpFigures ? root.kdpFigures.numbering(m.chapters) : [];
     const b = m.book || {};
     const out = [];
     const bp = m.bookParts;
@@ -106,12 +180,26 @@
       out.push(items.map((t) => `- ${mdText(t)}`).join('\n'));
     }
     for (const k of ['foreword', 'preface']) if (partOf(m, k)) out.push(...textPart(partOf(m, k)));
-    for (const c of m.chapters) {
+    for (const [ci, c] of m.chapters.entries()) {
       out.push(`# ${mdText(chapterHeading(c))}`);
-      for (const s of c.sections) {
+      for (const [si, s] of c.sections.entries()) {
         if (s.title) out.push(`## ${s.title}`);
-        const body = mdBody(s.content);
-        if (body) out.push(body);
+        const parts = pieces(s.content);
+        if (parts.length === 1) {
+          const body = mdBody(parts[0].text);
+          if (body) out.push(body);
+          continue;
+        }
+        // v4 Part 8b: a figure is its number and caption, then its alt text. One that cannot be read is left out.
+        const figs = root.kdpFigures.numbered(s.content, c.kind === 'chapter' ? c.fileNumber : null, firsts[ci][si]);
+        for (const p of parts) {
+          const g = p.text === undefined ? figs[p.fig] : null;
+          if (g && g.figure) {
+            const caption = str(noCode(g.figure.caption)), alt = str(noCode(g.figure.alt));
+            out.push(caption ? `${g.label}: ${mdText(caption)}` : g.label);
+            if (alt && !(caption && sameWords(caption, alt))) out.push(mdText(alt));   // never the same words twice
+          } else if (!g) { const text = mdBody(p.text).replace(/^\n+|\s+$/g, ''); if (text) out.push(text); }
+        }
       }
     }
     if (bp) {
@@ -211,8 +299,9 @@
     return out;
   }
 
-  function toDocx(m, docx, { year }) {
-    const { Document, Paragraph, TextRun, HeadingLevel, AlignmentType, Footer, PageNumber, InternalHyperlink, ExternalHyperlink, Bookmark, LevelFormat, SectionType } = docx;
+  function toDocx(model, docx, { year, figures = null }) {
+    const { Document, Paragraph, TextRun, ImageRun, HeadingLevel, AlignmentType, Footer, PageNumber, InternalHyperlink, ExternalHyperlink, Bookmark, LevelFormat, SectionType } = docx;
+    const m = printed(model);
     // K18: every string the Word file holds goes through xmlSafe: the book fields here (before the trim and
     // the "Untitled book" fallback), all other text in Run().
     const b = { ...(m.book || {}) };
@@ -233,10 +322,37 @@
     let usesQuote = false;
     const inQuote = (d, left = 0) => (d ? { indent: { left: left + QUOTE_IN * d, right: QUOTE_IN * d, ...(left ? { hanging: 360 } : {}) } } : {});
 
-    /** One section's text → paragraphs. */
-    function body(md) {
+    // v4 Part 8b: a figure is its picture (every type, a Comparison too) and the caption under it, on one page.
+    let usesFigure = false, pictureNo = 0;   // the ids of the pictures: 1, 2, 3 and on, in the order of the book
+    const textArea = figurePage(b.trim);
+    function figureParas(g) {
+      if (!g) return [];   // it cannot be read or drawn: left out, and it keeps its number
+      if (!g.picture || !g.picture.bytes || !g.picture.bytes.length) throw new Error('The picture of a figure is not ready.');
+      usesFigure = true;
+      const say = (t) => root.kdpMdGrammar.curl(xmlSafe(t));
+      const w = g.picture.w * 72 / 300, h = g.picture.h * 72 / 300;   // the picture is 300 DPI; pt
+      const k = Math.min(1, textArea.width / w, (textArea.height - textArea.under(g)) / h);   // smaller, never cut, and the same shape
+      const px = (pt) => pt * k * 96 / 72;
+      const picture = new ImageRun({ type: 'png', data: g.picture.bytes, transformation: { width: px(w), height: px(h) },
+        altText: { name: g.label, title: g.label, description: say(root.kdpFigures.altLine(g.label, g.figure)) } });
+      return [
+        new Paragraph({ style: 'Figure', keepNext: true, children: [numberPicture(picture, ++pictureNo)] }),
+        new Paragraph({ style: 'FigureCaption', keepLines: true, children: [Run(say(root.kdpFigures.captionLine(g.label, g.figure)))] })
+      ];
+    }
+
+    /** One section's text → paragraphs, with its figures where their lines stand. figs: the pictures of the section. */
+    function body(md, figs) {
       const out = [];
-      let first = true;   // the first paragraph after a heading has no indent
+      const parts = pieces(md);
+      if (parts.length > 1 && (!figs || figs.length !== (parts.length - 1) / 2)) throw new Error('The figures of this section are not ready.');   // never a file with holes
+      for (const p of parts) out.push(...(p.text === undefined ? figureParas(figs[p.fig]) : textParas(p.text)));
+      return out;
+    }
+
+    function textParas(md) {
+      const out = [];
+      let first = true;   // the first paragraph after a heading or a figure has no indent
       for (const blk of blocksOf(R().strip(md))) {
         const d = blk.depth;
         if (d) usesQuote = true;
@@ -312,10 +428,10 @@
     m.chapters.forEach((c, i) => {
       main.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: i > 0, keepNext: true,
         children: [new Bookmark({ id: anchorOf(c, i), children: [Run(chapterHeading(c))] })] }));
-      for (const s of c.sections) {
+      c.sections.forEach((s, si) => {
         if (s.title) main.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, children: runs(s.title) }));
-        main.push(...body(s.content));
-      }
+        main.push(...body(s.content, figures && figures[i] && figures[i][si]));
+      });
     });
     if (bp) {
       for (const k of ['acknowledgments', 'references', 'about_author']) {
@@ -383,7 +499,13 @@
           { id: 'PageNo', name: 'Page Number', basedOn: 'Normal', run: { size: 18 } },
           // K19: only in a file that holds a quote, so every other Word file stays the same.
           ...(usesQuote ? [{ id: 'BlockQuote', name: 'Block Quote', basedOn: 'Normal',
-            paragraph: { indent: { left: QUOTE_IN, right: QUOTE_IN }, spacing: { line: 276, before: 60, after: 60 } } }] : [])
+            paragraph: { indent: { left: QUOTE_IN, right: QUOTE_IN }, spacing: { line: 276, before: 60, after: 60 } } }] : []),
+          // v4 Part 8b: only in a file that holds a figure. Single line spacing: 1.15 lines would add room above a picture.
+          ...(usesFigure ? [
+            { id: 'Figure', name: 'Figure', basedOn: 'Normal', next: 'FigureCaption', paragraph: { alignment: AlignmentType.CENTER, keepNext: true, spacing: { line: 240, before: FIGURE.above } } },
+            { id: 'FigureCaption', name: 'Figure Caption', basedOn: 'Normal', next: 'BodyFirst', run: { size: FIGURE.size, italics: true },
+              paragraph: { alignment: AlignmentType.CENTER, keepLines: true, spacing: { line: 240, before: FIGURE.gap, after: FIGURE.below } } }
+          ] : [])
         ]
       },
       numbering: {
@@ -396,5 +518,5 @@
     });
   }
 
-  root.kdpExportBuild = { toMarkdown, toDocx, inlineRuns, chapterHeading, mdBody, mdText, pageFor, LARGE };
+  root.kdpExportBuild = { toMarkdown, toDocx, inlineRuns, chapterHeading, mdBody, mdText, pageFor, figurePage, LARGE };
 })(globalThis);

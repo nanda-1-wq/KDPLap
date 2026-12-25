@@ -69,6 +69,10 @@
    "Open in 06" (06 opens with it selected), and the preview area says why there
    are no pages. It is asked again at every change of settings; when all fit, the
    preview comes back by itself. Missing letters read the figures too.
+   v4 Part 8b (js/figures/pictures.js): the Kindle preview draws the pictures of
+   the figures first and waits for them. A newer build stops an older one, and
+   only the newest is shown. A picture that fails: the error box, with why. A
+   figure that is too tall for a page stops nothing here.
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -132,6 +136,7 @@
   let kDev = null;                  // its device (it moves into the full screen view and back)
   let kb = { state: 'idle', key: '', shown: false, error: null, ms: null };   // idle | waiting | building | ready | error
   let kTimer = null, kSeq = 0;
+  let kRunKey = '';                 // the kindleKey of the running build
   let kSize = 'm';                  // A A A
   let kRetry = false;               // Try again was pressed: the focus follows the result
   /* E17 Part 7: the book parts (0035 book_parts_json). */
@@ -460,7 +465,8 @@
   function scheduleKindle(now) {
     if (mode !== 'kindle' || !root || load.state !== 'ready' || !model) return;
     if (!hasFinal()) { clearTimeout(kTimer); kTimer = null; paintPreview(); return; }
-    if (!now && kb.state !== 'error' && kindleKey() === kb.key) return;
+    // The same as what is shown; or, while a build runs, as what it builds (Part 8b: back to the first style while the second is drawn).
+    if (!now && kb.state !== 'error' && kindleKey() === (kb.state === 'building' ? kRunKey : kb.key)) return;
     clearTimeout(kTimer);
     kb.state = 'waiting';
     paintKindle();
@@ -479,18 +485,23 @@
     const seq = ++kSeq;
     ensureModel();
     const st = JSON.parse(JSON.stringify(settings));
-    const key = kindleKey();
+    const key = kRunKey = kindleKey();
     kb.state = 'building';
     const t0 = performance.now();
+    const from = model, extras = { ...extrasFor(), bookId: book.id, now: fmt.now };
     let built, r;
     try {
-      built = kdpEpub.build(model, st, { ...extrasFor(), bookId: book.id, now: fmt.now });
+      // v4 Part 8b: the pictures first. Meanwhile a newer build can start: this one then stops, and shows nothing.
+      const drawn = await kdpFigurePictures.prepare({ model: from, style: st.style, live: () => seq === kSeq && !!root });
+      if (seq !== kSeq || !root) return;
+      const tDrawn = performance.now();
+      built = kdpEpub.build(from, st, drawn ? { ...extras, figures: drawn.figures } : extras);
       const tBuilt = performance.now();
       if (!kp) kp = kdpKindlePreview.create(kDev.querySelector('[data-kp-host]'), { onChange: paintKindleNav, onEscape: () => { if (full && full.kind === 'kindle') closeFull(true); } });
       kp.size(kSize);
       r = await kp.show(built, st.style);
       if (seq !== kSeq || !root || (r && r.superseded)) return;
-      kb = { state: 'ready', key, shown: true, error: null, ms: { build: tBuilt - t0, first: performance.now() - t0 } };
+      kb = { state: 'ready', key, shown: true, error: null, ms: { pictures: tDrawn - t0, made: drawn ? drawn.made : 0, build: tBuilt - t0, first: performance.now() - t0 } };
     } catch (e) {
       if (seq !== kSeq || !root) return;
       kindleError(e);
@@ -756,7 +767,8 @@
     const err = !nothing && kb.state === 'error';
     const showDev = !nothing && !err;
     const busy = showDev && kb.state !== 'ready';
-    const kind = nothing ? 'nothing' : err ? 'error' : '';
+    const why = err ? kdpFigurePictures.why(kb.error) : '';   // v4 Part 8b: the font, the icons or one picture of the figures
+    const kind = nothing ? 'nothing' : err ? `error ${why}` : '';
     // Drawn again only when the kind changes, so a repaint never takes the focus from Try again.
     if (msg.dataset.kind === kind) { /* unchanged */ } else if (nothing) {
       // 41e C: the built Print words, with "Kindle preview" (G6: the built button, "Go to 06 Write").
@@ -771,7 +783,7 @@
       msg.setAttribute('role', 'alert');
       msg.innerHTML = `<span class="kp-msg-icon">${IC.xBig}</span>
         <strong class="kp-msg-title">The Kindle preview could not be built</strong>
-        <span>Nothing in your book changed. Try again. If it keeps failing, your Print PDF is not affected.</span>
+        <span>${why ? `${esc(why)} Nothing in your book changed. Try again.` : 'Nothing in your book changed. Try again. If it keeps failing, your Print PDF is not affected.'}</span>
         <button type="button" class="btn btn-primary" data-kp-retry>Try again</button>`;
     } else {
       msg.innerHTML = '';

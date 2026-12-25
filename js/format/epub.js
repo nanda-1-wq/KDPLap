@@ -26,10 +26,15 @@
    ISBN (Q2). No cover (Q1), no fonts (Q3).
 
    kdpEpub.ENGINE_ID                    → 'epub3 · e1'
-   kdpEpub.build(model, settings, extras) → { files: [{ name, text }], spine, nav, meta }
+   kdpEpub.build(model, settings, extras) → { files: [{ name, text } or, for a picture, { name, bytes }], spine, nav, meta }
      model     kdpFormatRules.modelOf(export_json, settings)
      settings  the book_formats row (kdpFormatRules.normalize)
-     extras    { year, bookId, now (ISO, the server time) }
+     extras    { year, bookId, now (ISO, the server time), figures }
+     figures (v4 Part 8b): the pictures, made BEFORE this runs: [chapter][section] → [entry, or null: left out], from
+               js/figures/pictures.js. A book with a figure and no pictures is an error: never a file with holes.
+               A figure is a <figure>: a PNG (images/figure-001.png) or, for a Comparison, a real table, and the
+               caption "Figure 2.3 · caption" as text. With no alt text the img takes the caption's line.
+               The code of a figure in any other place is taken out (noCode), as in print.
      E17: model.bookParts adds dedication, epigraph (centered, before the contents),
      foreword, preface (after it), acknowledgments, about, review request and Also by,
      with epub:type per part. nav, NCX and contents list foreword, preface,
@@ -42,7 +47,7 @@
    kdpEpub.zip(built)                   → Uint8Array (store-only zip, entries dated `modified`, UTC)
    kdpEpub.make(model, settings, extras) → Uint8Array
    kdpEpub.fileName(title)              → "chair-yoga-for-seniors-ebook.epub"
-   kdpEpub.css(style, { centered, refs }) → style.css for a text style
+   kdpEpub.css(style, { centered, refs, figures, tables }) → style.css for a text style
    kdpEpub.refHtml(entry)               → XHTML of one References entry (http(s) URLs linked)
    kdpEpub.blockList(md)                → [{ type, level?, html, items? }] (the parity test)
    kdpEpub.inline(line)                 → XHTML of one line (emphasis, links, curly quotes)
@@ -57,7 +62,7 @@
   // The md2typst grammar, shared (js/shared/md-grammar.js, G2 K16). As md2typst:
   // control characters (CONTROL) are removed first (they are also our placeholders).
   const { CONTROL, HEADING, BULLET, NUMBERED, QUOTE, LINK, SAFE_URL, REAL_WEB, REAL_MAIL, BOLD, ITALIC,
-    STAR, B_OPEN, B_CLOSE, I_OPEN, I_CLOSE, normalize, unescapeStart, s0 } = root.kdpMdGrammar;
+    STAR, B_OPEN, B_CLOSE, I_OPEN, I_CLOSE, normalize, unescapeStart, s0, smarten } = root.kdpMdGrammar;
   // Not allowed in XML (or not wanted in a Kindle file): C1 controls, U+FFFE, U+FFFF, lone surrogates.
   const XML_BAD = /[\u0080-\u009F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
@@ -148,43 +153,7 @@
   /** Plain text (a title, the copyright line) → one text token, as md2typst escapeText. */
   const plainTokens = (s) => [{ text: clean(s) }];
 
-  const isNum = (c) => /\p{N}/u.test(c);
-  const isAlpha = (c) => /\p{Alphabetic}/u.test(c);
-  const isSpace = (c) => /\p{White_Space}/u.test(c);
-
-  /**
-   * Curly quotes, as Typst's smart quotes (Typst 0.14, lang en) for one
-   * paragraph: an apostrophe after a letter, a prime after a number, close
-   * the last open quote of the same kind, else open one. A quote right after
-   * an ASCII digit in the same run of text stays straight (md2typst escapes it).
-   */
-  function smarten(tokens) {
-    const stack = [];
-    let before = ' ';
-    const quote = (dbl) => {
-      const top = stack.length ? stack[stack.length - 1] : null;
-      if (isNum(before) && top !== dbl) return dbl ? '\u2033' : '\u2032';             // double / single prime
-      if (!dbl && top !== false && isAlpha(before)) return '\u2019';                   // apostrophe
-      if (top === dbl && !isSpace(before) && !'([{'.includes(before)) { stack.pop(); return dbl ? '\u201D' : '\u2019'; }
-      if (stack.length < 32) stack.push(dbl);
-      return dbl ? '\u201C' : '\u2018';
-    };
-    for (const t of tokens) {
-      if (t.br) { before = '\n'; continue; }
-      if (t.text == null) continue;
-      const cs = Array.from(t.text);
-      let out = '';
-      for (let i = 0; i < cs.length; i++) {
-        const c = cs[i];
-        let o = c;
-        if ((c === '"' || c === "'") && !(i > 0 && /[0-9]/.test(cs[i - 1]))) o = quote(c === '"');
-        out += o;
-        before = o;
-      }
-      t.text = out;
-    }
-    return tokens;
-  }
+  // The curly quotes: smarten, in js/shared/md-grammar.js since v4 Part 8b (the figures use it too).
 
   /** Tokens → XHTML (after smarten). */
   function html(tokens) {
@@ -307,6 +276,28 @@
     return out;
   }
 
+  /* ── Figures (v4 Part 8b) ────────────────── */
+
+  /** Text with no code of a figure in it, for every place that prints no figure (as md2typst noCode). */
+  const noCode = (s) => (root.kdpFigures && typeof s === 'string' ? root.kdpFigures.scrub(s) : s);
+  const figureHtml = (g, inner) => `<figure>\n${inner}\n<figcaption>${htmlText(root.kdpFigures.captionLine(g.label, g.figure))}</figcaption>\n</figure>`;
+
+  /**
+   * A Comparison: a real table. The first row heads the columns, the first column heads the rows. A header with no
+   * words is a plain cell: an empty th would be read out as the name of a column or a row that has none.
+   */
+  function tableHtml(rows) {
+    const cell = (typed, scope, t = noCode(typed)) => (scope && t ?`<th scope="${scope}">${htmlText(t)}</th>` : `<td>${htmlText(t)}</td>`);
+    return `<table>
+<thead>
+<tr>${rows[0].map((t) => cell(t, 'col')).join('')}</tr>
+</thead>
+<tbody>
+${rows.slice(1).map((r) => `<tr>${r.map((t, i) => cell(t, i ? null : 'row')).join('')}</tr>`).join('\n')}
+</tbody>
+</table>`;
+  }
+
   /* ── The book ────────────────────────────── */
 
   const T = () => root.kdpFormatTypst;
@@ -327,7 +318,7 @@ ${body}</body>
 `;
 
   /** style.css for a text style. Body text keeps every Kindle default (no font, size, line height or color). */
-  function css(style, { centered = false, refs = false } = {}) {
+  function css(style, { centered = false, refs = false, figures = false, tables = false } = {}) {
     const head = style === 'modern' ? 'sans-serif' : 'serif';
     return [
       `/* NicheInk EPUB, ${ENGINE_ID}, style ${style} */`,
@@ -357,6 +348,22 @@ ${body}</body>
       // E19: References entries, only when References is in the file (old books keep the same style.css).
       // Flush left with a space between entries: the Kindle rules here allow no negative value, so no hanging indent.
       ...(refs ? ['p.ref { font-size: 0.92em; text-align: left; text-indent: 0; margin-top: 0.6em; }'] : []),
+      // v4 Part 8b: figures, only when one is in the file (other books keep the same style.css). The picture is as wide as
+      // the screen, but never wider than 30em: its labels are as large as the text on a phone, and not huge on a tablet.
+      // The height follows the width. "avoid" asks the reader to keep the picture and its caption on one screen.
+      ...(figures ? [
+        'figure { margin: 1.4em 0 1.4em 0; padding: 0; text-align: center; text-indent: 0; page-break-inside: avoid; break-inside: avoid; }',
+        'figure img { width: 100%; max-width: 30em; height: auto; }',
+        'figcaption { font-size: 0.9em; font-style: italic; text-align: center; text-indent: 0; margin: 0.6em 0 0 0; page-break-before: avoid; break-before: avoid; }'
+      ] : []),
+      // Equal columns, as in print: with "fixed" a table of 4 columns is never wider than the screen, also with large
+      // letters. A word that is longer than its column breaks, with a hyphen where the reader can. A row stays whole.
+      ...(tables ? [
+        'table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.85em; text-align: left; text-indent: 0; }',
+        'tr { page-break-inside: avoid; break-inside: avoid; }',
+        'th, td { border: 1px solid #808080; padding: 0.35em 0.45em; text-align: left; vertical-align: top; overflow-wrap: break-word; hyphens: auto; hyphenate-limit-chars: 8 3 3; }',
+        'th { font-weight: bold; }'
+      ] : []),
       ''
     ].join('\n');
   }
@@ -422,15 +429,16 @@ ${body}</body>
     const st = F().normalize(settings);
     const b = model.book || {};
     if (!model.chapters || !model.chapters.length) throw new Error('epub: nothing to build');
-    const title = s0(b.title).trim() || 'Untitled book';
-    const subtitle = s0(b.subtitle).trim();
-    const pen = s0(b.pen_name).trim();
+    // The code of a figure prints nowhere but as a figure of a section (as md2typst; noCode).
+    const title = s0(noCode(b.title)).trim() || 'Untitled book';
+    const subtitle = s0(noCode(b.subtitle)).trim();
+    const pen = s0(noCode(b.pen_name)).trim();
     // E17: About and Also by come only from model.bookParts (0035; Also by: titles only, Q-10);
     // without it, neither is in the file (E18.4).
     const bp = model.bookParts;
     const part = (kind) => (bp ? bp.find((x) => x.kind === kind) : null);
-    const alsoBy = part('also_by') ? part('also_by').entries : [];
-    const refs = part('references') ? part('references').entries : [];
+    const alsoBy = part('also_by') ? part('also_by').entries.map((x) => ({ ...x, title: noCode(x.title), subtitle: noCode(x.subtitle) })) : [];
+    const refs = part('references') ? part('references').entries.map(noCode) : [];
     const identifier = uuid(extras.bookId);
     const modified = modifiedOf(extras.now);
     const year = extras.year || new Date(modified).getUTCFullYear();
@@ -456,7 +464,7 @@ ${subtitle ? `<p class="subtitle">${htmlText(subtitle)}</p>\n` : ''}${pen ? `<p 
       if (!p) return;
       let body = `<section${type ? ` epub:type="${type}"` : ''}${centered ? ' class="centered"' : ''}>\n`;
       if (title) body += `<h1>${htmlText(title)}</h1>\n`;
-      body += render(blockList(X().mdBody(p.content), 1), title ? 'h' : null);
+      body += render(blockList(X().mdBody(noCode(p.content)), 1), title ? 'h' : null);
       body += '</section>\n';
       docs.push({ id: href.replace('.xhtml', ''), href, title: title || R().PART_TITLES[kind] || kind[0].toUpperCase() + kind.slice(1), body });
       if (toc) nav.push({ label: title, href, children: [] });
@@ -469,7 +477,31 @@ ${subtitle ? `<p class="subtitle">${htmlText(subtitle)}</p>\n` : ''}${pen ? `<p 
     partDoc('foreword', 'foreword.xhtml', 'foreword', { title: 'Foreword', toc: true });
     partDoc('preface', 'preface.xhtml', 'preface', { title: 'Preface', toc: true });
 
-    model.chapters.forEach((c, i) => {
+    const images = [];   // { id, href, bytes }: names of our own, never words of the author
+    /** Part 8b: a section's text → blocks, with its figures where their lines stand (as md2typst sectionBlocks). */
+    const sectionBlocks = (content, top, figs) => {
+      const text = (md) => blockList(X().mdBody(noCode(md)), top);
+      const found = root.kdpFigures ? root.kdpFigures.find(content) : [];
+      if (!found.length) return text(content);
+      if (!figs || figs.length !== found.length) throw new Error('The figures of this section are not ready.');   // never a book with holes
+      const out = [];
+      let at = 0;
+      found.forEach((f, k) => {
+        out.push(...text(content.slice(at, f.lineStart)));
+        at = f.lineEnd;
+        const g = figs[k];
+        if (!g) return;   // it cannot be read or drawn: left out, and it keeps its number
+        if (g.figure.type === 'comparison') { out.push({ type: 'figure', html: figureHtml(g, tableHtml(g.figure.items)) }); return; }
+        if (!g.picture || !g.picture.bytes || !g.picture.bytes.length) throw new Error('The picture of a figure is not ready.');
+        const id = `figure-${String(images.length + 1).padStart(3, '0')}`, src = `images/${id}.png`;
+        images.push({ id, href: src, bytes: g.picture.bytes });
+        out.push({ type: 'figure', html: figureHtml(g, `<img src="${src}" alt="${attr(plainText(root.kdpFigures.altLine(g.label, g.figure)))}"/>`) });
+      });
+      return out.concat(text(content.slice(at)));
+    };
+
+    model.chapters.forEach((chapter, i) => {
+      const c = { ...chapter, title: noCode(chapter.title), sections: chapter.sections.map((s) => ({ ...s, title: noCode(s.title) })) };
       const href = `c${String(i + 1).padStart(2, '0')}.xhtml`;
       const t = T().chapterTitle(c);
       const { label, toc } = T().chapterLabel(c, st);
@@ -480,7 +512,7 @@ ${subtitle ? `<p class="subtitle">${htmlText(subtitle)}</p>\n` : ''}${pen ? `<p 
       body += `<h1${label ? ' class="after-label"' : ''}>${htmlText(t)}</h1>\n`;
       let prev = 'h';
       let n = 0;         // section titles so far (h2); none yet \u2192 the text sits right under the h1
-      for (const s of c.sections) {
+      for (const [si, s] of c.sections.entries()) {
         if (s.title) {
           const id = `s${++n}`;
           const toks = smarten(lineTokens(s.title));
@@ -488,7 +520,7 @@ ${subtitle ? `<p class="subtitle">${htmlText(subtitle)}</p>\n` : ''}${pen ? `<p 
           if (st.contents_sections) entry.children.push({ label: plainOf(toks), href: `${href}#${id}` });
           prev = 'h';
         }
-        const blocks = blockList(X().mdBody(s.content), n ? 2 : 1);
+        const blocks = sectionBlocks(s.content, n ? 2 : 1, extras.figures && extras.figures[i] && extras.figures[i][si]);
         body += render(blocks, prev);
         if (blocks.length) prev = blocks[blocks.length - 1].type;
       }
@@ -595,7 +627,7 @@ ${subtitle ? `<dc:title id="subtitle">${esc(subtitle)}</dc:title>\n<meta refines
 <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
 <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
 <item id="css" href="style.css" media-type="text/css"/>
-${docs.map((d) => `<item id="${d.id}" href="${d.href}" media-type="application/xhtml+xml"/>`).join('\n')}
+${docs.map((d) => `<item id="${d.id}" href="${d.href}" media-type="application/xhtml+xml"/>`).concat(images.map((m) => `<item id="${m.id}" href="${m.href}" media-type="image/png"/>`)).join('\n')}
 </manifest>
 <spine toc="ncx">
 ${docs.map((d) => `<itemref idref="${d.id}"/>`).join('\n')}
@@ -614,14 +646,16 @@ ${docs.map((d) => `<itemref idref="${d.id}"/>`).join('\n')}
 </container>
 `;
 
+    const bodies = docs.map((d) => d.body).join('\n');
     const files = [
       { name: 'mimetype', text: 'application/epub+zip' },
       { name: 'META-INF/container.xml', text: container },
       { name: 'OEBPS/content.opf', text: opf },
       { name: 'OEBPS/nav.xhtml', text: navDoc },
       { name: 'OEBPS/toc.ncx', text: ncx },
-      { name: 'OEBPS/style.css', text: css(st.style, { centered: !!(part('dedication') || part('epigraph')), refs: refs.length > 0 }) },
-      ...docs.map((d) => ({ name: `OEBPS/${d.href}`, text: page(d.title, d.body) }))
+      { name: 'OEBPS/style.css', text: css(st.style, { centered: !!(part('dedication') || part('epigraph')), refs: refs.length > 0, figures: bodies.includes('<figure>'), tables: bodies.includes('<table>') }) },
+      ...docs.map((d) => ({ name: `OEBPS/${d.href}`, text: page(d.title, d.body) })),
+      ...images.map((m) => ({ name: `OEBPS/${m.href}`, bytes: m.bytes }))
     ];
     return {
       files,
@@ -636,7 +670,7 @@ ${docs.map((d) => `<itemref idref="${d.id}"/>`).join('\n')}
     const d = new Date(built.meta.modified);
     const at = new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds());
     const enc = new TextEncoder();
-    return root.kdpZip.make(built.files.map((f) => ({ name: f.name, bytes: enc.encode(f.text) })), at);
+    return root.kdpZip.make(built.files.map((f) => ({ name: f.name, bytes: f.bytes || enc.encode(f.text) })), at);
   }
 
   const make = (model, settings, extras) => zip(build(model, settings, extras));

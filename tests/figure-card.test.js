@@ -63,6 +63,7 @@ Deno.test("names: every field of every type has its own", () => {
 Deno.test("the entry of a field is the box of the picture, for every type", async () => {
   globalThis.window ??= globalThis;
   await import("../js/format-rules.js");
+  await import("../js/shared/md-grammar.js");
   await import("../js/figures/icons.js");
   await import("../js/figures/layout.js");
   const L =globalThis.kdpFigureLayout, face = { advance: () => 0.5 };
