@@ -23,7 +23,7 @@ const figMore = () => {
   /** Everything the author has in the card, and what it says. null: no card. */
   const cardNow = (x) => x.run(`const p = document.querySelector('[data-fig-panel]'); if (!p) return null;
     const why = p.querySelector('[data-fig-again-say]');
-    return { why: why ? why.innerText.trim() : '', fields: [...p.querySelectorAll('input, textarea, select')].map((e) => e.value).join('|'), drawn: !!p.querySelector('[data-fig-picture] svg'), said: document.querySelector('[data-live]').textContent };`);
+    return { why: why ? why.innerText.trim() : '', fields: [...p.querySelectorAll('input, textarea, select')].map((e) => e.value).join('|'), drawn: !!p.querySelector('[data-fig-picture] svg'), inside: p.contains(document.activeElement), said: document.querySelector('[data-live]').textContent };`);
 
   /** After Insert: no card, no question, the figure on the screen, the cursor under it, a line for the screen reader, no new version. */
   async function inserted(x, origin, was) {
@@ -111,6 +111,7 @@ const figMore = () => {
     if (!now) return;
     x.ok('it says why', now.why === why, now.why);
     x.ok('a screen reader hears why', now.said === why, now.said);
+    x.ok('the focus is in the card', now.inside, 'it went away');   // Safari gives a pressed button no focus
     x.ok('everything is still in it', now.fields === was.fields && now.drawn, now.fields);
     await x.expect('the text did not change', text);
   }
@@ -132,6 +133,7 @@ const figMore = () => {
       const now = await cardNow(x);
       await unlock(x);
       x.ok('it says why', now && now.why === why, now ? now.why : 'closed');
+      x.ok('the focus is in the card', now && now.inside, 'it went away');
       x.ok('everything is still in it', now && now.fields === was.fields && now.drawn, now);
       await x.expect('the text did not change', j(P1, P2, P3));
       await x.insertButton(); await x.expect('Insert after it', j(P1, P2, '<F?>', P3));

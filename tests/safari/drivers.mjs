@@ -76,9 +76,10 @@ export async function safari({ width = 1600, height = 960 } = {}) {
     name: 'Safari', version: se.capabilities.browserVersion,
     open: (url) => call('POST', `${S}/url`, { url }),
     run: async (body, ...args) => {
-      const v = await call('POST', `${S}/execute/async`, { script: `const done = arguments[arguments.length - 1]; (async (...a) => { ${body} })(...arguments).then((v) => done({ v }), (e) => done({ e: e && e.message ? e.name + ': ' + e.message + ' (' + e.stack + ')' : String(e) }));`, args });   // Safari's stack has no message
+      // The answer goes as text: safaridriver gives the keys of an object back in another order than the page has them.
+      const v = await call('POST', `${S}/execute/async`, { script: `const done = arguments[arguments.length - 1]; (async (...a) => { ${body} })(...arguments).then((v) => done({ v: v === undefined ? null : JSON.stringify(v) }), (e) => done({ e: e && e.message ? e.name + ': ' + e.message + ' (' + e.stack + ')' : String(e) }));`, args });   // Safari's stack has no message
       if (v && v.e !== undefined && v.e !== null) throw new Error(v.e);
-      return v ? v.v : v;
+      return v && typeof v.v === 'string' ? JSON.parse(v.v) : null;
     },
     key: (k, ...mods) => {
       const list = mods.map((m) => ({ type: 'keyDown', value: K[m] }));
@@ -86,7 +87,24 @@ export async function safari({ width = 1600, height = 960 } = {}) {
       return keys(list.concat([...mods].reverse().map((m) => ({ type: 'keyUp', value: K[m] }))));
     },
     type: (text) => keys([...text].flatMap((c) => [{ type: 'keyDown', value: c }, { type: 'keyUp', value: c }])),
-    click: async (x, y, n = 1) => { await measure(); const l = [move(x, y)]; for (let i = 0; i < n; i++) l.push(down, up); await mouse(l); },
+    /**
+     * A press that the page never got changed nothing, so it is pressed again, and counted. A press that the page got is
+     * never pressed again, also when it did the wrong thing.
+     */
+    click: async (x, y, n = 1) => {
+      await measure();
+      const l = [move(x, y)];
+      for (let i = 0; i < n; i++) l.push(down, up);
+      for (let go = 1; ; go++) {
+        await api.run('window.__downs = 0; if (!window.__downsSeen) { window.__downsSeen = true; window.addEventListener("mousedown", () => { window.__downs++; }, true); }');
+        await mouse(l);
+        if (await api.run('for (let i = 0; i < 20 && !window.__downs; i++) await new Promise((r) => setTimeout(r, 20)); return window.__downs;')) return;
+        api.lostPresses++;
+        if (go === 3) throw new Error('the mouse press did not reach the page, 3 times');
+        await sleep(700);
+      }
+    },
+    lostPresses: 0,
     drag: async (x1, y1, x2, y2) => { await measure(); const l = [move(x1, y1), down]; for (let i = 1; i <= 8; i++) l.push(move(x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8, 30)); l.push(up); return mouse(l); },
     shot: async (file) => { fs.writeFileSync(file, Buffer.from(await call('GET', `${S}/screenshot`), 'base64')); },
     close: async () => { try { await call('DELETE', S); } finally { stop(); } }

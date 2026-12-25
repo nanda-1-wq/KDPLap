@@ -5,8 +5,8 @@
 
    The author checks and changes the figure here: the type, the picture, the
    labels, the caption, the alt text, and the numbers with no source. Insert puts the
-   figure into the text (Part 6b1). When it cannot, the card stays open with everything in
-   it and says why. Save (S8) shows, and stays off until Part 6b2.
+   figure into the text (Part 6b1). Save (S8, Part 6b2) changes the figure that the card was
+   opened for. When one cannot, the card stays open with everything in it and says why.
 
    kdpFigureCard.faces()     the two weights of the book's font, as the browser has them now
    kdpFigureCard.loadFonts(limit)   when they are loaded, or after limit ms
@@ -14,15 +14,16 @@
    kdpFigureCard.create(host) → { open, close, hold, back, drawn, isWork, changed, value }
      host: box() the element it draws in · trim() the book's trim · drawn() the size changed
            say(text) announces · cancel() · failed() the first picture could not be drawn
-           again() one new call: "" when it started, else why not
-           insert({ figure, origin }) → "" when the figure is in the text and the card is closed, else why not
+           again(type) one new call: "" when it started, else why not
+           insert({ figure, origin, changed }) Insert or Save → "" when it is in the text and the card is closed, else why not
            bookId() · section() the open section's text · label(place) "Figure 1.1"
-     open({ figure, numbers, origin, place, mode, number })
+     open({ figure, numbers, origin, place, asked, mode, number })
        figure   a figure that passed kdpFigures.check, or an empty one
        numbers  the server's numbers with no source: [{ text, place }]
        origin   "a" after Suggest, "m" after Start empty
        place    where it goes: { from: "selection", start, end, text } or { from: "cursor", at }
-       mode     "edit" (S8, Part 6 opens it): number is "Figure 1.1"; no Try again, Save in place of Insert
+       asked    the type that was sent, or "auto": Try again sends it, or the type the author switched to
+       mode     "edit" (S8): number is "Figure 1.1"; no Try again, Save in place of Insert
      hold()     closes the card and gives all of it to the caller · back(held, place, why, words) opens it again as it was
      drawn()    the picture of this card was drawn once
      value()    the figure as the fields hold it, and why it cannot go in: { figure, off }
@@ -91,7 +92,8 @@
      * The open card, or null:
      * o what open() got · d the draft · start the first draft · altFor the words the alt text speaks of
      * drawing, drawnFor the last layout and its draft · lines, linesFor the numbers and their draft (none: how many have no source, local: our own check)
-     * sources { text } of 02 Research, null until it is read · pick the open icon search · why Try again did not start
+     * sources { text } of 02 Research, null until it is read · pick the open icon search · why the card stayed open
+     * refused: why was the last thing said, and the author changed nothing since. The number line does not speak over it
      */
     let C = null;
 
@@ -201,6 +203,7 @@
       const r = R.fit(f.value, el.value, el.selectionStart ?? el.value.length, f.max);
       if (r.value !== el.value) { el.value = r.value; el.setSelectionRange(r.caret, r.caret); }
       const full = R.size(r.value) >= f.max && R.size(f.value) < f.max;
+      C.refused = false;
       C.d = R.set(C.d, path, r.value);
       if (path[0] === 'alt') C.altFor = R.altKey(C.d);
       steady(() => {
@@ -222,10 +225,11 @@
     /** The picture and the numbers, now. */
     function refresh() {
       clearTimeout(C.timer);
+      C.timer = 0;
       const c = C;
       draw().catch(() => {
         if (C !== c) return;
-        if (!c.drawn) { host.failed(); return; }
+        if (!c.drawn && !edit()) { host.failed(); return; }   // a figure of the text stays open: its words can be changed
         c.drawnFor = null;
         steady(() => { warn(['The picture could not be drawn. Your words are still here.']); marks(); });
       });
@@ -243,9 +247,9 @@
     function paint() {
       const { d } = C, off = R.insertOff(d), old = !!d.alt.trim() && R.altKey(d) !== C.altFor;
       put('[data-fig-alt-say]', old ? `<p class="fig-warn">${ICON.warn(16)}<span>${ALT_OLD}</span></p>` : '');
-      put('[data-fig-foot-say]', `${off ? `<span class="fig-foot-why">${esc(off)}</span>` : ''}${edit() ? `${off ? ' ' : ''}Save comes in the next build step.` : ''}`);
+      put('[data-fig-foot-say]', off ? `<span class="fig-foot-why">${esc(off)}</span>` : '');
       const go = $('[data-fig-insert]');
-      if (off || edit()) { go.setAttribute('aria-disabled', 'true'); go.setAttribute('aria-describedby', 'figFootSay'); }
+      if (off) { go.setAttribute('aria-disabled', 'true'); go.setAttribute('aria-describedby', 'figFootSay'); }
       else { go.removeAttribute('aria-disabled'); go.removeAttribute('aria-describedby'); }
       put('[data-fig-again-say]', C.why ? `<p class="fig-why">${INFO}<span>${esc(C.why)}</span></p>` : '');
       if (diagram()) {
@@ -337,7 +341,8 @@
 
     /* ── Numbers and their sources (S10) ── */
 
-    const own = () => (C.o.place && C.o.place.from === 'selection' ? C.o.place.text : host.section());
+    /** The section without its figures: a number that only a figure has is no source. */
+    const own = () => (C.o.place && C.o.place.from === 'selection' ? C.o.place.text : F.drop(host.section()));
     const plain = (t) => root.kdpTextChecks.stripLabels(t);
     const fromWords = () => (C.o.place && C.o.place.from === 'selection' ? 'your selected text' : 'this section');
 
@@ -373,7 +378,7 @@
       const before = C.none;
       const missing = need.length && C.sources.text ? root.kdpFigureNumbers.unsourced(figure, [plain(own()), C.sources.text]) : need;
       setLines(missing, figure, true);
-      if (missing.length > before) host.say(`${C.words ? `${C.words} ` : ''}${missing.length === 1 ? '1 number has' : `${missing.length} numbers have`} no source in ${fromWords()} or 02 Research.`);
+      if (missing.length > before && !C.refused) host.say(`${C.words ? `${C.words} ` : ''}${missing.length === 1 ? '1 number has' : `${missing.length} numbers have`} no source in ${fromWords()} or 02 Research.`);
     }
 
     function drawNumbers() {
@@ -386,7 +391,7 @@
           ${x.ok ? `<span class="fig-ok">${ICON.check(14)}OK</span>` : `<span class="fig-verify">${ICON.warn(14)}Verify: no source</span>
           <button type="button" class="btn btn-secondary" data-fig-num="${i}" aria-label="${esc(x.target ? `Remove this number: ${x.text}, ${x.where}` : `Go to ${x.where}`)}">${esc(x.target ? 'Remove this number' : `Go to ${x.where}`)}</button>`}</li>`).join('')}</ul>
         ${none.length && C.local && C.sources && C.sources.text === null ? `<p class="fig-why" data-fig-no-research>${INFO}<span>02 Research could not be read, so a number from it may show here.</span></p>` : ''}
-        ${none.length ? '<p class="fig-note">You can still insert it. 07 Check lists it until you add a source in 02 or change the number.</p>' : ''}`;
+        ${none.length ? `<p class="fig-note">You can still ${edit() ? 'save' : 'insert'} it. 07 Check lists it until you add a source in 02 or change the number.</p>` : ''}`;
       if (had && !p.contains(document.activeElement)) { const b = p.querySelector('button') || $('#figTitle'); b.focus({ preventScroll: true }); }
     }
 
@@ -396,6 +401,7 @@
     function apply(d, focus, words) {
       C.d = d;
       C.composing = false;
+      C.refused = false;
       C.lines = null;
       drawFields();
       paint();
@@ -491,6 +497,7 @@
 
     function pickIcon(name) {
       const { path } = C.pick;
+      C.refused = false;
       C.d = R.set(C.d, path, name);
       closePick(false);
       paintIcons();
@@ -503,12 +510,21 @@
 
     /* ── Events ── */
 
+    /**
+     * After a press that did nothing, the focus is in the card. Safari gives a button no focus when the mouse presses it,
+     * so Esc and Tab would not reach the card, and a selected figure would be said over the reason.
+     */
+    function stayOn(b) {
+      if (!box().contains(document.activeElement)) b.focus({ preventScroll: true });
+    }
+
     function onClick(e) {
       const b = e.target.closest && e.target.closest('button');
       if (!C || !b) return;
       const { figTo, figRemove, figAdd, figNum, figIcon, figIc } = b.dataset;
       if (b.getAttribute('aria-disabled') === 'true') {
         const why = (b.getAttribute('aria-describedby') || '').split(' ').map((id) => (id ? box().querySelector(`#${id}`) : null)).filter(Boolean).map((x) => x.textContent.trim()).join(' ');
+        stayOn(b);
         if (why) host.say(why);
       } else if (figTo) switchTo(figTo, true);
       else if (figRemove) remove(JSON.parse(figRemove));
@@ -527,8 +543,11 @@
         const next = box().querySelectorAll('.fig-ic')[at];
         if (next) rove(next);
         host.drawn();
-      } else if (b.hasAttribute('data-fig-insert')) stays(host.insert({ figure: R.figureOf(C.d), origin: C.o.origin }));
-      else if (b.hasAttribute('data-fig-again')) again();
+      } else if (b.hasAttribute('data-fig-insert')) {
+        const why = host.insert({ figure: R.figureOf(C.d), origin: C.o.origin, changed: R.changed(C.d, C.start) });
+        if (why) stayOn(b);
+        stays(why);
+      } else if (b.hasAttribute('data-fig-again')) again();
       else if (b.hasAttribute('data-fig-cancel')) host.cancel();
     }
 
@@ -536,13 +555,15 @@
     function stays(why) {
       if (!why) return;
       C.why = why;
+      C.refused = true;
+      if (C.timer) refresh();   // the numbers of the last words now, not in the place of the reason 250 ms later
       paint();
       host.say(why);
       host.drawn();
     }
 
     async function again() {
-      const c = C, why = await host.again();
+      const c = C, why = await host.again(C.d.type !== C.start.type ? C.d.type : C.o.asked);
       if (C === c) stays(why);
     }
 
@@ -582,16 +603,19 @@
       const { o, d } = C, word = edit() ? 'Save' : 'Insert';
       const cap = R.fields(d).filter((f) => f.path.length === 1), note = edit() ? o.number : host.label(o.place);
       const more = o.origin === 'a' && !edit() && !!o.place && o.place.from === 'selection';
+      // In Edit the fields come first: a figure of the text can have many numbers, and their lines would push every field off the card.
+      const numbers = '<div data-fig-numbers></div>';
       return `<div class="fig-top"><h3 id="figTitle" tabindex="-1">${esc(edit() ? `Edit ${String(o.number).replace(/^F/, 'f')}` : R.title(d.type))}</h3><span class="fig-note">Nothing is saved until you press ${word}.</span></div>
         ${diagram() ? `<div class="fig-kinds" role="radiogroup" aria-label="Type">${F.TYPES.diagram.map((t) => `<button type="button" class="fig-kind" role="radio" data-fig-to="${t}">${esc(F.NAMES[t])}</button>`).join('')}</div>
         <p class="fig-note" id="figTypeLine" data-fig-type-line></p><div data-fig-hidden></div>` : ''}
         <div class="fig-picture" data-fig-picture></div>
         <div data-fig-pic-say role="status"></div>
-        <div data-fig-numbers></div>
+        ${edit() ? '' : numbers}
         <div class="fig-fields" data-fig-fields role="group" aria-labelledby="figCount"></div>
         ${cell(cap[0], { label: `Caption${note ? ` · prints as "${note}"` : ''}` })}
         ${cell(cap[1], { area: true, label: 'Alt text · read aloud on Kindle' })}
         <div data-fig-alt-say role="status"></div>
+        ${edit() ? numbers : ''}
         <div class="fig-foot"><div data-fig-again-say></div><div class="fig-buttons">
             <button type="button" class="btn btn-primary" data-fig-insert>${word}</button>
             ${more ? '<button type="button" class="btn btn-secondary" data-fig-again>Try again</button>' : ''}
@@ -628,7 +652,7 @@
       close();
       const d = R.draftOf(o.figure, o.origin === 'm' && o.mode !== 'edit');
       C = { o, d, start: d, altFor: R.altKey(d), seq: 0, timer: 0, composing: false, font: null, iconsBad: false, drawing: null, drawnFor: null, drawn: false,
-        lines: null, linesFor: null, none: 0, words: '', local: false, waiting: false, sources: null, pick: null, why: '', html: {} };
+        lines: null, linesFor: null, none: 0, words: '', local: false, waiting: false, sources: null, pick: null, why: '', refused: false, html: {} };
       render();
       readResearch();
       const list = o.origin === 'a' && !edit() ? served(o.numbers) : null;
@@ -653,7 +677,7 @@
     /** The held card again, as it was. place: where it goes now. why: a line over the buttons, or "". words: said. */
     function back(c, place, why, words) {
       close();
-      C = Object.assign(c, { o: { ...c.o, place }, composing: false, pick: null, drawing: null, drawnFor: null, why, html: {} });
+      C = Object.assign(c, { o: { ...c.o, place }, composing: false, pick: null, drawing: null, drawnFor: null, why, refused: false, html: {} });
       render();
       if (C.linesFor === C.d || C.waiting) drawNumbers();
       C.words = words;   // as in apply()

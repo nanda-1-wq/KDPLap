@@ -289,5 +289,31 @@ The trial: `docs/reviews/2026-12-24-v4-figure-editor-trial.md`. "Section 8" belo
   - At 900 x 728 the text area of 06 is only 59 px high, so a figure cannot be seen whole there.
 - **Small gap of this part, not changed:** the card checks the numbers 250 ms after the last key. When Insert is pressed and refused in that time, a screen reader can hear the number line in place of the reason. The reason still stands in the card. (One check of `t-fig-ed-refuse.js` failed once because of this.)
 
+## Built in Part 6b2 (Dec 25)
+- **Edit (S8):** Edit on a figure opens the same card, "Edit figure 1.1": type, labels, caption, alt text, Save, Cancel. No AI. `write-improve.js` has `openEdit` and `saveFigure`, `editor-steps.js` makes the one Undo step (`edit`), `panel.js` has `openEdit`.
+  - **The figure is its element, not its words.** The card remembers the element it was opened for. With two equal figures the other one is never changed. When the page draws the editor again with the same text, the figure at the same place is followed.
+  - **Save checks again at the press.** Three different answers: the figure was removed or changed (Undo in the text brings it back, then Save works), another text came (copy what you need), or it did not go in. The card stays with everything in it.
+  - **Another tab saved another text while the card has changes:** the card stays open, because the author's words are only there. With no change it closes.
+  - No step when nothing changed. The letter a or m stays. Save is a normal draft save, no version.
+  - **The numbers stand under the fields in Edit, not over them.** A figure with 5 numbers and no source pushed every field off the card at 1287 x 728 and 900. The amber edges on the picture stay at the top. The Insert card is as in Part 5b.
+  - **A number that only a figure of the section has is no source,** also for "Insert figure" at the cursor.
+  - The question before a loss has its own words in Edit: "Your changes to this figure are not saved."
+  - A figure that cannot be read: "This figure can’t be read, so it can’t be edited." Remove works.
+- **Keys:** from a selected figure Tab goes to Edit, then Remove, and back with Shift+Tab. Up and Down select a figure on their way, after the lines of the paragraph (`lineOn` in `editor-rules.js` asks the browser where the line goes, with `Selection.modify`).
+- **Try again** sends the type the card shows when the author switched it, else the first choice, also "Let AI pick".
+- **A refused Insert or Save is always heard:** the number check that still waits is finished first and says nothing over the reason.
+- **Improve on a selection with a figure:** its 6 actions are off, with today's line. "Create image" stays on. The refusal in the code and the guard in Accept stay.
+- **The toolbar keeps its height** (bug 6): the hint's words go, their room stays (`visibility: hidden`). It was also wrong with 5 figures at 1287, 1440 and 900.
+- **Compare:** `js/figures/compare.js` (`kdpFigureCompare`, pure) says what the words cannot show, in a box over the text: "Figure 1.2: the alt text changed" with old and new, "Figure 1.2: Steps → Cycle", a figure that was added, removed or moved. A caption or a label is not repeated there. A text with no figure gives the same page as before.
+- **Server, no deploy before Part 10:** `part_improve` refuses a selection with a figure or a part of one (`selection_has_figure`, 422). Three lines in the `figure_suggest` prompt. Schema and model are the same.
+- **Test setup:** `run.sh` clears the stored state of the steps sidebar at the start of each file.
+- **Chromium:** write and qc 2,713 checks in 82 files, none failed. 3,000 random actions with three seeds (5, 13, 29), 288 of them an Edit from the real card: no wrong text, no failed Undo or Redo (`v4-create-image/part6b2/random-chromium.txt`). Picture sheet: `v4-create-image/part6b2/sheet.png`.
+- **Real Safari, run on the final code (Dec 25, Safari 27.3):** 211 of 218 cases pass, none fail, and 7 cannot run there (an input method: they are in the hand test). 280 random actions with two seeds (1 and 5), 31 of them an Edit from the real card: no wrong text, no failed Undo or Redo. At 99,000 characters a key press takes 7 to 8 ms, and Insert, Undo, Redo and Remove take about 50 ms (`v4-create-image/part6b2/safari.txt`, `random-safari.txt`).
+  - **Safari found one fault of the app, fixed in `card.js` (`stayOn`):** Safari gives a button no focus when the mouse presses it. After a refused Insert or Save, or a press on a Save that is off, the focus was out of the card, so Esc and Tab did not reach it, and "Selected: Figure 4.1" could be said over the reason. Now the pressed button gets the focus, as in Chromium. 22 cases check it: all 22 failed in Safari before the fix.
+  - **Two faults of the test driver, fixed in `tests/safari/drivers.mjs`:** `safaridriver` changed the order of the keys of an object, and a mouse press can get lost. Only a press that the page never got is pressed again, and the run counts it (0 in the final run).
+- **Later list:** Insert card: 5 numbers with no source hide the fields at 1287 x 728.
+- **Owner's hand test in Safari** (`part6b1/hand-test.md`): PASS, Dec 25 06:41, all 8 steps, on the code of 6b1. Option+E, E (é) was used in place of Japanese. Edit itself was not in it.
+- **Later list:** a refused Try again after a mouse press in Safari does not get the focus back.
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

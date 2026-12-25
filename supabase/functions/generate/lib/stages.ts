@@ -419,8 +419,9 @@ const sectionImprove: StageDef<"section_improve", WriteContext> = {
  *   5. the positioning is locked (the prompt sends it as locked),
  *   6. the base the browser started from is the part's current version
  *      (version_conflict, as section_improve),
- *   7. the selection has 3 to 1,500 words (Expand 1,000),
- *   8. the selection and its before and after are in the draft or the current version.
+ *   7. the selection holds no figure and no piece of one (selection_has_figure, v4),
+ *   8. the selection has 3 to 1,500 words (Expand 1,000),
+ *   9. the selection and its before and after are in the draft or the current version.
  * The request carries no limit or budget: max_tokens, the reserve and the
  * monthly limit are the server's (MAX_TOKENS.part_improve, limitError).
  * Context: the Brief and the locked Positioning only (no chapter text).
@@ -441,6 +442,8 @@ const partImprove: StageDef<"part_improve", PartContext> = {
     if (!ctx.positioning?.locked_at) return { fail: "positioning_not_locked" };
     // 6. A stale base: the same error section_improve gives.
     if ((part.current_version_id ?? null) !== input.baseVersionId || (ctx.current?.id ?? null) !== input.baseVersionId) return { fail: "version_conflict" };
+    // 7. v4: Accept replaces the passage, so a figure in it would be lost.
+    if (holdsFigure(input.selection)) return { fail: "selection_has_figure" };
     const words = mdWords(input.selection);
     if (words < IMPROVE.minWords) return { fail: "selection_too_short", extra: { words } };
     if (words > improveMaxWords(input.action)) return { fail: "selection_too_long", extra: { words } };

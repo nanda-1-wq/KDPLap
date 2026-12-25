@@ -251,6 +251,13 @@ Deno.test("figure_suggest: the prompt asks for what the early test missed, on th
   const numbers = line("numbers", "- numbers: "), icons = line("icons", "- icons: ");
   for (const s of ['"about", "at least" or "or more"', "in the value or in the label", "no total", "one number", '"3 in 4"', `at most ${CAPS.value} characters`]) assertStringIncludes(numbers, s);
   for (const s of ["a time, a place or a reason", "within the label length", "after the label", 'better than a poor match']) assertStringIncludes(icons, s);
+  // Part 6b2, what the second live test missed. The tree's line is only where the AI may pick a tree.
+  for (const type of CHOICES) {
+    const s = L.figureSystem(type);
+    assertEquals(s.includes("A tree has no root: the idea that joins its groups goes in the caption"), type === "auto" || type === "tree", type);
+    assertStringIncludes(line(type, "- A value keeps"), '"a count of 4"');
+    assertStringIncludes(line(type, "- Do not leave out"), "a main number of the passage");
+  }
   // The AI writes the keys in this order: the label first, then its icon.
   const { icons: list } = L.figureSchema("icons").properties as unknown as { icons: { items: { properties: object; required: string[] } } };
   assertEquals([Object.keys(list.items.properties), list.items.required], [["label", "icon"], ["label", "icon"]]);

@@ -34,6 +34,7 @@ try {
   const all = { PASS: 0, FAIL: 0, 'not run': 0 };
   for (const [name, g] of sum) { for (const k of Object.keys(all)) all[k] += g[k]; out(`${name.padEnd(28)} ${String(g.PASS).padStart(4)}  ${String(g.FAIL).padStart(4)}  ${String(g['not run']).padStart(7)}`); }
   out(`${'all'.padEnd(28)} ${String(all.PASS).padStart(4)}  ${String(all.FAIL).padStart(4)}  ${String(all['not run']).padStart(7)}   ${Math.round((Date.now() - began) / 1000)} s`);
+  if (b.lostPresses !== undefined) out(`mouse presses that did not reach the page, and were pressed again: ${b.lostPresses}`);
   if (b.errors) out(`page errors: ${[...new Set(b.errors)].join(' | ') || 'none'}`);
 } finally {
   if (file) fs.writeFileSync(file, `${lines.join('\n')}\n`);

@@ -142,7 +142,7 @@ const test = async page => {
     return [[...document.querySelectorAll('button,[role="menuitem"]')].map(name).filter((t) => /create image|figure/i.test(t)).join('|'), ...[...document.querySelectorAll('.md-figure')].map((f) => [...f.shadowRoot.querySelectorAll('button')].map((b) => `${b.textContent} ${b.getAttribute('aria-label') || ''}`.trim()).join('|'))];
   });
   ok(news[0] === 'Insert figure', `Insert figure is the only new button of the page (${news[0]})`);
-  ok(news.slice(1).join(' ; ') === [1, 2, 3, 4].map((n) => `Edit|Remove Remove Figure 4.${n}`).join(' ; '), `each figure has Edit and Remove (${news[1]})`);
+  ok(news.slice(1).join(' ; ') === [1, 2, 3, 4].map((n) => `Edit Edit Figure 4.${n}|Remove Remove Figure 4.${n}`).join(' ; '), `each figure has Edit and Remove (${news[1]})`);
 
   return log.join('\n');
 };

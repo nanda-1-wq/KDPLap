@@ -37,7 +37,9 @@
    imp.dropFigure() closes the panel and its answer (the author leaves the section).
    Part 5b: imp.confirmLeave() asks first when a figure or a running call would be lost.
    imp.replaceText(run) asks the same before Generate and Restore. When the text is replaced
-   from outside, imp.loseFigure() says true (or host.figureLost() is called), and 06 says so.
+   from outside, imp.loseFigure(id) says true (or host.figureLost() is called), and 06 says so.
+   Part 6b2: imp.openEdit(figure) opens the card for a figure of the text, or says why it cannot. It changes only that
+   element, never another figure with the same words. With changes in it the card stays open when another text comes.
 
    Fix major (PRODUCE G5, design 22d, 6 to 10): a queue of major findings,
    one at a time, each as a normal Custom suggestion pre-filled with the
@@ -267,9 +269,10 @@
       btn.disabled = !!why || !range;
       btn.innerHTML = `${why === 'positioning' ? LOCK() : SPARKLE()}Improve`;
       btn.setAttribute('aria-expanded', menu && menu.anchor === btn ? 'true' : 'false');
-      let text = '';
+      const SELECT = 'Select text to improve it.';
+      let text = '', room = '';   // room: words that nobody sees or hears. They keep the toolbar as high as with no selection
       if (why) text = esc(WHY_TEXT[why] || WHY_TEXT.loading) + (why === 'positioning' ? ` <a href="?id=${encodeURIComponent(host.book().id)}&step=3" data-go-step="3">Go to 03</a>` : '');
-      else if (!range) text = 'Select text to improve it.';
+      else if (!range) text = SELECT; else room = SELECT;
       const figBtn = e.main.querySelector('[data-fig-open]');
       if (figBtn) {
         const off = insertWhy();
@@ -279,7 +282,7 @@
         if (off) figBtn.setAttribute('aria-describedby', 'wrImpHint'); else figBtn.removeAttribute('aria-describedby');
       }
       hint.hidden = !text;
-      hint.innerHTML = text ? `${why === 'positioning' ? LOCK(16) : INFO(16)}<span>${text}</span>` : '';
+      hint.innerHTML = `${why === 'positioning' ? LOCK(16) : INFO(16)}<span>${text}${room ? ` <span class="wr-imp-room">${room}</span>` : ''}</span>`;
       if (btn.disabled) btn.setAttribute('aria-describedby', 'wrImpHint'); else btn.removeAttribute('aria-describedby');
       placeFloat(why ? null : editorRange(), !!reveal);
     }
@@ -442,14 +445,18 @@
       el.className = 'wr-imp-menu';
       el.setAttribute('data-imp-menu', '');
       e.root.querySelector('.wr').append(el);
-      menu = { el, anchor, pick, own, custom: false };
+      // alone: nothing but a figure is selected
+      menu = { el, anchor, pick, own, alone: !pick && kdpFigureElement.all(editor()).some((n) => own.intersectsNode(n)), custom: false };
       anchor.setAttribute('aria-expanded', 'true');
       renderMenu();
       refresh();
     }
 
+    const HAS_FIGURE = 'Your selection has a figure. Select the text above or below it.';
+
     /** Why an action is off for this pick, or ''. */
     function actionWhy(pick, action) {
+      if (pick && kdpFigures.count(pick.text)) return HAS_FIGURE;
       if (!pick || pick.words < LIMITS.minWords) return 'Select at least 3 words.';
       if (pick.words > LIMITS.maxWords) return `Select up to ${fmt(LIMITS.maxWords)} words. You selected ${fmt(pick.words)}.`;
       if (pick.text.length > LIMITS.selectionChars) return `Select less text. Up to ${fmt(LIMITS.selectionChars)} characters.`;
@@ -488,7 +495,7 @@
       }
       el.setAttribute('role', 'menu');
       el.setAttribute('aria-label', 'Improve selected text');
-      const all = actionWhy(pick, 'improve');
+      const all = menu.alone ? HAS_FIGURE : actionWhy(pick, 'improve');
       const items = ACTIONS.map(([k, name, sub]) => {
         const why = all || actionWhy(pick, k);
         const off = !!why;
@@ -523,6 +530,7 @@
       confirm: host.confirm,
       label: (place) => kdpFigureCardRules.placeLabel(host.chapters(), cur().id, cur().text, place.from === 'selection' ? place.end : place.at),
       insert: insertFigure,
+      save: saveFigure,
       menu: () => (menu ? menu.el : null),
       placeMenu: () => placeMenu(),
       /** Back from the panel's list: the menu again, on its row. */
@@ -535,6 +543,7 @@
       },
       /** The panel closed: the focus goes where the author came from. */
       focusBack: (from) => {
+        if (from === 'edit') { backToFigure(); return; }
         const btn = from === 'cursor' && els().main.querySelector('[data-fig-open]');
         if (btn && !btn.disabled) { btn.focus(); return; }
         if (menu) { closeMenu(true); return; }
@@ -553,8 +562,7 @@
 
     /** The menu's "Create image". A selection with nothing but a figure has no pick: the panel says so. */
     function openImage() {
-      const ed = editor(), { pick } = menu;
-      const alone = !pick && !!lastRange && kdpFigureElement.all(ed).some((n) => lastRange.intersectsNode(n));
+      const ed = editor(), { pick, alone } = menu;
       gone = false;
       fig.open({ pick, figure: alone, at: pick ? null : offsetOf(lastRange), spot: kdpFigureElement.spot(ed, menu.own, !!pick) });
     }
@@ -615,6 +623,80 @@
       if (!at) return { why: PLACE_GONE };
       if (!host.insertFigure(token, at)) return { why: NOT_IN };
       return { done: () => { closeMenu(false); host.figureIn(); } };
+    }
+
+    /* ── Edit a figure of the text (v4 Part 6b2) ── */
+
+    const NOT_SAVED = 'The figure was not saved, and your text did not change. Try again.';
+    const SAVE_LATER = 'This section is not ready. Wait a moment, then press Save again.';
+    const CHANGED = 'This figure was removed or changed in your text, so nothing was saved. Press Undo in your text to bring it back, then press Save again.';
+    const OUT = 'This figure is not in your text any more, so nothing was saved. Copy what you need, then press Cancel.';
+    /**
+     * The figure that the card was opened for: { el, ed, token }. It is this element and no other: two figures can
+     * have the same words. el null: the text was drawn again without it, and no Undo brings it back.
+     */
+    let opened = null;
+
+    /** Edit on a figure: the card, or the words that say why not. Like typing, it needs no locked positioning. */
+    function openEdit(el) {
+      const E = kdpFigureElement, ed = editor(), why = host.why();
+      if (!ed || why === 'loading') return 'This section is not ready. Wait a moment, then press Edit again.';
+      if (why && why !== 'positioning') return WHY_TEXT[why] || WHY_TEXT.loading;
+      if (queueOn()) return WHY_TEXT.queue;
+      if (busy()) return WHY_TEXT.open;
+      if (fig.busy()) return WHY_TEXT.figure;
+      const token = E.tokenOf(el), figure = kdpFigures.decode(token), all = E.all(ed);
+      if (!figure || !all.includes(el)) return E.EDIT_OFF;
+      closeMenu(false);
+      fig.close(false);
+      opened = { el, ed, token };
+      const number = kdpFigureCardRules.sectionLabels(host.chapters(), cur().id, all.length)[all.indexOf(el)] || 'Figure';
+      fig.openEdit({ figure, origin: kdpFigures.find(token)[0].origin, number });
+      return '';
+    }
+
+    /** The page drew the editor again. With the same text the figure is the one at the same place; with another text it is gone. */
+    function followFigure() {
+      if (!opened || !fig.isOpen('edit')) { opened = null; return; }
+      const E = kdpFigureElement, ed = editor();
+      if (!ed || ed === opened.ed) return;
+      const i = opened.el ? E.all(opened.ed).indexOf(opened.el) : -1;
+      const now = i >= 0 && MD.fromDom(opened.ed) === MD.fromDom(ed) ? E.all(ed)[i] : null;
+      opened = { el: now && E.tokenOf(now) === opened.token ? now : null, ed, token: opened.token };
+    }
+
+    /** The card is closed: the editor has the focus, with the figure selected when it is still there. */
+    function backToFigure() {
+      const ed = editor();
+      if (!ed || ed.getAttribute('contenteditable') !== 'true') return;
+      ed.focus({ preventScroll: true });
+      if (!opened || !opened.el || !ed.contains(opened.el)) return;
+      kdpFigureElement.selectFigure(opened.el);
+      opened.el.scrollIntoView({ block: 'nearest' });
+    }
+
+    /** Save in the card. As insertFigure, everything is checked again here. { why }: nothing was changed. */
+    function saveFigure({ figure, origin, changed }) {
+      if (!changed) return { done: backToFigure };
+      const E = kdpFigureElement, ed = editor(), why = host.why();
+      if (!ed || !cur() || why === 'loading') return { why: SAVE_LATER };
+      if (why && why !== 'positioning') return { why: WHY_TEXT[why] || SAVE_LATER };
+      if (cur().type === 'part') return { why: kdpFigurePanel.PART_ONLY };
+      if (queueOn() || busy()) return { why: queueOn() ? WHY_TEXT.queue : WHY_TEXT.open };
+      if (!opened || !opened.el) return { why: OUT };
+      host.sync();
+      const { el } = opened;
+      if (!ed.contains(el) || E.tokenOf(el) !== opened.token) return { why: CHANGED };
+      const token = kdpFigures.encode(figure, origin);   // the letter stays: a figure of the AI is still one
+      if (!token) return { why: NOT_SAVED };
+      if (token === opened.token) return { done: backToFigure };
+      const was = document.activeElement;
+      E.selectFigure(el);   // so Undo selects it again
+      if (!host.editFigure(el, token)) {
+        if (was && was.isConnected) was.focus({ preventScroll: true });
+        return { why: NOT_SAVED };
+      }
+      return { done: () => { closeMenu(false); host.figureChanged(); } };
     }
 
     function placeMenu() {
@@ -1441,7 +1523,8 @@
     function render() {
       // The figure stays when only the page around the same text was drawn again (a run's card was closed).
       const same = seen && seen.id === cur().id && seen.text === cur().text && fig.busy() && !['conflict', 'gen_here', 'loading'].includes(host.why());
-      if (!same && fig.lost()) host.figureLost();
+      if (!same && fig.lost(cur().id)) host.figureLost();
+      followFigure();
       see();
       if (menu && !document.contains(menu.anchor)) { menu.el.remove(); menu = null; }
       lastRange = null;
@@ -1527,7 +1610,7 @@
 
     /** Generate and Restore put another text in the section: run() starts at once, or after the author gives up the figure. */
     function replaceText(run) {
-      if (!fig.work()) return run();
+      if (!fig.work()) { if (fig.isOpen('edit')) { fig.drop(); refresh(); } return run(); }
       return fig.confirm('replace').then((yes) => { if (!yes) return undefined; fig.drop(); refresh(); return run(); });
     }
 
@@ -1550,8 +1633,10 @@
       confirmLeave,
       reset,
       dropFigure: () => fig.drop(),
-      loseFigure: () => fig.lost(),
-      figureWork: () => fig.work(),
+      openEdit,
+      loseFigure: (id) => fig.lost(id),
+      /** Another text of this section would take a figure with it. */
+      figureGoes: (id) => fig.work() && !fig.stays(id),
       replaceText,
       openFor,
       offText: () => { const w = offWhy(); return w ? (WHY_TEXT[w] || WHY_TEXT.loading) : ''; },

@@ -20,7 +20,7 @@
    kdpFigureSteps.create(ed, host) → the steps of one editor. Every action gives true when it was done.
      host: canEdit() · failed(words) says why nothing changed
      insert(token, spot, { quiet })   a figure at a spot of kdpFigureElement.spot (quiet: the caller tells the author)
-     edit(figure, token) · remove(figure) · lineUnder(figure)
+     edit(figure, token, { quiet }) another figure in the place of this one · remove(figure) · lineUnder(figure)
      replace(range, { text | blocks | line }, type)   what stands in place of a selection that holds a figure
      paste(md) · formats(cmd) the toolbar's Heading, List or Clear is ours here · format(cmd) · splitLoose(range) · join(upper, lower, type)
      endsAtMark(range) · across(range, lines, type)   a selection over two lines or more that ends right before a Verify mark
@@ -382,9 +382,9 @@
       return commit({ out: line ? [line] : [], into: withLine([figure], next), after: block, select: () => caretUnder(figure) }, 'insertFromPaste', opts);
     }
 
-    function edit(figure, token) {
+    function edit(figure, token, opts) {
       const now = E.make(token);
-      return commit({ out: [figure], into: [now], select: () => E.selectFigure(now) }, 'insertReplacementText');
+      return commit({ out: [figure], into: [now], select: () => E.selectFigure(now) }, 'insertReplacementText', opts);
     }
 
     function remove(figure) {

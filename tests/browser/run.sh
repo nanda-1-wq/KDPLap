@@ -80,6 +80,9 @@ CODE="async page => { const CACHE = '$CACHE'; const SHOTS = '$SHOTS';
 $MOCK
 $(cat "$HERE/$SUITE/$FILE")
 globalThis.__modes = {}; const perr = []; page.on('pageerror', (e) => perr.push(e.message));
+// The test browser stays open between files and keeps the steps sidebar as the last file left it. Every file starts with no choice.
+if (!page.url().startsWith('http://127.0.0.1:5500/')) await page.goto('http://127.0.0.1:5500/robots.txt');
+await page.evaluate(() => localStorage.removeItem('nicheink.steps.panel'));
 if (typeof setup === 'function') await setup(page);
 try { const out = await test(page); return out + (perr.length ? '\nPAGEERR ' + perr.join(' | ') : ''); }
 catch (e) { return (globalThis.__log || []).join('\n') + '\nERR ' + e.message + ' @ ' + page.url() + (perr.length ? '\nPAGEERR ' + perr.join(' | ') : ''); } }"

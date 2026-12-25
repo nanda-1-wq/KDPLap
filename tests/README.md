@@ -126,6 +126,7 @@ deno test --allow-read tests/figures-server.test.js # v4 Part 4: generate's lib/
 deno test --allow-read tests/figure-numbers.test.js # v4 Part 4: numbers in a figure that have no source (js/shared/figure-numbers.js = generate's lib/figure_numbers.ts), the number words
 deno test --allow-read tests/figure-panel.test.js   # v4 Part 5a: the panel's rules: why Suggest is off (= the server's limits and counts), the words of every answer and error, the 11 empty figures
 deno test --allow-read tests/figure-card.test.js    # v4 Part 5b: the card's rules: every pair of the 8 diagram types both ways, limits, numbers of a bar, insertOff, what counts as work, the Research text = the server's
+deno test --allow-read tests/figure-compare.test.js # v4 Part 6b2: what Compare says about the figures of two texts (js/figures/compare.js)
 deno test --allow-read tests/figures-text.test.js   # v4: a figure line in markdown-lite, word-budget, sentences, text-checks and qc-rules
 deno test --allow-read tests/figures-typst.test.js  # v4: a figure as Typst source (11 types, 4 styles, 6 trims), hostile labels stay strings
 deno test --allow-read tests/shared-png.test.js     # v4: the PNG writer (js/shared/png.js) and its place before js/cover/export.js on every page
@@ -431,6 +432,17 @@ tests/browser/run.sh write t-fig-ed-mark.js      # a change over a selection of 
 tests/browser/run.sh write t-fig-ed-tools.js     # List and Heading over lines with a Verify mark
 for n in 1 2 3 4 5; do tests/browser/run.sh write t-fig-ed-random-$n.js; done   # 25 rounds of 20 random actions with fixed seeds, then Undo and Redo all the way
 tests/browser/run.sh write t-fig-ed-random-6.js  # one fixed round (seed 7, round 14) whose Undo stopped early
+# v4 Part 6b2, Edit from the real card and the last points of Part 6. The cases of t-fig-ed-*.js are in fixture-fig-edit.js, and tests/safari runs them too
+for n in 1 2 3; do tests/browser/run.sh write t-fig-ed-edit-$n.js; done   # all 11 types: a label, the caption, the alt text, the type, each with one Undo and one Redo
+for n in 1 2; do tests/browser/run.sh write t-fig-ed-save-no-$n.js; done   # each reason that refuses Save: the card stays with everything in it, no other figure is touched
+tests/browser/run.sh write t-fig-ed-small.js     # no change, no step; the letter stays; 5 figures; the keys; a figure that cannot be read; the numbers
+tests/browser/run.sh write t-fig-ed-updown.js    # Up and Down select a figure on their way, after the lines of the paragraph
+tests/browser/run.sh write t-fig-ed-heard.js     # a refused Insert or Save is always heard; Improve is off on a selection with a figure
+tests/browser/run.sh write t-fig-edit-ask.js     # where the Edit card stands, the question before a loss
+tests/browser/run.sh write t-fig-card-again-type.js  # the type that Try again sends
+tests/browser/run.sh write t-fig-toolbar.js      # the toolbar keeps its height when text is selected (1287 x 728, 1440, 1600, 900)
+tests/browser/run.sh write t-fig-compare.js      # Compare: a new alt text, a new type, a figure that came or went, "No changes"
+# picture sheet of Part 6b2: t-shots-v4-p6b2.js (never in a sweep)
 # Real Safari, never in a sweep: it comes to the front and writes over the clipboard. Read tests/safari/README.md first.
 # pictures: t-shots-v4-p5b.js, then t-shots-v4-p5b-types.js, then t-shots-v4-p5b-sheet.js (never in a sweep)
 tests/browser/run.sh write t-shots-v4-p5a.js # pictures of 14 states at 3 sizes and 2 sheets beside the design → docs/reviews/v4-create-image/part5a/ (never in a sweep)

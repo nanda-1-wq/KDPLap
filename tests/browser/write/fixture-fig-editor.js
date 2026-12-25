@@ -416,6 +416,21 @@ const FIG_EDITOR = (() => {
         await wait(() => { const e = q('[data-fig-insert]'); return e && e.getAttribute('aria-disabled') !== 'true'; }, 'Insert is on: ' + ((q('[data-fig-foot-say]') || {}).innerText || ''));`, FIGURES[f], byHand || false),
       insertButton: async (n) => { await b.click(...(await run(`const e = document.querySelector('[data-fig-insert]'); e.scrollIntoView({ block: 'nearest' }); return mid(e);`)), n); await sleep(40); await tick(); },
       compose: async (parts, word) => { await env.compose(parts, word); await sleep(40); },
+      /** The real Edit (Part 6b2): the figure is selected, its Edit button is pressed, and the card shows it. byScript: no mouse. */
+      openEdit: async (i, byScript) => {
+        if (byScript) { await x.pick(i); await run(`figs()[a[0]].shadowRoot.querySelector('[data-act="edit"]').click();`, i); }
+        else { await x.click(i); await x.button('edit'); }
+        await x.editCard();
+      },
+      editCard: () => run(`await wait(() => { const t = document.querySelector('[data-fig-panel] #figTitle'); return t && /^Edit figure \\d+\\.\\d+$/.test(t.innerText); }, 'the Edit card', 2500);
+        await wait(() => document.querySelector('[data-fig-picture] .fig-canvas svg'), 'the picture');`),
+      /** The words of one field of the card, as if they were typed. at: "items-0", "caption", "alt". */
+      field: (at, value) => run(`const e = document.querySelector('#fig-' + a[0]); if (!e) throw new Error('no field ' + a[0]);
+        e.focus(); e.value = a[1]; e.setSelectionRange(a[1].length, a[1].length); e.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));`, at, value),
+      /** The card's type row: the first other type that takes these labels. It gives its name, or "" when there is none. */
+      otherType: () => run(`const b = [...document.querySelectorAll('[data-fig-to]')].find((q) => q.getAttribute('aria-checked') !== 'true' && q.getAttribute('aria-disabled') !== 'true'); if (!b) return ''; b.click(); return b.dataset.figTo;`),
+      /** What a figure in the text holds: { origin, v, kind, type, items, caption, alt }. */
+      figure: (i) => run(`const t = figs()[a[0]].getAttribute('data-fig'); return { origin: F.find(t)[0].origin, ...F.decode(t) };`, i),
       expect: async (label, want, o = {}) => {
         const s = await state(), got = names(s.md), bad = unsound(s);
         if (o.oneOf ? !o.oneOf.includes(got) : want !== null && got !== want) bad.unshift(`text: ${short(s.md)}`);
@@ -457,7 +472,7 @@ const FIG_EDITOR = (() => {
   const SEED = j(P1, UL, '<F1>', 'Then you study for **ten** minutes.', H, PILL, '<F2>', P3);
   const ACTIONS = ['type', 'type', 'enter', 'back', 'del', 'insert', 'insert', 'edit', 'remove', 'over', 'overdel', 'pick-back', 'bold', 'h2', 'list', 'undo', 'redo', 'card', 'two', 'lock'];
   // These change no word of the author.
-  const KEEPS = ['enter', 'insert', 'edit', 'remove', 'pick-back', 'bold', 'card', 'lock'];
+  const KEEPS = ['enter', 'insert', 'edit', 'remove', 'pick-back', 'bold', 'card', 'lock', 'real-edit'];
   // Two old bugs of Chromium's own Heading and List, the same with no figure: Heading over some blocks with a Verify mark
   // joins them, puts another heading and the mark after them, and List drops a mark that is alone in its paragraph. So
   // for these two: no letter of the author is lost, in any order, and no mark but that one.
@@ -475,7 +490,9 @@ const FIG_EDITOR = (() => {
   const PARAGRAPH = `const l = [...ed().children].filter((p) => p.nodeName === 'P' && p.textContent.trim().split(/\\s+/).length >= 4 && p.textContent.trim().length >= 24 && !p.querySelector('[data-flag]') && MD.fromDom(ed()).split(p.textContent.trim()).length === 2);
     if (!l.length) return ''; const p = l[Math.floor(a[0] * l.length)], w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), t = []; while (w.nextNode()) t.push(w.currentNode); ed().focus(); put([t[0], 0], [t[t.length - 1], Math.max(0, t[t.length - 1].length - 1)]); await nap(20); return p.textContent;`;
 
-  async function random(b, env, { rounds, steps, seed = 1, from = 0, look = false }) {
+  /** card false: without Edit from the real card (Part 6b2), so that a round of Part 6b1 stays the same round. */
+  async function random(b, env, { rounds, steps, seed = 1, from = 0, look = false, card = true }) {
+    const acts = card ? [...ACTIONS, 'real-edit', 'real-edit'] : ACTIONS;
     // wrongText counts the rounds that stopped too (an error, no answer): a round that did not end proves nothing.
     const none = () => ({ rounds: 0, actions: 0, kinds: {}, wrongText: 0, stopped: 0, undo: 0, redo: 0, saved: 0, presses: { undo: 0, redo: 0 } });
     const all = none(), first = [], again = [];
@@ -506,7 +523,7 @@ const FIG_EDITOR = (() => {
         await env.open({ s43: now }, 's43');
         await env.tick();
         for (let i = 0; i < steps && !bad; i++) {
-          const act = ACTIONS[Math.floor(rnd() * ACTIONS.length)], p = rnd(), q = rnd(), count = (now.match(LINE) || []).length, f = ['F1', 'F2', 'F3'][Math.floor(q * 3)];
+          const act = acts[Math.floor(rnd() * acts.length)], p = rnd(), q = rnd(), count = (now.match(LINE) || []).length, f = ['F1', 'F2', 'F3'][Math.floor(q * 3)];
           await inFront();
           if (/^(type|enter|back|del|insert)$/.test(act)) await x.run(ANYWHERE, p, q, false);
           if (/^(over|overdel|bold|h2|list)$/.test(act)) await x.run(ANYWHERE, p, q, true);
@@ -525,6 +542,16 @@ const FIG_EDITOR = (() => {
               if (hand) await x.run(ANYWHERE, p, q, false);
               await x.card(f, hand ? true : 'either');
               await x.run(`document.querySelector('[data-fig-insert]').click(); await nap(30); const p = document.querySelector('[data-fig-panel]'); if (p) throw new Error('Insert was refused: ' + p.innerText.slice(-200));`);
+            }
+          } else if (act === 'real-edit') {   // the real Edit card: a label, the caption, the alt text or the type, then Save
+            if (count) {
+              const at = Math.floor(p * count), was = await x.figure(at), what = ['items-0', 'caption', 'alt', 'type'][Math.floor(q * 4)], to = `Changed in step ${i + 1}`;
+              await x.openEdit(at, true);
+              const type = what === 'type' ? await x.otherType() : '';
+              if (what !== 'type') await x.field(what, to);
+              await x.run(`document.querySelector('[data-fig-insert]').click(); await nap(30); const p = document.querySelector('[data-fig-panel]'); if (p) throw new Error('Save was refused: ' + p.innerText.slice(-200));`);
+              const now2 = await x.figure(at), want = { ...was, ...(what === 'type' ? { type } : what === 'items-0' ? { items: [to, ...was.items.slice(1)] } : { [what]: to }) };
+              if (JSON.stringify(now2) !== JSON.stringify(want)) bad = `real-edit: ${what} is ${JSON.stringify(now2)}`;
             }
           } else if (act === 'two') {
             const words = await x.run(PARAGRAPH, q);
@@ -583,7 +610,7 @@ const FIG_EDITOR = (() => {
     const st = globalThis.__store, cdp = await page.context().newCDPSession(page);
     const code = { z: 'KeyZ', a: 'KeyA', c: 'KeyC', x: 'KeyX', v: 'KeyV' };
     await page.addInitScript({ content: SPY });
-    await page.setViewportSize({ width: 1600, height: 960 });   // at 1440 px the toolbar loses a line when text is selected, and a drag ends 21 px off
+    await page.setViewportSize({ width: 1600, height: 960 });   // wide, so the whole toolbar is one line (until Part 6b2 it lost a line at 1440 px, see t-fig-toolbar.js)
     const b = {
       run: (body, ...args) => page.evaluate(`(async (...a) => { ${body} })(...${JSON.stringify(args)})`),
       key: (k, ...mods) => page.keyboard.press([...mods, mods.length && code[k] ? code[k] : k].join('+')),

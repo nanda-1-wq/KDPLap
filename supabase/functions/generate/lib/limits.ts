@@ -385,7 +385,7 @@ export const ERROR_STATUS = {
   selection_too_short: 422,
   selection_too_long: 422,
   selection_not_in_text: 409,
-  selection_has_figure: 422, // figure_suggest (v4): a figure is not made from a figure
+  selection_has_figure: 422, // figure_suggest (v4): a figure is not made from a figure; section_improve and part_improve: Accept would lose it
   part_no_improve: 422,
   part_no_draft: 422,      // part_draft (E18): not the preface, dedication or acknowledgments
   part_off: 422,           // part_draft (E18), part_improve (G3 K7): the part is turned off

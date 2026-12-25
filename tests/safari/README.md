@@ -11,7 +11,7 @@ Why it is here: Undo, the clipboard and the cursor around a figure are not the s
 
 | Command | What it does | Time |
 |---|---|---|
-| `node tests/safari/run.mjs safari` | all cases: the 79 of the Part 6a trial and the newer ones | about 7 minutes |
+| `node tests/safari/run.mjs safari` | all cases: the 79 of the Part 6a trial and the newer ones | about 11 minutes |
 | `node tests/safari/run.mjs safari "9 Insert"` | only the cases with these words in the group or the name | |
 | `node tests/safari/random.mjs safari 10 14` | 10 rounds of 14 random actions with fixed seeds, then Undo and Redo all the way | about 4 minutes |
 | `node tests/safari/speed.mjs safari` | a key press, Insert, Undo and Redo in 99,000 characters | about 1 minute |
@@ -48,7 +48,7 @@ Why it is here: Undo, the clipboard and the cursor around a figure are not the s
 | `env.mjs` | what the cases need of a home: open a section, Undo, the clipboard, what is saved |
 | `run.mjs`, `random.mjs`, `speed.mjs` | the three runs |
 | `pictures.mjs` | pictures of a figure in the editor, and one sheet of them beside design 100c. `pictures.mjs safari <work folder>` also opens Safari |
-| `../browser/write/fixture-fig-editor.js`, `fixture-fig-more.js` | the cases themselves, the same for both browsers |
+| `../browser/write/fixture-fig-editor.js`, `fixture-fig-more.js`, `fixture-fig-edit.js` | the cases themselves, the same for both browsers. The last one is Edit from the real card (Part 6b2), with the figures of `fixture-figures.js` |
 
 ## What it cannot do
 
@@ -58,3 +58,8 @@ Why it is here: Undo, the clipboard and the cursor around a figure are not the s
 - When Safari is not in front, the mouse and the Cmd keys reach nothing. `run.mjs` brings it back and runs the case again.
   `random.mjs` checks it before each action. It plays a failed round again only when Safari lost the front in it, and says
   so. Quit apps that come to the front by themselves, such as a video player.
+- **A mouse press can get lost** also when Safari is in front. The driver looks if the page got it. Only a press that the page
+  never got is pressed again, and `run.mjs` says how many there were. A press that the page got is never pressed again, so
+  this hides no fault of the app.
+- **Safari gives a button no focus when the mouse presses it** (Chromium does). That is Safari's way, not the driver's: the app
+  must put the focus where it belongs. Look for it first when a case fails only here.

@@ -21,20 +21,25 @@
    and count it: no text here says otherwise.
    Only Insert writes to the text of the section, through host.insert (Part 6b1). After it the
    panel closes with no question: the figure is in the text, so nothing is lost.
+   Edit on a figure of the text (Part 6b2) opens the card alone: no list, no types, no AI. Its Save goes through
+   host.save. Work is only what the author changed there, and it stays open when another text of the section comes.
 
-   kdpFigurePanel.create(host) → { open, openAtCursor, close, drop, lost, work, confirm, busy, isOpen, contains, onInput }
+   kdpFigurePanel.create(host) → { open, openAtCursor, openEdit, close, drop, lost, stays, work, confirm, busy, isOpen, contains, onInput }
      host: els() · cur() · book() · flush() · otherRun() · announce(text) · confirm(question) · label(place) "Figure 1.1"
            menu() the Improve menu's element or null · placeMenu() · menuFocus() → false when it is gone
            focusBack(from) after the panel closed · changed() after a new state
            insert({ figure, origin, place, spot }) → { why } the figure is not in the text, or { done() } it is;
                                                      done() runs when the panel is closed
+           save({ figure, origin, changed }) the same, for a figure that is edited
      open({ pick, figure, at, spot })   pick: { start, end, text } in cur().text, or null; figure: only a figure is selected
                                         spot: where the figure goes, as kdpFigureElement.spot gives it
      openAtCursor(at, spot)             at: the cursor's place in cur().text, or null
+     openEdit({ figure, origin, number }) a figure of the text; number: "Figure 1.1"
      busy()   a call runs, or an answer or the card is open: Improve is off then
      work()   a call runs, or the card holds a figure of the AI or a word of the author, or Try again keeps one
      confirm("leave" | "replace") → true: nothing would be lost, or the author said yes. It closes nothing
-     lost()   closes; true when work went with it (another tab changed the text), so the caller can say so
+     lost(id) the section with this id has another text now. It closes; true when work went with it, so the caller can say so
+     stays(id) an edited figure of that section with changes: lost(id) keeps it, and Save says why it cannot go in
 
    THE PURE PART (kdpFigurePanel.*), tested without a page:
      LIMITS · KINDS (the 5 rows) · FULL · PART_ONLY (why the entries are off)
@@ -179,13 +184,19 @@
     again: ['Try again?', 'A new figure takes the place of this one, with your changes. If the call fails, you keep this one. Uses AI · about 1 cent.', 'Try again'],
     lose: ['Go on without your figure?', 'Your figure is not saved. It goes away if you go on.', 'Go on']
   };
+  // The same for Edit: the figure stays in the text as it was, only the changes go.
+  const EDIT_QUESTIONS = {
+    close: ['Close without saving?', 'Your changes to this figure are not saved. They go away if you close it.', 'Close'],
+    leave: ['Leave without saving?', 'Your changes to this figure are not saved. They go away if you leave.', 'Leave'],
+    replace: ['Go on without your changes?', 'This section gets another text, and your changes to the figure go away. They are not saved.', 'Go on']
+  };
   const STOPPED = 'Stopped. If the AI had already finished, this call may still count.';
 
   function create(host) {
     const { esc, ICON } = root.kdpUi;
     const say = (t) => host.announce(t);
     /**
-     * The open panel: { el, state, from: 'menu' | 'cursor', pick, figure, place, spot, family, type, others, error, stopped, call, at: { left, top }, kept }
+     * The open panel: { el, state, from: 'menu' | 'cursor' | 'edit', pick, figure, place, spot, family, type, others, error, stopped, call, at: { left, top }, kept }
      * place: in the text, for its words and its number · spot: in the editor, for Insert. It follows the author's typing by itself.
      * kept: the card that "Try again" closed (card.hold). It goes when the picture of a new figure is drawn, or after a yes.
      */
@@ -213,8 +224,9 @@
 
     /** A running call is work only for an author who leaves: Cancel in the panel stops it without a question. */
     const running = () => !!P && P.state === 'working';
+    const editing = () => !!P && P.from === 'edit';
     /** The page's own dialog. html, not text: then its title stands over the words, not beside them. */
-    const question = (why) => { const [title, text, ok] = QUESTIONS[why]; return host.confirm({ title, html: esc(text), ok, cancel: 'Stay' }); };
+    const question = (why) => { const [title, text, ok] = (editing() && EDIT_QUESTIONS[why]) || QUESTIONS[why]; return host.confirm({ title, html: esc(text), ok, cancel: 'Stay' }); };
     const work = () => running() || (!!P && (!!P.kept || (P.state === 'card' && card.isWork())));
     /** true: nothing would be lost, or the author said yes. Stay keeps every word. */
     async function ask(why) {
@@ -232,10 +244,10 @@
       go();
     }
 
-    /** "Insert" on the card: '' when the figure is in the text and the panel is closed, else why not. */
-    function insert({ figure, origin }) {
+    /** "Insert" or "Save" on the card: '' when the figure is in the text and the panel is closed, else why not. */
+    function insert({ figure, origin, changed }) {
       if (P.pick) follow();   // the passage may have moved
-      const got = host.insert({ figure, origin, place: P.place, spot: P.spot });
+      const got = editing() ? host.save({ figure, origin, changed }) : host.insert({ figure, origin, place: P.place, spot: P.spot });
       if (got.why) return got.why;
       close(false);
       got.done();
@@ -247,8 +259,8 @@
       return '';
     }
 
-    /** "Try again" on the card: '' when the call started or the author stays, else why there is no call. */
-    async function again() {
+    /** "Try again" on the card, for this type: '' when the call started or the author stays, else why there is no call. */
+    async function again(type) {
       const p = P;
       const why = () => (usage.full ? `You have used your AI for this month. It resets on ${usage.resets}. You can still change this figure.`
         : follow() ? '' : 'The text you selected has changed, so the AI cannot read it again. You can still change this figure.');
@@ -258,6 +270,7 @@
         if (why()) return why();
       }
       P.kept = card.hold();
+      P.type = type;
       suggest();
       return '';
     }
@@ -400,7 +413,7 @@
         const side = m.right + gap + w <= R.right + 1 ? m.right + gap : m.left - gap - w >= R.left ? m.left - gap - w : null;
         if (!answered() || !P.at) P.at = { left: side === null ? m.left : side, top: m.top };
         menu.hidden = answered() || side === null;
-      } else if (P.from === 'cursor') {
+      } else if (P.from !== 'menu') {
         const b = host.els().main.querySelector('[data-fig-open]');
         if (b) { const a = b.getBoundingClientRect(); P.at = { left: a.left, top: a.bottom + PAD }; }
       }
@@ -423,7 +436,7 @@
       P = { el, state: 'list', from: 'menu', pick: null, figure: false, place: null, spot: null, family: '', type: '', others: [], error: '', stopped: false, at: null, sid: host.cur().id, ...o };
       el.addEventListener('keydown', onKey);
       el.addEventListener('click', onClick);
-      show('list');
+      if (!editing()) show('list');
     }
 
     function open({ pick, figure, at, spot }) {
@@ -432,6 +445,13 @@
     }
 
     const openAtCursor = (at, spot) => start({ from: 'cursor', spot, place: { from: 'cursor', at } });
+
+    /** Edit on a figure of the text: the card alone. The focus goes there, also from the editor. */
+    function openEdit({ figure, origin, number }) {
+      start({ from: 'edit', family: familyOf(figure.type), type: figure.type });
+      showCard(`Edit ${number.replace(/^F/, 'f')}. ${figure.caption}`.trim(), () => card.open({ figure, numbers: [], origin, mode: 'edit', number }));
+      $('#figTitle').focus({ preventScroll: true });
+    }
 
     /** Away without a word: another section, a new text, or a new panel. The answer goes too. */
     function drop() {
@@ -454,8 +474,12 @@
       if (focus) host.focusBack(from);
     }
 
+    /** Changes to a figure of this section stay in the card: the author can still copy them. */
+    const stays = (id) => editing() && P.sid === id && work();
+
     /** The text of the section is replaced: away without a question. true: a figure or a running call went with it. */
-    function lost() {
+    function lost(id) {
+      if (stays(id)) return false;
       const was = work();
       drop();
       return was;
@@ -470,6 +494,7 @@
         if (from !== 'menu' || !host.menuFocus()) host.focusBack(from);
       } else if (P.state === 'type') show('list');
       else if (P.state === 'working') cancel();
+      else if (editing()) ask('close').then((yes) => { if (yes) close(true); });   // there is no step before it
       else if (P.kept && P.state !== 'card') giveBack('');
       else if (P.state === 'card') ask('close').then((yes) => { if (yes && P && P.state === 'card') show('type'); });
       else show('type');
@@ -548,7 +573,7 @@
       const { figure } = d.fits === true ? F().check(d.figure) : {};
       if (!figure || (P.type === 'auto' ? familyOf(figure.type) !== P.family : figure.type !== P.type)) { failed('bad_figure'); return; }
       follow();
-      openCard({ figure, numbers: Array.isArray(d.numbers) ? d.numbers : [], origin: 'a', place: P.place });
+      openCard({ figure, numbers: Array.isArray(d.numbers) ? d.numbers : [], origin: 'a', place: P.place, asked: P.type });
     }
 
     /** Cancel: the request is closed here. The server may finish and count it (as Improve). */
@@ -581,6 +606,7 @@
     function giveBack(why) {
       const { kept } = P, words = `${why} Your figure is back.`.trim();
       P.kept = null;
+      P.type = kept.o.asked;   // Try again may have asked for another one
       follow();   // the author may have typed above the passage
       showCard(words, () => card.back(kept, P.place, why, words));
     }
@@ -653,10 +679,10 @@
     document.addEventListener('scroll', (e) => { if (P && !(e.target.nodeType === 1 && P.el.contains(e.target))) soon(); }, true);
 
     return {
-      open, openAtCursor, close, drop, lost, work,
+      open, openAtCursor, openEdit, close, drop, lost, stays, work,
       confirm: ask,
       busy: answered,
-      /** from: "menu" or "cursor", to ask about one way in. */
+      /** from: "menu", "cursor" or "edit", to ask about one way in. */
       isOpen: (from) => !!P && (!from || P.from === from),
       contains: (n) => !!P && P.el.contains(n),
       /** Typing: the passage may have moved. The list and the types close; an answer stays, and finds its place again. */

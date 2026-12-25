@@ -28,7 +28,7 @@
   'use strict';
 
   const F = root.kdpFigures;
-  const EDIT_OFF = 'Edit comes in the next build step.';
+  const EDIT_OFF = 'This figure can’t be read, so it can’t be edited.';
 
   /* ── The element ── */
 
@@ -130,8 +130,8 @@
   }
 
   const INSIDE = `<div part="figure" role="group">
-      <div part="row"><span part="note" id="off">${EDIT_OFF}</span>
-        <button type="button" part="button off" data-act="edit" aria-disabled="true" aria-describedby="off">Edit</button>
+      <div part="row"><span part="note" id="off" hidden></span>
+        <button type="button" part="button" data-act="edit">Edit</button>
         <button type="button" part="button" data-act="remove">Remove</button></div>
       <div part="frame"><div data-picture></div><div part="caption"></div></div>
     </div>`;
@@ -140,9 +140,18 @@
     const shadow = el.shadowRoot || el.attachShadow({ mode: 'open' });
     shadow.innerHTML = INSIDE;   // our own words only: nothing of a token is in it
     const $ = (s) => shadow.querySelector(s);
-    const look = { all: $('[part="figure"]'), row: $('[part="row"]'), frame: $('[part="frame"]'), picture: $('[data-picture]'), caption: $('[part="caption"]'), remove: $('[data-act="remove"]'), token: null, trim: '', font: null, icons: false, words: '' };
+    const look = { all: $('[part="figure"]'), row: $('[part="row"]'), frame: $('[part="frame"]'), picture: $('[data-picture]'), caption: $('[part="caption"]'), note: $('#off'), edit: $('[data-act="edit"]'), remove: $('[data-act="remove"]'), token: null, trim: '', font: null, icons: false, words: '' };
     looks.set(el, look);
     return look;
+  }
+
+  /** Edit is off, with its reason beside it, on a figure that cannot be read. */
+  function canEdit(look, on) {
+    look.note.hidden = on;
+    look.note.textContent = on ? '' : EDIT_OFF;
+    look.edit.setAttribute('part', on ? 'button' : 'button off');
+    if (on) { look.edit.removeAttribute('aria-disabled'); look.edit.removeAttribute('aria-describedby'); }
+    else { look.edit.setAttribute('aria-disabled', 'true'); look.edit.setAttribute('aria-describedby', 'off'); }
   }
 
   function draw(el, name, trim) {
@@ -160,6 +169,7 @@
         } catch (err) { shown = false; }
       }
       Object.assign(look, { token, trim, font: face, icons: set, shown });
+      canEdit(look, shown);
     }
     const words = [name, look.shown ? figure.caption : F.UNREADABLE].filter(Boolean).join(' · ');
     if (look.words !== words) {
@@ -167,6 +177,7 @@
       look.caption.textContent = words;
       look.frame.dataset.state = look.shown ? 'drawn' : 'unreadable';
       look.all.setAttribute('aria-label', name || 'Figure');
+      look.edit.setAttribute('aria-label', `Edit ${name || 'this figure'}`);
       look.remove.setAttribute('aria-label', `Remove ${name || 'this figure'}`);
     }
   }
@@ -187,7 +198,8 @@
     /** The selected look, only while the editor has the focus and can be changed. */
     function mark() {
       if (!some.length && !now) return;
-      const next = some.length && host.canEdit() && ed.contains(document.activeElement) ? picked(ed) : null;
+      const at = document.activeElement;   // the figure itself when the focus is on its Edit or Remove
+      const next = some.length && host.canEdit() && ed.contains(at) ? (isFigure(at) ? at : picked(ed)) : null;
       if (next === now) return;
       if (now) setPicked(now, false);
       now = next;

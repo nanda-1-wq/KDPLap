@@ -1,0 +1,60 @@
+Real Safari 27.3, Dec 25, 2026, on the final code of Part 6b2 (tests/safari).
+
+1. All cases in one run (node tests/safari/run.mjs safari all): 218 cases, 622 s
+
+group                        pass  fail  not run
+1 Insert                       18     0        0
+2 Undo and Redo                 7     0        0
+3 Keys                         13     0        0
+4 Clipboard                     9     0        0
+5 Mouse                        11     0        0
+6 Around it                    14     0        0
+7 Input method                  0     0        6
+8 Autosave                      1     0        0
+9 Insert from the card         17     0        0
+10 Insert is refused            8     0        0
+11 The three holes              7     0        0
+12 Old bugs                    10     0        0
+13 The steps start new          3     0        0
+14 Numbers                      3     0        0
+15 Hostile text                 1     0        0
+16 Over a Verify mark          23     0        1
+17 Toolbar and a mark          15     0        0
+18 Edit from the card          11     0        0
+19 Save is refused             13     0        0
+20 Edit, small rules           12     0        0
+21 Up and Down                  8     0        0
+22 A refusal is heard           4     0        0
+23 Improve is off               3     0        0
+all                           211     0        7
+mouse presses that did not reach the page, and were pressed again: 0
+
+Not run: the 7 cases with an input method (Japanese, Arabic). safaridriver has none. They are in part6b1/hand-test.md.
+
+2. The random test: random-safari.txt. Seeds 1 and 5, 20 rounds, 280 actions, 31 of them an Edit from the real card. Nothing wrong.
+
+3. Speed in a section of 99,000 characters, median / longest
+a key press, no figure      7 / 46 ms (40 presses)
+a key press, 5 figures      8 / 47 ms (40 presses)
+Insert                     50 / 52 ms (9 times)
+Undo                       48 / 51 ms (9 times)
+Redo                       49 / 52 ms (9 times)
+Remove                     48 / 50 ms (9 times)
+
+4. The runs before it, and what failed
+Run 1, all cases on the code of part one: 196 pass, 15 fail, 7 not run.
+The app was wrong (fixed in js/figures/card.js):
+- Safari gives a button no focus when the mouse presses it. After a refused Insert or Save, and after a press on a Save that is
+  off, the focus was out of the card, so Esc and Tab did not reach it. When the step itself failed, "Selected: Figure 4.1" was
+  said over the reason. Run 1 showed it in 2 cases. A stricter check (the focus is in the card) failed in 22 of 22 cases before
+  the fix: all of groups 10 and 19, and one of group 20. After the fix all 22 pass.
+The test was wrong (no expected text was changed, no check was taken out):
+- Group 18, 11 cases: every value was right, but safaridriver gives the keys of an object back in another order than the page
+  has them. The driver now takes the answer as text.
+Neither the app nor a check:
+- Two cases of group 19, one after the other, where the press on Edit or Save did nothing. Both passed 5 of 5 when run again. The
+  likely reason is a mouse press that never reached the page; it was not seen again, so it is not proven. The driver now looks
+  if the page got the press, and presses again only when it did not. In the final run that happened 0 times.
+Run 2, all cases on the final code: 210 pass, 1 fail (18 matrix), 7 not run. Safari was not in front in any of its 4 tries, so the page
+gave no answer in time. The same case then passed 6 of 6. Which app was in front is not known. The run in part 1 above is a new,
+whole run on the same code, and Safari was in front all the time.

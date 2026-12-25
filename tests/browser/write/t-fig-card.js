@@ -150,7 +150,7 @@ const test = async page => {
   await page.click('[data-fig-cancel]'); await h.answer('Close');
   await g(() => { document.documentElement.style.fontSize = ''; });
 
-  /* ── 8. S8, prepared for Part 6: no way in yet, so the card is opened by itself ── */
+  /* ── 8. S8, the card opened by itself. Its way in and Save: t-fig-ed-edit-*.js ── */
   const s8 = await g(async (f) => {
     const el = document.createElement('div');
     document.body.append(el);
@@ -163,6 +163,6 @@ const test = async page => {
     c.close(); el.remove();
     return out;
   }, FIG_STEPS);
-  ok(JSON.stringify(s8) === JSON.stringify(['Edit figure 1.1', 'Nothing is saved until you press Save.', 'Save|Cancel', 'Save comes in the next build step.', 'Caption · prints as "Figure 1.1"', false, true, '']), `"Edit figure 1.1": Save and Cancel, no Try again (${JSON.stringify(s8)})`);
+  ok(JSON.stringify(s8) === JSON.stringify(['Edit figure 1.1', 'Nothing is saved until you press Save.', 'Save|Cancel', '','Caption · prints as "Figure 1.1"', false, true, '']), `"Edit figure 1.1": Save and Cancel, no Try again (${JSON.stringify(s8)})`);
   return log.join('\n');
 };

@@ -122,6 +122,21 @@ Deno.test("part_improve other refusals: positioning not locked, selection sizes 
   await refused({ part: partCtx({ current: { id: PV_ID, content: long } }) }, { ...ptid, action: "expand", selection: long.trim(), before: "", after: "" }, 422, "selection_too_long", "1,200 words over Expand's 1,000");
 }));
 
+Deno.test("part_improve: a selection with a figure, or a piece of one, is refused before the word count (v4 Part 6b2)", quiet(async () => {
+  // Accept would replace the passage with a text that has no figure. The same code and status section_improve gives.
+  const FIG = "{{figure:a.eyJ2IjoxfQ}}";
+  const stored = `${ABOUT_SEL}\n\n${FIG}\n\nThen rest here.`;
+  const part = partCtx({ current: { id: PV_ID, content: stored } });
+  await refused({ part }, { ...ptid, selection: stored, before: "", after: "" }, 422, "selection_has_figure", "a figure inside");
+  for (const [name, selection] of [["only a figure", FIG], ["cut short, 1 word", "Rest {{figure:a.eyJ2"], ["the end of a figure", `J2IjoxfQ}}\n\n${ABOUT_SEL}`]]) {
+    await refused({}, { ...ptid, selection, before: "", after: "" }, 422, "selection_has_figure", name);
+  }
+  // The checks before it come first; a figure next to the selection is no reason.
+  await refused({ part: partCtx({}, { enabled: false }) }, { ...ptid, selection: FIG }, 422, "part_off", "part_off first");
+  const t = setup({ part, provider: improveReply(ABOUT_IMPROVED) });
+  assertEquals((await t.handle(post({ ...ptid, before: "", after: `\n\n${FIG}` }))).status, 200);
+}));
+
 /* ── Limits: never from the request ── */
 
 Deno.test("part_improve limit: the request never carries a limit or budget; the server's caps apply", quiet(async () => {

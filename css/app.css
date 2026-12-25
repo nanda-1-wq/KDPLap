@@ -3082,6 +3082,11 @@ div.delete-text p { margin: 0; }
 .wr-cmp-body { max-height: 55vh; overflow-y: auto; font-family: var(--font-read); font-size: var(--text-lg); line-height: var(--leading-read); color: var(--ink); }
 .wr-cmp-body del { color: var(--danger); text-decoration: line-through; }
 .wr-cmp-body ins { color: var(--success); background: var(--success-bg); text-decoration: underline; }
+/* v4 Part 6b2: what changed in a figure, above the text */
+.wr-cmp-figs { margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--stone); border-radius: var(--radius-lg); font-family: var(--font-ui); font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.wr-cmp-figs ul { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.wr-cmp-figs p { margin: var(--space-3) 0 0; color: var(--graphite); }
+.wr-cmp-alt { display: block; margin-top: var(--space-1); }
 .wr-cmp-legend { display: flex; gap: var(--space-4); font-size: var(--text-sm); }
 .wr-cmp-legend span { display: inline-flex; align-items: center; gap: var(--space-1); }
 .wr-leg-del { color: var(--danger); }
@@ -3212,7 +3217,9 @@ div.delete-text p { margin: 0; }
 .wr-tool.wr-imp-btn:disabled { color: var(--muted); background: var(--surface-2); }
 .wr-tool.wr-imp-btn[aria-expanded="true"] { background: var(--mist); }
 .wr-imp-hint { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; margin: 0; padding: 0 0 0 var(--space-2); font-size: var(--text-sm); color: var(--graphite); }   /* E17 N2: in the toolbar, next to Improve */
-.wr-imp-hint[hidden] { display: none; }
+/* Text is selected: the line goes, its room stays, so the toolbar keeps its height and the text does not jump. */
+.wr-imp-hint[hidden] { display: inline-flex !important; visibility: hidden; }
+.wr-imp-room { visibility: hidden; }
 .wr-imp-hint svg { flex-shrink: 0; }
 .wr-imp-hint a { color: var(--ink); }
 /* The floating button sits in a gap opened under (or over) the selection's block: it covers no words. */

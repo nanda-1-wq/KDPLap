@@ -1,0 +1,22 @@
+The final code of Part 6b2 in real Safari, with Edit from the real card ("real-edit"), two seeds: 20 rounds, 280 actions.
+No round had to be played again.
+
+Safari 27.3 · 2026-12-25 · seed 1, rounds 0 to 9, 14 actions each · 215 s
+actions: 140   redo 8 · over 9 · remove 6 · del 6 · overdel 5 · two 5 · lock 9 · type 14 · pick-back 6 · insert 9 · list 7 · h2 11 · back 5 · bold 5 · real-edit 12 · enter 8 · edit 6 · card 4 · undo 5
+rounds with a wrong text: 0 of 10
+rounds that stopped before their end: 0 of 10
+Undo all did not reach the first text: 0 of 10 (149 presses)
+Redo all did not reach the last text: 0 of 10 (198 presses)
+what is saved was not the text: 0 of 10
+page errors: not read in this browser
+calls that left the page: blocked by the page's own rule
+
+Safari 27.3 · 2026-12-25 · seed 5, rounds 0 to 9, 14 actions each · 222 s
+actions: 140   real-edit 19 · type 15 · insert 15 · overdel 9 · remove 6 · enter 4 · redo 12 · edit 6 · list 9 · lock 8 · h2 5 · undo 4 · pick-back 4 · bold 8 · back 6 · del 3 · over 3 · two 2 · card 2
+rounds with a wrong text: 0 of 10
+rounds that stopped before their end: 0 of 10
+Undo all did not reach the first text: 0 of 10 (153 presses)
+Redo all did not reach the last text: 0 of 10 (203 presses)
+what is saved was not the text: 0 of 10
+page errors: not read in this browser
+calls that left the page: blocked by the page's own rule

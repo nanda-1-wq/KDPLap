@@ -60,9 +60,10 @@ if (seed) for (const [k, v] of Object.entries(seed)) st.addVersion(st[k] || k, v
 window.__mock = 'ready';
 })().catch((e) => { window.__mock = String(e && e.stack); });`;
 
-/** The shared cases and helpers of tests/browser/write/fixture-fig-editor.js and fixture-fig-more.js, as a value here. */
+/** The shared cases and helpers of tests/browser/write/fixture-fig-editor.js, -more.js and -edit.js (with the figures of fixture-figures.js), as a value here. */
 let cases = null;
-export const shared = () => (cases = cases || vm.runInThisContext(`${read('write/fixture-fig-editor.js')}\n${read('write/fixture-fig-more.js')}\n({ ...FIG_EDITOR, MORE: figMore() });`));
+const FIXTURES = ['fixture-figures.js', 'fixture-fig-editor.js', 'fixture-fig-more.js', 'fixture-fig-edit.js'];
+export const shared = () => (cases = cases || vm.runInThisContext(`${FIXTURES.map((f) => read(`write/${f}`)).join('\n')}\n({ ...FIG_EDITOR, MORE: [...figMore(), ...figEdit()] });`));
 
 const CSP = "connect-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com";
 

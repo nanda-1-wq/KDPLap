@@ -338,7 +338,7 @@
     clearIdle();
     G.dropOther(id);   // an old section's result card
     if (imp.sectionId() && imp.sectionId() !== id) imp.reset();
-    const lost = imp.loseFigure();   // the author was not asked, so this text came from outside
+    const lost = imp.loseFigure(id);   // the author was not asked, so this text came from outside
     const hit = type === 'section' ? findSection(id) : null;
     const part = type === 'part' ? P.byId(id) : null;
     if (hit) open.add(hit.c.id);
@@ -361,6 +361,7 @@
     if (token !== sectionToken) return;
     if (res.error) {
       if (res.error.notFound) {
+        imp.dropFigure();   // v4: the card of a figure that was edited here
         cur = null;
         note = { kind: 'warning', text: type === 'part' ? 'We couldn’t find this book part. Your other writing is safe.' : 'This section was removed in 05 Outline.' };
         loadOutline(true);
@@ -605,7 +606,7 @@
     if (!cur || cur.id !== id || cur.state !== 'ready' || cur.conflict) return;
     const what = noun();
     if (!dirty() && !cur.hasDraft && !saver.hasUnsaved()) {
-      const figure = imp.figureWork();
+      const figure = imp.figureGoes(id);
       await openTarget(cur.type, id, { keepNote: true });
       announce(`This ${what} was updated in another tab. The newest text is shown.${figure ? ` ${FIGURE_LOST}` : ''}`);
       return;
@@ -1734,7 +1735,21 @@
     cmp.body.innerHTML = parts.length
       ? parts.map((p) => (p.op === 'same' ? html(p.text) : p.op === 'del' ? `<del>${html(p.text)}</del>` : `<ins>${html(p.text)}</ins>`)).join('')
       : '<p class="wr-soon">Both versions are empty.</p>';
-    if (!parts.some((p) => p.op !== 'same')) cmp.body.insertAdjacentHTML('afterbegin', '<p class="wr-soon">No changes: the texts are the same.</p>');
+    const same = !parts.some((p) => p.op !== 'same');
+    const drawn = figureChanges(res.data.content, cur.text);
+    if (drawn.length) cmp.body.insertAdjacentHTML('afterbegin', figureChangesHtml(drawn, same));
+    else if (same) cmp.body.insertAdjacentHTML('afterbegin', '<p class="wr-soon">No changes: the texts are the same.</p>');
+  }
+
+  /** v4 Part 6b2: what the words cannot show of a figure (its alt text, its type), and figures that came or went. */
+  function figureChanges(oldMd, nowMd) {
+    const names = (md) => (sec() ? kdpFigureCardRules.sectionLabels(chapters, cur.id, kdpFigures.count(md)) : []);
+    return kdpFigureCompare.changes(oldMd, nowMd, { was: names(oldMd), now: names(nowMd) });
+  }
+
+  function figureChangesHtml(list, same) {
+    const row = (c) => `<li>${esc(c.text)}${c.old === undefined ? '' : `<span class="wr-cmp-alt">Old: <del>${esc(c.old)}</del></span><span class="wr-cmp-alt">New: <ins>${esc(c.now)}</ins></span>`}</li>`;
+    return `<section class="wr-cmp-figs" data-cmp-figs aria-label="Figures"><ul>${list.map(row).join('')}</ul>${same ? '<p>The words of the text are the same.</p>' : ''}</section>`;
   }
 
   /* ── Events ──────────────────────────────── */
@@ -1845,6 +1860,7 @@
       canEdit,
       room: () => (isPart() ? 0 : kdpFigures.CAPS.perSection),
       plain: epigraph,
+      edit: (figure) => { const why = imp.openEdit(figure); if (why) tell(why); },
       say: announce,
       tell
     });
@@ -1860,8 +1876,23 @@
     figs.look.paint();   // drawn now, so its height is right
     if (line && line.nodeType === 1) line.scrollIntoView({ block: 'nearest' });
     figure.scrollIntoView({ block: 'nearest' });
-    const all = E.all(ed), name = kdpFigureCardRules.sectionLabels(chapters, cur.id, all.length)[all.indexOf(figure)];
-    announce(`${name || 'The figure'} is in your text. The cursor is in the line under it.`);
+    announce(`${figureName(figure)} is in your text. The cursor is in the line under it.`);
+  }
+
+  /** "Figure 1.1", as it prints now. */
+  function figureName(figure) {
+    const all = kdpFigureElement.all(figs.ed);
+    return kdpFigureCardRules.sectionLabels(chapters, cur.id, all.length)[all.indexOf(figure)] || 'The figure';
+  }
+
+  /** After Save in Edit: the figure is drawn, selected and on the screen, and a screen reader hears it. */
+  function figureChanged() {
+    if (!figs) return;
+    figs.look.paint();   // it says "Selected: …" now, not over the words below
+    const figure = kdpFigureElement.picked(figs.ed);
+    if (!figure) return;
+    figure.scrollIntoView({ block: 'nearest' });
+    announce(`${figureName(figure)} is changed. It is selected.`);
   }
 
   function bindEditor(ed) {
@@ -2122,6 +2153,9 @@
       // v4 Part 6b1: Insert in the card. It works like typing: the draft save, no version. true: it is in the text.
       insertFigure: (token, spot) => !!figs && figs.steps.insert(token, spot, { quiet: true }),
       figureIn,
+      // Part 6b2: Save in Edit, in the same way. It changes this element only.
+      editFigure: (figure, token) => !!figs && figs.steps.edit(figure, token, { quiet: true }),
+      figureChanged,
       // G5: the Checks tab follows Improve (Fix off while a suggestion is open, the Fix major queue).
       // The Needs review alert's Run AI check is off while a Fix major queue runs (G5 live note 3).
       checksChanged: () => { if (chk) chk.refresh(); if (active()) renderNotes(); },

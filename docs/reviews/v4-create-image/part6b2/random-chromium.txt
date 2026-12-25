@@ -1,0 +1,31 @@
+Part 6b2, the final code for Chromium, with Edit from the real card ("real-edit"). Three seeds: 150 rounds, 3,000 actions.
+
+Chromium 154.0.8037.0 · 2026-12-25 · seed 5, rounds 0 to 49, 20 actions each · 132 s
+actions: 1000   real-edit 89 · type 86 · insert 84 · overdel 54 · remove 46 · enter 42 · redo 39 · bold 54 · undo 45 · over 48 · back 55 · edit 50 · list 49 · lock 39 · h2 52 · two 51 · pick-back 40 · card 33 · del 44
+rounds with a wrong text: 0 of 50
+rounds that stopped before their end: 0 of 50
+Undo all did not reach the first text: 0 of 50 (980 presses)
+Redo all did not reach the last text: 0 of 50 (1230 presses)
+what is saved was not the text: 0 of 50
+page errors: none
+calls that left the page: 0
+
+Chromium 154.0.8037.0 · 2026-12-25 · seed 13, rounds 0 to 49, 20 actions each · 132 s
+actions: 1000   overdel 42 · real-edit 112 · h2 42 · undo 50 · enter 47 · edit 43 · two 38 · pick-back 61 · over 41 · card 48 · del 41 · insert 90 · type 86 · back 45 · list 55 · bold 37 · redo 45 · remove 40 · lock 37
+rounds with a wrong text: 0 of 50
+rounds that stopped before their end: 0 of 50
+Undo all did not reach the first text: 0 of 50 (980 presses)
+Redo all did not reach the last text: 0 of 50 (1225 presses)
+what is saved was not the text: 0 of 50
+page errors: none
+calls that left the page: 0
+
+Chromium 154.0.8037.0 · 2026-12-25 · seed 29, rounds 0 to 49, 20 actions each · 132 s
+actions: 1000   lock 49 · insert 120 · real-edit 87 · h2 42 · remove 44 · card 37 · bold 48 · undo 49 · type 93 · del 43 · redo 43 · over 49 · enter 41 · two 55 · back 39 · pick-back 36 · edit 43 · list 46 · overdel 36
+rounds with a wrong text: 0 of 50
+rounds that stopped before their end: 0 of 50
+Undo all did not reach the first text: 0 of 50 (968 presses)
+Redo all did not reach the last text: 0 of 50 (1214 presses)
+what is saved was not the text: 0 of 50
+page errors: none
+calls that left the page: 0

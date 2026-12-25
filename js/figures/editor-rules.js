@@ -5,8 +5,8 @@
 
    What the author sees, the same in every browser:
      Backspace or Delete beside a figure selects it; the next one takes it out
-     a click selects a figure · Left and Right go to it (Up and Down pass it), and any arrow goes on from it ·
-     Enter on it makes a line under it
+     a click selects a figure · an arrow key goes to it, and goes on from it. Up and Down first go through the lines
+     of the paragraph they are in · Enter on it makes a line under it · Tab goes to its Edit, then to its Remove
      a click over a first figure or under a last one gives a line to type in
      typing, Backspace, cut or paste over a selection with a figure is one step (editor-steps.js)
      a figure cannot be dragged, and nothing can be dropped on it
@@ -19,7 +19,7 @@
    kdpFigureRules
      bind(ed, steps, host) → stop()
        host: canEdit() · room() how many figures this text may hold (0: a book part) · plain() plain text only
-             say(words) said to a screen reader · tell(words) said, and shown over the editor
+             edit(figure) opens the card · say(words) said to a screen reader · tell(words) said, and shown over the editor
      clean(md, room) → { md, full, bad } or null   a text of our clipboard: each token goes through kdpFigures.
        full, bad: how many figures were left out because the section is full, or because they cannot be read
 ═══════════════════════════════════════════════════ */
@@ -75,6 +75,56 @@
       return /^[ \t\n]*$/.test(x.toString()) && !x.cloneContents().querySelector('[data-flag]') ? run.at(side === 'start' ? 0 : -1) : null;
     }
 
+    const mid = (q) => (q.top + q.bottom) / 2;
+    /** The lines of a block as they stand on the page: one box or more for each. Not the boxes of its elements. */
+    function boxesOf(run) {
+      const x = document.createRange(), all = [];
+      for (const n of run) {
+        const walk = document.createTreeWalker(n, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+        for (let m = n; m; m = walk.nextNode()) {
+          if (m.nodeType === 3) { x.selectNodeContents(m); all.push(...x.getClientRects()); } else if (m.nodeName === 'BR') all.push(...m.getClientRects());
+        }
+      }
+      return all.filter((q) => q.height);
+    }
+    /** The box of the letter before the caret, when the letter after it is in the same line. Else null: the caret may be in either line. */
+    function letterAt(r) {
+      const n = r.startContainer, i = r.startOffset;
+      if (n.nodeType !== 3 || i < 1 || i >= n.length) return null;
+      const x = document.createRange();
+      const box = (k) => { x.setStart(n, k); x.setEnd(n, k + 1); return [...x.getClientRects()].find((q) => q.height); };
+      const a = box(i - 1), b = box(i);
+      return a && b && Math.abs(mid(a) - mid(b)) < a.height / 2 ? a : null;
+    }
+    /**
+     * Up (-1) or Down (1) with a figure on that side of the caret's block. The figure when the caret is in the block's
+     * last line that way, "moved" when it went to another line here, null: the browser does it.
+     */
+    function lineOn(r, go) {
+      const block = E.topOf(ed, r.startContainer);
+      if (!block || E.isFigure(block)) return null;
+      const run = runOf(block), near = go < 0 ? run[0].previousSibling : run.at(-1).nextSibling;
+      if (!E.isFigure(near)) return null;
+      if (atEdge(r, go < 0 ? 'start' : 'end')) return near;
+      const boxes = boxesOf(run), mids = boxes.map(mid);
+      if (!boxes.length) return near;
+      const last = go < 0 ? Math.min(...mids) : Math.max(...mids), room = Math.min(...boxes.map((q) => q.height)) / 2;
+      if (mids.every((m) => Math.abs(m - last) < room)) return near;   // one line
+      const letter = letterAt(r);
+      if (letter) return Math.abs(mid(letter) - last) < room ? near : null;
+      // Where a line breaks, one place in the text is the end of one line and the start of the next: only the browser knows.
+      const was = [r.startContainer, r.startOffset];
+      window.getSelection().modify('move', go < 0 ? 'backward' : 'forward', 'line');
+      const now = E.range();
+      const stayed = now && ed.contains(now.startContainer) && insideOf(run).comparePoint(now.startContainer, now.startOffset) === 0;
+      return stayed && (now.startContainer !== was[0] || now.startOffset !== was[1]) ? 'moved' : near;
+    }
+    /** A figure that a key selected is on the screen. */
+    function goTo(f) {
+      E.selectFigure(f);
+      f.scrollIntoView({ block: 'nearest' });
+    }
+
     /* ── Mouse ── */
 
     on('mousedown', (e) => {
@@ -101,7 +151,9 @@
       if (f) {
         const button = e.composedPath().find((n) => n.nodeType === 1 && n.hasAttribute('data-act'));
         if (!button || !host.canEdit()) return;
-        if (button.dataset.act === 'remove') steps.remove(f); else host.say(E.EDIT_OFF);
+        if (button.dataset.act === 'remove') steps.remove(f);
+        else if (button.getAttribute('aria-disabled') === 'true') host.say(E.EDIT_OFF);
+        else host.edit(f);
         return;
       }
       // A triple click takes its own paragraph, never the figure under it (Safari goes on into the next block).
@@ -121,6 +173,19 @@
 
     /* ── Keys ── */
 
+    // Tab: the selected figure, its Edit, its Remove. Safari takes no button in its own Tab order, so it is ours.
+    on('keydown', (e) => {
+      if (e.key !== 'Tab' || !has() || !host.canEdit() || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+      const key = e.composedPath()[0], f = key === e.target ? E.picked(ed) : figureAt(e);
+      if (!f || !f.shadowRoot) return;
+      const all = [...f.shadowRoot.querySelectorAll('[data-act]')], i = all.indexOf(key) + (e.shiftKey ? -1 : 1);
+      if (i < -1 || i >= all.length) return;   // out of the figure: the browser goes on
+      e.preventDefault();
+      if (i >= 0) { all[i].focus({ preventScroll: true }); return; }
+      ed.focus({ preventScroll: true });
+      E.selectFigure(f);
+    });
+
     on('keydown', (e) => {
       if (!has() || !host.canEdit() || e.composedPath()[0] !== e.target) return;   // a key on Edit or Remove is theirs
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && (E.isFigure(ed.firstChild) || E.isFigure(ed.lastChild))) {
@@ -134,14 +199,16 @@
       if (!go || !r || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.isComposing) return;
       const f = E.picked(ed);
       if (!f) {
-        const block = r.collapsed && /Left|Right/.test(e.key) ? atEdge(r, go < 0 ? 'start' : 'end') : null;
-        const near = block && (go < 0 ? block.previousSibling : block.nextSibling);
-        if (E.isFigure(near)) { e.preventDefault(); E.selectFigure(near); }
+        if (!r.collapsed) return;
+        const block = /Left|Right/.test(e.key) ? atEdge(r, go < 0 ? 'start' : 'end') : null;
+        const near = block ? (go < 0 ? block.previousSibling : block.nextSibling) : /Up|Down/.test(e.key) ? lineOn(r, go) : null;
+        if (near === 'moved') e.preventDefault();
+        else if (E.isFigure(near)) { e.preventDefault(); goTo(near); }
         return;
       }
       e.preventDefault();
       const near = go < 0 ? f.previousSibling : f.nextSibling;
-      if (E.isFigure(near)) E.selectFigure(near);
+      if (E.isFigure(near)) goTo(near);
       else if (near) E.caret(...(go < 0 ? endOf(near) : startOf(near)));
       else { E.caret(ed, go < 0 ? 0 : ed.childNodes.length); steps.lineBeside(); }
     });
