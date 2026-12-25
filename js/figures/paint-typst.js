@@ -21,7 +21,7 @@
 
    GRAY. luma() is the color space of Typst's own black text (DeviceGray).
 
-   The caption is not here, and nothing calls this yet: the Print PDF takes it in Part 8.
+   The caption is not here: js/figures/print.js puts it under the drawing, for the Print PDF (Part 8a).
 ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';

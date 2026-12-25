@@ -95,6 +95,7 @@
     let style = null;
     const pending = new Map();   // id → { resolve, reject }
     let main = null;             // the main-thread Loader, made on first need
+    let lives = 0;               // terminate() was called: a build that still waits for its figures ends
 
     function rejectAll(err) {
       for (const p of pending.values()) p.reject(err);
@@ -229,9 +230,14 @@
       }
     }
 
-    function build({ bookId, style: st, model, settings, extras, onMainThread }) {
-      const mainTyp = root.kdpFormatTypst.mainTyp(model, settings, extras);
-      return buildSource({ bookId, style: st || root.kdpFormatRules.normalize(settings).style, mainTyp, onMainThread });
+    /** v4 (Part 8a): the figures are drawn first, on the page (js/figures/print.js). One that is too tall: no build at all. */
+    async function build({ bookId, style, model, settings, extras = {}, onMainThread }) {
+      const st = style || root.kdpFormatRules.normalize(settings).style, life = lives;
+      const drawn = root.kdpFigurePrint ? await root.kdpFigurePrint.prepare({ model, style: st, trim: extras.trim || model.book.trim }) : null;
+      if (life !== lives) throw Object.assign(new Error('The print engine was closed.'), { kind: 'closed' });
+      if (drawn && drawn.tall.length) throw Object.assign(new Error('A figure is taller than a page.'), { kind: 'tall', figures: drawn.tall });
+      const mainTyp = root.kdpFormatTypst.mainTyp(model, settings, drawn ? { ...extras, figures: drawn.figures } : extras);
+      return buildSource({ bookId, style: st, mainTyp, onMainThread });
     }
 
     const mode = (bookId) => (mainBooks.has(bookId) ? 'main' : 'worker');
@@ -241,6 +247,7 @@
       previewDelay: (bookId) => PREVIEW_DELAY[mode(bookId)],
       stats,
       terminate() {
+        lives++;
         if (worker) worker.terminate();
         worker = null;
         rejectAll(Object.assign(new Error('The print engine was closed.'), { kind: 'closed' }));

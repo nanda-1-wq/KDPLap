@@ -6,7 +6,10 @@
    figLab.draw(figure, { style, mode, trim }) → the drawing
    figLab.pdf({ style, trim, figs })        → a real book (js/format/book.typ) with one page for each figure:
                                               { b64, pages, figures: [{ type, alt, d }], diagnostics, ms, margin, src }
-   figLab.png(figure, { style, mode, trim }) → { b64, w, h, ms, d }
+   figLab.book({ style, trim, settings, chapters, book_parts, book }) → a whole book as 08 makes it (Part 8a):
+                                              { b64, pages, meta, diagnostics, margin, ms, labels }, or { error, kind, tall }
+        chapters: [{ kind, title, sections: [{ title, content }] }], all Final
+   figLab.png(figure,{ style, mode, trim }) → { b64, w, h, ms, d }
    figLab.pixels(b64)                       → { w, h, coloured, worst: [x, y, r, g, b], clear, dark } of a PNG, in pixels
    figLab.gray(png or canvas, w, h), figLab.compare(a, b, w, h, shift) → { lost, mean }: how far two pictures differ
    figLab.b64(bytes), figLab.bytes(b64) */
@@ -44,6 +47,30 @@
       const m = R.layout(trim).margin;
       return { b64: H.b64(r.pdf), pages: r.pages, figures, diagnostics: r.diagnostics, ms: performance.now() - t0, margin: m, src };
     } catch (e) { return { error: `${e.message} ${(e.diagnostics || []).join('; ')}`, src }; }
+  };
+
+  /** Part 8a: a whole book, made as 08 makes it (engine.build), its figures from the figure lines of its text. */
+  H.book = async ({ style = 'classic', trim = '6x9', settings = {}, chapters, book_parts = null, book = {} }) => {
+    const R = root.kdpFormatRules;
+    const st = R.normalize({ ...R.defaults(), recto_start: false, ...settings, style, parts: { title: false, copyright: false, contents: false, intro: true, conclusion: true, ...(settings.parts || {}) } });
+    const data = {
+      book: { id: 'figure-book', title: 'A Made-Up Book', subtitle: 'For the tests', pen_name: 'Sample Author', trim, ...book },
+      known: { brief: {}, research: { sources: [], competitors: [], insights: null } }, now: '2026-12-25T12:00:00Z',
+      chapters: chapters.map((c, i) => ({ id: `c${i}`, position: i + 1, ...c, sections: c.sections.map((s, k) => ({
+        id: `c${i}s${k}`, position: k + 1, status: 'final', title: s.title || '', version: { id: `v${i}-${k}`, version_no: 1, content: s.content, partial: false, word_count: 0 } })) }))
+    };
+    if (book_parts) data.book_parts = book_parts;
+    const model = R.modelOf(data, st), t0 = performance.now();
+    eng = eng || root.kdpFormatEngine.create({});
+    try {
+      await eng.load(style);
+      const t1 = performance.now();
+      await root.kdpFigurePrint.prepare({ model, style, trim });
+      const t2 = performance.now();
+      const r = await eng.build({ bookId: 'figure-book', style, model, settings: st, extras: { year: 2026, trim } });
+      return { b64: H.b64(r.pdf), pages: r.pages, meta: r.meta, diagnostics: r.diagnostics, margin: R.layout(trim).margin,
+        ms: { load: t1 - t0, figures: t2 - t1, build: performance.now() - t2, ...r.ms }, labels: root.kdpFigurePrint.list(model).map((x) => x.label) };
+    } catch (e) { return { error: `${e.message} ${(e.diagnostics || []).join('; ')}`, kind: e.kind, tall: (e.figures || []).map((f) => f.label) }; }
   };
 
   H.png = async (f, o = {}) => {

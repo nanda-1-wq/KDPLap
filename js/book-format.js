@@ -26,7 +26,7 @@
    - A change rebuilds the preview after 600 ms (1,500 ms when the book builds
      on the main thread). The old pages stay, dimmed, with "Updating preview".
    - Missing characters use the 07 table (js/qc-glyphs.js), so 07 and 08 agree.
-   - The Ready box never blocks. It ends with the 07 line from the 07 mark.
+   - The Ready box never blocks (one exception: v4 Part 8a, below). It ends with the 07 line from the 07 mark.
 
    Registers kdpBookSteps[8]. js/book.js calls init() once after the book
    loads, render() on each visit (reads format_json and export_json again),
@@ -64,6 +64,11 @@
    - A switch save: the row is busy; a failure puts the box back with a red
      line and Retry; a success reads export_json and book_parts_json again,
      rebuilds both previews and reads the 08 mark (format_key changes, 0035).
+   v4 Part 8a (js/figures/print.js): a figure taller than a page stops the Print
+   PDF, and nothing else in the Ready box does. The box names each one with
+   "Open in 06" (06 opens with it selected), and the preview area says why there
+   are no pages. It is asked again at every change of settings; when all fit, the
+   preview comes back by itself. Missing letters read the figures too.
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -113,6 +118,7 @@
   let mode = 'print';               // the preview switch: print | kindle
   let model = null, modelKey = '';  // the Final-only export model
   let missing = null, missingFor = '';
+  let figs = { model: null, key: '', tall: [] };   // v4 Part 8a: the figures taller than a page (kdpFigurePrint)
   let engine = null, engineLoad = null;
   let eng = { state: 'idle', loaded: 0, total: 0, slow: false };   // idle | loading | ready | error
   let pv = null;                    // js/format/preview.js
@@ -164,7 +170,7 @@
     return ab && ab.enabled && bp.data ? (bp.data.also_by || []).filter((e) => e && e.valid === false).length : 0;
   };
   const hasFinal = () => !!model && model.sections.length > 0;
-  const canPreview = () => load.state === 'ready' && hasFinal() && groupA();
+  const canPreview = () => load.state === 'ready' && hasFinal() && groupA() && !figs.tall.length;
   const sectionHref = (id) => `book.html?id=${encodeURIComponent(book.id)}&step=6${id ? `&section=${encodeURIComponent(id)}` : ''}`;
 
   /** What the PDF prints besides the model (md2typst extras). Also by and About come from model.bookParts (E18.2). */
@@ -207,10 +213,41 @@
     });
     const collected = kdpFontCmap.collect(model, {
       copyright: R().copyright(b.pen_name, ex.year),
-      headerTitle: head || null, parts
+      headerTitle: head || null, parts: [...parts, ...kdpFigurePrint.words(model)]   // v4 Part 8a: "Figure 2.3"
     });
     missing = kdpFontCmap.missing(collected, { body: [face], head: [] });
     missingFor = key;
+  }
+
+  /**
+   * v4 Part 8a: is a figure taller than a page of this trim, in this style? Asked at every change that can
+   * matter. The answer of the change before stays until the new one is here. A font or an icon set that did
+   * not load is no answer: the build asks again and shows the error.
+   */
+  function checkFigures() {
+    const key = `${settings.style}|${bookTrim()}`;
+    if (figs.model === model && figs.key === key) return;
+    const mine = figs = { model, key, tall: figs.tall };
+    if (!hasFinal() || !groupA()) { mine.tall = []; return; }
+    const answer = (list) => { if (figs === mine && root) setTall(list); };
+    kdpFigurePrint.prepare({ model, style: settings.style, trim: bookTrim() }).then((r) => answer(r ? r.tall : []), () => answer([]));
+  }
+
+  /** Too tall: no build and no pages. It fits again: the preview comes back by itself. */
+  function setTall(list) {
+    const was = figs.tall.length > 0;
+    figs.tall = list;
+    if (list.length) {
+      clearTimeout(buildTimer);
+      buildTimer = null;
+      if (pv) { pv.destroy(); pv = null; }
+      build = { state: 'idle', pages: 0, info: null, error: null };
+      paintPreview();
+    } else if (was) {
+      paintPreview();
+      if (!canPreview() || eng.state === 'error') return;
+      if (eng.state === 'ready') scheduleBuild(true); else startEngine();
+    }
   }
 
   function marksFrom(f) {
@@ -258,6 +295,7 @@
     model = null;
     ensureModel();
     checkChars();
+    checkFigures();
     rerenderSettings(focusSel);
     scheduleBuild(false);
     scheduleKindle(false);
@@ -314,8 +352,10 @@
       saver.edit('parts', 0);
     }
     model = null;
+    figs = { model: null, key: '', tall: [] };
     ensureModel();
     checkChars();
+    checkFigures();
     paint();
     ctx.refresh();
     applyFocus();
@@ -390,7 +430,7 @@
     let r = null, err = null;
     try {
       r = await engine.build({ bookId: book.id, style: st.style, model, settings: st, extras: extrasFor(), onMainThread: async () => paintUpdating() });
-      if (seq === buildSeq && root) {
+      if (seq === buildSeq && root && !figs.tall.length) {
         // The stage is shown (and sized) before the first pages are drawn.
         if (!build.pages) { build.pages = r.pages; build.info = F().pageInfo(r.meta); paintPreview(); }
         if (!pv) pv = kdpFormatPreview.create(stageEl, { onChange: paintNav });
@@ -401,7 +441,11 @@
     idle.forEach((f) => f());
     idle = [];
     if (seq !== buildSeq) return;
-    if (err) build = { ...build, state: 'error', error: err };
+    // v4 Part 8a: too tall (or found meanwhile) is no failed preview: the box says which figures.
+    if ((err && err.kind === 'tall') || figs.tall.length) {
+      if (!again && !buildTimer) { if (!figs.tall.length) setTall(err.figures); return; }
+      build = { state: 'idle', pages: 0, info: null, error: null };
+    } else if (err) build = { ...build, state: 'error', error: err };
     else build = { state: 'ready', pages: r.pages, info: F().pageInfo(r.meta), path: r.path, ms: r.ms, error: null };
     paintPreview();
     if (again) { again = false; scheduleBuild(true); }
@@ -654,6 +698,11 @@
       kind = 'quiet';
       html = `<strong class="fmt-state-title">No Print PDF for ${esc(F().trimText(bookTrim()))}</strong>
         <span>The Print PDF works with ${esc(F().trimsText('and'))}. Pick one of these under Trim size. Your text does not change.</span>`;
+    } else if (figs.tall.length) {
+      const n = figs.tall.length;
+      kind = 'danger';
+      html = `<strong class="fmt-state-title">${IC.x}No preview: ${n === 1 ? 'a figure is' : `${n} figures are`} taller than a page</strong>
+        <span>The book is made when every figure fits on one page. The box below names ${n === 1 ? 'it' : 'them'}. Another trim size or text style can help too.</span>`;
     } else if (eng.state === 'error') {
       kind = 'danger';
       role = 'alert';
@@ -675,8 +724,9 @@
     } else if (build.state === 'error' && !build.pages) {
       kind = 'danger';
       role = 'alert';
-      html = `<strong class="fmt-state-title">${IC.x}The preview could not be made</strong>
-        <span>Your settings are saved. Try again. If it happens again, try another text style.</span>
+      const icons = !!build.error && build.error.kind === 'icons';   // v4 Part 8a: never a book with holes
+      html = `<strong class="fmt-state-title">${IC.x}${icons ? 'The icons of a figure did not load' : 'The preview could not be made'}</strong>
+        <span>${icons ? 'Check your connection. Your settings are saved.' : 'Your settings are saved. Try again. If it happens again, try another text style.'}</span>
         <button type="button" class="btn btn-primary" data-fmt-retry-build>Try again</button>`;
     } else if (!build.pages) {
       html = '<span class="fmt-wait"><span class="spinner" aria-hidden="true"></span>Making the pages…</span>';
@@ -806,6 +856,18 @@
   // E18: with only blanks (every part is in the files) the Final sentence does not apply.
   const partsNote = (finalRule = true) => `<p class="fmt-note fmt-parts-note">${IC.info}<span>A warning only: you can still export.${finalRule ? ' Chapters and sections follow the same Final rule as today.' : ''}</span></p>`;
 
+  const figureNamed = (label) => kdpFigurePrint.list(model).find((f) => f.label === label) || null;
+  /** v4 Part 8a: "Open in 06" of a figure, by its number: 06 opens with that figure selected, as from 07. */
+  const openFigure = (f) => ` <a href="${sectionHref(f.sectionId)}" class="fmt-ready-link" data-fmt-fig="${esc(f.label)}">Open in 06<span class="sr-only">: ${esc(f.label)}</span></a>`;
+  /** The figures that are taller than a page: the one thing here that stops the Print PDF. */
+  function tallBoxHtml() {
+    const n = figs.tall.length;
+    if (!n) return '';
+    return `<div class="alert alert-error fmt-alert fmt-parts-alert" role="alert" data-fmt-tall>${IC.x}
+      <div class="fmt-alert-body"><span><strong>${n === 1 ? '1 figure does' : `${n} figures do`} not fit on a page.</strong> The Print PDF waits for ${n === 1 ? 'it' : 'them'}.</span>
+        ${kdpFigurePrint.tallLines(figs.tall).map((x) => `<span class="fmt-parts-line">${esc(x.text)}${x.f ? openFigure(x.f) : ''}</span>`).join('')}</div></div>`;
+  }
+
   function paintReady() {
     const el = sel('[data-fmt-ready]');
     if (!el || !model) return;
@@ -813,12 +875,13 @@
     if (mode === 'kindle') { paintKindleReady(el); return; }
     if (!hasFinal() || !groupA()) { el.innerHTML = ''; return; }   // no Print PDF: the preview area says why
     const rebuildError = build.state === 'error' && build.pages
-      ? `<div class="alert alert-error fmt-alert" role="alert">${IC.x}<div><p class="alert-text">The preview could not be updated. It shows your last good pages.</p>
+      ? `<div class="alert alert-error fmt-alert" role="alert">${IC.x}<div><p class="alert-text">${build.error && build.error.kind === 'icons' ? 'The icons of a figure did not load. Check your connection.' : 'The preview could not be updated.'} It shows your last good pages.</p>
           <button type="button" class="link-btn" data-fmt-retry-build>Try again</button></div></div>` : '';
     const r = F().ready({ model, missing, pages: build.pages, dropped: droppedAlsoBy(), trim: bookTrim(), paper: settings.paper });
     const nr = notReady();
     const nb = withBlanks();   // E18 (88)
-    const warns = r.warnings.length + nr.length + nb.length;
+    const tall = figs.tall.length;   // v4 Part 8a: it stops the Print PDF, so no line here says "you can still export"
+    const warns = r.warnings.length + nr.length + nb.length + tall;
     const things = warns + (rebuildError ? 1 : 0);
     if (things) paintToCheck(warns ? `${things === 1 ? '1 thing' : `${things} things`} to check` : 'Preview not updated');
     if (warns) {
@@ -827,9 +890,9 @@
       const other = r.warnings.length ? `
         <div class="alert alert-warning fmt-alert" role="status">${ICON.warn(18)}
           <div class="fmt-alert-body"><strong>${r.warnings.length === 1 ? '1 thing' : `${r.warnings.length} things`} to check</strong>
-          ${r.warnings.map((w) => `<span>${esc(w.text)}</span>`).join('')}${link}</div></div>` : '';
-      el.innerHTML = `${rebuildError}${partsBoxHtml(nr)}${blanksBoxHtml(nb)}${other}
-        ${nr.length || nb.length ? partsNote(!!nr.length) : '<p class="fmt-note">You can still export.</p>'}
+          ${r.warnings.map((w) => { const f = w.where && figureNamed(w.where); return f ? `<span class="fmt-parts-line">${esc(w.text)}${openFigure(f)}</span>` : `<span>${esc(w.text)}</span>`; }).join('')}${link}</div></div>` : '';
+      el.innerHTML = `${rebuildError}${tallBoxHtml()}${partsBoxHtml(nr)}${blanksBoxHtml(nb)}${other}
+        ${tall ? '' : nr.length || nb.length ? partsNote(!!nr.length) : '<p class="fmt-note">You can still export.</p>'}
         <p class="fmt-note fmt-qc-line">${qcLine()}</p>`;
       return;
     }
@@ -1022,6 +1085,7 @@
     if (!model) return;
     ensureModel();
     checkChars();
+    checkFigures();
     if (rebuild) scheduleBuild(false);
     scheduleKindle(false);
     paintReady();
@@ -1125,6 +1189,13 @@
     const rt = t.closest('[data-fmt-bp-retry]');
     if (rt) { const s = bpSave[rt.dataset.fmtBpRetry]; if (s) savePart(rt.dataset.fmtBpRetry, s.on); return; }
     if (t.closest('[data-fmt-bp-reload]')) { refreshParts('[data-fmt-bp], [data-fmt-bp-reload]'); return; }
+    const fig = t.closest('[data-fmt-fig]');
+    if (fig && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+      e.preventDefault();
+      const f = figureNamed(fig.dataset.fmtFig);
+      if (f) { window.kdpBookSteps[6].openSpot(kdpFigurePrint.spot(f)); ctx.go(6); }
+      return;
+    }
     const go = t.closest('[data-fmt-go]');
     if (go && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); ctx.go(Number(go.dataset.fmtGo)); return; }
     const fb = t.closest('[data-fmt-full]');
@@ -1338,6 +1409,7 @@
     if (brief && brief.trimChanged) brief.trimChanged(t);
     rerenderSettings('[data-fmt-trim]');
     readMarks();
+    checkFigures();   // v4 Part 8a
     // A trim outside group A has no preview; back in group A, the engine starts or rebuilds.
     if (!canPreview()) { if (pv) { pv.destroy(); pv = null; } build = { state: 'idle', pages: 0, info: null, error: null }; paintPreview(); return; }
     if (pv) { pv.destroy(); pv = null; }
@@ -1438,6 +1510,6 @@
       });
     },
     /** Tests: the open settings. */
-    _debug: () => ({ settings, fmt, marks, engine, pv, build, eng, missing, full: !!full, fullKind: full ? full.kind : null, kp, kb, kSize, mode, bp, bpSave, exp, model })
+    _debug: () => ({ settings, fmt, marks, engine, pv, build, eng, missing, full: !!full, fullKind: full ? full.kind : null, kp, kb, kSize, mode, bp, bpSave, exp, model, figs })
   };
 })();

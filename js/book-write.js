@@ -2058,7 +2058,7 @@
     return s ? s.id : null;
   }
 
-  /** 07 "Open in 06": this section opens with the step, with its spot marked. */
+  /** 07 "Open in 06": this section opens with the step, with its spot marked. 08 too, for a figure (no session). */
   function openSpot(x) {
     const id = Q.setSpot(x);
     wantSection = cur && cur.id === id ? null : id;

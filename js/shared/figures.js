@@ -50,6 +50,8 @@
    kdpFigures.encode(figure, origin) → the token, or null when check() says no
    kdpFigures.mask(md)          → the same length, each figure line as spaces. For browser code that needs offsets ONLY
    kdpFigures.drop(md)          → the text without its figure lines. EVERY AI prompt uses this one, never mask
+   kdpFigures.scrub(md)         → the text with no figure code at all, also inside a sentence, a list, a quote or a
+                                  title, whole or cut off. For the files: what prints no figure prints no code (Part 8a)
    kdpFigures.entries(figure)   → how many entries it has, to compare with LIMITS
    kdpFigures.fits(type, n)     → n labels can be shown as this type (the type row of design 100b). A comparison
                                   takes one row for each label, under its header
@@ -142,6 +144,37 @@
       else if (before && i + 1 >= lines.length) { if (out.length) out.pop(); }
       else if (before && after) skip = true;          // the blank line after it goes too
     });
+    return out.join('\n');
+  }
+
+  // The code of a figure anywhere, whole or cut off. It has no space in it, so the words around it are safe.
+  const LOOSE = /\{\{figure:[^\s{}]+\}{0,2}/g;
+  const inQuote = (l) => /^[ \t]*>/.test(l);
+  /** What is left of a line is only marks: "- ", "1. ", "## ", "> ", "**". */
+  const bare = (l) => /^(?:\d+[.)])?$/.test(l.replace(/[\s>#*+\-\\]+/g, ''));
+
+  /** The text with no figure code in it. For a place that prints no figure: a title, a list, a quote, a book part. */
+  function scrub(md) {
+    const t = text(md);
+    if (!t.includes(OPEN)) return t;
+    const lines = [];   // [line, cut]
+    for (const line of t.split('\n')) {
+      const parts = line.split(LOOSE);
+      if (parts.length === 1) { lines.push([line, false]); continue; }
+      const left = parts.map((p, i) => (i < parts.length - 1 ? p.trimEnd() : p)).join('');
+      if (!bare(left)) lines.push([left, true]);
+      else if (inQuote(left)) lines.push(['>', true]);
+      else if (!left.trim()) lines.push(['', true]);   // else: an empty heading or list item, gone
+    }
+    const out = [];
+    for (let i = 0; i < lines.length;) {
+      let j = i;
+      while (j < lines.length && inQuote(lines[j][0])) j++;
+      if (j === i) { out.push(lines[i++][0]); continue; }
+      const run = lines.slice(i, j);
+      if (!run.some((l) => l[1]) || run.some((l) => /[^ \t>]/.test(l[0]))) out.push(...run.map((l) => l[0]));   // else: an empty quote, gone
+      i = j;
+    }
     return out.join('\n');
   }
 
@@ -302,7 +335,7 @@
 
   root.kdpFigures = Object.freeze({
     PATTERN, LIMITS, LABEL, CAPS, TYPES, NAMES, UNREADABLE, labelWarn,
-    find, count, isToken, decode, check, encode, mask, drop, entries, fits, valueText, words,
+    find, count, isToken, decode, check, encode, mask, drop, scrub, entries, fits, valueText, words,
     label: labelOf, numbering, numbered
   });
 })(globalThis);

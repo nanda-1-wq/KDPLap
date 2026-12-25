@@ -32,12 +32,15 @@
    Errors: the engine's own (kind 'download' when its files did not load) as
    they are, and from here:
      kind 'check'   a check failed; check = its name
+     kind 'tall'    PDF (v4 Part 8a, from the engine): figures = the figures that
+                    are taller than a page; kind 'icons': their icons did not load
      kind 'empty'   EPUB: nothing is Final
      kind 'build'   EPUB: it could not be built
    kdpFormatBuild.extrasOf(fmt, year) → what the book prints besides the model
    kdpFormatBuild.errorText(file, e)  → { title, text }: the words for an error of
                                 pdf() (file 'pdf') or epub() (file 'epub'), the
-                                same in 08 and 11
+                                same in 08 and 11; for 'tall' and 'icons' also why,
+                                the reason alone (the A+ page pictures)
 ═══════════════════════════════════════════════════ */
 
 (function (root) {
@@ -102,6 +105,10 @@
     const kind = (e && e.kind) || '';
     if (file === 'pdf') {
       if (kind === 'check') return { title: `The PDF failed a check: ${e.check}`, text: 'Nothing was downloaded. Try again. If it fails again, change the text style and export.' };
+      // v4 Part 8a: the figures of the book. why: the reason alone, for a screen that ends it with its own words.
+      const why = kind === 'tall' ? root.kdpFigurePrint.tallLines(e.figures).map((x) => x.text).join(' ')
+        : kind === 'icons' ? 'The icons of a figure did not load. Check your connection.' : '';
+      if (why) return { title: 'Print PDF could not be built', text: `${why} Nothing was downloaded.`, why };
       return {
         title: 'Print PDF could not be built',
         text: kind === 'download' ? 'The page engine did not load. We tried twice, from two servers. Check your connection. Nothing was downloaded.'

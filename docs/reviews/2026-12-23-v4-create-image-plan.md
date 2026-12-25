@@ -347,5 +347,26 @@ The trial: `docs/reviews/2026-12-24-v4-figure-editor-trial.md`. "Section 8" belo
 - **Tests:** Deno 3,008, generate 718, stock 154, the 3 fingerprints equal. Chromium: qc 932, metadata 647, publish 400, write 1,902 checks, none failed. Picture sheet: `v4-create-image/part7/sheet.png`.
 - **Later list:** the "Marked as OK" list keeps the words of the day it was marked, so it can name "Figure 1.2" after the figure became 1.3 (as text rows do with a moved section).
 
+## Built in Part 8a (Dec 25)
+- **Where the drawing is made:** on the page, before Typst runs (`js/figures/print.js`, `kdpFigurePrint`). `engine.build` waits for it, so 08's preview, the PDF export, 11's zip and the A+ page pictures all use the same way. The worker and `book.typ` did not change. The fonts are the pinned files the engine loads anyway. 09's icon set loads only when a figure in the book has an icon.
+- **In the book:** the drawing, 8 pt, the caption in italic and centered, as one block that never breaks. 16 pt above and 16 pt below (times 1.1 on 8 x 10 and 8.5 x 11). 12/6/12 looked tight, 22/10/22 breaks the page apart. Caption size: 10, 9.5, 9 and 9 pt (Classic, Modern, Clean, Warm).
+- **The text around it:** no indent on the paragraph after a figure, as after a list. A figure first in a chapter does not take the drop cap: the first paragraph gets it. A heading goes to the next page with its figure.
+- **Numbers:** `kdpFigures.numbering` over the sections in the file, with the chapter number the book prints. A figure that cannot be read is left out and keeps its number.
+- **A figure code in another place** (a sentence, a list, a quote, a title, a book part): the code is taken out (`kdpFigures.scrub`), the words around it print. A list item, heading or quote with nothing else in it goes too.
+- **Too tall:** drawing, space and caption are higher than the text area. 08 starts no build. The Ready box is red and names each figure (at most 5, then "And 2 more."), with "Open in 06", which selects the figure. The preview place says why there is no preview. The check runs at every change of trim or style. The PDF export, 11's zip and the A+ page picture say the same line. "or remove one entry" is left out when the figure has the fewest entries it can have.
+  - 06 and 08 can differ a little: 06 compares the drawing with the page less 56 pt, 08 measures the real caption. So a figure with a very long caption can be too tall in 08 only.
+  - Real words never made a figure too tall in the tests. Only labels full of the widest letters did.
+- **Missing letters:** 08 reads the labels, values and captions with 07's table. The link opens the figure.
+- **An icon set or a font that cannot load** stops the build with an error and Try again. No book with holes.
+- **KDP, read from the finished PDFs** (11 types x 4 styles x 6 trims): smallest text 8 pt, thinnest line 0.75 pt, lightest gray 12.2%, no color, nothing see-through, all inside the margins, all fonts embedded, no image, alt text there.
+- **A book with no figure is as before:** the code of `5bd6d48` against the new code, 4 styles x 6 trims and one book with every part: the same main.typ and the same PDF bytes. The 3 fingerprints are equal.
+- **Speed**, 100 sections, first build and repeat builds: no figure 302 ms and about 20 ms; 50 figures 272 and 69 ms; 200 figures 383 and about 160 ms.
+- **Known limits:** a heading and a figure that together are higher than a page cannot stay together. A chapter title can stand alone on its page when a large figure comes first. A page can end early, because nothing floats (the author's place wins).
+- **Tests:** Deno 3,024, generate 718, stock 154, none failed. The real engine: `t-book` 98, `t-book-2` 53, `t-book-same` 28, and the engine files of figures, format, aplus and cover. Chromium: format 675, export 103, publish 406, aplus 869, qc 932, write 1,902, cover's two export files 161, none failed. No old check was changed.
+- **Pictures and a sample PDF:** `v4-create-image/part8a/`.
+- **Next, 8b:** EPUB, 08's Kindle preview, Word and Markdown do not have figures yet.
+- **Decided at STOP 8a:** the look of the pages, the spaces 16 / 8 / 16 pt, the caption sizes and 08's words stay as built. Accepted: a very long caption can be too tall in 08 and not in 06; a chapter title can stand alone above a large first figure.
+- **First job of 8b:** quotes and apostrophes in figure labels become curly, as in the book's text and the caption. One rule for all (the one of kdpEpub.smarten), used before the layout measures, so 06, print, Kindle and Word show the same. The fields of the card and the saved text stay as typed.
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

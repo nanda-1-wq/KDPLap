@@ -91,7 +91,8 @@
         pdf = await B.pdf({ fmt, exp, bookId, year: new Date().getFullYear(), engine: () => (engine = engine || root.kdpFormatEngine.create({})), onStep: check });
       } catch (e) {
         check();
-        throw { words: { title: FAILED, text: `${B.errorText('pdf', e).title}. ${NOTHING}` } };
+        const w = B.errorText('pdf', e);
+        throw { words: { title: FAILED, text: `${w.why || `${w.title}.`} ${NOTHING}` } };
       }
       check();
       const kept = [];

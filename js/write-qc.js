@@ -23,6 +23,10 @@
    the editor gets the focus, so Tab goes to its Edit. The same content twice:
    the one nearest the old place. In a locked section it is only scrolled to.
 
+   v4 Part 8a: 08 Format opens a figure too, with setSpot and no session (solo).
+   No bar and no issue: the figure is selected and named, and it is over at the
+   author's first key or click.
+
    js/book-qc.js owns the session object and reads it back: index for the row to
    focus, back = true while Back to Quality Control opens 07.
 
@@ -97,6 +101,7 @@
 
   function create(host) {
     let s = null;        // the session (from js/book-qc.js)
+    let solo = false;    // a spot without a session (08 Format)
     let spot = null;     // the issue on show: { sectionId, start, end, versionId, quote, figure }
     let fresh = false;   // the next paint scrolls to it
     let lost = false;    // it was looked for and not found
@@ -117,6 +122,7 @@
 
     function setSpot(x) {
       drop();
+      solo = !s;
       spot = spotOf(x);
       fresh = true;
       lost = false;
@@ -173,12 +179,12 @@
 
     /** After the step's own focus (its title, or a button of the bar): the figure is selected, seen and said. */
     function takeFigure(el, ed, mine) {
-      if (!s || spot !== mine || !ed.isConnected || !ed.contains(el)) return;
+      if (!(s || solo) || spot !== mine || !ed.isConnected || !ed.contains(el)) return;
       const { name, on } = host.pickFigure(el);
       revealFigure(el, ed);
       drop();
-      held = { ed, spot: mine, off: firstAct(() => { held = null; }) };
-      host.announce(said = on ? `${barText()} Selected: ${name}.` : barText());   // always: 06 says "Selected: …" alone when it is drawn
+      held = { ed, spot: mine, off: firstAct(() => { held = null; if (solo) { solo = false; spot = null; } }) };
+      host.announce(said = [barText(), on ? `Selected: ${name}.` : ''].filter(Boolean).join(' ') || `${name}.`);   // always: 06 says "Selected: …" alone when it is drawn
     }
 
     /** The editor was built, or the issue changed: mark the spot again. Scrolls once per arrival. */
@@ -187,7 +193,7 @@
       lost = false;
       let taken = false;
       const c = host.cur();
-      const here = !!s && !!spot && !!c && c.state === 'ready' && c.id === spot.sectionId;
+      const here = !!(s || solo) && !!spot && !!c && c.state === 'ready' && c.id === spot.sectionId;
       const ed = here ? host.editor() : null;
       if (ed) {
         const scroll = fresh;
@@ -215,7 +221,7 @@
     }
 
     const whereText = () => `From Quality Control · ${s.name}, issue ${s.index + 1} of ${s.items.length}.`;
-    const barText = () => `${whereText()} ${item().message}${lost ? ` ${CHANGED}` : ''}`;
+    const barText = () => (s ? `${whereText()} ${item().message}${lost ? ` ${CHANGED}` : ''}` : lost ? CHANGED : '');
 
     function build(b) {
       b.innerHTML = `
@@ -291,12 +297,13 @@
       start(session) { s = session; said = ''; },
       setSpot,
       /** A section finished opening: its editor is new, so the spot scrolls into view again. */
-      arrive(id) { if (s && spot && spot.sectionId === id) fresh = true; },
+      arrive(id) { if ((s || solo) && spot && spot.sectionId === id) fresh = true; },
       paint,
       render,
       end() {
         drop();
         s = null;
+        solo = false;
         spot = null;
         fresh = false;
         lost = false;

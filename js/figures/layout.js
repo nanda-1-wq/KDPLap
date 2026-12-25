@@ -30,6 +30,7 @@
                                                        anchor "start" or "middle"
    kdpFigureLayout.page(trim) → { width, height } of the text area in pt (kdpFormatRules)
    kdpFigureLayout.measure(text, face) → em, as the layout counts it
+   kdpFigureLayout.wrap(text, max, face) → { lines: [{ text, em }], broken }: lines of at most max em
    kdpFigureLayout.ROOM, CAPTION, NARROW, MODES → the numbers below
 
    THE ORDER for long labels (owner Q5): rows wrap first, then the type gets smaller, and only then may a
@@ -611,5 +612,5 @@
     return { width: q((w - m.inside - m.outside) * 72), height: q((h - m.top - m.bottom) * 72) };
   }
 
-  root.kdpFigureLayout = Object.freeze({ layout, page, measure, ROOM, CAPTION, NARROW, MODES });
+  root.kdpFigureLayout = Object.freeze({ layout, page, measure, wrap, ROOM, CAPTION, NARROW, MODES });
 })(globalThis);

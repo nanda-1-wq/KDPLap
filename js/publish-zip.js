@@ -47,7 +47,9 @@
     if (e && e.words) return { title, ...e.words };
     if (id === 'pdf' || id === 'epub') {
       const w = kdpFormatBuild.errorText(id, e);
-      return { title, text: e && e.kind === 'check' ? `${w.title}. ${w.text}` : w.text };
+      // v4 Part 8a: a figure taller than a page: 08 has the link to each one.
+      const link = e && e.kind === 'tall' ? { link: { label: 'Open 08 Format', step: 8 } } : {};
+      return { title, text: e && e.kind === 'check' ? `${w.title}. ${w.text}` : w.text, ...link };
     }
     if (id === 'sheet') return { title, text: 'Try again. If it happens again, reload the page.' };
     const X = kdpCover.exportDialog, err = X.classify(e);

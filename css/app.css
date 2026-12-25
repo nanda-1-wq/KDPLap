@@ -3951,6 +3951,7 @@ label.fmt-row { cursor: pointer; }
 .fmt-bp-err .fmt-bp-retry { margin-left: auto; }
 /* The Ready box parts lines (83): sentence, then the link on the same line. */
 .fmt-parts-alert strong { color: var(--warning); }
+.fmt-parts-alert.alert-error strong { color: var(--danger); }   /* v4 Part 8a: a figure taller than a page */
 .fmt-parts-line { display: block; }
 .fmt-parts-line .fmt-ready-link { display: inline-flex; text-decoration: underline; text-underline-offset: 3px; }
 .fmt-note.fmt-parts-note { align-items: flex-start; flex-wrap: nowrap; }

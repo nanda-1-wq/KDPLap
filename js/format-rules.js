@@ -280,7 +280,8 @@
    *   pages     the preview's page count, or 0 (not built yet)
    *   dropped   Also by books that are no longer valid (count)
    *   trim, paper  the book's (E13.2b: the margins and KDP's page limit; default 6 x 9, white)
-   * → { warnings: [{ key, text, sectionId? }], finals }
+   * → { warnings: [{ key, text, sectionId?, where? }], finals }
+   *   where     missing characters outside the section texts: the label of the first place ("Figure 2.3")
    */
   function ready({ model, missing = null, pages = 0, dropped = 0, trim = '6x9', paper = 'white' }) {
     const w = [];
@@ -303,7 +304,7 @@
       const text = missing.length === 1
         ? `1 character is not in the font (${charName(first)}${where ? ` in ${where}` : ''}). It prints as a box.`
         : `${missing.length} characters are not in the font (${missing.slice(0, 3).map(charName).join(', ')}${missing.length > 3 ? ' and more' : ''}${where ? `, first in ${where}` : ''}). They print as a box.`;
-      w.push({ key: 'chars', text, sectionId: sec ? sec.id : null });
+      w.push({ key: 'chars', text, sectionId: sec ? sec.id : null, ...(where && !sec ? { where } : {}) });
     }
     if (pages && pages < 24) w.push({ key: 'short', text: `${pages} pages. KDP needs at least 24 pages for a paperback.` });
     const cap = maxPages(trim, paper);

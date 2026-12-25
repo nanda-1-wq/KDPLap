@@ -130,6 +130,7 @@ deno test --allow-read tests/figure-compare.test.js # v4 Part 6b2: what Compare 
 deno test --allow-read tests/qc-figures.test.js     # v4 Part 7: the figure rows of 07 (js/figures/qc-figures.js): every rule for 11 types, borders, broken tokens, names, keys and marks, the same numbers as the Edit card
 deno test --allow-read tests/figures-text.test.js   # v4: a figure line in markdown-lite, word-budget, sentences, text-checks and qc-rules
 deno test --allow-read tests/figures-typst.test.js  # v4: a figure as Typst source (11 types, 4 styles, 6 trims), hostile labels stay strings
+deno test --allow-read tests/figures-print.test.js  # v4 Part 8a: figures in the book (js/figures/print.js): numbers, order, spaces, captions, stray codes, the border of "taller than a page" for each trim and style
 deno test --allow-read tests/shared-png.test.js     # v4: the PNG writer (js/shared/png.js) and its place before js/cover/export.js on every page
 deno test --allow-read tests/pdf-marks.test.js      # v4: the reader the figure PDF tests use (tests/lib/pdf-marks.js): line widths, type sizes, grays, tags
 ```
@@ -449,6 +450,13 @@ tests/browser/run.sh qc t-figures-open.js        # Open in 06 for each kind of r
 tests/browser/run.sh qc t-figures-open-keys.js   # keyboard only: Next and Previous through text and figure rows, a held Enter, a spot that moved or changed, locked text, 900 px
 tests/browser/run.sh write t-fig-from-qc.js      # the same on the real 06: all 11 types, no Undo step, Edit then "This spot changed", Remove and Undo
 tests/browser/run.sh metadata t-ai-figures.js    # 10: the AI line and the hint with figures, the same card without them, nothing saved for the author
+# v4 Part 8a (figures in the Print PDF; format's fixture-figures.js makes figures and answers for 06; the real engine)
+tests/browser/run.sh format t-fig-ready.js       # 08: the red box and its lines (at most 5, then "and N more"), no build and no preview, another trim or a shorter figure brings it back, missing letters
+tests/browser/run.sh format t-fig-open.js        # 08: the links open 06 with that figure selected
+tests/browser/run.sh format t-fig-export.js      # 08: the export with figures, the words when one is too tall, the icon set that cannot load
+tests/browser/run.sh publish t-zip-figures.js    # 11: the zip with figures, and its words when one is too tall
+tests/browser/run.sh aplus t-own-tall.js         # A+: a page picture of a book with a figure that is too tall: the words, nothing saved
+# pictures of Part 8a: node tests/browser/figures/make-sheet-8a.mjs, then format t-shots-v4-p8a.js (never in a sweep)
 # picture sheet of Part 7: metadata t-shots-v4-p7.js, then qc t-shots-v4-p7.js (never in a sweep)
 # picture sheet of Part 6b2: t-shots-v4-p6b2.js (never in a sweep)
 # Real Safari, never in a sweep: it comes to the front and writes over the clipboard. Read tests/safari/README.md first.
@@ -496,6 +504,10 @@ node tests/browser/figures/t-png.mjs       # v4 Part 3b, Playwright's Chromium: 
 node tests/browser/figures/t-same.mjs      # v4 Part 3b, Playwright's Chromium: the SVG, the PNG and the PDF of one drawing, compared pixel by pixel
 node tests/browser/figures/t-safari.mjs    # v4 Part 3b, real Safari (fully quit before): a book equal to Chromium's bytes, 5 PNG files
 node tests/browser/figures/make-sheet-3b.mjs <a scratch folder>   # v4 Part 3b: PDF pages and PNG files next to the SVG; with no folder it writes docs/reviews/v4-create-image/part3b
+node tests/browser/figures/t-book.mjs      # v4 Part 8a, Playwright's Chromium: 11 types x 4 styles x 6 trims in a whole book, read from the PDF (tests/lib/book-pdf.js): KDP's rules, the caption on its drawing's page, numbers, alt text, no code
+node tests/browser/figures/t-book-2.mjs    # v4 Part 8a: hostile words, long words, the tallest figure that is let through, headings, order, broken and stray codes, chapter label "none"
+node tests/browser/figures/t-book-same.mjs # v4 Part 8a: a book with no figure: the code of commit 5bd6d48 against now, main.typ and PDF bytes, 4 styles x 6 trims
+OUT=<a scratch folder> node tests/browser/figures/make-sheet-8a.mjs   # v4 Part 8a: whole pages of the made PDF and a sample book; with no OUT it writes docs/reviews/v4-create-image/part8a
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-engine-real.mjs   # Chrome: sizes, times, SRI on both CDNs, 5 fonts, 07 glyph table, 4 styles x 6 trims, 17 checks, group A golden bytes
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-fallback.mjs      # Chrome: the main-thread fallback, forced with the test-only flag
 FORMAT_OUT=<a scratch folder> node tests/browser/format/t-safari.mjs        # real Safari: a 212-page book falls back by itself

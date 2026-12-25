@@ -29,7 +29,11 @@
    kdpFormatTypst.mainTyp(model, settings, extras) → the main.typ source
      model     kdpExportRules.model(export_json, { include: 'final', parts })
      settings  the book_formats row (kdpFormatRules.normalize)
-     extras    { year, trim }
+     extras    { year, trim, figures }
+               figures  [chapter][section] → [Typst source or null], from kdpFigurePrint.prepare(). A section with
+                        figure lines and no sources throws. Not needed for a book with no figure.
+   v4 (Part 8a): a figure line of a section prints as a block of its own. Anywhere else (a sentence, a list, a
+   quote, a title, a book part) the code of a figure is taken out and the words around it print.
    E17: model.bookParts (kdpExportRules.bookParts) adds the params dedication,
    epigraph, foreword, preface, acknowledgments and review, each only when that
    part is in the file. About and Also by then come from the parts (Also by:
@@ -173,13 +177,35 @@
     return { label: `Chapter ${n}`, toc: `Chapter ${n}: ${title}` };
   }
 
-  function chapterBody(c, settings) {
+  /* v4 Create image (Part 8a): a figure line of a section is a block of its own. */
+
+  /** Text that prints no figure: its code goes (a title, a book part, a list). Only the figure module knows the code. */
+  const noCode = (s) => (root.kdpFigures && typeof s === 'string' ? root.kdpFigures.scrub(s) : s);
+
+  /** A section's blocks. figs: the Typst source of its figures, in order; null: left out. */
+  function sectionBlocks(content, figs) {
+    const text = (md) => blockList(X().mdBody(noCode(md)));
+    const found = root.kdpFigures ? root.kdpFigures.find(content) : [];
+    if (!found.length) return text(content);
+    if (!figs || figs.length !== found.length) throw new Error('The figures of this section are not ready.');   // never a book with holes
+    const out = [];
+    let at = 0;
+    found.forEach((f, i) => {
+      out.push(...text(content.slice(at, f.lineStart)), ...(figs[i] ? [{ type: 'figure', typst: figs[i] }] : []));
+      at = f.lineEnd;
+    });
+    return out.concat(text(content.slice(at)));
+  }
+
+  function chapterBody(c, settings, figs) {
     const out = [];
     let first = true;
     let dropped = false;
-    for (const s of c.sections) {
+    for (const [i, s] of c.sections.entries()) {
       if (s.title) out.push(`== ${inline(s.title)}`);
-      for (const b of blockList(X().mdBody(s.content))) {
+      for (const b of sectionBlocks(s.content, figs && figs[i])) {
+        // A figure before the chapter's first paragraph does not take its drop cap.
+        if (b.type === 'figure') { out.push(b.typst); dropped = false; continue; }
         // The drop cap: the chapter's first block, when it is a paragraph (after the first section title).
         // The paragraph right after it keeps its first-line indent (after-drop).
         if (first && settings.drop_cap && b.type === 'p') { out.push(`#drop[${b.typst}];`); dropped = true; }
@@ -199,7 +225,9 @@
 
   function mainTyp(model, settings, extras = {}) {
     const st = F().normalize(settings);
-    const b = model.book || {};
+    const b = { ...(model.book || {}) };
+    for (const k of ['title', 'subtitle', 'pen_name']) b[k] = noCode(b[k]);
+    st.header_title = noCode(st.header_title);
     const title = s0(b.title).trim() || 'Untitled book';
     const pen = s0(b.pen_name).trim();
     const trimKey = extras.trim || b.trim;
@@ -212,10 +240,10 @@
     // E17: About and Also by come only from model.bookParts (0035); without it, neither prints (E18.4).
     const bp = model.bookParts;
     const part = (kind) => (bp || []).find((x) => x.kind === kind) || null;
-    const partBody = (kind) => (part(kind) ? blocks(X().mdBody(part(kind).content)) : '');
+    const partBody = (kind) => (part(kind) ? blocks(X().mdBody(noCode(part(kind).content))) : '');
     const bio = partBody('about_author') ? [partBody('about_author')] : [];
-    const alsoBy = part('also_by') ? part('also_by').entries : [];
-    const refs = part('references') ? part('references').entries : [];
+    const alsoBy = part('also_by') ? part('also_by').entries.map((x) => ({ ...x, title: noCode(x.title), subtitle: noCode(x.subtitle) })) : [];
+    const refs = part('references') ? part('references').entries.map(noCode) : [];
     const out = [
       '#import "/book.typ": book, chapter, drop, after-drop',
       '#show: book.with(',
@@ -242,11 +270,12 @@
       ...(refs.length ? [`  references: (${refs.map((e) => `[${refEntry(e)}]`).join(', ')}${refs.length === 1 ? ',' : ''}),`] : []),
       ')',
     ];
-    for (const c of model.chapters) {
+    for (const [i, chapter] of model.chapters.entries()) {
+      const c = { ...chapter, title: noCode(chapter.title), sections: chapter.sections.map((s) => ({ ...s, title: noCode(s.title) })) };
       const t = chapterTitle(c);
       const { label, toc } = chapterLabel(c, st);
       out.push('', `#chapter(label: ${label ? str(label) : 'none'}, title: ${markup(t)}, plain: ${str(t)}, toc: ${markup(toc)}, recto: ${recto})[`,
-        chapterBody(c, st), ']');
+        chapterBody(c, st, extras.figures && extras.figures[i]), ']');
     }
     return `${out.join('\n')}\n`;
   }
