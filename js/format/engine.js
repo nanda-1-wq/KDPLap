@@ -233,7 +233,9 @@
     /** v4 (Part 8a): the figures are drawn first, on the page (js/figures/print.js). One that is too tall: no build at all. */
     async function build({ bookId, style, model, settings, extras = {}, onMainThread }) {
       const st = style || root.kdpFormatRules.normalize(settings).style, life = lives;
-      const drawn = root.kdpFigurePrint ? await root.kdpFigurePrint.prepare({ model, style: st, trim: extras.trim || model.book.trim }) : null;
+      const drawn = root.kdpFigurePrint
+        ? await root.kdpFigurePrint.prepare({ model, style: st, trim: extras.trim || model.book.trim, live: () => life === lives }).catch((e) => { if (e.kind !== 'stopped') throw e; return null; })
+        : null;
       if (life !== lives) throw Object.assign(new Error('The print engine was closed.'), { kind: 'closed' });
       if (drawn && drawn.tall.length) throw Object.assign(new Error('A figure is taller than a page.'), { kind: 'tall', figures: drawn.tall });
       const mainTyp = root.kdpFormatTypst.mainTyp(model, settings, drawn ? { ...extras, figures: drawn.figures } : extras);

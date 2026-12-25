@@ -82,8 +82,9 @@
       [faces] = await Promise.all([P().faces(style), P().icons(all)]);
       name = await family(style, faces);
     }
-    const using = new Set();
+    const using = new Set(), pace = P().pacer();
     for (const f of all) {
+      if (pace.due()) await pace.rest();   // very many figures: the page answers between them (print.js)
       const put = (picture) => figures[f.c][f.s].push(picture === undefined ? null : { label: f.label, figure: f.figure, picture });
       if (!f.figure) { put(undefined); continue; }
       if (!drawn(f)) { put(null); continue; }

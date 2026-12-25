@@ -63,6 +63,11 @@ Keep them working. Do not change them unless asked.
 ## 6. Data rules
 - **One source of truth** for each value. Example: trim size lives in the Brief; Export only reads it.
 - **Never overwrite writing.** Every AI action or manual save creates a new version.
+  Create image (v4) is an edit of the author: Suggest saves nothing, Insert and Edit change the draft with one Undo step,
+  and the next save makes the version.
+- A figure is one line in a section's text, `{{figure:…}}` (v4, 0045): 11 types, at most 5 in a section. It is data, never
+  HTML. Only `js/shared/figures.js` reads and writes it; `lib/figures.ts` (generate) and `md_figure_count` (SQL) say the same.
+  Its code never goes to the AI (`drop`) and never into a file (`scrub`).
 - Locking: Positioning can be approved and locked. Unlocking marks Title, Outline, and written chapters as "Needs review". Nothing is deleted.
 - Section status: Not started → Draft → Reviewed → Final.
 - Topic status: Idea → Researching → Validated → Book started, or Rejected → Archived.
@@ -93,6 +98,8 @@ Keep them working. Do not change them unless asked.
 - A+ Content (v3 stage 3) sizes that have no design token are `--app-ap-*` (the page), `--app-ape-*` (the picture editor)
   and `--app-apc-*` (Change picture), named once at the top of `css/aplus.css`. The A+ pictures are content, not UI: their
   fonts and colors are the user's, drawn on a canvas. The editor uses 09's canvas marks (`--cv-*`) and the 09 exceptions above.
+- Create image (v4) sizes that have no design token are `--app-fig-*`, named once at the top of `css/figures.css`. A figure's
+  drawing is content: only black, white and grays, for print (`js/figures/layout.js`).
 - Every screen designs its states: empty, loading or generating, error with retry, locked, needs review.
 - Reference screens: `design/screens/*.html` (open in a browser) and `*.png`. Match them.
   Accepted exception: designs 75 to 77b (E16.1) are PNG only, because they were drawn on the real editor (owner, STOP E1, Nov 18).
@@ -141,6 +148,9 @@ with Mark as OK, Earlier versions and Download. The rules of the A+ page:
   Restore and a two-tab choice.
 - A save goes only on the `rev` it read. Leaving with changes that are not saved saves them first, or asks (Part 11a).
 - The modules have KDP's own names. Read them with `kdpAplusRules.moduleName(m)`.
+v4 Create image, stage 1 (designs 100 to 101): a part of 06, not a step. From a selected passage the AI suggests the words
+of a diagram or an infographic (`figure_suggest`), or the author starts empty; the app draws it. 07 has 6 rules for figures,
+08 stops the Print PDF for one that is taller than a page, and the figure is in the Print PDF, EPUB, Word file and Markdown.
 
 ## 9. Repository map
 | Path | Contents |
@@ -149,7 +159,8 @@ with Mark as OK, Earlier versions and Download. The rules of the A+ page:
 | `app/` | Signed-in app pages |
 | `app/generators/` | Parked low-content generators |
 | `js/supabase.js` | Single Supabase client. All data access goes through it (`window.kdp`). |
-| `js/shared/` | Code used by more than one step: `zip.js`, the zip writer and CRC-32 (`kdpZip`, also `kdpCover.zip`), for the 08 EPUB, the 09 Cover zip, the 11 zip and the A+ zip; `md-grammar.js`, the Markdown grammar the 08 Print PDF and EPUB share (`kdpMdGrammar`) |
+| `js/shared/` | Code used by more than one step: `zip.js`, the zip writer and CRC-32 (`kdpZip`, also `kdpCover.zip`), for the 08 EPUB, the 09 Cover zip, the 11 zip and the A+ zip; `md-grammar.js`, the Markdown grammar the 08 Print PDF and EPUB share (`kdpMdGrammar`); `figures.js`, the figure line in a text (`kdpFigures`: find, decode, encode, mask, drop, scrub, numbers); `figure-numbers.js`, numbers in a figure with no source (`kdpFigureNumbers`, the same as generate's `lib/figure_numbers.ts`); `png.js`, the PNG writer of 09, A+ and the figures (`kdpPng`) |
+| `js/figures/`, `css/figures.css` | v4 Create image. `layout.js` says where everything goes, once; `paint-svg.js` (screen), `paint-typst.js` (print) and `paint-canvas.js` (PNG) draw it. 06: `panel.js`, `card.js`, `card-rules.js`, `compare.js`, and in the editor `editor-figure.js`, `editor-rules.js`, `editor-steps.js` (our own Undo steps). 07: `qc-figures.js`. Files: `print.js` (Print PDF), `pictures.js` (EPUB, Kindle preview, Word). `icons.js`, the icon names |
 | `js/cover/`, `css/cover.css` | 09 Cover editor (E16): model, canvas view, panels, checks, export with the Typst engine; `blurb-dialog.js`, the back blurb dialog's actions (taken out of `editor.js`) |
 | `js/format/epub.js`, `js/format/epub-check.js`, `js/format/kindle-preview.js`, `js/format/kindle-warnings.js` | 08 EPUB (E13.3): the builder, its 3 checks before download, the Kindle preview; kindle-warnings.js, the Kindle Ready box lines |
 | `js/format/build.js` | Makes and checks the Print PDF and the EPUB (`kdpFormatBuild`), for 08 and 11. The copyright year is an input |
@@ -169,6 +180,7 @@ with Mark as OK, Earlier versions and Download. The rules of the A+ page:
 | `js/aplus/draft.js`, `js/aplus/draft-card.js` | Draft A+ words: the rules, the card |
 | `js/aplus/rules-card.js`, `js/aplus/download.js`, `js/aplus/download-card.js` | The rules card, the A+ zip (only reads), the Download card |
 | `tests/` | `tests/*.test.js`, the pure rules (Deno); `tests/browser/<suite>/`, the mocked browser checks, one suite per screen (`publish` is 11, `aplus` is the A+ page). How to run them: `tests/README.md` |
+| `tests/safari/` | Figures in real Safari: the 06 editor, Open in 06, the Kindle preview and the EPUB. It comes to the front and writes over the clipboard, so it is never in a sweep: read its `README.md` first. `chromium` in place of `safari` runs the same without a window |
 | `tools/epubcheck.mjs`, `tools/print-fingerprint.mjs` | EPUBCheck 5.4.0 runner (tests only, pinned sha256) and the print bytes proof |
 | `supabase/functions/` | Edge Functions: `generate` (AI) and `stock` (Pixabay and Unsplash search and pick, E16) |
 | `tools/cover-*.mjs`, `tools/check-cover-fonts.mjs` | 09 font catalog and sprite, icon set, golden files |

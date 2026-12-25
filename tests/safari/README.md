@@ -1,4 +1,4 @@
-# tests/safari: the 06 editor in real Safari
+# tests/safari: figures in real Safari (the 06 editor, Open in 06, the Kindle preview, the EPUB)
 
 **Before you start it: Safari comes to the front, and your clipboard is written over.** Leave the mouse and the keyboard
 alone while it runs. A run is never part of a sweep and never starts by itself: `tests/browser/run.sh` does not know this
@@ -11,8 +11,9 @@ Why it is here: Undo, the clipboard and the cursor around a figure are not the s
 
 | Command | What it does | Time |
 |---|---|---|
-| `node tests/safari/run.mjs safari` | all cases: the 79 of the Part 6a trial and the newer ones | about 11 minutes |
+| `node tests/safari/run.mjs safari` | all cases: the 79 of the Part 6a trial and the newer ones | about 12 minutes (11 measured before Part 9a, and its 5 cases of groups 24 and 25, not yet run in Safari) |
 | `node tests/safari/run.mjs safari "9 Insert"` | only the cases with these words in the group or the name | |
+| `node tests/safari/run.mjs safari "24 Open"`, `"25 Kindle"` | Open in 06 from 07 and from 08's Ready box; the Kindle preview and the EPUB of 08 | about 1 minute |
 | `node tests/safari/random.mjs safari 10 14` | 10 rounds of 14 random actions with fixed seeds, then Undo and Redo all the way | about 4 minutes |
 | `node tests/safari/speed.mjs safari` | a key press, Insert, Undo and Redo in 99,000 characters | about 1 minute |
 
@@ -33,8 +34,10 @@ Why it is here: Undo, the clipboard and the cursor around a figure are not the s
 
 ## What it touches
 
-- **No account, no network, no AI.** `server.mjs` serves the repo on 127.0.0.1 and puts the write suite's own `mock.js` in
-  front of the app. A rule of the page (CSP) blocks every call to Supabase.
+- **No account, no network, no AI.** `server.mjs` serves the repo on 127.0.0.1 and puts a suite's own `mock.js` in
+  front of the app: write, or qc and format for `pages.mjs`. A rule of the page (CSP) blocks every call to Supabase. The
+  pinned files of 08 come from the cache of `tests/browser` (run one format test there first), still checked by their hash.
+- **No file in Downloads.** The EPUB case stops the download and reads the file in the page.
 - **The clipboard.** A test pastes only what it copied itself. It looks at the number of changes of the clipboard, never at
   its content: if someone else copied something meanwhile, the case stops and does not paste.
 - **Safari.** `safaridriver` opens a window of its own with its own empty session, and closes it at the end.
@@ -47,6 +50,7 @@ Why it is here: Undo, the clipboard and the cursor around a figure are not the s
 | `drivers.mjs` | Safari (`safaridriver`) and Chromium behind the same few functions: keys, mouse, a script in the page |
 | `env.mjs` | what the cases need of a home: open a section, Undo, the clipboard, what is saved |
 | `run.mjs`, `random.mjs`, `speed.mjs` | the three runs |
+| `pages.mjs` | the cases outside the editor (groups 24 and 25), with their books. `run.mjs` plays them last |
 | `pictures.mjs` | pictures of a figure in the editor, and one sheet of them beside design 100c. `pictures.mjs safari <work folder>` also opens Safari |
 | `../browser/write/fixture-fig-editor.js`, `fixture-fig-more.js`, `fixture-fig-edit.js` | the cases themselves, the same for both browsers. The last one is Edit from the real card (Part 6b2), with the figures of `fixture-figures.js` |
 

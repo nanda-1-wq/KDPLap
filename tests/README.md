@@ -231,7 +231,9 @@ deno test --allow-read tests/pdf-marks.test.js      # v4: the reader the figure 
   in this chapter"; a preview stays in the mention row), "Also in another section" (sentences of 8+ words another
   section has, with where; `sentenceKeys`, `bookRepeats`), the same opener (paragraphs
   only; a heading or a list resets), words vs the target (under 80%, over
-  120%, never counted), and under 30 ms on a 16,000-word section.
+  120%, never counted), and the speed on a 16,000-word section: at most 1.35
+  times a fixed piece of work on the same text, both in processor time, so a
+  busy Mac does not count and a check that is twice as slow fails.
 - `section-check-key.test.js`: the section check fingerprint in the browser
   (`js/section-check-key.js`) and in the function (`lib/section_check.ts`)
   give the same key, and a pinned value; the word target and the other
@@ -468,8 +470,14 @@ tests/browser/run.sh publish t-fig-zip.js        # 11: the EPUB and the Print PD
 # picture sheet of Part 7: metadata t-shots-v4-p7.js, then qc t-shots-v4-p7.js (never in a sweep)
 # picture sheet of Part 6b2: t-shots-v4-p6b2.js (never in a sweep)
 # Real Safari, never in a sweep: it comes to the front and writes over the clipboard. Read tests/safari/README.md first.
+# With "chromium" in place of "safari" the same cases run without a window, and nothing of yours is touched:
+node tests/safari/run.mjs chromium               # every case: the 06 editor, Open in 06 from 07 and 08, the Kindle preview, the EPUB
+node tests/safari/run.mjs chromium "24 Open"     # only the cases with these words in their group or name
+# v4, the database (0045: what a figure is, the word count, the counts, the 6 rules of 07) and the function
+supabase/tests/sql/run.sh t0045.sql t0045_f8_nofn.sql t0045_up.sql rls_cross_user.sql
+deno test --allow-read --no-lock supabase/functions/generate/   # with lib.figures, lib.figure_suggest and handler.figure_suggest
 # pictures: t-shots-v4-p5b.js, then t-shots-v4-p5b-types.js, then t-shots-v4-p5b-sheet.js (never in a sweep)
-tests/browser/run.sh write t-shots-v4-p5a.js # pictures of 14 states at 3 sizes and 2 sheets beside the design → docs/reviews/v4-create-image/part5a/ (never in a sweep)
+tests/browser/run.sh write t-shots-v4-p5a.js # pictures of the 12 states of the menu and the panel at 3 sizes and 2 sheets beside the design → tests/browser/shots/write/v4-p5a/ (never in a sweep)
 tests/browser/run.sh write t-shots-v4-p2.js # pictures of 06 at 1440 and 900 → docs/reviews/v4-create-image/part2/ (never in a sweep)
 # E18 Part 4 ([ ] blanks: js/blank-rules.js, the same rule as generate lib/blanks.ts; deno test --allow-read tests/blank-rules.test.js)
 tests/browser/run.sh write t-e18-blanks.js    # design 87: the kdp-blank marks, the bar words (singular), typing updates, sections untouched, Final not blocked, AI DRAFT tag and foot, 1287 x 728
@@ -796,7 +804,9 @@ The database: `supabase/tests/sql/t0043.sql`, `t0043_f8_nofn.sql`, `t0043_model.
 `p5-*`, `p6-*`, `p7-*`; Part 5b adds `p5-ready-view-*`, the window only, `p5-offline-*` and `p5-200-*`; `p6-card-*` is
 the Files card alone; `p7-dialog-*` and `p7-card-*` are a dialog or a card alone).
 In auto mode something stops the test browser about 30 s after it opens (Dec 15, the cause is not known). Close the
-session before each file. A run that prints no PASS line is no result, never a pass. When HOME is not the owner's
+session before each file. A run that prints no PASS line is no result, never a pass. `run.sh` starts every file with no
+steps sidebar stored and an empty sessionStorage, also when the file before it ended early. A test finds and reads in ONE
+`page.evaluate` when the page may paint again: `$$eval` finds first and reads after (cover `t-palettes`). When HOME is not the owner's
 home folder, set `PLAYWRIGHT_BROWSERS_PATH=/Users/adnan/Library/Caches/ms-playwright`, or no browser is found.
 The E11 suites and `pen` share `tests/browser/shared/e11.js`
 (a suite's `mock.js` that starts with `// shared: e11` gets it first); it serves the Books page,

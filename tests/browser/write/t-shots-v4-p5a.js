@@ -1,11 +1,13 @@
-// v4 Create image, Part 5a (pictures, never in a sweep): every state of the menu, the panel and the simple card at
-// 1440, 1287 × 728 and 900 px, real fonts, made-up answers, and one sheet beside the designs 100, 100b, 100d and 101.
-// The pictures go to docs/reviews/v4-create-image/part5a/. Run: tests/browser/run.sh write t-shots-v4-p5a.js
+// v4 Create image, Part 5a (pictures, never in a sweep): every state of the menu and the panel at 1440, 1287 × 728 and
+// 900 px, real fonts, made-up answers, and one sheet beside the designs 100, 100d and 101. The simple card of 5a is gone:
+// the pictures of today's card are t-shots-v4-p5b.js (Part 9a took states 13 and 14 out here).
+// The pictures go to tests/browser/shots/write/v4-p5a/ (not in git), so the ones of Part 5a in docs/reviews/ stay as they
+// were approved. Run: tests/browser/run.sh write t-shots-v4-p5a.js
 globalThis.__withFonts = true;
 const test = async page => {
   const log = globalThis.__log = [];
   const st = globalThis.__store, h = figHelpers(page), { g } = h;
-  const OUT = SHOTS.replace(/tests\/browser\/shots\/write$/, 'docs/reviews/v4-create-image/part5a');
+  const OUT = `${SHOTS}/v4-p5a`;
   const A = 'First you sit', B = 'roll them back and down.';
   const SIZES = [[1440, 900, '1440'], [1287, 728, '1287x728'], [900, 728, '900']];
   const month = { month_start: '2026-12-01', resets: '2027-01-01T00:00:00+00:00', limit: 2000000, tokens: 5, by_stage: [] };
@@ -22,9 +24,7 @@ const test = async page => {
     ['09-month', 'Month used up', ['100d', 'Monthly AI limit']],
     ['10-full', 'Section full', ['100d', 'Section full']],
     ['11-book-part', 'Book part', ['100d', 'Book part']],
-    ['12-toolbar', 'Toolbar: Insert figure', ['101', 'S14']],
-    ['13-card', 'Simple card (5b builds the real one)', ['100b', 'S6']],
-    ['14-card-empty', 'Start empty', null]
+    ['12-toolbar', 'Toolbar: Insert figure', ['101', 'S14']]
   ];
   const ours = {};
   const shot = async (name, size) => {
@@ -61,17 +61,7 @@ const test = async page => {
     await g(() => window.__fig.fail());
     await h.waitState('error');
     await shot('07-no-connection', size);
-    await h.act('suggest');
-    await h.until(() => window.__fig.pending.length === 1);
-    await h.fits(FIG_STEPS);
-    await h.waitState('card');
-    await page.waitForSelector('[data-fig-picture] svg');
-    await shot('13-card', size);
-    await page.keyboard.press('Escape');
-    await h.act('empty');
-    await page.waitForSelector('[data-fig-picture] svg');
-    await shot('14-card-empty', size);
-    await page.click('[data-fig-cancel]');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Escape');   // the type, the list, the menu, closed
     await h.panel('Sit near', 'Sit near', 'diagram');
     await shot('08-too-little', size);
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
@@ -99,10 +89,10 @@ const test = async page => {
     await h.menu('Nora teaches', 'by the sea.');
     await shot('11-book-part', size);
     globalThis.__modes.parts = 0;
-    log.push(`${size}: 14 states`);
+    log.push(`${size}: ${STATES.length} states, ${STATES.filter(([n]) => (ours[n] || []).length === SIZES.findIndex((s) => s[2] === size) + 1).length} pictures`);
   }
   // The sheet.
-  const FILES = { 100: '100-06-create-image-panels', '100b': '100b-06-create-image-result', '100d': '100d-06-create-image-errors', 101: '101-06-create-image-line-drawing' };
+  const FILES = { 100: '100-06-create-image-panels', '100d': '100d-06-create-image-errors', 101: '101-06-create-image-line-drawing' };
   const design = {};
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const [f, file] of Object.entries(FILES)) {

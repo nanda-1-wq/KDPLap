@@ -10,6 +10,7 @@
 // in the Source row (5a), the "Check that the source is named" info row (D2,
 // D3) and the "Points back to another part" info row (5b). E14.2: the D6
 // mention rule ("chapter N" of a real chapter is fine) and the additions 07 reads.
+import process from "node:process";
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { completeEnd, endsMidSentence, markUnsourced, SOURCE_LABEL, stripSourceLabels, writeKnown } from "../supabase/functions/generate/lib/section_write.ts";
 import { writeCtx } from "../supabase/functions/generate/test_fakes.ts";
@@ -165,16 +166,26 @@ Deno.test("empty text and all clear", () => {
   assertEquals([fine.rows, fine.warnings, fine.empty], [[], 0, false]);
 });
 
-Deno.test("speed: under 30 ms on a 16,000-word section", () => {
+// Not in milliseconds: they say how busy the Mac is. The check is measured against a fixed piece of work of the same
+// length on the same text (every word counted, 3 x 4 times), both in processor time of this process, one after the other.
+// Measured Dec 25, 2026: 0.81 to 0.90 on a quiet Mac, 0.90 to 1.00 with 24 busy loops on 10 cores, and 1.66 to 1.92 when
+// the check does its work twice. It was "under 30 ms", which is about 2.1 times the 14 ms it takes.
+Deno.test("speed: a 16,000-word section takes no longer than 1.35 times a fixed piece of work", () => {
   const para = "Shoulder rolls ease the stiffness that builds up after long hours of sitting. Lift your shoulders up toward your ears, then roll them back and down in a slow circle. Do this **five times**, and keep your neck long. Studies show 40% feel looser." + M;
   const md = Array.from({ length: 160 }, (_, i) => `## Part ${i + 1}\n\n${para} ${para}\n\n- Sit near the front of your chair\n- Keep both feet flat on the floor`).join("\n\n");
   const words = globalThis.kdpWords.count(md);
   assert(words >= 16000, String(words));
-  T.check(md, { known: KNOWN, target: 450 });   // warm up
-  const times = [];
-  for (let i = 0; i < 5; i++) { const t0 = performance.now(); T.check(md, { known: KNOWN, target: 450 }); times.push(performance.now() - t0); }
-  times.sort((a, b) => a - b);
-  assert(times[2] < 30, `median ${times[2].toFixed(1)} ms for ${words} words`);
+  const check = () => T.check(md, { known: KNOWN, target: 450 });
+  const fixed = () => {
+    const seen = new Map();
+    for (let i = 0; i < 12; i++) for (const m of md.matchAll(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)) { const w = m[0].toLowerCase(); seen.set(w, (seen.get(w) || 0) + 1); }
+    return seen;
+  };
+  const cpu = (fn) => { const t0 = process.cpuUsage(); fn(); const t = process.cpuUsage(t0); return (t.user + t.system) / 1000; };
+  check(); fixed();   // warm up
+  const rounds = Array.from({ length: 15 }, () => [cpu(fixed), cpu(check)]), middle = (k) => rounds.map((r) => r[k]).sort((a, b) => a - b)[7];
+  const ratio = middle(1) / middle(0);
+  assert(ratio < 1.35, `${ratio.toFixed(2)} times (${middle(1).toFixed(1)} ms of work, fixed ${middle(0).toFixed(1)} ms) for ${words} words`);
 });
 
 // E12 M4/M9: the browser's ending() and the server's endsMidSentence and completeEnd are one rule.

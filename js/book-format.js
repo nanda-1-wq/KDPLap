@@ -235,7 +235,7 @@
     const mine = figs = { model, key, tall: figs.tall };
     if (!hasFinal() || !groupA()) { mine.tall = []; return; }
     const answer = (list) => { if (figs === mine && root) setTall(list); };
-    kdpFigurePrint.prepare({ model, style: settings.style, trim: bookTrim() }).then((r) => answer(r ? r.tall : []), () => answer([]));
+    kdpFigurePrint.prepare({ model, style: settings.style, trim: bookTrim(), live: () => figs === mine && !!root }).then((r) => answer(r ? r.tall : []), () => answer([]));
   }
 
   /** Too tall: no build and no pages. It fits again: the preview comes back by itself. */

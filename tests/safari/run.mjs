@@ -6,11 +6,12 @@
 import fs from 'node:fs';
 import { serve, shared } from './server.mjs';
 import { makeEnv } from './env.mjs';
+import { PAGES, runPage } from './pages.mjs';
 import * as drivers from './drivers.mjs';
 
 const [which = 'safari', only = 'all', file = ''] = process.argv.slice(2);
-const FIG = shared(), trial = new Set(FIG.CASES);
-const list = [...FIG.CASES, ...FIG.MORE].filter((c) => only === 'all' || (only === 'trial' ? trial.has(c) : `${c.group} · ${c.id}`.includes(only)));
+const FIG = shared(), trial = new Set(FIG.CASES), pages = new Set(PAGES);   // pages: the cases outside the 06 editor
+const list = [...FIG.CASES, ...FIG.MORE, ...PAGES].filter((c) => only === 'all' || (only === 'trial' ? trial.has(c) : `${c.group} · ${c.id}`.includes(only)));
 const server = await serve(), b = await drivers[which](), lines = [], sum = new Map();
 const out = (text) => { console.log(text); lines.push(text); };
 try {
@@ -21,7 +22,7 @@ try {
     // The mouse and the Cmd keys reach only a window in front. When someone uses the Mac meanwhile, the case runs again.
     for (let go = 1; go <= 4; go++) {
       if (!(await env.front())) await env.toFront();
-      r = await FIG.runCase(b, env, one);
+      r = pages.has(one) ? await runPage(b, env, server, one) : await FIG.runCase(b, env, one);
       if (r.r === 'PASS' || r.r === 'not run' || (await env.front())) break;
       r.err = `${r.err || ''} · Safari was not in front (try ${go})`;
     }

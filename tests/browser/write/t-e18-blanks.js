@@ -124,6 +124,8 @@ const test = async page => {
   ok(await until(() => /^Saved as v2 · /.test((document.querySelector('[data-foot-text]') || {}).textContent || '')), 'Save version: v2');
   const foot2 = await g(() => document.querySelector('[data-foot-text]').textContent.trim());
   ok(!/AI draft/.test(foot2), `v2 foot: no "AI draft" (${foot2})`);
+  // The foot says "Saved as v2" first; the list of versions is read again after it.
+  await until(() => document.querySelectorAll('.wr-vers > .wr-ver:not(.is-unsaved)').length === 2);
   vs = await ver();
   ok(vs.length === 2 && vs.find((v) => v.top === 'v1').tag === 'AI DRAFT' && vs.find((v) => /^v2 · /.test(v.top)).tag === '', `Versions: v1 keeps AI DRAFT, v2 has none (${JSON.stringify(vs.map((v) => [v.top, v.tag]))})`);
   ok(st.parts.versions.find((v) => v.id === vAck.id).source === 'ai_draft', 'v1 stays ai_draft');

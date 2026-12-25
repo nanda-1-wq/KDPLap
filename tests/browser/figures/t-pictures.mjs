@@ -5,7 +5,8 @@
 //      not the one of another style; narrow 1,440 px wide, every pixel gray;
 //   B. the second run draws nothing and gives the same bytes; one changed label draws one picture;
 //   C. no answer for a font, a font file with other bytes, no icon set, no canvas: an error with its words, no file,
-//      and the next try works; a book with no figure asks nothing of the network.
+//      and the next try works; a book with no figure asks nothing of the network;
+//   D. many slow figures (a text saved through the API): the page gets its turns between them (Part 9a, M1).
 import '../../../js/shared/figures.js';
 import '../../fixtures/figure-sheet.js';
 import { allTypes, prose, token } from '../../fixtures/figure-book.js';
@@ -74,6 +75,16 @@ try {
   }
   const change = allTypes(NORMAL.map((f, i) => (i === 0 ? { ...f, items: ['One changed label', ...f.items.slice(1)] } : f)));
   ok((await run({ style: 'warm', chapters: change })).made.epub === 1, 'B one changed label draws one picture');
+  /* ── D ── */
+  const slow = await c.page.evaluate(async () => {
+    const figs = Array.from({ length: 40 }, (_, i) => kdpFigures.encode({ v: 1, kind: 'drawing', type: 'venn', items: [`d${i}`.padEnd(80, 'i'), `e${i}`.padEnd(80, 'i')], caption: '', alt: 'x' }, 'm'));
+    const model = { book: { trim: '6x9' }, chapters: [{ kind: 'chapter', fileNumber: 1, sections: [{ id: 's', content: figs.join('\n\n') }] }] };
+    let turns = 0;
+    const timer = setInterval(() => { turns++; }, 0), r = await kdpFigurePictures.prepare({ model, style: 'classic' });
+    clearInterval(timer);
+    return { turns, made: r.made };
+  });
+  ok(slow.made === 40 && slow.turns >= 3, 'D 40 slow figures: the page gets its turns between them', `${slow.turns} turns`);
   const real = c.errors.filter((e) => !/icon|Failed to load/.test(e));
   ok(!real.length, 'no page error', real.join(' | '));
   code = T.end();

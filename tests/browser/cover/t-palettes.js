@@ -10,7 +10,10 @@ const test = async page => {
   await page.click('[data-tool="layouts"]');
 
   /* The 6 tiles: name, 4 swatches in the palette's colors. */
-  const pals = await page.$$eval('[data-pal]', (a) => a.map((b) => ({ name: b.getAttribute('aria-label'), title: b.title, sw: [...b.querySelectorAll('.cv-pal-sw span')].map((s) => getComputedStyle(s).backgroundColor) })));
+  // Found and read in ONE step. The panel paints itself again when My layouts has loaded (about 0.1 s later); $$eval finds
+  // first and reads after, and a tile that was replaced between the two has no color at all.
+  await page.waitForSelector('[data-pal]');
+  const pals = await E(() => [...document.querySelectorAll('[data-pal]')].map((b) => ({ name: b.getAttribute('aria-label'), title: b.title, sw: [...b.querySelectorAll('.cv-pal-sw span')].map((s) => getComputedStyle(s).backgroundColor) })));
   ok(pals.length === 6 && pals.every((p) => p.name === p.title && p.sw.length === 4), '6 palettes, each named, 4 swatches');
   ok(pals[1].name === 'Forest' && pals[1].sw.join(' ') === 'rgb(47, 74, 58) rgb(201, 162, 39) rgb(238, 242, 234) rgb(127, 168, 140)', `Forest's swatches: ${pals[1].sw.join(' ')}`);
   ok((await CV.txt(page, '.cv-pals')).replace(/\s+/g, ' ') === 'Navy and coral Forest Plum Teal Brick Charcoal', 'the names show under the swatches');

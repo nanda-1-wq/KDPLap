@@ -397,5 +397,27 @@ The trial: `docs/reviews/2026-12-24-v4-figure-editor-trial.md`. "Section 8" belo
 - **Later list (older than v4):** docx 9.5.1 gives every bookmark the id 1, in every Word file. Its own small job after v4, or earlier if Microsoft Word complains about the sample.
 - **For Part 9:** run format/t-engine-real.mjs to its end in Playwright's Chromium, and all of qc and write again.
 
+## Built in Part 9a (Dec 25)
+Security review, unstable tests, new Safari cases, docs. Nothing in `supabase/` changed.
+
+- **Security review of the whole diff** (`2026-12-25-v4-create-image-security.md`): 0 HIGH, 1 MEDIUM (fixed), 2 LOW, 7 INFO. No finding in `supabase/`.
+  - **M1, fixed:** a text saved through the API can hold about 300 figures in a section. Opening 08, and the builders of the EPUB, the Kindle preview and Word, then froze the tab (4 sections: 36.7 s). `js/figures/print.js` and `pictures.js` now work in slices of 50 ms (longest hang 73 and 84 ms), and the work ends when nobody waits for it. A normal book gives the same bytes.
+  - **L1, later:** 06 opens a section with 300 figures in one hang of about 9 s. Advice: draw in slices.
+  - **L2, later:** in a text made by hand, the code of a figure can form after `scrub` took the codes out, and prints as letters in the EPUB and Word. Advice: `scrub` once more on the words after the grammar.
+- **Unstable tests, the cause of each:**
+  - `cover/t-palettes`: the test. The Layouts panel paints itself again when My layouts has loaded, and `$$eval` finds first and reads after. Now one `evaluate`. 20 of 20.
+  - `write/t-e18-blanks`: the test. "Saved as v2" comes before the versions list is read again. It waits for the 2 rows. 20 of 20.
+  - The speed of `text-checks`: processor time against a fixed piece of work on the same text, the middle of 15 pairs, at most 1.35. Quiet Mac 0.81 to 0.90, very busy Mac 0.90 to 1.00, the check done twice 1.66 to 1.92.
+  - `run.sh` clears sessionStorage too: a file that ended early left its flags to the next one.
+  - `write/t-shots-v4-p5a`: updated to the 12 states of the menu and the panel. The card has its own sheet (Part 5b). Its pictures go to `tests/browser/shots/`, so the approved ones stay.
+- **Known to fail sometimes, not changed (advice):** `qc/t-marks` line 54 and `write/t-e18-draft` read before the page has drawn: wait for the row. `aplus/t-page-first` ("11 draws its own page again"), `cover/t-my` (a small picture of 0 x 0) and `write/t-fig-ed-refuse` (seen once): find the cause first. `cover/t-export` (43 s) and `qc/t-steps` (about 38 s) are over 30 s: split them. `publish/t-zip-same`: a wait of 20 s at step 9. The A+ helper `AP.pick` clicks again.
+- **New Safari cases, run in Chromium only** (`tests/safari/pages.mjs`): Open in 06 from 07 (2) and from 08's Ready box (1), the Kindle preview (1), the EPUB (1). On a copy of the app with the faults put in, the Open cases and the EPUB case fail. The whole list in Chromium: 223 of 223, 199 s.
+- **Docs:** CLAUDE.md (sections 6, 7, 8 and 9), `tests/README.md`, `tests/safari/README.md`. `THIRD-PARTY-NOTICES.md`: no change, v4 brought no new library, font or icon set.
+- **Tests:** Deno 3,060, generate 718, stock 154, none failed. The 3 fingerprints are equal. Chromium: format 708, export 133, publish 414, aplus 869, cover 2,586 (45 files, without the picture files), none failed. With node: `t-pictures` 19, `t-files` 33, `t-files-same` 12, `t-book` 98, `t-book-2` 53, `t-book-same` 28, `t-pdf` 63, `t-png` 23, `t-png-gray` 16, `t-same` 25, `t-svg` and `t-widths` all OK.
+- **For Part 9b:** `format/t-engine-real.mjs` to its end, every browser suite (`run.sh` changed for all of them), then real Safari.
+- **Decided at STOP 9a:** L1 and L2 wait until after v4. The new CLAUDE.md lines stay.
+- **Order after the merge:** 1. Improve on a whole paragraph also takes the next line. 2. L2 and L1. 3. The bookmark ids of the Word file.
+- **First in 9b:** qc/t-marks (line 54) and write/t-e18-draft wait for the row before they read it.
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

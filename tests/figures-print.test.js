@@ -251,6 +251,43 @@ Deno.test("prepare: nothing is loaded without a figure; the icon set only for an
   } finally { Object.assign(globalThis, { kdpTypstRun: was.r, kdpFontCmap: was.c, kdpCover: was.v }); }
 });
 
+/* ── Thousands of figures (Part 9a, security review M1) ── */
+
+// A text saved through the API can hold hundreds of figures in one section, each up to 40 ms of layout.
+// Counted, not timed: how often something else had a turn. With one long hang that is never.
+const slowBook = (n, tag) => model([chapter(Array.from({ length: n }, (_, i) =>
+  token({ v: 1, kind: "drawing", type: "venn", items: [`${tag}${i}`.padEnd(80, "i"), `o${i}`.padEnd(80, "i")], caption: "", alt: "x" })).join("\n\n"))]);
+async function withFonts(go) {
+  const was = { r: globalThis.kdpTypstRun, c: globalThis.kdpFontCmap };
+  globalThis.kdpTypstRun = { fetchChecked: () => Promise.resolve({ bytes: new Uint8Array(1) }) };
+  globalThis.kdpFontCmap = { widths: () => FONTS.classic.regular };
+  let turns = 0;
+  const timer = setInterval(() => { turns++; }, 0);
+  try { await go(() => turns); } finally { clearInterval(timer); Object.assign(globalThis, { kdpTypstRun: was.r, kdpFontCmap: was.c }); }
+}
+const ask = (m, live) => P.prepare({ model: m, style: "classic", trim: "6x9", ...(live ? { live } : {}) });
+
+Deno.test("prepare: a book with very many figures lets the page answer between them, and gives what make() gives", () => withFonts(async (turns) => {
+  const m = slowBook(60, "p"), before = turns(), r = await ask(m);
+  assert(turns() - before >= 5, `the page had ${turns() - before} turns`);
+  assertEquals(r, P.make({ model: m, style: "classic", trim: "6x9", faces: { regular: FONTS.classic.regular, bold: FONTS.classic.regular, italic: FONTS.classic.regular } }));
+}));
+
+Deno.test("prepare: it stops when nobody who asked still wants it, and only then; the next one who asks gets the whole book", () => withFonts(async () => {
+  const m = slowBook(60, "s");
+  let on = true;
+  const stop = setTimeout(() => { on = false; }, 0);
+  assertEquals((await assertRejects(() => ask(m, () => on))).kind, "stopped");
+  clearTimeout(stop);
+  assertEquals((await ask(m)).figures[0][0].length, 60);      // asked again: made from the start
+  const two = slowBook(60, "t");
+  let first = true;
+  const a = ask(two, () => first), b = ask(two);              // 08's check and its build share one run
+  setTimeout(() => { first = false; }, 0);
+  assertEquals((await b).figures[0][0].length, 60);
+  assertStrictEquals(await a, await b);
+}));
+
 Deno.test("app/book.html loads the figures of the print before the engine", () => {
   const html = Deno.readTextFileSync(new URL("../app/book.html", import.meta.url)), at = (f) => html.indexOf(`src="../js/${f}"`);
   assert(at("format/md2typst.js") > 0 && at("figures/paint-typst.js") > at("figures/layout.js"));
