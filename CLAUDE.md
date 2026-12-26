@@ -189,6 +189,7 @@ of a diagram or an infographic (`figure_suggest`), or the author starts empty; t
 | `design/` | Approved design: tokens, screens (40 = the NicheInk wordmark), logo |
 | `kdplapRoadMap/` | Roadmap. `kdp_roadmap_md.md` is the current plan. |
 | `CNAME`, `robots.txt` | Pages custom domain (written by GitHub) and the crawler rules for the site root |
+| `.nojekyll` | GitHub Pages serves the files as they are. Never delete it: our docs hold `{{`, and Jekyll would stop the build |
 | `KDP referance/`, `Inspriations/` | Private reference screenshots. Local only: not tracked, ignored by git. Never copy from them. |
 
 Browser tests, when HOME is not the owner's home folder (some sandboxes change it): Playwright looks for its
