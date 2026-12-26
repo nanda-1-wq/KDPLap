@@ -528,7 +528,12 @@
       otherRun: host.otherRun,
       announce: host.announce,
       confirm: host.confirm,
-      label: (place) => kdpFigureCardRules.placeLabel(host.chapters(), cur().id, cur().text, place.from === 'selection' ? place.end : place.at),
+      /** The number after Insert: counted at the spot where Insert puts the figure, not at the end of the selected text. */
+      label: (place, spot) => {
+        const R = kdpFigureCardRules, E = kdpFigureElement, ed = editor(), at = ed && spotNow(place, spot);
+        if (!at) return R.placeLabel(host.chapters(), cur().id, cur().text, place.from === 'selection' ? place.end : place.at);
+        return R.sectionLabels(host.chapters(), cur().id, E.all(ed).length + 1)[E.countBefore(ed, at)] || '';
+      },
       insert: insertFigure,
       save: saveFigure,
       menu: () => (menu ? menu.el : null),

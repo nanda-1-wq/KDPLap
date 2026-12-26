@@ -422,6 +422,7 @@ tests/browser/run.sh write t-fig-panel.js   # Create image in the menu, the 5 ro
 tests/browser/run.sh write t-fig-suggest.js # the call (8 keys, once), Cancel, every answer and error, hostile labels, Start empty for 11 types, typing and leaving
 # v4 Part 5b, the card with the figure
 tests/browser/run.sh write t-fig-card.js         # limits and pastes, a fast typist, input methods, the picture, alt text, the foot, keyboard, sizes, S8
+tests/browser/run.sh write t-fig-card-place.js   # the number on the card is the number the figure has after Insert: 13 places, Start empty then Cancel, 48 random selections with a fixed seed
 tests/browser/run.sh write t-fig-card-types.js   # fields, add and remove for the 11 types, the type switch, bar numbers, the icon search, too tall, too many characters, the answers of the early test
 tests/browser/run.sh write t-fig-card-numbers.js # Verify: no source: at open, after an edit, 02 Research slow or not there, the dashed edge, Remove this number
 tests/browser/run.sh write t-fig-card-leave.js   # the question before a figure is lost, Try again, a text replaced by another tab

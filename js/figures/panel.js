@@ -25,7 +25,8 @@
    host.save. Work is only what the author changed there, and it stays open when another text of the section comes.
 
    kdpFigurePanel.create(host) → { open, openAtCursor, openEdit, close, drop, lost, stays, work, confirm, busy, isOpen, contains, onInput }
-     host: els() · cur() · book() · flush() · otherRun() · announce(text) · confirm(question) · label(place) "Figure 1.1"
+     host: els() · cur() · book() · flush() · otherRun() · announce(text) · confirm(question)
+           label(place, spot) "Figure 1.1", the number the figure gets when it goes in at that spot
            menu() the Improve menu's element or null · placeMenu() · menuFocus() → false when it is gone
            focusBack(from) after the panel closed · changed() after a new state
            insert({ figure, origin, place, spot }) → { why } the figure is not in the text, or { done() } it is;
@@ -213,7 +214,7 @@
       say,
       bookId: () => host.book().id,
       section: () => host.cur().text,
-      label: (at) => host.label(at),
+      label: (at) => host.label(at, P.spot),
       cancel: () => ask('close').then((yes) => { if (yes) close(true); }),
       insert,
       again,

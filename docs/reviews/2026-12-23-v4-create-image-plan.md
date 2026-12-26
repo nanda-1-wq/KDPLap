@@ -416,7 +416,8 @@ Security review, unstable tests, new Safari cases, docs. Nothing in `supabase/` 
 - **Tests:** Deno 3,060, generate 718, stock 154, none failed. The 3 fingerprints are equal. Chromium: format 708, export 133, publish 414, aplus 869, cover 2,586 (45 files, without the picture files), none failed. With node: `t-pictures` 19, `t-files` 33, `t-files-same` 12, `t-book` 98, `t-book-2` 53, `t-book-same` 28, `t-pdf` 63, `t-png` 23, `t-png-gray` 16, `t-same` 25, `t-svg` and `t-widths` all OK.
 - **For Part 9b:** `format/t-engine-real.mjs` to its end, every browser suite (`run.sh` changed for all of them), then real Safari.
 - **Decided at STOP 9a:** L1 and L2 wait until after v4. The new CLAUDE.md lines stay.
-- **Order after the merge:** 1. Improve on a whole paragraph also takes the next line (**done Dec 26**). 2. L2 and L1: moved to the launch list (owner, Dec 26). 3. The bookmark ids of the Word file (**done Dec 26**). 4. The figure number on the Create image card can be wrong when the selection goes from a paragraph over a figure into the heading below (Start empty). The number in the text is right.
+- **Order after the merge:** 1. Improve on a whole paragraph also takes the next line (**done Dec 26**). 2. L2 and L1: moved to the launch list (owner, Dec 26). 3. The bookmark ids of the Word file (**done Dec 26**). 4. The figure number on the Create image card when the selection goes over a figure into the heading below (**done Dec 26**).
+- **Later, low (Dec 26):** the number on an open Create image card is asked once. A figure cut or pasted above it meanwhile does not change it. The number in the text is right.
 - **First in 9b:** qc/t-marks (line 54) and write/t-e18-draft wait for the row before they read it.
 
 ## Built in Part 9b (Dec 25 and 26)

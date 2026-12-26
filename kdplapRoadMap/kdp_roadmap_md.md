@@ -248,7 +248,7 @@ Status: ✅ done (E1 to E12, both review gates)
   1. Improve on a whole paragraph also takes the next line (**done Dec 26**)
   2. The two low security points (L2, L1): moved to the launch list (owner, Dec 26)
   3. The bookmark ids of the Word file (**done Dec 26**)
-  4. The figure number on the Create image card can be wrong when the selection goes from a paragraph over a figure into the heading below (Start empty). The number in the text is right.
+  4. The figure number on the Create image card when the selection goes over a figure into the heading below (**done Dec 26**)
 - Stage 2 (Line drawing, Photo style and Your own style, with an outside image service): designs approved (101 to 103), not started. It begins with a provider find-out, on the owner's word.
 - Plan / reports: plan `docs/reviews/2026-12-23-v4-create-image-plan.md`; security review `2026-12-25-v4-create-image-security.md`; live check `2026-12-26-v4-create-image-live.md`
 

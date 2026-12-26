@@ -21,6 +21,7 @@
      spot(ed, range, fromSelection) → where a new figure goes (table 4b of the plan): { block, start }.
                           block: under it, or in it when it is an empty line; null: the end, or with start the top
      standsAt(ed, spot)   the same place in the editor as it is now, or null when it is gone
+     countBefore(ed, spot) → how many figures of the editor stand before that place. A block that is a figure counts
      watch(ed, host) → { paint, mark, stop }   draws, numbers and marks the figures of one editor
        host: canEdit() · labels(n) the n names "Figure 1.1", … · trim() · pickedNow(words) a figure was selected
      waiting()            true while drawn figures wait for the book's font or the icons: they are drawn once more
@@ -107,6 +108,12 @@
     box.append(above.cloneContents());
     const n = MD.parse(MD.fromDom(box)).length;
     return n ? { block: ed.childNodes[n - 1] || null, start: false } : { block: null, start: !!ed.firstChild };
+  }
+
+  function countBefore(ed, { block, start }) {
+    const figs = all(ed);
+    if (!block) return start ? 0 : figs.length;
+    return figs.filter((f) => f === block || (block.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_PRECEDING)).length;
   }
 
   /* ── The drawing ── */
@@ -230,5 +237,5 @@
     return me;
   }
 
-  root.kdpFigureElement = Object.freeze({ EDIT_OFF, make, isFigure, tokenOf, all, range, select, caret, selectFigure, topOf, picked, spot, standsAt, watch, waiting });
+  root.kdpFigureElement = Object.freeze({ EDIT_OFF, make, isFigure, tokenOf, all, range, select, caret, selectFigure, topOf, picked, spot, standsAt, countBefore, watch, waiting });
 })(globalThis);

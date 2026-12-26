@@ -16,7 +16,7 @@
            say(text) announces · cancel() · failed() the first picture could not be drawn
            again(type) one new call: "" when it started, else why not
            insert({ figure, origin, changed }) Insert or Save → "" when it is in the text and the card is closed, else why not
-           bookId() · section() the open section's text · label(place) "Figure 1.1"
+           bookId() · section() the open section's text · label(place) "Figure 1.1", asked once, when the card opens
      open({ figure, numbers, origin, place, asked, mode, number })
        figure   a figure that passed kdpFigures.check, or an empty one
        numbers  the server's numbers with no source: [{ text, place }]
