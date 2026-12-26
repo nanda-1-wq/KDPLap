@@ -234,8 +234,25 @@ Status: ✅ done (E1 to E12, both review gates)
 - Later (after stage 3): the list is in `docs/reviews/2026-12-17-v3-stage3-plan.md`, section "Later (after stage 3)"
 - Plan / reports: plan `docs/reviews/2026-12-17-v3-stage3-plan.md`; sweep `2026-12-22-v3-stage3-sweep.md`; security review `2026-12-22-v3-stage3-security.md`; live check `2026-12-22-v3-stage3-live.md`
 
+## v4 · Create image in 06 · stage 1 (Diagram + Infographic) · ✅ done (Dec 26; main 7314b69, live on nicheink.com)
+- [x] The Create image panel and the result card in 06 (designs 100 to 100d, and card S14 on 101)
+- [x] 8 diagrams and 3 infographics, drawn by NicheInk
+- [x] Suggest from my text (one AI call) or Start empty
+- [x] Edit, Remove, Undo and copy of a figure in the editor
+- [x] The figure rows in 07, and the AI answer in 10 counts the figures whose words AI suggested
+- [x] Figures in the Print PDF, EPUB, Kindle preview, Word file and Markdown
+- [x] Migration 0045 `figures` live; generate platform version 53 live
+- [x] Live check on the test account passed (on generate 52; its two findings are fixed in c638b61, and 3 more Venn calls on generate 53 were right); security review 0 high, 1 medium (fixed), 2 low (for later)
+- [x] Full proof 9,195 browser checks, no real failure (before the Safari fix of Part 9b; every suite that loads 06 ran again after it); real Safari 218 of 225 passed, 0 failed, 7 not run (they need an input method)
+- Later (after stage 1), in this order; the rest is in the plan, in its "Later list" lines:
+  1. Improve on a whole paragraph also takes the next line
+  2. The two low security points (L2, L1)
+  3. The bookmark ids of the Word file
+- Stage 2 (Line drawing, Photo style and Your own style, with an outside image service): designs approved (101 to 103), not started. It begins with a provider find-out, on the owner's word.
+- Plan / reports: plan `docs/reviews/2026-12-23-v4-create-image-plan.md`; security review `2026-12-25-v4-create-image-security.md`; live check `2026-12-26-v4-create-image-live.md`
+
 ## Next
-v2 building and v3 RELEASE (stages 1 to 3) are done. Live: migrations up to 0044, generate platform version 49 and stock platform version 6 (Dec 22). Publishing the real book stays the owner's choice.
+v2 building, v3 RELEASE (stages 1 to 3) and v4 Create image stage 1 are done. Live: migrations up to 0045, generate platform version 53 and stock platform version 6 (Dec 26).
 - E22 09 AI cover images: cancelled by the owner (Dec 8).
 - Next: the owner's pick.
 
