@@ -172,8 +172,86 @@ In `docs/reviews/v4-create-image/part10/`. Each was opened: no e-mail address, n
 
 ## 9. Not checked live
 
-- The new Venn prompt of Part 10b: it needs the deploy of generate and 3 Venn calls.
-- **Safari.** STOP 9b asked for one full Safari list in a quiet run in Part 10, before the merge. This task excluded Safari, so it is still open.
+- Done later the same day, in Part 10c (§10): the new Venn prompt of Part 10b with 3 real calls, and the Safari list that STOP 9b asked for.
+- **An input method** (Japanese, Arabic) in Safari: 7 cases that the driver cannot run.
 - Comparison, Cycle, Timeline, Tree, Key numbers and Icon list with real calls in this part. A number whose source is only in 02 Research. A passage that does not fit its type.
 
 **STOP 10.** Waiting for review.
+
+## 10. After Part 10b: 3 Venn calls and the full Safari list (Part 10c, Dec 26)
+
+**Result: the 3 Venn answers are right, and the Safari list has no failed case.** Code c638b61, generate platform 53 (deployed from c638b61), database 0001 to 0045. No file of the app or of the tests was changed. This section is newer than the words "Not deployed yet" in §4.
+
+### The 3 Venn calls
+
+Test account and test book 4e2dde85 only, section d55ba964, hidden Chromium. The guard: at most 3 paid calls, only `figure_suggest` with type venn, only with these 3 passages, and no save with a figure in it.
+**Window (UTC):** 09:33:55 to 09:36:25, the paid calls 09:34:30 to 09:35:58. 3 calls, **$0.0139**, all with `claude-sonnet-5-5`.
+
+| # | Circles | Usage row | Seconds | Tokens in / out | Cost | Verdict |
+|---|---|---|---|---|---|---|
+| V1 | Worry, Tiredness | 496 | 3.1 | 1,656 / 127 | $0.0046 | Right. This passage went wrong in §3. The shared part is in the alt text. |
+| V2 | A walk, A warm bath | 497 | 3.2 | 1,655 / 145 | $0.0048 | Right. The shared part is in the alt text. |
+| V3 | Good sleep, Gentle movement, Regular meals | 498 | 4.2 | 1,652 / 130 | $0.0046 | Right: three real things stay three circles. The shared part is in the caption and the alt text. |
+
+No circle is a word for the shared part, and no fact was invented. Claude chat read the server log for 09:33 to 09:37 UTC: 3 answers, no error, and our guard took no circle out. So the prompt alone was enough. The alt texts of V1, V2 and V3 still count the circles (O4).
+
+**The answers** (each also had `"v":1,"kind":"drawing"` and `"fits":true`):
+
+```json
+{"type":"venn","items":["Worry","Tiredness"],"caption":"Worry and tiredness are easy to mix up","alt":"Venn diagram with two circles: Worry (fast thoughts, tight chest) and Tiredness (heavy eyes, slow steps). The overlap is a short temper and trouble focusing.","numbers":[]}
+{"type":"venn","items":["A walk","A warm bath"],"caption":"A walk and a warm bath calm you in different ways, yet share some benefits","alt":"Venn diagram with two circles: a walk, which uses up restless energy and gives daylight, and a warm bath, which loosens tight muscles and slows you down. The overlap: both lower stress and give time away from your phone.","numbers":[]}
+{"type":"venn","items":["Good sleep","Gentle movement","Regular meals"],"caption":"Sleep, movement and meals support each other and keep your mood calm","alt":"Venn diagram with three overlapping circles: good sleep, gentle movement and regular meals. Where all three overlap, they keep your mood calm through the day.","numbers":[]}
+```
+
+**The passages** (made up; V1 is the Venn passage of §3):
+
+- V2: "A walk and a warm bath calm you in different ways. A walk uses up restless energy and gives you daylight. A warm bath loosens tight muscles and slows you down. Both lower your stress, and both give you time away from your phone."
+- V3: "Good sleep, gentle movement and regular meals support each other. Sleep gives your body time to repair. Movement eases stiff muscles. Meals keep your energy steady. All three together keep your mood calm through the day."
+
+**Put back:** every card was cancelled, nothing was inserted. Restore of v8 in 06: v10 is current, md5 `ed1457360287e1a3895cc5fa2a50980c`, Draft, no draft kept. No figure in a current text or a draft of the test user. Claude chat saw the same in the database.
+
+**What stays behind:** 2 versions of the section, v9 (the 3 passages, no figure) and v10 (the old text), and 3 rows in `ai_usage`, 496 to 498. 07 of the test book says that its check is out of date, because the text changed and came back. It was not run again. The 08 exports still count as current.
+
+**The script:** 31 of 32 checks passed. The one that did not was my script's own: it selected too much text for V2. It stopped before anything was sent, so it cost no call.
+
+**Pictures**, in `docs/reviews/v4-create-image/part10c/`, each opened, no e-mail address and no account name: `01-v1-worry-tiredness.png`, `02-v2-walk-bath.png`, `03-v3-sleep-movement-meals.png`.
+
+### The full Safari list
+
+Safari 27.3, 225 cases: **218 pass, 0 fail, 7 not run.** It was not one single run:
+
+1. **First run, 09:40:44 to 09:44:22 UTC.** The guard stopped it because someone touched the Mac. Up to then 86 cases had passed, 0 failed, and 6 were not run. Groups 1 to 8 were complete and count. Group 9 was cut and does not count.
+2. **Groups 9 to 25, one by one, 10:33:39 to 10:42:23 UTC,** on the same commit. Each came to its end with the right number of cases. No case had to be repeated.
+
+| Group | Pass | Fail | Not run |
+|---|---|---|---|
+| 1 Insert | 18 | 0 | 0 |
+| 2 Undo and Redo | 7 | 0 | 0 |
+| 3 Keys | 13 | 0 | 0 |
+| 4 Clipboard | 9 | 0 | 0 |
+| 5 Mouse | 11 | 0 | 0 |
+| 6 Around it | 14 | 0 | 0 |
+| 7 Input method | 0 | 0 | 6 |
+| 8 Autosave | 1 | 0 | 0 |
+| 9 Insert from the card | 17 | 0 | 0 |
+| 10 Insert is refused | 8 | 0 | 0 |
+| 11 The three holes | 7 | 0 | 0 |
+| 12 Old bugs | 10 | 0 | 0 |
+| 13 The steps start new | 3 | 0 | 0 |
+| 14 Numbers | 3 | 0 | 0 |
+| 15 Hostile text | 1 | 0 | 0 |
+| 16 Over a Verify mark | 23 | 0 | 1 |
+| 17 Toolbar and a mark | 15 | 0 | 0 |
+| 18 Edit from the card | 11 | 0 | 0 |
+| 19 Save is refused | 13 | 0 | 0 |
+| 20 Edit, small rules | 12 | 0 | 0 |
+| 21 Up and Down | 8 | 0 | 0 |
+| 22 A refusal is heard | 4 | 0 | 0 |
+| 23 Improve is off | 3 | 0 | 0 |
+| 24 Open in 06 | 5 | 0 | 0 |
+| 25 Kindle and EPUB | 2 | 0 | 0 |
+| **All 225** | **218** | **0** | **7** |
+
+**Not run**, because the driver has no input method: Japanese right before a figure, Arabic right before a figure, Japanese right after a figure, Arabic right after a figure, Japanese while a figure is selected, Japanese over a selection that holds a figure (group 7), and an input method over a Verify mark (group 16).
+
+**STOP 10c.** Waiting for review.

@@ -450,7 +450,10 @@ The full proof. One fault of v4 found, in real Safari only, and fixed. Nothing i
 - **Decided at STOP 9b:** one full Safari list in a single quiet run in Part 10, before the merge. Microsoft Word does not stop the merge: it is not on the owner's Mac, and he opened the sample files on Dec 25 and found them ok.
 
 ## Built in Part 10, live check (Dec 26)
-The app passes A to J, 5 calls for $0.0264, everything put back (`2026-12-26-v4-create-image-live.md`). Claude chat read the server log on Dec 26: no error, no text of the book. F1 (the prompt let "Both" become a third circle of a Venn) and F2 (words on the card) are fixed in Part 10b. Still open: the quiet Safari list of STOP 9b, before the merge.
+The app passes A to J, 5 calls for $0.0264, everything put back (`2026-12-26-v4-create-image-live.md`). Claude chat read the server log on Dec 26: no error, no text of the book. F1 (the prompt let "Both" become a third circle of a Venn) and F2 (words on the card) are fixed in Part 10b. The quiet Safari list of STOP 9b was still open then.
+
+**Part 10c (Dec 26), after the deploy of Part 10b (generate platform 53):** 3 real Venn calls for $0.0139, all right: 2, 2 and 3 circles, none for the shared part. By the server log the prompt alone was enough. The section was put back.
+The Safari list on c638b61: 225 cases, 218 pass, 0 fail, 7 not run (input method). The first run was stopped by a touch after 86 passes. Groups 1 to 8 count from it, and groups 9 to 25 then ran one by one. Details: §10 of the live report.
 
 ## Built in Part 10b, two small fixes (Dec 26)
 - **F1, the prompt:** the Venn line, for Venn and Auto only, says that each circle is one of the things that overlap, and that what they share is never a circle. It goes in the caption or the alt text.
