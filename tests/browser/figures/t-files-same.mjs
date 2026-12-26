@@ -1,8 +1,9 @@
 // node tests/browser/figures/t-files-same.mjs   (from the repo root; Playwright's Chromium, about 25 s)
 // v4 Create image, Part 8b: a book with no figure gives the files it gave before. The code of before Part 8b (commit
 // 182d999, read with git show, nothing is checked out) and the code of now make the same book:
-//   the EPUB: the same zip, byte for byte;   the Word file: every part the same (without its two dates and the
-//   random ids the library gives the links);   the Markdown: the same text;   the print: the same main.typ and the same PDF, byte for byte.
+//   the EPUB: the same zip, byte for byte;   the Word file: every part the same (without its two dates, the
+//   random ids the library gives the links, and the ids of the bookmarks: all 1 before Dec 26, now 1, 2, 3 and on,
+//   tests/export-build.test.js);   the Markdown: the same text;   the print: the same main.typ and the same PDF, byte for byte.
 // 4 styles x 2 trims, and one book with every setting and book part. The text has quotes, primes and what could look
 // like a figure. Controls: a changed word is seen in each file, and the two pages have different code.
 import { execFileSync } from 'node:child_process';
@@ -51,6 +52,7 @@ try {
   const word = async (b64) => {
     const ids = [];
     return JSON.stringify([...await unzip(Buffer.from(b64, 'base64'))].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([n, t]) => [n, (n === 'docProps/core.xml' ? t.replace(/(<dcterms:(?:created|modified)[^>]*>)[^<]*/g, '$1') : t)
+      .replace(/(<w:bookmark(?:Start w:name="[^"]*"|End) w:id=")\d+(?=")/g, '$1n')
       .replace(/rId[a-z0-9_-]{21}/g, (id) => { if (!ids.includes(id)) ids.push(id); return `link ${ids.indexOf(id)}`; })]));
   };
   const both = async (o, name) => {

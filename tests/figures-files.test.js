@@ -316,7 +316,9 @@ Deno.test("Word: every picture has its own id: 1, 2, 3 and on, in the order of t
   assertEquals(ids(w.xml), upTo(15));
   const names = [...w.xml.matchAll(/<wp:docPr id="\d+" name="([^"]*)"/g)].map((x) => x[1]);
   assertEquals([names[0], names[2], names.at(-2), names.at(-1)], ["Figure 1", "Figure 3", "Figure 4.2", "Figure 4.3"]);
-  assert(w.xml.includes("<w:bookmarkStart ") && !/<w:bookmarkStart [^>]*w:id="(?!1")/.test(w.xml), "the bookmarks are as the library makes them");
+  const marks = [...w.xml.matchAll(/<w:bookmarkStart [^>]*w:id="([^"]*)"/g)].map((x) => x[1]);
+  assert(marks.length > 1);
+  assertEquals(marks, upTo(marks.length), "the bookmarks have a count of their own: 1, 2, 3 and on too");
   assertEquals(ids((await word([chapter(two)])).xml), ["1", "2"]);   // not 16, 17
 });
 

@@ -246,8 +246,8 @@ Status: ✅ done (E1 to E12, both review gates)
 - [x] Full proof 9,195 browser checks, no real failure (before the Safari fix of Part 9b; every suite that loads 06 ran again after it); real Safari 218 of 225 passed, 0 failed, 7 not run (they need an input method)
 - Later (after stage 1), in this order; the rest is in the plan, in its "Later list" lines:
   1. Improve on a whole paragraph also takes the next line (**done Dec 26**)
-  2. The two low security points (L2, L1)
-  3. The bookmark ids of the Word file
+  2. The two low security points (L2, L1): moved to the launch list (owner, Dec 26)
+  3. The bookmark ids of the Word file (**done Dec 26**)
   4. The figure number on the Create image card can be wrong when the selection goes from a paragraph over a figure into the heading below (Start empty). The number in the text is right.
 - Stage 2 (Line drawing, Photo style and Your own style, with an outside image service): designs approved (101 to 103), not started. It begins with a provider find-out, on the owner's word.
 - Plan / reports: plan `docs/reviews/2026-12-23-v4-create-image-plan.md`; security review `2026-12-25-v4-create-image-security.md`; live check `2026-12-26-v4-create-image-live.md`
@@ -292,6 +292,10 @@ Google Drive export · browser extension.
   changed only its wordmark, chip, lead, description, title and footer (design 40).
 - Responsive on all devices: every page works on phones, tablets and desktops, with a mobile layout.
 - App dark mode.
+
+**Launch list (owner, Nov 28; before sign-ups open, together with the landing page).** The full list is in the project brief. From the Create image security review (`docs/reviews/2026-12-25-v4-create-image-security.md`):
+- L2: the code of a figure can come back as text in the EPUB, Word or Markdown file when a hand-made text breaks it.
+- L1: 06 opens a section with hundreds of figures in one long hang. Only a text saved through the API has so many.
 
 ## v4 · Business
 Research Vault · Templates · Assets · Launch tracker · Analytics (royalty report upload) ·

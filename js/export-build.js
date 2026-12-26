@@ -300,13 +300,17 @@
   }
 
   function toDocx(model, docx, { year, figures = null }) {
-    const { Document, Paragraph, TextRun, ImageRun, HeadingLevel, AlignmentType, Footer, PageNumber, InternalHyperlink, ExternalHyperlink, Bookmark, LevelFormat, SectionType } = docx;
+    const { Document, Paragraph, TextRun, ImageRun, HeadingLevel, AlignmentType, Footer, PageNumber, InternalHyperlink, ExternalHyperlink, BookmarkStart, BookmarkEnd, LevelFormat, SectionType } = docx;
     const m = printed(model);
     // K18: every string the Word file holds goes through xmlSafe: the book fields here (before the trim and
     // the "Untitled book" fallback), all other text in Run().
     const b = { ...(m.book || {}) };
     for (const k of ['title', 'subtitle', 'pen_name']) if (typeof b[k] === 'string') b[k] = xmlSafe(b[k]);
     const Run = (o) => new TextRun(typeof o === 'string' ? xmlSafe(o) : typeof o.text === 'string' ? { ...o, text: xmlSafe(o.text) } : o);
+    // The words of a heading in their bookmark. The library's own Bookmark starts a new count each time (docx 9.5.1),
+    // so each one had the id 1, and Word wants them all different: 1, 2, 3 and on here, in the order of the file.
+    let markNo = 0;
+    const marked = (name, text) => { const id = ++markNo; return [new BookmarkStart(name, id), Run(text), new BookmarkEnd(id)]; };
     const pg = pageFor(b.trim);
     const page = { size: pg.size, margin: { ...pg.margin, header: 576, footer: 576, gutter: 0 } };
 
@@ -398,7 +402,7 @@
     const partParas = (p, breakBefore) => {
       if (p.title) {
         return [new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: breakBefore, keepNext: true,
-          children: [new Bookmark({ id: anchorPart(p), children: [Run(p.title)] })] }), ...body(p.content)];
+          children: marked(anchorPart(p), p.title) }), ...body(p.content)];
       }
       // Every block becomes one centered paragraph (a list item or a heading too), a third down the page.
       // K19: a quote's blocks too (centered, no quote indent), and links in the text.
@@ -411,7 +415,7 @@
     // E19: References: Heading 1 with its bookmark (so the contents link lands), then one paragraph per entry,
     // a hanging indent of 0.25 in (360 twips), 6 pt above, the words as sent (Run escapes them; no link in Word).
     const refParas = (p, breakBefore) => [new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: breakBefore, keepNext: true,
-      children: [new Bookmark({ id: anchorPart(p), children: [Run(p.title)] })] }),
+      children: marked(anchorPart(p), p.title) }),
     ...p.entries.map((e) => new Paragraph({ style: 'BodyFirst', indent: { left: 360, hanging: 360 }, spacing: { before: 120 }, children: [Run(oneLine(e))] }))];
     for (const k of ['dedication', 'epigraph']) if (partOf(m, k)) front.push(...partParas(partOf(m, k), newPage()));
     if (m.parts.contents) {
@@ -427,7 +431,7 @@
     const main = [];
     m.chapters.forEach((c, i) => {
       main.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: i > 0, keepNext: true,
-        children: [new Bookmark({ id: anchorOf(c, i), children: [Run(chapterHeading(c))] })] }));
+        children: marked(anchorOf(c, i), chapterHeading(c)) }));
       c.sections.forEach((s, si) => {
         if (s.title) main.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, children: runs(s.title) }));
         main.push(...body(s.content, figures && figures[i] && figures[i][si]));

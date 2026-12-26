@@ -562,3 +562,42 @@ Deno.test("E19 5b DOCX: <script>, 10,000 chars and javascript: are plain text ru
   const xmlBody = (x) => x.replace(/^<\?xml[^?]*\?>\s*/, "");
   assertEquals(wellFormed("word/document.xml", xmlBody(files.get("word/document.xml"))), true);
 });
+
+/* ── The ids of the bookmarks: docx 9.5.1 gave each one the id 1 ── */
+/** Every part with a heading, References, an Introduction, 3 chapters and a Conclusion. */
+const marksData = () => {
+  const d = refsData(), third = { id: "c3", kind: "chapter", position: 4, title: "Standing up", sections: [
+    { id: "s31", position: 1, title: "", status: "final", version: v("v31", "Stand up slowly.") }] };
+  return { ...d, chapters: [...d.chapters.slice(0, 3), third, { ...d.chapters[3], position: 5 }] };
+};
+const MARKS = ["part-foreword", "part-preface", "chapter-1", "chapter-2", "chapter-3", "chapter-4", "chapter-5", "part-acknowledgments", "part-references", "part-about-author"];
+/** The starts and the ends of the bookmarks, in the order of the file: ["start 1", "end 1", …]. */
+const marksOf = (doc) => [...doc.matchAll(/<w:bookmark(Start|End)\b[^>]*?\bw:id="([^"]*)"[^>]*\/>/g)].map((m) => `${m[1].toLowerCase()} ${m[2]}`);
+/** n bookmarks: 1, 2, 3 and on, each one closed before the next one opens. */
+const inOrder = (n) => Array.from({ length: n }, (_, i) => [`start ${i + 1}`, `end ${i + 1}`]).flat();
+
+Deno.test("DOCX: every bookmark has its own id, 1, 2, 3 and on in the order of the file, and its end follows it", async () => {
+  const { doc, files } = await build(ON, marksData());
+  assertEquals(marksOf(doc), inOrder(MARKS.length));
+  assertEquals(count(doc, /<w:bookmark/g), 2 * MARKS.length, "none is missed by the pattern above");
+  assertEquals(wellFormed("word/document.xml", files.get("word/document.xml").replace(/^<\?xml[^?]*\?>\s*/, "")), true);
+});
+
+Deno.test("DOCX: the names of the bookmarks, their headings and the contents links stay as they were", async () => {
+  const { doc } = await build(ON, marksData());
+  const marks = [...doc.matchAll(/<w:bookmarkStart w:name="([^"]+)" w:id="[^"]*"\/>([\s\S]*?)<w:bookmarkEnd w:id="[^"]*"\/>/g)];
+  assertEquals(marks.map((m) => m[1]), MARKS);
+  assertEquals(marks.map((m) => ent(visible(m[2]))), ["Foreword", "Preface", "Introduction", "Chapter 1: Getting started", "Chapter 2: Seated twists", "Chapter 3: Standing up", "Conclusion", "Acknowledgments", "References", "About the author"]);
+  assertEquals([...doc.matchAll(/<w:hyperlink[^>]*w:anchor="([^"]+)"/g)].map((m) => m[1]), MARKS);
+});
+
+Deno.test("DOCX: a second file made right after the first one starts its bookmarks at 1 again", async () => {
+  const m = R.model(marksData(), { include: "all", format: "docx", ...ON });
+  const [one, two] = [X.toDocx(m, docx, { year: 2026 }), X.toDocx(m, docx, { year: 2026 })];
+  for (const d of [one, two]) assertEquals(marksOf((await unzip(await docx.Packer.toArrayBuffer(d))).get("word/document.xml")), inOrder(MARKS.length));
+});
+
+Deno.test("DOCX: a book with one chapter and no parts has one bookmark, id 1", async () => {
+  const { doc } = await build({}, { ...DATA, chapters: [DATA.chapters[1]] });
+  assertEquals(marksOf(doc), ["start 1", "end 1"]);
+});

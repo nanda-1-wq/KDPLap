@@ -394,7 +394,7 @@ The trial: `docs/reviews/2026-12-24-v4-figure-editor-trial.md`. "Section 8" belo
 - **Changed old checks:** `figures-layout` expects curly quotes in the labels; `md-grammar` lists two more names (`smarten`, `curl`); `qc-figures` and `figure-card` load `md-grammar.js`, which the layout needs now. Second round: `t-png` asks for one gray channel where it asked for RGB, and `shared-png` reads both kinds. No check became weaker.
 - **Pictures and samples:** `v4-create-image/part8b/`.
 - **Known limits:** at text size L a 4-column table breaks some words, a few without a hyphen (capital first letter in Chromium). Word was opened with LibreOffice, not with Microsoft Word. No real Kindle and no Kindle Previewer.
-- **Later list (older than v4):** docx 9.5.1 gives every bookmark the id 1, in every Word file. Its own small job after v4, or earlier if Microsoft Word complains about the sample.
+- **Later list (older than v4):** docx 9.5.1 gives every bookmark the id 1, in every Word file. Its own small job after v4, or earlier if Microsoft Word complains about the sample. **Done Dec 26:** 1, 2, 3 and on, in the order of the file.
 - **For Part 9:** run format/t-engine-real.mjs to its end in Playwright's Chromium, and all of qc and write again.
 
 ## Built in Part 9a (Dec 25)
@@ -416,7 +416,7 @@ Security review, unstable tests, new Safari cases, docs. Nothing in `supabase/` 
 - **Tests:** Deno 3,060, generate 718, stock 154, none failed. The 3 fingerprints are equal. Chromium: format 708, export 133, publish 414, aplus 869, cover 2,586 (45 files, without the picture files), none failed. With node: `t-pictures` 19, `t-files` 33, `t-files-same` 12, `t-book` 98, `t-book-2` 53, `t-book-same` 28, `t-pdf` 63, `t-png` 23, `t-png-gray` 16, `t-same` 25, `t-svg` and `t-widths` all OK.
 - **For Part 9b:** `format/t-engine-real.mjs` to its end, every browser suite (`run.sh` changed for all of them), then real Safari.
 - **Decided at STOP 9a:** L1 and L2 wait until after v4. The new CLAUDE.md lines stay.
-- **Order after the merge:** 1. Improve on a whole paragraph also takes the next line (**done Dec 26**). 2. L2 and L1. 3. The bookmark ids of the Word file. 4. The figure number on the Create image card can be wrong when the selection goes from a paragraph over a figure into the heading below (Start empty). The number in the text is right.
+- **Order after the merge:** 1. Improve on a whole paragraph also takes the next line (**done Dec 26**). 2. L2 and L1: moved to the launch list (owner, Dec 26). 3. The bookmark ids of the Word file (**done Dec 26**). 4. The figure number on the Create image card can be wrong when the selection goes from a paragraph over a figure into the heading below (Start empty). The number in the text is right.
 - **First in 9b:** qc/t-marks (line 54) and write/t-e18-draft wait for the row before they read it.
 
 ## Built in Part 9b (Dec 25 and 26)
