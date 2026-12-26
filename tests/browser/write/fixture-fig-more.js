@@ -72,7 +72,7 @@ const figMore = () => {
   row('the cursor in an empty line: in it', j(P1, P3), async (x) => { await x.caret('block.|'); await x.key('Enter'); }, 'cursor', j(P1, '<F?>', P3));
   row('an empty section', '', async () => {}, 'cursor', '<F?>');
   row('no cursor: at the end of the section', j(P1, P3), (x) => x.noCaret(), 'cursor', j(P1, P3, '<F?>'));
-  // Improve takes a whole paragraph together with the next line when that is a heading or a list. The figure must not.
+  // The end of the selection stands right before the list. Neither the passage (t-improve-end.js) nor the figure goes into it.
   row('a paragraph over a list, all of it selected: under the paragraph', j(P1, UL, P3), at('|First', 'block.|'), 'selected', j(P1, '<F?>', UL, P3));
 
   add(CARD, 'a double click puts in one figure, and selects no word under the card', j(P1, P2, P3), async (x) => {

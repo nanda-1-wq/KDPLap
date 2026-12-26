@@ -823,7 +823,8 @@ on Custom; `t-queue` the Fix major queue, every state from 6 to 10b. `t-selectio
 bold, italic, list items, headings and a marker, the whole section (also with Ctrl+A), and right
 after typing (the draft is saved first). Pipe it into the function's own rule:
 `tests/browser/run.sh write t-selection.js | deno run tests/browser/write/selection-check.ts`
-(one more PASS per case; exit 1 on a FAIL). `t-timing` (G2) types 50 characters into a 16,000-word section at normal and 4x slower
+(one more PASS per case; exit 1 on a FAIL). `t-improve-end` checks where a selection ends: a whole paragraph or list item
+above a heading, a list or bold words, with a real triple click and exactly selected, is sent alone. `t-timing` (G2) types 50 characters into a 16,000-word section at normal and 4x slower
 CPU, with the Versions and the Checks tab open. It prints the time per keystroke as INFO lines
 (never a pass or fail) and checks only that the typing arrives and the panel stays right. The write
 mock answers Generate section through the page's own `fetch` with a stream

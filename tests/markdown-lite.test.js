@@ -4,9 +4,12 @@
 // nodeName, nodeValue, childNodes). The browser suite (tests/browser/write)
 // runs it on the real editor.
 import { assertEquals } from "jsr:@std/assert@1";
+import "../js/shared/figures.js";
 import "../js/markdown-lite.js";
+import "../js/sentences.js";
 
 const M = globalThis.kdpMarkdown;
+const S = globalThis.kdpSentences;
 const t = (text) => ({ nodeType: 3, nodeName: "#text", nodeValue: text, childNodes: [] });
 const el = (tag, ...children) => ({ nodeType: 1, nodeName: tag.toUpperCase(), childNodes: children.map((c) => (typeof c === "string" ? t(c) : c)) });
 const root = (...children) => el("div", ...children);
@@ -155,6 +158,8 @@ const readHtml = (html) => {
     if (m[1]) { stack.pop(); continue; }
     const n = el(m[2]);
     if (/data-flag="1"/.test(m[3])) n.getAttribute = (k) => (k === "data-flag" ? "1" : null);
+    const fig = m[3].match(/data-fig="([^"]+)"/);
+    if (fig) n.getAttribute = (k) => (k === "data-fig" ? fig[1] : null);
     cur.childNodes.push(n);
     if (m[2] !== "br" && !m[4]) stack.push(n);
   }
@@ -236,6 +241,123 @@ Deno.test("fromDomMap: element boundaries, the pill, the text edges", () => {
   const at = SECTION.indexOf("- Sit near");
   assertEquals(sec.domPoint(at, "start").node.nodeValue, "Sit near the front of your chair");
   assertEquals(sec.domPoint(0, "start").node.nodeValue, "Shoulder rolls, both ways");
+});
+
+/* ── mdEnd: the end of a selection. The Markdown signs of the next line are not in it. ── */
+
+/** The paragraphs, headings, list items and figures of a tree, in order. */
+const blocksOf = (n, out = []) => { for (const k of n.childNodes) /^(UL|OL)$/.test(k.nodeName) ? blocksOf(k, out) : out.push(k); return out; };
+const PARA = "Lift your shoulders. Then roll them back.";
+const FIGURE = globalThis.kdpFigures.encode({ v: 1, kind: "drawing", type: "steps", items: ["Lift", "Roll", "Rest"], caption: "One roll", alt: "Three steps: lift, roll, rest." }, "m");
+
+Deno.test("mdEnd: a whole block ends at its own last character, never in the next line", () => {
+  // [what stands under it, the text, the selected block, what Improve gets]
+  const cases = [
+    ["a heading", `${PARA}\n\n## Breathing first`, 0, PARA],
+    ["a bullet list", `${PARA}\n\n- Sit tall\n- Rest`, 0, PARA],
+    ["a numbered list", `${PARA}\n\n1. Sit tall\n2. Rest`, 0, PARA],
+    ["a paragraph that starts in bold", `${PARA}\n\n**Sit tall.** Then rest.`, 0, PARA],
+    ["a paragraph that starts in italic", `${PARA}\n\n*Sit tall.* Then rest.`, 0, PARA],
+    ["a paragraph that starts in both", `${PARA}\n\n***Sit tall.*** Then rest.`, 0, PARA],
+    ["an escaped bullet sign", `${PARA}\n\n\\- not a list`, 0, PARA],
+    ["an escaped heading sign", `${PARA}\n\n\\## not a heading`, 0, PARA],
+    ["an escaped star", `${PARA}\n\n\\* a note`, 0, PARA],
+    ["a plain paragraph", `${PARA}\n\nSit tall.`, 0, PARA],
+    ["a figure", `${PARA}\n\n${FIGURE}\n\nSit tall.`, 0, PARA],
+    ["another list item", "- Sit tall\n- Rest", 0, "- Sit tall"],
+    ["another numbered item", "1. Sit tall\n2. Rest", 0, "1. Sit tall"],
+    ["a heading under a list item", "- Sit tall\n- Rest\n\n## Breathing first", 1, "- Rest"],
+    ["a list under a heading", "## Breathing first\n\n- Sit tall", 0, "## Breathing first"],
+  ];
+  for (const [name, md, k, want] of cases) {
+    const tree = readHtml(M.toHtml(md));
+    const map = M.fromDomMap(tree);
+    assertEquals(map.md, md, name);
+    const [block, next] = blocksOf(tree).slice(k);
+    const txt = block.childNodes[0];
+    const start = map.mdOffset(txt, 0);
+    const end = md.indexOf(want) + want.length;
+    // The end in the text (a drag), and at the start of the next block (a triple click).
+    const ends = [["in the text", txt, txt.nodeValue.length], ["after the text", block, 1], ["at (next block, 0)", next, 0]];
+    if (textNodes(next).length) ends.push(["at the next block's first letter", textNodes(next)[0], 0]);
+    for (const [how, node, offset] of ends) {
+      assertEquals(map.mdEnd(node, offset), end, `${name}, end ${how}`);
+      assertEquals(S.snap(md, start, map.mdEnd(node, offset)).text, want, `${name}, end ${how}: the passage`);
+    }
+  }
+});
+
+Deno.test("mdEnd: before bold words in the same paragraph, the end stands before their signs", () => {
+  const md = "Rest now. **Sit tall.** Then go.\nLine two.\n**Line three.**";
+  const tree = readHtml(M.toHtml(md));
+  const map = M.fromDomMap(tree);
+  const txt = textNodes(tree)[0];
+  assertEquals(txt.nodeValue, "Rest now. ");
+  assertEquals(map.mdEnd(txt, txt.nodeValue.length), "Rest now. ".length);
+  // snap still takes the whole line here: by its rule (the server's) a full stop before " **S" ends no sentence.
+  assertEquals(S.snap(md, 0, map.mdEnd(txt, 5)).text, "Rest now. **Sit tall.** Then go.");
+  // A soft line break above bold words: only the line above it.
+  const two = textNodes(tree).find((n) => n.nodeValue === "Line two.");
+  assertEquals(S.snap(md, map.mdOffset(two, 0), map.mdEnd(two, 9)).text, "Line two.");
+});
+
+Deno.test("mdEnd: an end in bold and an end in a Verify pill", () => {
+  const bold = "Sit down. Do this **five times.**\n\n## Next";
+  const tree = readHtml(M.toHtml(bold));
+  const map = M.fromDomMap(tree);
+  const txt = textNodes(tree).find((n) => n.nodeValue === "five times.");
+  // Just after the last letter, so before the closing signs. snap takes them with the sentence.
+  assertEquals(map.mdEnd(txt, 11), bold.indexOf("**\n"));
+  assertEquals(map.mdEnd(tree.childNodes[1], 0), bold.indexOf("**\n"));
+  assertEquals(S.snap(bold, bold.indexOf("Do"), map.mdEnd(txt, 11)).text, "Do this **five times.**");
+
+  const flagged = `${FLAGGED}\n\n- Sit tall`;
+  const dom = readHtml(M.toHtml(flagged));
+  const flag = M.fromDomMap(dom);
+  const p = dom.childNodes[0];
+  const pill = p.childNodes.find((k) => k.getAttribute);
+  const at = p.childNodes.indexOf(pill);
+  for (const [how, node, offset] of [["after the pill", p, at + 1], ["in the pill", textNodes(pill)[0], 3], ["at (next block, 0)", blocksOf(dom)[1], 0]]) {
+    assertEquals(flag.mdEnd(node, offset), FLAGGED.length, how);
+  }
+  assertEquals(flag.mdEnd(p, at), FLAGGED.length - M.FLAG.length, "before the pill: the space is in, the flag is not");
+});
+
+Deno.test("mdEnd: the last paragraph, the edges, a place outside", () => {
+  const tree = readHtml(M.toHtml(SECTION));
+  const map = M.fromDomMap(tree);
+  const last = textNodes(tree).at(-1);
+  assertEquals(map.mdEnd(last, last.nodeValue.length), SECTION.length);
+  assertEquals(map.mdEnd(tree, tree.childNodes.length), SECTION.length);
+  // Nothing stands before the boundary: 0, also when the text starts with a sign.
+  assertEquals(map.mdEnd(tree, 0), 0);
+  assertEquals(map.mdEnd(textNodes(tree)[0], 0), 0);
+  assertEquals(M.fromDomMap(link(root())).mdEnd(link(root()), 0), null);
+  assertEquals(map.mdEnd(t("not in the editor"), 3), null);
+});
+
+Deno.test("mdEnd: the end after a letter is where that letter ends, for every letter", () => {
+  for (const md of [...MAPPED, `${PARA}\n\n${FIGURE}\n\n- Sit tall`]) {
+    const tree = readHtml(M.toHtml(md));
+    const map = M.fromDomMap(tree);
+    assertEquals(map.md, md);
+    const inPill = (n) => { for (let x = n.parentNode; x; x = x.parentNode) if (x.getAttribute) return true; return false; };
+    for (const n of textNodes(tree).filter((x) => !inPill(x))) {
+      const v = n.nodeValue;
+      for (let i = 0; i < v.length; i++) {
+        assertEquals(map.mdEnd(n, i + 1), map.mdOffset(n, i) + (v[i] === "*" ? 2 : 1), `${JSON.stringify(v)} after ${i + 1}`);
+      }
+    }
+  }
+  // Inside a word: Improve still gets the whole sentence, and only that one.
+  const md = `${PARA}\n\n## Next`;
+  const tree = readHtml(M.toHtml(md));
+  const map = M.fromDomMap(tree);
+  const txt = textNodes(tree)[0];
+  assertEquals(map.mdEnd(txt, 24), 24);
+  assertEquals(S.snap(md, 0, map.mdEnd(txt, 7)).text, "Lift your shoulders.");
+  // One letter of the next line is selected: that line is in it, as before.
+  assertEquals(S.snap(md, 0, map.mdEnd(textNodes(tree)[1], 1)).text, md);
 });
 
 Deno.test("round trip of Improve outputs is stable (toHtml → DOM → Markdown)", () => {

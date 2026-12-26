@@ -191,8 +191,8 @@
       const map = MD.fromDomMap(ed);
       if (map.md !== cur().text) host.sync();
       const a = map.mdOffset(range.startContainer, range.startOffset);
-      const b = map.mdOffset(range.endContainer, range.endOffset);
-      if (a === null || b === null) return null;
+      const b = map.mdEnd(range.endContainer, range.endOffset);
+      if (a === null || b === null || b <= a) return null;   // b <= a: no letter is selected, and snap would turn the two around
       const snap = S.snap(map.md, a, b);
       if (!snap) return null;
       // Show the whole sentences as the selection.
@@ -438,7 +438,7 @@
       if (!range) return;
       closeMenu(false);
       fig.close(false);
-      const own = range.cloneRange();   // v4: what the author selected, for the place of a figure. The pick can reach into the next line
+      const own = range.cloneRange();   // v4: what the author selected, for the place of a figure. The pick is whole sentences, so it can hold more
       const pick = pickOf(range);
       const e = els();
       const el = document.createElement('div');

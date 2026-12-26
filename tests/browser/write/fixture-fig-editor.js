@@ -485,8 +485,8 @@ const FIG_EDITOR = (() => {
     if (!l.length) return; const at = (r) => { const n = l[Math.floor(r * l.length)]; return [n, Math.floor(r * 7919 % 1 * (n.length + 1))]; };
     const r = document.createRange(), p = at(a[0]); r.setStart(...p); r.collapse(true); if (a[2]) { const q = at(a[1]); if (r.comparePoint(...q) >= 0) r.setEnd(...q); else { r.setStart(...q); r.setEnd(...p); } } E.select(r); await nap(10);`;
   // One whole paragraph that is long enough for Improve and for a figure, with no Verify mark. The selection ends one
-  // letter before the end: with the last letter in it, today's Improve also takes the next line when that is a heading
-  // or a list (an old bug, with and without figures; the plan has it under "Built in Part 6b1").
+  // letter before the end: with the last letter in it, Improve used to take the next line too when that is a heading
+  // or a list. That bug is fixed (t-improve-end.js); the selection stays as it was, so that a seed gives the same round.
   const PARAGRAPH = `const l = [...ed().children].filter((p) => p.nodeName === 'P' && p.textContent.trim().split(/\\s+/).length >= 4 && p.textContent.trim().length >= 24 && !p.querySelector('[data-flag]') && MD.fromDom(ed()).split(p.textContent.trim()).length === 2);
     if (!l.length) return ''; const p = l[Math.floor(a[0] * l.length)], w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), t = []; while (w.nextNode()) t.push(w.currentNode); ed().focus(); put([t[0], 0], [t[t.length - 1], Math.max(0, t[t.length - 1].length - 1)]); await nap(20); return p.textContent;`;
 

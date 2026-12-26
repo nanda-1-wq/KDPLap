@@ -17,10 +17,17 @@
                                  strong, b, em, i, br); any other element is
                                  read as its text, script and style are
                                  dropped. So pasted HTML cannot add markup.
-   kdpMarkdown.fromDomMap(node) → { md, mdOffset(node, offset), domPoint(off, side) }
+   kdpMarkdown.fromDomMap(node) → { md, mdOffset(node, offset), mdEnd(node, offset),
+                                 domPoint(off, side) }
                                  (E10.3, the Improve menu): the same Markdown as
                                  fromDom, and the way between a DOM selection
                                  and Markdown offsets, both directions.
+                                 mdOffset: the first character from the place on,
+                                 for the start of a selection. mdEnd: just after
+                                 the last character before the place, for its end.
+                                 Signs we add ("## ", "- ", "**", "\") have no
+                                 place in the DOM, so mdOffset passes over those
+                                 of the next line, and mdEnd never does.
    kdpMarkdown.toPlain(md)     → the text without markers (Compare versions).
 
    The source flag (E10.2): "[Verify: no source]" after a sentence is stored
@@ -498,6 +505,13 @@
       for (let i = 0; i < o.length; i++) if (o[i] !== NOWHERE && o[i] >= p) return i;
       return md.length;
     }
+    /** A Markdown offset for the end of a selection: just after the last character that stands before the DOM boundary. */
+    function mdEnd(node, offset) {
+      const p = posOf(node, offset);
+      if (p === null) return null;
+      for (let i = o.length - 1; i >= 0; i--) if (o[i] !== NOWHERE && o[i] < p) return i + 1;
+      return 0;
+    }
     /** The node and offset that hold DOM position p ('start': the character at p; 'end': just after p - 1). */
     function pointAt(p, side) {
       let found = null;
@@ -536,7 +550,7 @@
       }
       return { node: rootNode, offset: kids(rootNode).length };
     }
-    return { md, map: o, mdOffset, domPoint };
+    return { md, map: o, mdOffset, mdEnd, domPoint };
   }
 
   root.kdpMarkdown = { toHtml, fromDom, fromDomMap, toPlain, normalize, parse, escapeHtml, FLAG };

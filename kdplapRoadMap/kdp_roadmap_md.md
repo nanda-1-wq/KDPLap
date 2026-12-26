@@ -245,9 +245,10 @@ Status: ✅ done (E1 to E12, both review gates)
 - [x] Live check on the test account passed (on generate 52; its two findings are fixed in c638b61, and 3 more Venn calls on generate 53 were right); security review 0 high, 1 medium (fixed), 2 low (for later)
 - [x] Full proof 9,195 browser checks, no real failure (before the Safari fix of Part 9b; every suite that loads 06 ran again after it); real Safari 218 of 225 passed, 0 failed, 7 not run (they need an input method)
 - Later (after stage 1), in this order; the rest is in the plan, in its "Later list" lines:
-  1. Improve on a whole paragraph also takes the next line
+  1. Improve on a whole paragraph also takes the next line (**done Dec 26**)
   2. The two low security points (L2, L1)
   3. The bookmark ids of the Word file
+  4. The figure number on the Create image card can be wrong when the selection goes from a paragraph over a figure into the heading below (Start empty). The number in the text is right.
 - Stage 2 (Line drawing, Photo style and Your own style, with an outside image service): designs approved (101 to 103), not started. It begins with a provider find-out, on the owner's word.
 - Plan / reports: plan `docs/reviews/2026-12-23-v4-create-image-plan.md`; security review `2026-12-25-v4-create-image-security.md`; live check `2026-12-26-v4-create-image-live.md`
 

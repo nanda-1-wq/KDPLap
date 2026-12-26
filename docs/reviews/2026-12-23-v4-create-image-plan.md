@@ -280,7 +280,7 @@ The trial: `docs/reviews/2026-12-24-v4-figure-editor-trial.md`. "Section 8" belo
   - **Run on the final code (Dec 24, Safari 27.3):** 160 of 167 cases pass, none fail, and 7 cannot run there (an input method: they are in the hand test). 280 random actions with two seeds gave no wrong text and no failed Undo or Redo. The cases of bugs 1 and 3: 0 of 10 before, 10 of 10 after. At 99,000 characters a key press takes 7 to 8 ms, and Insert, Undo, Redo and Remove take about 50 ms (`v4-create-image/part6b1/safari.txt`, `random-safari.txt`).
 - **Chromium:** all 167 cases pass, and 4,000 random actions with four seeds gave no wrong text and no failed Undo or Redo (`v4-create-image/part6b1/random-chromium.txt`).
 - **Old bugs found, not changed** (a section with no figure must behave as today):
-  - **First:** Improve on a whole paragraph above a list or heading also takes the next line.
+  - **First:** Improve on a whole paragraph above a list or heading also takes the next line. **Done Dec 26** (`mdEnd` in `js/markdown-lite.js`, `write/t-improve-end`).
   - Chromium's "List" drops a Verify mark that is alone in its paragraph.
   - "Heading" over several lines with no mark puts them in one heading and can change their order, in both browsers.
   - "Clear" over a list and paragraphs can change their order, in both browsers.
@@ -416,7 +416,7 @@ Security review, unstable tests, new Safari cases, docs. Nothing in `supabase/` 
 - **Tests:** Deno 3,060, generate 718, stock 154, none failed. The 3 fingerprints are equal. Chromium: format 708, export 133, publish 414, aplus 869, cover 2,586 (45 files, without the picture files), none failed. With node: `t-pictures` 19, `t-files` 33, `t-files-same` 12, `t-book` 98, `t-book-2` 53, `t-book-same` 28, `t-pdf` 63, `t-png` 23, `t-png-gray` 16, `t-same` 25, `t-svg` and `t-widths` all OK.
 - **For Part 9b:** `format/t-engine-real.mjs` to its end, every browser suite (`run.sh` changed for all of them), then real Safari.
 - **Decided at STOP 9a:** L1 and L2 wait until after v4. The new CLAUDE.md lines stay.
-- **Order after the merge:** 1. Improve on a whole paragraph also takes the next line. 2. L2 and L1. 3. The bookmark ids of the Word file.
+- **Order after the merge:** 1. Improve on a whole paragraph also takes the next line (**done Dec 26**). 2. L2 and L1. 3. The bookmark ids of the Word file. 4. The figure number on the Create image card can be wrong when the selection goes from a paragraph over a figure into the heading below (Start empty). The number in the text is right.
 - **First in 9b:** qc/t-marks (line 54) and write/t-e18-draft wait for the row before they read it.
 
 ## Built in Part 9b (Dec 25 and 26)
