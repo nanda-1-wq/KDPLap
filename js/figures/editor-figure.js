@@ -23,6 +23,7 @@
      standsAt(ed, spot)   the same place in the editor as it is now, or null when it is gone
      watch(ed, host) → { paint, mark, stop }   draws, numbers and marks the figures of one editor
        host: canEdit() · labels(n) the n names "Figure 1.1", … · trim() · pickedNow(words) a figure was selected
+     waiting()            true while drawn figures wait for the book's font or the icons: they are drawn once more
 ═══════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -112,15 +113,16 @@
 
   const looks = new WeakMap();   // element → its parts, and what they show now
   const watching = new Set();    // the open editors: drawn again when a font or the icons arrive
-  let font = null, icons = '';   // icons: '' not asked, 'wait', 'bad'
+  let font = null, fontIsIn = false, icons = '';   // icons: '' not asked, 'wait', 'bad'
 
   function fontNow() {
     if (!font) {
       font = root.kdpFigureCard.faces();
-      root.kdpFigureCard.loadFonts().then(() => { font = root.kdpFigureCard.faces(); watching.forEach((w) => w.paint()); });
+      root.kdpFigureCard.loadFonts().then(() => { font = root.kdpFigureCard.faces(); fontIsIn = true; watching.forEach((w) => w.paint()); });
     }
     return font;
   }
+  const waiting = () => (!!font && !fontIsIn) || icons === 'wait';
 
   /** The icon set of 09 is large: it loads only when a figure names an icon. Until then, and without it, a dot stands there. */
   function wantIcons(figure) {
@@ -228,5 +230,5 @@
     return me;
   }
 
-  root.kdpFigureElement = Object.freeze({ EDIT_OFF, make, isFigure, tokenOf, all, range, select, caret, selectFigure, topOf, picked, spot, standsAt, watch });
+  root.kdpFigureElement = Object.freeze({ EDIT_OFF, make, isFigure, tokenOf, all, range, select, caret, selectFigure, topOf, picked, spot, standsAt, watch, waiting });
 })(globalThis);

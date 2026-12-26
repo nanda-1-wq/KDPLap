@@ -3,7 +3,8 @@
 //   PAGES                          the cases: { id, group, suite: 'qc' | 'format', seed, step, run(p) }
 //   runPage(b, env, server, c)     → the same answer as runCase() of tests/browser/write/fixture-fig-editor.js
 // p, one open page: ok(label, good, what it was) · get(body, ...args) a value from the page · wait(body, label) ·
-//   press(selector) a real click in the middle of it, when nothing covers it
+//   press(selector) a real click in the middle of it, when nothing covers it · drag(x1, y1, x2, y2) · wheel(x, y, dy) ·
+//   skip(why) the case cannot run here
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -51,6 +52,35 @@ const check07 = async (p) => {
   await p.wait("return window.__store.runs.length > 0 && !document.querySelector('[data-running]') && !!document.querySelector('.qc-groups');", '07 has its rows');
 };
 
+/**
+ * Part 9b: the page never pulls the author back. From 08, with the font of the figures held back: the figure is opened and
+ * held in view, the author scrolls (act), then the font arrives and every figure is drawn again.
+ */
+async function scrolledAway(p, act) {
+  const LOOK = `const ed = document.querySelector('[data-editor]'), b = ed.getBoundingClientRect(), e = kdpFigureElement.all(ed)[2].getBoundingClientRect();
+    const first = [...ed.children].findIndex((x) => x.getBoundingClientRect().bottom > b.top + 1), box = { x: b.left + b.width / 2, y: b.top + b.height / 2, right: b.right, top: b.top, h: b.height };
+    return { scroll: Math.round(ed.scrollTop), first, y: Math.round(ed.children[first].getBoundingClientRect().top), away: e.top >= b.bottom || e.bottom <= b.top, anchor: getComputedStyle(ed).overflowAnchor, bar: ed.offsetWidth - ed.clientWidth,
+      thumb: (ed.scrollTop + ed.clientHeight / 2) / ed.scrollHeight, drawn: window.__pictures || 0, box };`;
+  await p.wait("return document.querySelectorAll('[data-fmt-tall] [data-fmt-fig]').length === 2;", 'the box names 2 figures', 15000);
+  await p.get(`const load = kdpFigureCard.loadFonts, picture = kdpFigureCard.picture;
+    kdpFigureCard.loadFonts = (limit) => (limit ? load(limit) : load().then(() => new Promise((r) => { window.__fontIsIn = r; })));
+    kdpFigureCard.picture = (...x) => { window.__pictures = (window.__pictures || 0) + 1; return picture(...x); };`);
+  await p.press('[data-fmt-fig="Figure 2.3"]');
+  await p.wait(`const q = (() => { ${PICKED} })(); return q && q.at === 2 && q.focus && !!window.__fontIsIn;`, 'the figure is selected, the font waits');
+  await p.sleep(300);
+  const a = await p.get(LOOK);
+  p.ok('the figure is held in view', !a.away && a.anchor === 'none' && a.scroll > 600, a);
+  await act(a, () => p.get(LOOK));
+  await p.sleep(600);
+  const b = await p.get(LOOK);
+  p.ok('the author scrolled away from it, and the hold is over', b.away && b.scroll < a.scroll - 300 && b.anchor === 'auto', b);
+  await p.get('window.__fontIsIn();');
+  await p.sleep(1000);
+  const c = await p.get(LOOK);
+  p.ok('every figure was drawn again', c.drawn - b.drawn >= 3, [b.drawn, c.drawn]);
+  p.ok('what the author reads stays where it is', c.away && c.first === b.first && Math.abs(c.y - b.y) <= 2, { before: [b.scroll, b.first, b.y], after: [c.scroll, c.first, c.y] });
+}
+
 const DBG = 'window.kdpBookSteps[8]._debug()';
 const kindleReady = (p) => p.wait(`const x = ${DBG}; return x.kb.state === 'ready' && x.kp && x.kp.state().ready && !document.querySelector('.kp-frame.is-next');`, 'the Kindle preview is ready', 20000);
 const FRAME = `const f = document.querySelector('.kp-frame:not(.is-next)'), d = f.contentDocument, w = f.contentWindow, s = d.scrollingElement;`;
@@ -91,6 +121,21 @@ export const PAGES = [
       p.ok('figure 3 of 3 is selected and on the screen, and the editor has the focus', q.n === 3 && q.at === 2 && q.focus && top, q);
       p.ok('it says which figure, and there is no bar of Quality Control', /Selected: Figure 2\.3/.test(q.said) && !q.bar, q);
       p.ok('nothing is saved', (await p.get(SAVES)) === 0);
+    }
+  },
+  {
+    id: 'a wheel scroll while the figure is held: the page does not pull the author back', group: '24 Open in 06', suite: 'format', step: 8, seed: { 2.1: [good, tall, 'Some words between.', tall] },
+    run: (p) => scrolledAway(p, async (a) => p.wheel(a.box.x, a.box.y, -1400))
+  },
+  {
+    id: 'the scroll bar while the figure is held: the page does not pull the author back', group: '24 Open in 06', suite: 'format', step: 8, seed: { 2.1: [good, tall, 'Some words between.', tall] },
+    async run(p) {
+      await p.get("const s = document.createElement('style'); s.textContent = '.wr-editor::-webkit-scrollbar { width: 16px; } .wr-editor::-webkit-scrollbar-thumb { background: #888; }'; document.head.append(s);");
+      await scrolledAway(p, async (a) => {
+        if (a.bar < 12) p.skip(`the text shows no scroll bar here (${a.bar} px)`);   // 16 px, or 15 with Safari's page zoom
+        const x = a.box.right - a.bar / 2, y = a.box.top + a.box.h * a.thumb;
+        await p.drag(x, y, x, y - 260);
+      });
     }
   },
   {
@@ -159,7 +204,16 @@ export async function runPage(b, env, server, one) {
         return top && (e.contains(top) || top.contains(e)) ? { x, y } : 'covered by ' + (top ? top.outerHTML.slice(0, 80) : 'nothing');`, sel);
       if (typeof at === 'string') throw new Error(`${sel}: ${at}`);
       await b.click(at.x, at.y);
-    }
+    },
+    drag: (...at) => b.drag(...at),
+    /** A real wheel. A driver that has none: the same wheel event made in the page, and the scroll it would make. */
+    wheel: async (x, y, dy) => {
+      try { await b.wheel(x, y, dy); notes.push('a real wheel'); } catch (e) {
+        notes.push(`the wheel was made in the page (${String(e.message).slice(0, 80)})`);
+        await b.run('const e = document.elementFromPoint(a[0], a[1]).closest("[data-editor]"); e.dispatchEvent(new WheelEvent("wheel", { deltaY: a[2], bubbles: true, cancelable: true })); e.scrollTop += a[2];', x, y, dy);
+      }
+    },
+    skip: (why) => { throw new Error(`NOTRUN ${why}`); }
   };
   try {
     await b.open(`${BASE}/__test/blank`);
@@ -178,6 +232,6 @@ export async function runPage(b, env, server, one) {
     await b.open(`${BASE}/__test/blank`).catch(() => {});
     await b.run('sessionStorage.clear(); localStorage.clear();').catch(() => {});
   }
-  const fails = checks.filter((k) => !k.ok), r = err || fails.length ? (checks.some((k) => k.ok) ? 'PARTLY' : 'FAIL') : 'PASS';
+  const fails = checks.filter((k) => !k.ok), r = /^NOTRUN/.test(err || '') ? 'not run' : err || fails.length ? (checks.some((k) => k.ok) ? 'PARTLY' : 'FAIL') : 'PASS';
   return { id: one.id, group: one.group, r, err, fails, notes, checks: checks.length };
 }

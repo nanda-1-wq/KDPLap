@@ -1,0 +1,83 @@
+Real Safari 27.3, Part 9b (tests/safari). Test data only, no account, no network, no AI.
+Three runs: 1 = Dec 25, the code of 5ab0e86. 2 = Dec 25, with the fix of this Part. 3 = Dec 26, the same code as run 2.
+Somebody used the Mac during run 2. In run 3 a guard waited for a quiet Mac, and nobody touched it.
+
+
+THE RESULT, three kinds kept apart (225 cases)
+
+Failed because of the app       1   run 1: Open in 06 from the Ready box of 08, a figure taller than a page: the text jumped
+                                    to its end and the figure was out of view. Fixed. Old code 0 of 10, new code 10 of 10.
+Failed because the Mac was      4   run 2: Undo and Redo while Accept holds the section; Edit of the steps; Edit of the
+in use                              pyramid; the Kindle preview. Run 3, nobody at the Mac: each 3 of 3.
+                                    For the steps the cause is seen (a text from outside was pasted into the test page).
+                                    For the pyramid and the Kindle preview Safari was not in front. For Undo while Accept
+                                    is working it is the likely cause: it did not come back.
+Could not run                   7   the input method (Japanese, Arabic): the driver has none. The owner's hand test has them.
+
+Cause not proven                1   run 1: the Kindle preview was not ready in 20 s, once. Two re-runs passed. See 4.
+Fault of the test               1   run 2: the scroll bar case wanted a bar of exactly 16 px, Safari's has 15. Run 3: passes.
+
+218 cases passed with the fix, but not all in one run: 213 in the full list of run 2, 5 more in run 3.
+
+
+1. All cases (node tests/safari/run.mjs safari all)
+
+                                pass  fail  not run
+run 1, before the fix, 223       214     2        7     654 s   lost mouse presses: 0
+run 2, with the fix, 225         213     4        8   1,105 s   lost mouse presses: 93 (the Mac was in use)
+
+
+2. The four failed cases again, and Open in 06 (run 3, Safari in front all the time, lost mouse presses: 0)
+
+11 Undo and Redo while Accept holds the section      3 of 3
+18 Edit of the pyramid (52 checks)                   3 of 3
+18 Edit of the steps (52 checks)                     3 of 3
+25 the Kindle preview (9 checks)                     3 of 3
+24 Open in 06, all 5 cases                           5 of 5
+   from 07, a label that is too long
+   from 07, two equal figures
+   from the Ready box of 08, a figure taller than a page
+   a real wheel during the hold: the page does not pull the author back
+   the scroll bar during the hold: the page does not pull the author back
+
+
+3. The fault, the same case 10 times each (run 2)
+
+the code of 5ab0e86                                  0 of 10   the figure's top is 1,165 to 1,168 px above the text area
+with the fix                                        10 of 10   the figure's top is 1 px under the edge
+only "bring it back", without the anchoring off     10 of 10   both halves stay (decided by the owner and Claude chat)
+
+
+4. The Kindle preview, each time in a fresh window
+
+run 2, Safari behind another app: 0 of 5. The first was ready after 0.71 s, then Safari gave no answer.
+run 3, Safari in front: 5 of 5. Ready after 0.72, 0.70, 0.70, 0.70 and 1.38 s.
+The steps of run 3: the press, then about 0.49 s until the first page is there (the pictures are drawn), about 0.03 s until
+the 10 pictures are in, then 0.15 to 0.85 s until the fonts are in and the screens are counted. The last step was the longer
+one in the one slow window. No step stopped, and no frame was missing.
+
+
+5. Random actions, then Undo and Redo all the way (random.mjs, 10 rounds of 14)
+
+run 1, seed 31: 140 actions, 0 wrong texts, 222 s
+run 2, seed 59: 140 actions, 0 wrong texts, 286 s
+
+
+6. Speed (speed.mjs, run 1, middle / 95%)
+
+98,813 characters, 0 figures: a key press 8 / 46 ms
+98,666 characters, 5 figures: a key press 9 / 47 ms
+99,056 characters: Insert 50 / 57 ms, Undo 49 / 57 ms, Redo 50 / 58 ms, Remove 49 / 51 ms
+
+
+7. The other scripts that open Safari
+
+figures/t-safari.mjs     run 1: 1 pass, 5 fail, a fault of the test. Run 2: 7 pass, 0 fail.
+                         The PDF of a book with 11 figures has the same bytes as Chromium's. The PNG files have one gray
+                         channel and the same samples in both browsers.
+cover/t-safari-real.mjs  run 1: 148 pass, 0 fail
+format/t-safari.mjs      run 1: pass, 212 pages, first build 1.6 s
+
+Why the old picture check failed: Safari gives a gray picture on a canvas a tint of at most 3 of 255 (at most 2 of 255 on the
+page). The file is pure gray, and nobody can see it. A picture with a colour emoji is still found: 9,081 coloured pixels in
+Safari, 5,700 in Chromium. Apple Books was not tested.

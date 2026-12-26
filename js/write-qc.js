@@ -24,8 +24,11 @@
    the one nearest the old place. In a locked section it is only scrolled to.
 
    v4 Part 8a: 08 Format opens a figure too, with setSpot and no session (solo).
-   No bar and no issue: the figure is selected and named, and it is over at the
-   author's first key or click.
+   No bar and no issue: the figure is selected and named, and it is over when the
+   hold ends.
+
+   v4 Part 9b: the figure just opened is held in view (hold) until the author's
+   first key, click or own scroll, or until 06 has been quiet for a second.
 
    js/book-qc.js owns the session object and reads it back: index for the row to
    focus, back = true while Back to Quality Control opens 07.
@@ -33,6 +36,7 @@
    kdpWriteQc.create(host) → { start, setSpot, arrive, paint, render, end, on }
      host: els, cur, active, editor, announce, sectionOf(item), moveTo(id), go(n),
            pickFigure(el) → selects it: { name, on }, on false when the text is locked
+           busy() → 06 still reads its text, or its figures wait for the font or the icons
 ═══════════════════════════════════════════════════ */
 
 (function () {
@@ -83,19 +87,44 @@
     if (y) window.scrollBy(0, y);
   }
 
+  const ACTS = ['keydown', 'pointerdown', 'wheel', 'touchmove'];   // a press on a scroll bar is a pointerdown
+  const QUIET = 1000;   // ms without a change. Safari's jump came 180 ms after the figures were drawn again
+  const LOOK = 250;     // ms between two looks at the time
+
   /**
-   * Calls done at the author's first key or click. Enter still held down from "Open in 06" or "Next issue" is none:
-   * it is dropped, so it makes no line under the figure. Returns what stops the wait.
+   * v4 Part 9b: a figure was just opened, and it stays in view until the author acts. The figures are drawn again when
+   * the book's font and the icons arrive, and Safari's scroll anchoring then put the text at its end. So the anchoring is
+   * off meanwhile, and when the text or a figure gets another size, the figure comes back into view.
+   * It ends, and calls done(event), at the author's first key, click or own scroll. A scroll by our code or by the browser
+   * is none. It also ends by itself, with done(null): QUIET ms after the last change, never while busy() says that 06 still
+   * reads its text or waits for the font or the icons.
+   * Enter still held down from "Open in 06" or "Next issue" is no act: it is dropped, so it makes no line under the figure.
+   * Returns what ends it without a call.
    */
-  function firstAct(done) {
-    const off = () => { document.removeEventListener('keydown', act, true); document.removeEventListener('pointerdown', act, true); };
+  function hold(el, ed, busy, done) {
+    const boxes = [document.documentElement];   // the page scrolls on a phone
+    for (let n = ed; n && n !== document.body; n = n.parentElement) if (/^(auto|scroll)$/.test(getComputedStyle(n).overflowY)) boxes.push(n);
+    const was = boxes.map((b) => b.style.overflowAnchor);
+    boxes.forEach((b) => { b.style.overflowAnchor = 'none'; });
+    let last = performance.now();
+    const sizes = new ResizeObserver(() => { last = performance.now(); if (ed.contains(el)) revealFigure(el, ed); });
+    [ed, ...ed.children].forEach((n) => sizes.observe(n));
+    const look = setInterval(() => {
+      if (busy()) last = performance.now();
+      else if (performance.now() - last >= QUIET) { off(); done(null); }
+    }, LOOK);
     const act = (e) => {
-      if (e.type === 'keydown' && e.key === 'Enter' && e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (e.type === 'keydown' && e.key === 'Enter' && e.repeat) { last = performance.now(); e.preventDefault(); e.stopImmediatePropagation(); return; }
       off();
-      done();
+      done(e);
     };
-    document.addEventListener('keydown', act, true);
-    document.addEventListener('pointerdown', act, true);
+    const off = () => {
+      ACTS.forEach((k) => document.removeEventListener(k, act, true));
+      clearInterval(look);
+      sizes.disconnect();
+      boxes.forEach((b, i) => { b.style.overflowAnchor = was[i]; });
+    };
+    ACTS.forEach((k) => document.addEventListener(k, act, { capture: true, passive: k === 'wheel' || k === 'touchmove' }));
     return off;
   }
 
@@ -107,7 +136,7 @@
     let lost = false;    // it was looked for and not found
     let moving = null;   // Previous or Next is on its way: the leave, then the section
     let said = '';       // what the live region said last
-    let held = null;     // the figure just selected: { ed, spot, off }, until the author's first key or click
+    let held = null;     // the figure just opened: { ed, spot, off }, while hold() keeps it in view
 
     const drop = () => { if (held) held.off(); held = null; };
     const barEl = () => document.querySelector('[data-qc-bar]');
@@ -183,7 +212,12 @@
       const { name, on } = host.pickFigure(el);
       revealFigure(el, ed);
       drop();
-      held = { ed, spot: mine, off: firstAct(() => { held = null; if (solo) { solo = false; spot = null; } }) };
+      const off = hold(el, ed, host.busy, (e) => {
+        held = null;
+        // Scrolled while 06 still reads its text: that text comes in a new editor, at its top. So the figure is opened there too.
+        if (solo && !(e && /^(wheel|touchmove)$/.test(e.type) && host.busy())) { solo = false; spot = null; }
+      });
+      held = { ed, spot: mine, off };
       host.announce(said = [barText(), on ? `Selected: ${name}.` : ''].filter(Boolean).join(' ') || `${name}.`);   // always: 06 says "Selected: …" alone when it is drawn
     }
 
@@ -195,6 +229,7 @@
       const c = host.cur();
       const here = !!(s || solo) && !!spot && !!c && c.state === 'ready' && c.id === spot.sectionId;
       const ed = here ? host.editor() : null;
+      if (!here) drop();   // another section is open
       if (ed) {
         const scroll = fresh;
         fresh = false;

@@ -14,18 +14,21 @@ const FIG = shared(), trial = new Set(FIG.CASES), pages = new Set(PAGES);   // p
 const list = [...FIG.CASES, ...FIG.MORE, ...PAGES].filter((c) => only === 'all' || (only === 'trial' ? trial.has(c) : `${c.group} · ${c.id}`.includes(only)));
 const server = await serve(), b = await drivers[which](), lines = [], sum = new Map();
 const out = (text) => { console.log(text); lines.push(text); };
+// On exit, so that a run the guard stopped (code 3) leaves its lines too.
+if (file) process.on('exit', (code) => fs.writeFileSync(file, `${lines.join('\n')}\n${code === 3 ? 'STOPPED: someone touched the Mac.\n' : ''}`));
 try {
   const env = await makeEnv(b), began = Date.now();
   out(`${b.name} ${b.version} · ${new Date().toISOString().slice(0, 10)} · ${list.length} cases`);
   for (const one of list) {
     let r = null;
-    // The mouse and the Cmd keys reach only a window in front. When someone uses the Mac meanwhile, the case runs again.
+    // The mouse and the Cmd keys reach only a window in front. When an app came to the front by itself, the case runs again.
     for (let go = 1; go <= 4; go++) {
       if (!(await env.front())) await env.toFront();
       r = pages.has(one) ? await runPage(b, env, server, one) : await FIG.runCase(b, env, one);
       if (r.r === 'PASS' || r.r === 'not run' || (await env.front())) break;
       r.err = `${r.err || ''} · Safari was not in front (try ${go})`;
     }
+    await b.safe();   // the line can hold text of the page
     out(FIG.line(r) + (process.env.NOTES && r.notes.length ? ` (${r.notes.join('; ')})` : ''));
     const g = sum.get(one.group) || { PASS: 0, FAIL: 0, 'not run': 0 };
     g[r.r === 'PARTLY' ? 'FAIL' : r.r]++;
@@ -38,7 +41,6 @@ try {
   if (b.lostPresses !== undefined) out(`mouse presses that did not reach the page, and were pressed again: ${b.lostPresses}`);
   if (b.errors) out(`page errors: ${[...new Set(b.errors)].join(' | ') || 'none'}`);
 } finally {
-  if (file) fs.writeFileSync(file, `${lines.join('\n')}\n`);
   await b.close();
   server.close();
 }

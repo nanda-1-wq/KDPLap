@@ -454,6 +454,10 @@ tests/browser/run.sh qc t-figures-open.js        # Open in 06 for each kind of r
 tests/browser/run.sh qc t-figures-open-keys.js   # keyboard only: Next and Previous through text and figure rows, a held Enter, a spot that moved or changed, locked text, 900 px
 tests/browser/run.sh write t-fig-from-qc.js      # the same on the real 06: all 11 types, no Undo step, Edit then "This spot changed", Remove and Undo
 tests/browser/run.sh metadata t-ai-figures.js    # 10: the AI line and the hint with figures, the same card without them, nothing saved for the author
+# v4 Part 9b, the figure just opened stays in view (hold() in js/write-qc.js). fixture-fig-hold.js makes Safari's jump and a late font
+tests/browser/run.sh write t-fig-hold.js         # the text jumps to its end after a redraw: the figure is in view again; from 07, from 08, taller than the text, locked, 900 px
+tests/browser/run.sh write t-fig-hold-author.js  # wheel, touch, a key, a click and the scroll bar during the hold: the page stays where the author put it
+tests/browser/run.sh write t-fig-hold-end.js     # every way the hold ends: by itself, Next, another section, leaving 06; nothing listens after it, the anchoring is back
 # v4 Part 8a (figures in the Print PDF; format's fixture-figures.js makes figures and answers for 06; the real engine)
 tests/browser/run.sh format t-fig-ready.js       # 08: the red box and its lines (at most 5, then "and N more"), no build and no preview, another trim or a shorter figure brings it back, missing letters
 tests/browser/run.sh format t-fig-open.js        # 08: the links open 06 with that figure selected

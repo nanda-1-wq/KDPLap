@@ -37,6 +37,7 @@ try {
     await b.run(`${PAINT} window.__k = []; document.addEventListener('keydown', () => { const t = performance.now(); paint().then((x) => window.__k.push(x - t)); }, true);`);
     for (let i = 0; i < KEYS; i++) { await b.type(i % 6 === 5 ? ' ' : 'a'); await sleep(60); }
     const keys = await b.run('return window.__k;');
+    await b.safe();
     console.log(`${md.length.toLocaleString('en-US')} characters, ${figures} figures · a key press: ${show(keys)} (${keys.length} presses)`);
   }
   if (await b.run('return !!window.__figSteps;')) {

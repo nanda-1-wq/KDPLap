@@ -315,7 +315,8 @@ const figEdit = () => {
     }
     return 'never';
   };
-  const linesOf = (x, block) => x.run(`const r = document.createRange(); r.selectNodeContents(ed().childNodes[a[0]]); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size;`, block);
+  /** How many lines a paragraph has, when the fonts of the page are in: a font that comes later breaks the lines at other words. */
+  const linesOf = (x, block) => x.run(`await Promise.race([document.fonts.ready, nap(10000)]); const r = document.createRange(); r.selectNodeContents(ed().childNodes[a[0]]); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size;`, block);
   add(UPDOWN, 'a paragraph of some lines: Down goes through each line first', j(LONG, '<F1>', P3), async (x) => {
     const lines = await linesOf(x, 0);
     x.ok('it breaks over some lines', lines > 1, lines);

@@ -107,6 +107,7 @@
   let wantSection = null;             // ?section= from the first URL
   let cur = null;                     // the open section (see openSection)
   let sectionToken = 0;
+  let reading = null;                 // 06 was opened again: its outline and its section are read once more
   let open = new Set();               // chapter ids shown open in the manuscript list
   let tab = 'versions';               // versions | checks | brief
   let panelOpen = false;              // E17 N1: the right panel, hidden by default (read in init)
@@ -1132,9 +1133,9 @@
     // The step's address has no section yet. A reload keeps it, also when the section is not read again below.
     if (cur) history.replaceState(history.state, '', `?id=${encodeURIComponent(book.id)}&step=6${query()}`);
     // Back from another step: the outline may have changed there (05 edits, an unlock in 03).
-    loadOutline(true).then(() => {
-      if (active() && cur && cur.state === 'ready' && !dirty() && !saver.hasUnsaved()) openTarget(cur.type, cur.id, { keepNote: true });
-    });
+    const mine = loadOutline(true).then(() => (active() && cur && cur.state === 'ready' && !dirty() && !saver.hasUnsaved() ? openTarget(cur.type, cur.id, { keepNote: true }) : undefined));
+    reading = mine;
+    mine.finally(() => { if (reading === mine) reading = null; });
   }
 
   function announce(text) {
@@ -2141,7 +2142,8 @@
       sectionOf: qcSection,
       moveTo: moveToSection,
       go: (n) => ctx.go(n),
-      pickFigure
+      pickFigure,
+      busy: () => !!reading || (!!cur && cur.state === 'loading') || kdpFigureElement.waiting()
     });
     imp = kdpWriteImprove.create({
       els: () => els,

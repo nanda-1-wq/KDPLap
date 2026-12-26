@@ -154,13 +154,16 @@ const test = async page => {
   ok(C.title === 'First draft · Preface' && C.words === `${st.count(PREFACE)} words`, `card: title and words (${C.title} · ${C.words})`);
   ok(C.blanks.length === 2 && C.blanks[0].startsWith('[Add one sentence about your own'), `card: the 2 blanks are marked (${C.blanks.length})`);
   ok(C.scrolls, 'card: the text scrolls inside the card');
-  const fadeAt = (end) => g(async (end) => {
-    const b = document.querySelector('[data-draft-text]');
-    b.scrollTop = end ? b.scrollHeight : 0;
-    await new Promise((r) => setTimeout(r, 100));
-    const a = getComputedStyle(b, '::after');
-    return { more: b.classList.contains('is-more'), shown: a.content !== 'none' && a.display === 'block', h: b.scrollHeight };
-  }, end);
+  // The scroll event comes with the next frame, later on a busy Mac: wait for the fade to follow, then read what is there.
+  const fadeAt = async (end) => {
+    await g((end) => { const b = document.querySelector('[data-draft-text]'); b.scrollTop = end ? b.scrollHeight : 0; }, end);
+    await until((end) => document.querySelector('[data-draft-text]').classList.contains('is-more') === !end, end);
+    return g(() => {
+      const b = document.querySelector('[data-draft-text]');
+      const a = getComputedStyle(b, '::after');
+      return { more: b.classList.contains('is-more'), shown: a.content !== 'none' && a.display === 'block', h: b.scrollHeight };
+    });
+  };
   const f0 = await fadeAt(false); const f1 = await fadeAt(true); const f2 = await fadeAt(false);
   ok(f0.more && f0.shown && !f1.more && !f1.shown && f2.more && f0.h === f1.h, `card: the fade shows while more text is below, not at the end, adds no height (${JSON.stringify([f0, f1, f2])})`);
   ok(C.note === 'Fill the [ ] blanks with your own words before you set this part to Final. The draft uses only your Brief and Positioning: check that every line is true for you.', 'card: the amber note');
@@ -360,6 +363,7 @@ const test = async page => {
   const vD = versionsOf('dedication').slice(-1)[0];
   const last = writes('apply_part_draft').slice(-1)[0].body;
   ok(last.p_suggestion_id === sgD && last.p_pick === 2 && vD.content === IDEAS[1] && vD.source === 'ai_draft', `Use this: idea 2 saved as ai_draft (${vD && vD.content})`);
+  await until((want) => document.querySelector('[data-editor]').textContent.trim() === want, IDEAS[1]);   // the card closes first, then the editor is painted
   ok((await text('[data-editor]')) === IDEAS[1], 'Use this: the editor shows the line');
 
   /* ══ 1287 x 728: no page scroll with the button, and with the card ══ */
@@ -388,7 +392,8 @@ const test = async page => {
     `K12: a blank with bold or italic inside is one mark, still bold and italic, never HTML (${JSON.stringify(K.marks)})`);
   await page.click('[data-draft-accept]');
   await until(() => !document.querySelector('[data-draft-card]'));
-  const bar = await g(() => ({ n: document.querySelector('[data-blank-n]').textContent, marks: [...(CSS.highlights.get('kdp-blank') || [])].map((r) => r.toString()) }));
+  await until((n) => !!document.querySelector('[data-blank-n]') && (CSS.highlights.get('kdp-blank') || []).size === n, K.marks.length);   // the row with the blanks comes after the card is gone
+  const bar = await g(() => ({ n: (document.querySelector('[data-blank-n]') || { textContent: '' }).textContent, marks: [...(CSS.highlights.get('kdp-blank') || [])].map((r) => r.toString()) }));
   ok(K.marks.length === 6 && bar.n === '6 blanks to fill.' && K.marks.join('|') === bar.marks.join('|') && K.text.includes('[Say why] and [who], [the place and the year] here.'),
     `K12: a blank that starts or ends in bold too: the card marks the same blanks as the editor after Accept (${K.marks.length} and "${bar.n}", ${JSON.stringify(bar.marks)})`);
 

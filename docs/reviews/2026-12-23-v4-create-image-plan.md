@@ -419,5 +419,31 @@ Security review, unstable tests, new Safari cases, docs. Nothing in `supabase/` 
 - **Order after the merge:** 1. Improve on a whole paragraph also takes the next line. 2. L2 and L1. 3. The bookmark ids of the Word file.
 - **First in 9b:** qc/t-marks (line 54) and write/t-e18-draft wait for the row before they read it.
 
+## Built in Part 9b (Dec 25 and 26)
+The full proof. One fault of v4 found, in real Safari only, and fixed. Nothing in `supabase/` changed.
+
+- **The fault:** "Open in 06" opened the figure, then the text jumped to its end, and a figure taller than a page was out of view. The figures are drawn again when the book's font arrives, and about 180 ms later Safari's scroll anchoring moved the text.
+- **The fix** (`hold` in `js/write-qc.js`): the figure just opened is held in view. The scroll anchoring is off meanwhile, only then, and the figure comes back into view when the text or a figure gets another size.
+  - It ends at the author's first key, click, wheel, touch or press on the scroll bar, so the page never pulls the author back.
+  - It also ends by itself, 1 second after the last change, but never while 06 still reads its text or waits for the font or the icons (`busy` in `js/book-write.js`, `waiting` in `js/figures/editor-figure.js`).
+  - In Safari, "bring it back" alone also passed 10 of 10. Both halves stay (owner and Claude chat).
+  - **Known limit:** when the author scrolls while 06 still reads its text again, the new editor opens at the figure.
+- **Proof of the fix:** Safari: old code 0 of 10, new code 10 of 10. Chromium: `t-fig-hold.js` makes the jump and fails on `5ab0e86`; 3 new files, 77 checks. Then every suite that loads 06 again: 274 files, no real failure.
+- **Hidden proof, before the fix:** Deno 3,060, generate 718, stock 154. SQL 59 files, 5,368 checks (`race_0032.sh` not run). Browser 273 files, 9,195 checks. 20 node scripts, with both `t-engine-real.mjs` to their end. The Safari list in Chromium. No real failure.
+- **A book, a cover or an A+ page with no figure is as in `5fd564a`:** 52 books (51 with a PDF): the same main.typ, Print PDF, EPUB, Word file (dates and random link ids left out) and Markdown. 09's goldens and 76 output hashes, the A+ goldens, 235 old generate snapshots and the 3 fingerprints are equal. 11's zip is equal but for the date and ID inside the cover PDF, which differ between two runs of the same app too.
+- **EPUBCheck 5.4.0:** 6 files with figures and the 24 golden files: 0 errors, 0 warnings.
+- **Real Safari 27.3** (`v4-create-image/part9b/safari.txt`), 225 cases: 218 passed with the fix, 7 could not run (input method). Not all in one run: somebody used the Mac during the full list (213 pass, 4 fail, 8 not run). On a quiet Mac the 4 passed 3 of 3 each, and the scroll bar case passed. The Kindle preview was not ready in 20 s once before the fix, cause not proven; on a quiet Mac 8 of 8, ready in 0.7 to 1.4 s.
+- **The guard** (`tests/safari/guard.mjs`): a run in Safari waits until nobody has touched the Mac for 10 seconds and stops when somebody does.
+- **Tests that were wrong, and their causes:**
+  - `qc/t-marks`, `write/t-e18-draft`: they read before the row was there. 20 of 20 each.
+  - `figures/t-safari`: it read the colors from Safari's canvas, which tints gray by at most 3 of 255. Now it reads the file itself. The files are pure gray and the same in both browsers.
+  - "21 Up and Down", the end of a line (`fixture-fig-edit.js`): it counted the lines before the book's font was in. It failed 5 of 12 on `5ab0e86` too. Now it waits for the fonts: 20 of 20.
+  - `cover/t-canvas` and `cover/t-export` ended early once each, because the Mac went to sleep. Alone 3 of 3.
+- **Not tested:** an input method, a real Kindle, Apple Books, Microsoft Word, the real server's answers (Part 10). `speed.mjs` ran in Safari before the fix only. The Safari scripts outside `tests/safari` (`cover/t-safari-real`, `figures/t-safari`, `format/t-safari`) do not have the guard.
+- **Later list (not v4's order above, not fixed):**
+  1. Chromium's own Heading command can double the last lines of a heading with line breaks that is partly not bold.
+  2. No EPUB for a book with control characters in its text. The message should say in which section.
+- **Decided at STOP 9b:** one full Safari list in a single quiet run in Part 10, before the merge. Microsoft Word does not stop the merge: it is not on the owner's Mac, and he opened the sample files on Dec 25 and found them ok.
+
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

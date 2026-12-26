@@ -50,10 +50,15 @@ const test = async page => {
   await page.click('[data-back]');
   await page.waitForFunction(() => document.querySelector('[data-step-title]').textContent === 'Write', null, { timeout: 5000 });
   ok(await page.$eval('.book-layout', (e) => e.classList.contains('is-rail')), '06 has the rail too');
-  const rail = await page.$$eval('.book-nav [data-step], .book-nav [data-coming]', (a) => a.map((x) => { const b = x.getBoundingClientRect(); return [x.querySelector('.step-num').textContent, Math.round(b.width), Math.round(b.height), getComputedStyle(x).display]; }));
+  // 06 paints the rail again when it has read the book: wait for rows with a size, then find and read them in one step ($$eval finds first).
+  await page.waitForFunction(() => { const a = [...document.querySelectorAll('.book-nav [data-step], .book-nav [data-coming]')]; return a.length > 0 && a.every((x) => x.getBoundingClientRect().height > 0); }, null, { timeout: 5000 }).catch(() => {});
+  const { rail, gaps } = await page.evaluate(() => {
+    const a = [...document.querySelectorAll('.book-nav [data-step], .book-nav [data-coming]')];
+    const box = a.map((x) => x.getBoundingClientRect());
+    return { rail: a.map((x, i) => [x.querySelector('.step-num').textContent, Math.round(box[i].width), Math.round(box[i].height), getComputedStyle(x).display]), gaps: box.slice(1).map((b, i) => Math.round(b.top - box[i].bottom)) };
+  });
   ok(rail.length === 11 && rail.every(([, w, h, d], i) => w === 52 && h === 52 && d !== 'none' && rail[i][0] === String(i + 1).padStart(2, '0')), `rail 01 to 11 (v3 stage 2):${JSON.stringify(rail)}`);
-  const gaps = await page.$$eval('.book-nav [data-step], .book-nav [data-coming]', (a) => a.slice(1).map((x, i) => Math.round(x.getBoundingClientRect().top - a[i].getBoundingClientRect().bottom)));
-  ok(gaps.every((g) => g === 8), `rail rows 8 px apart: ${gaps}`);
+  ok(gaps.length === 10 && gaps.every((g) => g === 8), `rail rows 8 px apart: ${gaps}`);
   ok(!(await page.$$eval('.book-nav .version-tag', (t) => t.some((x) => getComputedStyle(x).display !== 'none' && x.getBoundingClientRect().height > 0))), 'no tag in the rail');
   ok(!(await page.$$eval('.book-layout.is-rail .group-name', (t) => t.some((x) => x.getBoundingClientRect().height > 0))), 'no group names in the rail');
   ok(await page.$eval('.saved-line', (e) => e.getBoundingClientRect().bottom > e.parentElement.closest('.book-nav').getBoundingClientRect().bottom - 80), 'the save check stays at the rail bottom');

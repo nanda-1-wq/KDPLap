@@ -4,6 +4,9 @@
 alone while it runs. A run is never part of a sweep and never starts by itself: `tests/browser/run.sh` does not know this
 folder.
 
+**The guard (`guard.mjs`):** a run begins when nobody has touched the mouse or the keyboard for 10 seconds, and it stops at
+once when somebody does, so that nothing you type or paste for another app gets into the test page or into its output.
+
 Why it is here: Undo, the clipboard and the cursor around a figure are not the same in Safari and in Chromium, and
 `tests/browser` runs in Chromium only.
 
@@ -11,7 +14,7 @@ Why it is here: Undo, the clipboard and the cursor around a figure are not the s
 
 | Command | What it does | Time |
 |---|---|---|
-| `node tests/safari/run.mjs safari` | all cases: the 79 of the Part 6a trial and the newer ones | about 12 minutes (11 measured before Part 9a, and its 5 cases of groups 24 and 25, not yet run in Safari) |
+| `node tests/safari/run.mjs safari` | all 225 cases: the 79 of the Part 6a trial and the newer ones | about 11 minutes on a quiet Mac |
 | `node tests/safari/run.mjs safari "9 Insert"` | only the cases with these words in the group or the name | |
 | `node tests/safari/run.mjs safari "24 Open"`, `"25 Kindle"` | Open in 06 from 07 and from 08's Ready box; the Kindle preview and the EPUB of 08 | about 1 minute |
 | `node tests/safari/random.mjs safari 10 14` | 10 rounds of 14 random actions with fixed seeds, then Undo and Redo all the way | about 4 minutes |
@@ -47,6 +50,7 @@ Why it is here: Undo, the clipboard and the cursor around a figure are not the s
 | File | Contents |
 |---|---|
 | `server.mjs` | the page server and the mock inside the page |
+| `guard.mjs` | nobody uses the Mac meanwhile: `drivers.mjs` puts it on every run that opens Safari |
 | `drivers.mjs` | Safari (`safaridriver`) and Chromium behind the same few functions: keys, mouse, a script in the page |
 | `env.mjs` | what the cases need of a home: open a section, Undo, the clipboard, what is saved |
 | `run.mjs`, `random.mjs`, `speed.mjs` | the three runs |
@@ -57,6 +61,8 @@ Why it is here: Undo, the clipboard and the cursor around a figure are not the s
 ## What it cannot do
 
 - **An input method** (Japanese, Arabic): the driver has none. Those cases say "not run". They are in the owner's hand test.
+- **The scroll bar case of group 24** says "not run" in Chromium: Playwright hides the scroll bars there.
+  `tests/browser/write/t-fig-hold-author.js` drags it in a second Chromium that shows them.
 - **Cmd+Z by the driver** reaches the page but not Safari's own Undo. The test sends the real key, and when the page let it
   through, it gives the same command by script. The Edit menu itself is in the hand test.
 - When Safari is not in front, the mouse and the Cmd keys reach nothing. `run.mjs` brings it back and runs the case again.

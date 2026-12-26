@@ -13,7 +13,9 @@
         and the export dialog make them (Part 8b): { epub, checks, docx, md, made, sizes, ms }, or { error, kind };
         kinds: 'epub docx md' (all of them), epub and docx in base64; sizes: the bytes of every picture of the EPUB
    figLab.png(figure,{ style, mode, trim }) → { b64, w, h, ms, d }
-   figLab.pixels(b64)                       → { w, h, coloured, worst: [x, y, r, g, b], clear, dark } of a PNG, in pixels
+   figLab.pixels(b64)                       → { w, h, kind, coloured, worst: [x, y, r, g, b], clear, dark, sum } of a PNG, in
+        pixels, read from its own bytes, so the same in every browser. kind: its color type (0 is one gray channel, 2 is
+        RGB); sum: the CRC-32 of all samples
    figLab.gray(png or canvas, w, h), figLab.compare(a, b, w, h, shift) → { lost, mean }: how far two pictures differ
    figLab.b64(bytes), figLab.bytes(b64) */
 (function (root) {
@@ -115,18 +117,39 @@
     const t0 = performance.now(), r = await root.kdpFigurePng.make(d, { font: `fig-${o.style || 'modern'}` });
     return { b64: H.b64(r.bytes), w: r.w, h: r.h, ms: performance.now() - t0, d };
   };
-  H.pixels = async (b64) => {
-    const bm = await createImageBitmap(new Blob([H.bytes(b64)], { type: 'image/png' }), { colorSpaceConversion: 'none' });
-    const cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height;
-    const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(bm, 0, 0);
-    const p = g.getImageData(0, 0, cv.width, cv.height).data, r = { w: cv.width, h: cv.height, coloured: 0, worst: null, clear: 0, dark: 0 };
-    let most = 0;
-    for (let i = 0; i < p.length; i += 4) {
-      const far = Math.max(p[i], p[i + 1], p[i + 2]) - Math.min(p[i], p[i + 1], p[i + 2]);
-      if (far) { r.coloured++; if (far > most) { most = far; r.worst = [(i / 4) % cv.width, Math.floor(i / 4 / cv.width), p[i], p[i + 1], p[i + 2]]; } }
-      if (p[i + 3] !== 255) r.clear++;
-      if (p[i] < 128) r.dark++;
+  /** The samples of a PNG from its own bytes (8 bit, not interlaced, no palette): { w, h, kind, ch, px }. No canvas is asked: Safari's gives a gray file back slightly coloured. */
+  H.decode = async (b64) => {
+    const b = H.bytes(b64), v = new DataView(b.buffer), idat = [], r = {};
+    for (let at = 8; at < b.length; at += 12 + v.getUint32(at)) {
+      const type = String.fromCharCode(...b.subarray(at + 4, at + 8)), d = at + 8;
+      if (type === 'IHDR') Object.assign(r, { w: v.getUint32(d), h: v.getUint32(d + 4), bits: b[d + 8], kind: b[d + 9], laced: b[d + 12] });
+      if (type === 'IDAT') idat.push(b.subarray(d, d + v.getUint32(at)));
     }
+    r.ch = { 0: 1, 2: 3, 4: 2, 6: 4 }[r.kind];
+    if (!r.ch || r.bits !== 8 || r.laced) throw new Error(`a PNG this reader does not know: color type ${r.kind}, ${r.bits} bits`);
+    const raw = new Uint8Array(await new Response(new Blob(idat).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+    const line = r.w * r.ch, px = r.px = new Uint8Array(r.h * line);
+    if (raw.length !== r.h * (line + 1)) throw new Error('not the bytes of its size');
+    for (let y = 0; y < r.h; y++) {
+      const how = raw[y * (line + 1)], from = y * (line + 1) + 1, to = y * line;
+      for (let x = 0; x < line; x++) {
+        const left = x >= r.ch ? px[to + x - r.ch] : 0, up = y ? px[to + x - line] : 0, slant = y && x >= r.ch ? px[to + x - line - r.ch] : 0;
+        const p = left + up - slant, a = Math.abs(p - left), c = Math.abs(p - up), e = Math.abs(p - slant);
+        px[to + x] = raw[from + x] + [0, left, up, (left + up) >> 1, a <= c && a <= e ? left : c <= e ? up : slant][how];
+      }
+    }
+    return r;
+  };
+  H.pixels = async (b64) => {
+    const { w, h, kind, ch, px } = await H.decode(b64), color = ch > 2, r = { w, h, kind, coloured: 0, worst: null, clear: 0, dark: 0, sum: '' };
+    let most = 0;
+    for (let i = 0, at = 0; at < px.length; i++, at += ch) {
+      const R = px[at], G = color ? px[at + 1] : R, B = color ? px[at + 2] : R, far = Math.max(R, G, B) - Math.min(R, G, B);
+      if (far) { r.coloured++; if (far > most) { most = far; r.worst = [i % w, Math.floor(i / w), R, G, B]; } }
+      if (ch % 2 === 0 && px[at + ch - 1] !== 255) r.clear++;
+      if (R < 128) r.dark++;
+    }
+    r.sum = root.kdpZip.crc32(px).toString(16);
     return r;
   };
   /** A picture (base64 PNG, or a canvas) as one gray byte for each pixel. */
