@@ -303,24 +303,36 @@ Deno.test("the lines of S10: OK with its source, Verify with its place, and whic
   const f = fig("numbers", [{ value: "10 min", label: "a day" }, { value: "80%", label: "feel better" }, { value: "5", label: "days" }], "", "Three numbers about 80%");
   assertEquals(short(lines(f, "Study 10 minutes.", "It takes 5 days.")), [
     "10 Value 1: OK, from your selected text",
-    '80% Value 2: Verify, not in your selected text or 02 Research ["items",1]',
+    '80% Value 2: Verify, no source in your selected text or 02 Research ["items",1]',
     "5 Value 3: OK, from 02 Research",
-    "80% Alt text: Verify, not in your selected text or 02 Research",
+    "80% Alt text: Verify, no source in your selected text or 02 Research",
   ]);
   const b = fig("bars", { unit: "min", bars: [{ label: "Mon", value: 10 }, { label: "Tue", value: 25 }, { label: "Wed", value: 30 }] });
-  assertEquals(short(lines(b, "10 and 30.", "", "this section")), ["10 min Number 1: OK, from this section", '25 min Number 2: Verify, not in this section or 02 Research ["items","bars",1]', "30 min Number 3: OK, from this section"]);
+  assertEquals(short(lines(b, "10 and 30.", "", "this section")), ["10 min Number 1: OK, from this section", '25 min Number 2: Verify, no source in this section or 02 Research ["items","bars",1]', "30 min Number 3: OK, from this section"]);
   // OK only for a value. A number in a label shows only when it has no source, and so do the unit, the caption and the alt text.
   const w = { ...fig("bars", { unit: "per 7", bars: [{ label: "Week 1", value: 10 }, { label: "Week 2", value: 25 }] }), caption: "For 3 weeks", alt: "Bars for 4 weeks" };
   assertEquals(short(lines(w, "Week 1: 10. Week 2: 25. Per 7, 3, 4.")).map((x) => x.split(",")[0]), ["10 per 7 Number 1: OK", "25 per 7 Number 2: OK"]);
   const none = lines(w, "10 and 25.").filter((x) => !x.ok).map((x) => x.where);
   assertEquals(["Bar 1", "Bar 2", "Unit", "Caption", "Alt text"].filter((x) => !none.includes(x)), []);
-  assertEquals(short(lines(fig("numbers", [{ value: "10", label: "in 6 weeks" }, { value: "5", label: "over 9 days" }]), "10, 5 and 6.")), ["10 Value 1: OK, from your selected text", "5 Value 2: OK, from your selected text", '9 Label 2: Verify, not in your selected text or 02 Research ["items",1]']);
+  assertEquals(short(lines(fig("numbers", [{ value: "10", label: "in 6 weeks" }, { value: "5", label: "over 9 days" }]), "10, 5 and 6.")), ["10 Value 1: OK, from your selected text", "5 Value 2: OK, from your selected text", '9 Label 2: Verify, no source in your selected text or 02 Research ["items",1]']);
   assertEquals(short(lines(fig("icons", [{ icon: "", label: "Rest 8 hours" }, { icon: "", label: "Walk" }]), "Rest 8 hours.")), []);
   // At the fewest a number cannot go, so the button goes to its field.
   assertEquals(lines(fig("numbers", [{ value: "80%", label: "" }]), "")[0].target, null);
   // A diagram shows only what has no source, and never removes an entry for it.
   const s = fig("steps", ["Breathe in for 4", "Breathe out for 6"]);
-  assertEquals(short(lines(s, "In for 4.")), ["6 Step 2: Verify, not in your selected text or 02 Research"]);
+  assertEquals(short(lines(s, "In for 4.")), ["6 Step 2: Verify, no source in your selected text or 02 Research"]);
+});
+
+Deno.test("a number in a sentence marked Verify: it is in the text, so the line says that it has no source there", () => {
+  const f = fig("steps", ["Put one hand on your belly", "Breathe in 4 counts, out 8 counts"]), text = "Put one hand on your belly. Breathe in for 4 counts and out for 8 counts. [Verify: no source]";
+  for (const [from, words] of [["your selected text", "no source in your selected text or 02 Research"], ["this section", "no source in this section or 02 Research"]]) {
+    assertEquals(short(lines(f, text, "", from)), [`4 Step 2: Verify, ${words}`, `8 Step 2: Verify, ${words}`]);
+  }
+});
+
+Deno.test("a third circle the author names Both is the author's own: it stays", () => {
+  const d = R.set(R.add(draft("venn", ["Worry", "Tiredness"]), "entry").draft, ["items", 2], "Both"), f = R.figureOf({ ...d, alt: "x" });
+  assertEquals([f.items, F.check(f).error, R.insertOff(f), F.find(F.encode(f, "m")).length], [["Worry", "Tiredness", "Both"], null, "", 1]);
 });
 
 /* ── Figure 1.1 ── */

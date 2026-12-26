@@ -15945,7 +15945,7 @@ Fill only the field of the type you pick. Leave the other fields as [].
 - tree: boxes: each box has a label and its children, [] when it has none. At most 12 boxes in all, both levels together. A tree has no root: the idea that joins its groups goes in the caption.
 - matrix: labels: exactly 4: top left, top right, bottom left, bottom right.
 - pyramid: labels: 2 to 5 levels, from the top to the base.
-- venn: labels: 2 or 3 circles.
+- venn: labels: 2 or 3 circles. Each circle is one of the things that overlap. What they share is the overlap itself, never a circle: give it no label such as "Both" or "Shared", and say it in the caption or the alt text.
 - caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 
@@ -16695,7 +16695,7 @@ The figure has this type:
 - venn (Venn): two or three things or ideas that overlap
 
 What to fill in:
-- labels: 2 or 3 circles.
+- labels: 2 or 3 circles. Each circle is one of the things that overlap. What they share is the overlap itself, never a circle: give it no label such as "Both" or "Shared", and say it in the caption or the alt text.
 - caption: one short line that says what the figure is about, at most 100 characters, with no period at the end. No figure number: our program adds it.
 - alt: what the figure shows, for a reader who cannot see it. Name the type and every entry in order, in one or two sentences of at most 300 characters. Do not count the entries. Never empty.
 

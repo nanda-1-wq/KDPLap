@@ -7,7 +7,7 @@
      refused   the log's fixed words and count: ai_bad_shape
      dropped   the log's counts of what our code took out
      figure    the items, the caption and the alt text that reach the browser
-   REAL holds the 5 paid replies of the early test (Dec 23). All other replies are made up.
+   REAL holds the 5 paid replies of the early test (Dec 23) and the Venn of the live check (Dec 26). All other replies are made up.
    REFUSED and FITS hold every type; UNFIT holds passages that do not fit the asked type.
    NAME_CASES: labels with the names a person marked as new. */
 
@@ -34,6 +34,9 @@ export const P = {
 const steps = (labels: unknown, more: Record<string, unknown> = {}) =>
   ({ fits: true, other_types: [], type: "steps", labels, caption: "The start of a session", alt: "Steps: warm up, sit tall, lift the arms, rest.", ...more });
 const GOOD_STEPS = ["Warm up your neck for 10 min", "Sit tall and breathe", "Lift your arms five times", "Rest"];
+const VENN_ALT = "A Venn diagram of breathing and muscles. Chair yoga does both.";
+const venn = (labels: unknown, more: Record<string, unknown> = {}) =>
+  ({ fits: true, other_types: [], type: "venn", labels, caption: "Chair yoga does both", alt: VENN_ALT, ...more });
 
 /** Good replies, one or more for each type, and replies our code repairs or reports. */
 export const FITS: Case[] = [
@@ -120,6 +123,15 @@ export const FITS: Case[] = [
     out: { fits: true, other_types: [], type: "tree", labels: [], rows: [], points: [], boxes: [{ label: "Moves", children: ["Upper body", "Lower body"] }], caption: "", alt: "A tree of moves." }, want: {},
   },
   { name: "HTML in a label is text, never code", type: "steps", passage: P.steps, out: steps(["<script>alert(7)</script>", "Sit <b>tall</b>"]), want: { numbers: ["7@items.0"] } },
+  // Part 10b: what the things of a venn share is the overlap, never a third circle.
+  { name: "venn, the shared part in capitals and with a period goes", type: "venn", passage: P.venn, out: venn(["Breathing", "Muscles", "IN COMMON."]), want: { dropped: "shared 1", figure: { items: ["Breathing", "Muscles"], caption: "Chair yoga does both", alt: VENN_ALT } } },
+  { name: "venn, the shared part comes first: the places of the numbers move with their circles", type: "venn", passage: P.venn, out: venn(["Both", "Breathing", "Muscles, 40% stronger"]), want: { dropped: "shared 1", numbers: ["40%@items.1"], figure: { items: ["Breathing", "Muscles, 40% stronger"], caption: "Chair yoga does both", alt: VENN_ALT } } },
+  { name: "venn, the number of a dropped label goes with it", type: "venn", passage: P.venn, out: venn(["Breathing", "Muscles", "All three"]), want: { dropped: "shared 1", numbers: [], figure: { items: ["Breathing", "Muscles"], caption: "Chair yoga does both", alt: VENN_ALT } } },
+  { name: "venn, an alt text that counts the dropped circle is reported", type: "venn", passage: P.venn, out: venn(["Breathing", "Muscles", "Overlap"], { alt: "Three circles that overlap." }), want: { dropped: "shared 1", numbers: ["Three@alt"] } },
+  { name: "auto picks a venn with the shared part as a circle", type: "auto", passage: P.venn, out: venn(["Breathing", "What they share", "Muscles"], { rows: [], points: [], boxes: [] }), want: { dropped: "shared 1", figure: { items: ["Breathing", "Muscles"], caption: "Chair yoga does both", alt: VENN_ALT } } },
+  { name: "venn, a real label that holds such a word stays", type: "venn", passage: P.venn, out: venn(["Shared meals", "Both hands", "Both: chair yoga"]), want: { figure: { items: ["Shared meals", "Both hands", "Both: chair yoga"], caption: "Chair yoga does both", alt: VENN_ALT } } },
+  { name: "venn, three real circles stay", type: "venn", passage: P.venn, out: venn(["Breathing", "Muscles", "Balance"]), want: { figure: { items: ["Breathing", "Muscles", "Balance"], caption: "Chair yoga does both", alt: VENN_ALT } } },
+  { name: "steps, such a word is a label like any other", type: "steps", passage: P.steps, out: steps(["Left arm", "Right arm", "Both"]), want: { figure: { items: ["Left arm", "Right arm", "Both"], caption: "The start of a session", alt: "Steps: warm up, sit tall, lift the arms, rest." } } },
 ];
 
 /** Replies with the wrong form: every one is ai_bad_shape. */
@@ -159,6 +171,12 @@ export const REFUSED: Case[] = [
   { name: "5 key numbers", type: "numbers", passage: P.numbers, out: { fits: true, type: "numbers", numbers: Array.from({ length: 5 }, () => ({ value: "1", label: "a" })), caption: "", alt: "x" }, want: { refused: "entries 5" } },
   { name: "7 icons", type: "icons", passage: P.icons, out: { fits: true, type: "icons", icons: Array.from({ length: 7 }, () => ({ icon: "", label: "a" })), caption: "", alt: "x" }, want: { refused: "entries 7" } },
   { name: "fits false with a text for the other types", type: "steps", passage: P.steps, out: { fits: false, other_types: "cycle" }, want: { refused: "shape" } },
+  // Part 10b: fewer than 2 real circles are left.
+  { name: "a venn of 3 with two words for the shared part", type: "venn", passage: P.venn, out: venn(["Breathing", "Both", "Shared"]), want: { refused: "shared label 2" } },
+  { name: "a venn of 3 with nothing but such words", type: "venn", passage: P.venn, out: venn(["Both", "Common", "The overlap"]), want: { refused: "shared label 3" } },
+  { name: "a venn of 2 with one", type: "venn", passage: P.venn, out: venn(["Breathing", "both."]), want: { refused: "shared label 1" } },
+  { name: "auto, a venn of 2 with one", type: "auto", passage: P.venn, out: venn(["Together", "Muscles"], { rows: [], points: [], boxes: [] }), want: { refused: "shared label 1" } },
+  { name: "a venn of 4 with one is still too many", type: "venn", passage: P.venn, out: venn(["Breathing", "Muscles", "Balance", "Both"]), want: { refused: "entries 4" } },
 ];
 
 const no = (...other_types: unknown[]) => ({ fits: false, other_types, caption: "", alt: "" });
@@ -185,6 +203,7 @@ export const UNFIT: Case[] = [
  * of the test book. The report kept our server's answer, not the AI's raw text, so `out` is made from that answer.
  * want is what our code must do with the same reply now. What only the prompt can better stays as it was:
  * the wrong icons, the lost "about", the added-up "3 min" and the caption's period.
+ * "real 6" is from the live check of Part 10, on a passage made up for it.
  */
 export const REAL: Case[] = [
   {
@@ -270,6 +289,22 @@ export const REAL: Case[] = [
       figure: {
         items: [{ icon: "coin", label: "Slow exhale" }, { icon: "eye", label: "Jaw release" }, { icon: "bed", label: "Belly hold" }],
         caption: "Maya's three calm practices", alt: "Icon list of Maya's three calm practices in order: slow exhale, jaw release and belly hold.",
+      },
+    },
+  },
+  {
+    // Part 10, call 3 (docs/reviews/2026-12-26-v4-create-image-live.md, F1): "Both" was drawn as a third circle.
+    name: "real 6, worry and tiredness", type: "venn",
+    passage: "Worry and tiredness are easy to mix up. Worry brings fast thoughts and a tight chest. Tiredness brings heavy eyes and slow steps. Both of them give you a short temper, and both make it hard to focus.",
+    out: {
+      fits: true, other_types: [], type: "venn", labels: ["Worry", "Both", "Tiredness"], caption: "Worry and tiredness share some signs but differ in others",
+      alt: "Venn diagram of worry and tiredness. Worry: fast thoughts and a tight chest. Tiredness: heavy eyes and slow steps. Both: a short temper and trouble focusing.",
+    },
+    want: {
+      numbers: [], dropped: "shared 1",
+      figure: {
+        items: ["Worry", "Tiredness"], caption: "Worry and tiredness share some signs but differ in others",
+        alt: "Venn diagram of worry and tiredness. Worry: fast thoughts and a tight chest. Tiredness: heavy eyes and slow steps. Both: a short temper and trouble focusing.",
       },
     },
   },

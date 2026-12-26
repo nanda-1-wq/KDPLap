@@ -370,7 +370,8 @@
   /**
    * missing: the numbers with no source. claims: every number that needs one. own: those the text does not
    * have. from: "your selected text" or "this section". Every missing one has its line; one with a source
-   * only when it is the value of Key numbers or the number of a Bar chart.
+   * only when it is the value of Key numbers or the number of a Bar chart. A number in a sentence marked
+   * Verify is in the text and has no source there, so the line never says that it is not in the text.
    * → [{ text, path, where, ok, line, target }]   target: the entry "Remove this number" takes, or null
    */
   function numberLines(d, { missing, claims, own, from }) {
@@ -380,7 +381,7 @@
       const t = p[0] !== 'items' ? null : d.type === 'numbers' ? ['items', p[1]] : d.type === 'bars' && p[1] === 'bars' ? ['items', 'bars', p[2]] : null;
       return t && !removeOff(d, t) ? t : null;
     };
-    const line = (x, ok) => ({ text: x.text, path: x.place, where: nameOf(d, x.place), ok, line: ok ? `from ${notInText.has(key(x)) ? '02 Research' : from}` : `not in ${from} or 02 Research`, target: ok ? null : target(x.place) });
+    const line = (x, ok) => ({ text: x.text, path: x.place, where: nameOf(d, x.place), ok, line: ok ? `from ${notInText.has(key(x)) ? '02 Research' : from}` : `no source in ${from} or 02 Research`, target: ok ? null : target(x.place) });
     const good = claims.filter((x) => x.place[x.place.length - 1] === 'value' && !no.has(key(x)));
     const order = (r) => { const e = entryAt(d, r.path); return e < 0 ? 1e6 + (r.path[0] === 'alt' ? 2 : 1) : e; };
     return [...good.map((x) => line(x, true)), ...missing.map((x) => line(x, false))].sort((a, b) => order(a) - order(b));

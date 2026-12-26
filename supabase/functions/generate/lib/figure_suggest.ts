@@ -10,6 +10,8 @@
    Our code decides, never the AI:
    - a reply with the wrong form is ai_bad_shape (502, not counted). No label is
      cut and no entry is dropped in silence;
+   - a third circle of a venn that is only a word for the shared part ("Both") goes,
+     and the log counts it. With fewer than 2 real circles left it is a wrong form;
    - "the passage does not fit this type" is an answer: up to 2 other types, counted;
    - an icon name off FIGURE_ICONS becomes "" (a dot; the author picks one);
    - a number with no source is reported with its place, never taken out;
@@ -84,7 +86,7 @@ const FIELD: Record<FigureType, { key: string; how: string }> = {
   cycle: { key: "labels", how: `${L.cycle.min} to ${L.cycle.max} stages, in order` },
   matrix: { key: "labels", how: "exactly 4: top left, top right, bottom left, bottom right" },
   pyramid: { key: "labels", how: `${L.pyramid.min} to ${L.pyramid.max} levels, from the top to the base` },
-  venn: { key: "labels", how: `${L.venn.min} or ${L.venn.max} circles` },
+  venn: { key: "labels", how: `${L.venn.min} or ${L.venn.max} circles. Each circle is one of the things that overlap. What they share is the overlap itself, never a circle: give it no label such as "Both" or "Shared", and say it in the caption or the alt text` },
   comparison: {
     key: "rows",
     how: `the first row is the header, then ${L.comparison.min} to ${L.comparison.max} rows. ${L.comparison.cols.min} to ${L.comparison.cols.max} cells in a row, the same number in every row. The first cell of a row names what the row compares; the first cell of the header may be ""`,
@@ -267,6 +269,17 @@ function readItems(type: FigureType, out: Record<string, unknown>, icon: () => v
   }
 }
 
+/**
+ * What the things of a venn share is the overlap, not one more circle (live check, Dec 26:
+ * "Worry", "Both", "Tiredness"). These labels are only a word for it. "Shared meals" is not
+ * on the list and stays. English only: in another language the prompt alone says it.
+ */
+const SHARED = new Set(("both|both of them|both together|in both|all|all of them|all together|all three|all 3|in all three|shared|shared part|the shared part|shared by both|shared by all"
+  + "|common|in common|common to both|common to all|common ground|what they have in common|what they share|what both share|what all share|they share"
+  + "|overlap|the overlap|overlaps|overlapping|overlapping part|the overlapping part|together|intersection|the intersection|similarities").split("|"));
+/** Any case, and without the signs around it: "Both.", "(both)". */
+const isShared = (label: string): boolean => SHARED.has(label.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
+
 const CHECKED: Record<string, string> = { count: "entries", long: "long", number: "number", size: "size" };
 /** For the log, a count and never a text: how many entries (a table's rows with the header, a tree's boxes), and the length of the longest text. */
 const entryCount = (items: unknown): number => {
@@ -311,7 +324,15 @@ export function interpretFigureSuggest(job: Pick<FigureJob, "ctx" | "type" | "se
     if (!alt) bad("no alt");
     const c = check({ v: 1, kind: "drawing", type, items, caption, alt });
     if (!c.figure) return refuse(r.base, CHECKED[c.error] ?? "shape", c.error === "count" ? entryCount(items) : c.error === "long" ? longest([items, caption, alt]) : null);
-    return ok({ fits: true, figure: c.figure, numbers: unsourced(c.figure, [stripSourceLabels(job.selection), researchText(job.ctx)]) }, { icon });
+    let figure = c.figure, shared = 0;
+    if (figure.type === "venn") {
+      const circles = figure.items.filter((x) => !isShared(x));
+      shared = figure.items.length - circles.length;
+      if (circles.length < LIMITS.venn.min) bad("shared label", shared);
+      figure = { ...figure, items: circles };
+    }
+    // After the guard: the places of the numbers are those of the circles that stay.
+    return ok({ fits: true, figure, numbers: unsourced(figure, [stripSourceLabels(job.selection), researchText(job.ctx)]) }, { icon, shared });
   } catch (e) {
     if (e instanceof Shape) return refuse(r.base, e.reason, e.count);
     throw e;

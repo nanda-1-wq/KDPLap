@@ -263,6 +263,27 @@ Deno.test("figure_suggest: the prompt asks for what the early test missed, on th
   assertEquals([Object.keys(list.items.properties), list.items.required], [["label", "icon"], ["label", "icon"]]);
 });
 
+Deno.test("figure_suggest: the prompt says that the overlap of a venn is no circle, only where the AI may pick a venn", () => {
+  const own = `labels: ${LIMITS.venn.min} or ${LIMITS.venn.max} circles. Each circle is one of the things that overlap.`;
+  for (const type of CHOICES) {
+    const s = L.figureSystem(type), asked = type === "auto" || type === "venn";
+    for (const x of [own, "What they share is the overlap itself, never a circle", '"Both" or "Shared"', "say it in the caption or the alt text"]) assertEquals(s.includes(x), asked, `${type}: ${x}`);
+  }
+  assertStringIncludes(L.figureSystem("venn"), `\n- ${own}`);
+  assertStringIncludes(L.figureSystem("auto"), `\n- venn: ${own}`);
+});
+
+Deno.test("figure_suggest: a label that is only a word for the shared part of a venn goes; one that only holds such a word stays", async () => {
+  const run = async (label: string) => (await reply({ type: "venn", passage: P.venn, out: { fits: true, other_types: [], type: "venn", labels: ["Breathing", "Muscles", label], caption: "", alt: "x" } })).o.figureSuggest;
+  const kept = async (label: string) => { const s = await run(label); assert(s?.fits, label); return (s.figure.items as string[]).length; };
+  for (const w of ["both", "shared", "common", "in common", "overlap", "the overlap", "what they share", "all", "together", "all three", "common ground", "intersection", "what they have in common"]) {
+    for (const label of [w, w.toUpperCase(), w[0].toUpperCase() + w.slice(1), `${w}.`, `"${w}"`, `(${w})`, `**${w}**:`]) assertEquals(await kept(label), 2, label);
+  }
+  for (const label of ["Shared meals", "Both hands", "Common cold", "Common sense", "All day", "Together time", "Overlap in time", "Sharing", "Bothered", "Overall", "Worry and tiredness", "Both, but later", "Allen", "Constructor", "__proto__"]) {
+    assertEquals(await kept(label), 3, label);
+  }
+});
+
 Deno.test("figure_suggest: Research is a source of numbers; the titles, the Brief and the Positioning are not", async () => {
   const out = { ...FIGURE_OUT, labels: ["Lift for 47 seconds", "Rest"], alt: "Lift, then rest." };
   const at = async (ctx: L.WriteContext) => {

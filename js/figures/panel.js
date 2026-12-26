@@ -308,7 +308,7 @@
       if (P.from === 'cursor') return `${empty}<p class="fig-note">You type the labels yourself in the next step.</p>`;
       const why = suggestWhy();
       const note = P.family === 'diagram' ? 'Labels come only from your selected text. You check and edit them before the figure goes in.'
-        : 'Every number must be in your selected text or in 02 Research. Any other number shows "Verify: no source".';
+        : 'Every number needs a source in your selected text or in 02 Research. A number without one shows "Verify: no source".';
       return `${P.stopped ? `<p class="fig-why" data-fig-stopped>${INFO}<span>Stopped. Your section did not change. If the AI had already finished, this call may still count.</span></p>` : ''}
         ${why ? `<button type="button" class="btn btn-secondary fig-off" data-fig-act="suggest" aria-disabled="true" aria-describedby="figWhy">Suggest from my text</button>
           <p class="fig-why" id="figWhy">${INFO}<span>${esc(why)}</span></p>`

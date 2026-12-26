@@ -443,7 +443,24 @@ The full proof. One fault of v4 found, in real Safari only, and fixed. Nothing i
 - **Later list (not v4's order above, not fixed):**
   1. Chromium's own Heading command can double the last lines of a heading with line breaks that is partly not bold.
   2. No EPUB for a book with control characters in its text. The message should say in which section.
+  3. Alt texts count the entries ("four levels"), although the prompt says not to. It is wrong when the author later removes one (Part 10, O4).
+  4. The labels of a matrix go over 40 characters, and 07 then warns about words the app itself suggested (Part 10, O2).
+  5. The export dialog still says "Google Drive · Coming in v3". This is older than v4 (Part 10, O3).
+  6. A test, not the app: `format/t-fig-epub.js` leaves a script in the open test browser that blocks every canvas. The format files after it then fail. Until it is fixed, close the browser after it: `playwright-cli -s=kdp-format close` (Part 10b).
 - **Decided at STOP 9b:** one full Safari list in a single quiet run in Part 10, before the merge. Microsoft Word does not stop the merge: it is not on the owner's Mac, and he opened the sample files on Dec 25 and found them ok.
+
+## Built in Part 10, live check (Dec 26)
+The app passes A to J, 5 calls for $0.0264, everything put back (`2026-12-26-v4-create-image-live.md`). Claude chat read the server log on Dec 26: no error, no text of the book. F1 (the prompt let "Both" become a third circle of a Venn) and F2 (words on the card) are fixed in Part 10b. Still open: the quiet Safari list of STOP 9b, before the merge.
+
+## Built in Part 10b, two small fixes (Dec 26)
+- **F1, the prompt:** the Venn line, for Venn and Auto only, says that each circle is one of the things that overlap, and that what they share is never a circle. It goes in the caption or the alt text.
+- **F1, the guard** (`lib/figure_suggest.ts`, after the shape check): a circle that is only a word for the shared part ("Both", "Shared", "In common.") is taken out. A real label that holds such a word stays ("Shared meals"). With fewer than 2 circles left, the answer is refused like any other wrong form. The numbers are looked for after that. The log says `shared 1` or `shared label`, never a text of the book. The word list is English. A figure the author makes is not touched.
+- **F2:** a number line now says "no source in your selected text or 02 Research" (or "in this section"), in `js/figures/card-rules.js`. It is also true for a number in a sentence marked Verify.
+- **The Infographic hint** (`js/figures/panel.js`, decided at STOP 10b; other words than design 100): 'Every number needs a source in your selected text or in 02 Research. A number without one shows "Verify: no source".' Two lines at 1440 and 900 px, as before.
+- **Changed old checks:** 11 expected texts. 5 in `tests/figure-card.test.js` and 5 in `t-fig-card-numbers.js`: "not in" became "no source in". 1 in `t-fig-panel.js`: the new hint. Two snapshots, one line each: `figure_suggest` venn and auto. The other 255 are equal.
+- **Tests:** Deno 3,062, generate 734, stock 154, none failed. The 3 fingerprints are equal. Chromium, the figure files: write 711, qc 106, format 78 (53 files). The Safari list in Chromium: 224 pass, 1 cannot run there (the scroll bar).
+- **Found, not fixed:** a test leaves a script behind (later list, 6).
+- **Not done:** the deploy of generate, and 3 live Venn calls with the new prompt.
 
 ## Verification
 Each Part: its new tests, the old tests of every file it touches, `deno run --allow-read tools/print-fingerprint.mjs`, and shots at 1440 and 900 px beside the design. End to end (Part 10): select text, suggest, fix a label, Insert, Undo, Redo, Edit, 07 row, Print PDF, EPUB, DOCX, Markdown.

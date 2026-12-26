@@ -22,8 +22,8 @@ const test = async page => {
   reads.length = 0;
   await h.card(FIG_NUMBERS, MISS, A, B);
   const l = await lines();
-  ok((await txt('#figTitle')) === 'Check your key numbers' && l.length === 4 && l[0] === '400 · Value 1 · from your selected text OK' && l[1] === '80% · Value 2 · not in your selected text or 02 Research Verify: no source Remove this number'
-    && l[2] === '6 · Value 3 · from your selected text OK' && l[3] === '80% · Alt text · not in your selected text or 02 Research Verify: no source Go to Alt text', `the lines of S10 (${JSON.stringify(l)})`);
+  ok((await txt('#figTitle')) === 'Check your key numbers' && l.length === 4 && l[0] === '400 · Value 1 · from your selected text OK' && l[1] === '80% · Value 2 · no source in your selected text or 02 Research Verify: no source Remove this number'
+    && l[2] === '6 · Value 3 · from your selected text OK' && l[3] === '80% · Alt text · no source in your selected text or 02 Research Verify: no source Go to Alt text', `the lines of S10 (${JSON.stringify(l)})`);
   ok((await txt('[data-fig-numbers] > .fig-note')) === 'You can still insert it. 07 Check lists it until you add a source in 02 or change the number.', 'the line under them');
   ok((await marks()).join() === '1' && (await g(() => { const r = getComputedStyle(document.querySelector('.fig-mark')); return r.strokeDasharray !== 'none' && r.fill === 'none'; })), 'a dashed edge around the second number only');
   ok(await g(() => { const o = document.querySelector('.fig-over'), s = document.querySelector('.fig-canvas svg:not(.fig-over)'), a = o.getBoundingClientRect(), b = s.getBoundingClientRect(); return !s.querySelector('.fig-mark') && !s.innerHTML.includes('dash') && Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1; }), 'it is a layer over the picture, not in the drawing');
@@ -39,7 +39,7 @@ const test = async page => {
   for (const [v, why] of [['12', 'a competitor’s title'], ['7', 'an insight'], ['2021', 'a citation'], ['400', 'the selected text']]) { await page.fill(V, v); await h.settle(); if (!(await lines())[1].endsWith('OK')) ok(false, `${v} from ${why}: ${(await lines())[1]}`); }
   await page.fill(V, '91%');
   await h.settle();
-  ok((await lines())[1].includes('91% · Value 2 · not in your selected text or 02 Research Verify') && (await marks()).join() === '1' && (await live()).startsWith('2 numbers have no source'), `a new number: Verify, its edge, announced (${await live()})`);
+  ok((await lines())[1].includes('91% · Value 2 · no source in your selected text or 02 Research Verify') && (await marks()).join() === '1' && (await live()).startsWith('2 numbers have no source'), `a new number: Verify, its edge, announced (${await live()})`);
   await page.fill(h.at('items', 0, 'label'), 'People, 33 of them old');
   await h.settle();
   ok((await marks()).join() === '0,1' && (await lines()).some((x) => x.startsWith('33 · Label 1') && x.includes('Verify: no source')), 'a number in a label with no source has its line and its edge');
@@ -62,7 +62,7 @@ const test = async page => {
 
   /* ── 4. A diagram, and a bar chart ── */
   await h.card({ ...FIG_STEPS, items: ['Ask 400 people', 'Wait 9 weeks', 'Count'] }, [{ text: '9', place: ['items', 1] }], A, B);
-  ok(JSON.stringify(await lines()) === JSON.stringify(['9 · Step 2 · not in your selected text or 02 Research Verify: no source Go to Step 2']) && (await marks()).join() === '1', 'a diagram shows only what has no source');
+  ok(JSON.stringify(await lines()) === JSON.stringify(['9 · Step 2 · no source in your selected text or 02 Research Verify: no source Go to Step 2']) && (await marks()).join() === '1', 'a diagram shows only what has no source');
   await page.click('[data-fig-num]');
   ok(await g(() => document.activeElement.id === 'fig-items-1'), 'and its button goes to the label');
   await page.click('[data-fig-to="cycle"]');
@@ -88,7 +88,7 @@ const test = async page => {
   while (!(await h.off('[data-fig-remove=\'["items",1]\']').catch(() => 'gone'))) await page.click('[data-fig-remove=\'["items",1]\']');
   await page.fill(h.at('items', 0, 'value'), '77');
   await h.settle();
-  ok((await lines())[0].startsWith('77 · Value 1 · not in this section or 02 Research Verify: no source Go to Value 1'), 'the only number cannot be removed: to its field');
+  ok((await lines())[0].startsWith('77 · Value 1 · no source in this section or 02 Research Verify: no source Go to Value 1'), 'the only number cannot be removed: to its field');
   await away();
 
   /* ── 6. 02 Research is slow, then cannot be read ── */

@@ -43,7 +43,7 @@ const test = async page => {
   /* ── 3. The types ── */
   await page.keyboard.press('Enter');
   ok((await state()) === 'type' && (await txt('#figTitle')) === 'Infographic' && (await tiles()) === 'Bar chart|Key numbers|Icon list' && (await picked()) === 'bars', `Infographic: 3 types, the first is picked (${await tiles()})`);
-  ok((await txt('.fig-actions')).endsWith('Every number must be in your selected text or in 02 Research. Any other number shows "Verify: no source".'), 'its note');
+  ok((await txt('.fig-actions')).endsWith('Every number needs a source in your selected text or in 02 Research. A number without one shows "Verify: no source".'), 'its note');
   await page.keyboard.press('Escape');
   ok((await state()) === 'list' && (await h.focus()) === 'infographic', 'Esc: one step back, on the same row');
   await page.click('[data-fig-kind="diagram"]');
