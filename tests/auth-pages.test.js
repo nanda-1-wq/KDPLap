@@ -70,6 +70,20 @@ Deno.test("the logos: Google's own file, simple-icons shapes, no empty box, hidd
   for (const x of [s, l]) assert(!/-slot\{[^}]*dashed/.test(x));
 });
 
+Deno.test("the footer: the 4 links under HANDLES go to the nicheinkai accounts", () => {
+  const s = read("landing/index.html"), column = s.match(/>HANDLES<\/p><ul>(.*?)<\/ul>/s)[1];
+  const links = [...column.matchAll(/<a href="([^"]*)" target="_blank" rel="noopener"[^>]*>.*?<\/span>(\w+)<\/a>/gs)].map((m) => [m[2], m[1]]);
+  assertEquals(links, [
+    ["YouTube", "https://www.youtube.com/@nicheinkai"],
+    ["TikTok", "https://www.tiktok.com/@nicheinkai"],
+    ["Instagram", "https://www.instagram.com/nicheinkai/"],
+    ["Facebook", "https://www.facebook.com/nicheinkai"],
+  ]);
+  assertEquals(count(column, "<a "), 4);
+  for (const [name, url] of links) assertEquals(count(s, `"${url}"`), 1, name);
+  assert(!column.includes('href="#"'));
+});
+
 Deno.test("nothing of the real book is on the public pages", () => {
   for (const p of ["landing/index.html", "login.html"]) assert(!/Micro Study Habits/i.test(read(p)), p);
 });
