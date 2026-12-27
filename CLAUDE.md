@@ -29,7 +29,7 @@ Keep them working. Do not change them unless asked.
 ## 3. Stack
 | Layer | Technology |
 |---|---|
-| Frontend | HTML, CSS, vanilla JavaScript. No frameworks, no build step. |
+| Frontend | HTML, CSS, vanilla JavaScript. No frameworks, no build step. The landing page and the 4 login pages are the exception (§7): the owner's design files, with the Claude Design runtime and React. |
 | Database | Supabase PostgreSQL. SQL migrations kept in `supabase/migrations/`. |
 | Auth | Supabase Auth |
 | Backend | Supabase Edge Functions in TypeScript (AI calls, prompts, usage limits) |
@@ -73,6 +73,10 @@ Keep them working. Do not change them unless asked.
 - Topic status: Idea → Researching → Validated → Book started, or Rejected → Archived.
 
 ## 7. Design system (mandatory)
+- The landing page (design 104) and the 4 login pages (design 105) ARE the owner's design files: his HTML, CSS, script,
+  pictures and animations, run by the Claude Design runtime (`landing/support.js`) and React (`landing/vendor/`).
+  Their look is changed only on his word. Never rebuild, clean up or shorten them. The 4 login files stay the same
+  except the title. The rules "no frameworks" and "design tokens only" stay for the app itself (owner, Dec 27).
 - All styles use tokens from `design/design-tokens.css`. **No hardcoded colors, sizes, or fonts.**
 - App UI is "ink on paper": grays only.
 - Functional colors carry meaning only: `--danger` (errors, delete), `--success` (pass, done), `--warning` (check this). Always with an icon and a word. Small areas only.
@@ -80,7 +84,7 @@ Keep them working. Do not change them unless asked.
   Accepted exception: in 06 Write, while the right panel is hidden, its toggle shows the Checks count as a small amber
   number with an aria-label and a title, because the word does not fit (design 78b, E17 Q-P1).
 - Filled red button only at the final destructive step. In menus, delete is red text.
-- Brand navy and blue are allowed on the logo, the landing page, and the public auth pages only. Never on app buttons or cards.
+- In the app, brand navy and blue are allowed on the logo only. Never on app buttons or cards.
 - Fonts: IBM Plex Sans (UI), IBM Plex Mono (small labels), Source Serif 4 (editor text only).
 - Minimum 44 px for anything clickable. Visible focus ring: 2 px ink outline, 2 px offset.
   Accepted exception: the Write editor (4 px) and the Improve menu items (2 px) draw the ring inside, because the scrolling card clips an outside ring.
@@ -103,12 +107,12 @@ Keep them working. Do not change them unless asked.
 - Every screen designs its states: empty, loading or generating, error with retry, locked, needs review.
 - Reference screens: `design/screens/*.html` (open in a browser) and `*.png`. Match them.
   Accepted exception: designs 75 to 77b (E16.1) are PNG only, because they were drawn on the real editor (owner, STOP E1, Nov 18).
-- Logo files: `design/logo/`. Wordmark (design 40, 40b, 40c): "Niche" in navy + "Ink" in blue, with a
-  `--wordmark-gap` margin before "Ink" (never a space), 22 px (21 px on the landing at 900 px and below),
-  weight 700. The mark never shrinks (30 px, 28 px on the landing at 900 px and below). If the row has
+- Logo files: `design/logo/`. Wordmark in the app (design 40, 40b, 40c): "Niche" in navy + "Ink" in blue, with a
+  `--wordmark-gap` margin before "Ink" (never a space), 22 px, weight 700. The mark never shrinks (30 px). If the row has
   no room (200% text), the logo wraps: the mark on one line, the wordmark under it. Never sideways scroll.
-- The name is NicheInk. Keep the Amazon disclaimer on the auth pages and the landing
-  ("… NicheInk is independent and not affiliated with Amazon.").
+  The landing and the login pages have the wordmark of designs 104 and 105.
+- The name is NicheInk. The Amazon disclaimer stands on the landing page ("NicheInk is not affiliated with Amazon.
+  Amazon KDP is a trademark of its owner."). The login design has none (owner, Dec 27).
 - Do not use the words "PMA" in the UI. Say "market validation" or "market checks".
 
 ## 8. v1 screens
@@ -155,7 +159,9 @@ of a diagram or an infographic (`figure_suggest`), or the author starts empty; t
 ## 9. Repository map
 | Path | Contents |
 |---|---|
-| `index.html`, `login.html`, `signup.html`, `forgot-password.html`, `reset-password.html` | Public and auth pages |
+| `index.html` | Sends a visitor to `landing/` |
+| `login.html`, `signup.html`, `forgot-password.html`, `reset-password.html` | The login pages (design 105): one page in 4 files, only the title differs. They use `landing/support.js` and `landing/vendor/` |
+| `js/auth.js` | The real calls of the login pages and their words (`kdpAuth`) |
 | `app/` | Signed-in app pages |
 | `app/generators/` | Parked low-content generators |
 | `js/supabase.js` | Single Supabase client. All data access goes through it (`window.kdp`). |
@@ -185,7 +191,7 @@ of a diagram or an infographic (`figure_suggest`), or the author starts empty; t
 | `supabase/functions/` | Edge Functions: `generate` (AI) and `stock` (Pixabay and Unsplash search and pick, E16) |
 | `tools/cover-*.mjs`, `tools/check-cover-fonts.mjs` | 09 font catalog and sprite, icon set, golden files |
 | `THIRD-PARTY-NOTICES.md` | Licenses of the fonts, icons and libraries the app ships |
-| `landing/` | Current landing page (the owner redesigns it after v2) |
+| `landing/` | The landing page (design 104): `index.html`, `assets/` (its pictures), `support.js` (the Claude Design runtime, unchanged), `vendor/` (React and fonts) |
 | `design/` | Approved design: tokens, screens (40 = the NicheInk wordmark), logo |
 | `kdplapRoadMap/` | Roadmap. `kdp_roadmap_md.md` is the current plan. |
 | `CNAME`, `robots.txt` | Pages custom domain (written by GitHub) and the crawler rules for the site root |

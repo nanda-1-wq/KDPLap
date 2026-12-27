@@ -20,20 +20,20 @@ const PAGES = ["index.html", ...AUTH, "landing/index.html",
 // v3 stage 3 Part 5: the A+ page serves js/aplus/ on the book page too.
 // v4 Part 5a: 06 Write loads js/figures/.
 const SCRIPTS = [...list("js/", ".js"), ...list("js/cover/", ".js"), ...list("js/aplus/", ".js"), ...list("js/figures/", ".js")];
-const STYLES = [...list("css/", ".css"), "landing/landing.css", "design/design-tokens.css"];
+// The landing page is the owner's design 104: its styles are in the page itself.
+const STYLES = [...list("css/", ".css"), "design/design-tokens.css"];
 const SERVED = [...PAGES, ...SCRIPTS, ...STYLES];
 
 // Comments are not UI: the "KDP Lab — …" file headers stay (plan 14b, Q8).
 const code = (s) => s.replace(/<!--[\s\S]*?-->/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 const WORDMARK = '<span class="niche">Niche</span><span class="ink">Ink</span>';
-const LEGAL_AUTH = "KDP is a trademark of Amazon. NicheInk is independent and not affiliated with Amazon.";
-const LEGAL_LANDING = "Kindle Direct Publishing (KDP) is a trademark of Amazon. NicheInk is independent and not affiliated with Amazon.";
+const LEGAL_LANDING = "NicheInk is not affiliated with Amazon. Amazon KDP is a trademark of its owner.";
 
 Deno.test("the scan covers every served page, script and style", () => {
   assertEquals(PAGES.length, 15);
   assert(SCRIPTS.length >= 40 && SCRIPTS.includes("js/shell.js"), String(SCRIPTS.length));
-  assertEquals(STYLES.length, 9);   // E16 Part 4: css/cover.css; v3 stage 1 Part 4: css/metadata.css; v3 stage 2 Part 4: css/publish.css; v3 stage 3 Part 5: css/aplus.css; v4 Part 5a: css/figures.css
+  assertEquals(STYLES.length, 8);   // E16 Part 4: css/cover.css; v3 stage 1 Part 4: css/metadata.css; v3 stage 2 Part 4: css/publish.css; v3 stage 3 Part 5: css/aplus.css; v4 Part 5a: css/figures.css
 });
 
 Deno.test("no \"KDP Lab\" where a user sees it", () => {
@@ -61,22 +61,21 @@ Deno.test("every page title names NicheInk (\"… · NicheInk\"; the landing sta
   assertEquals(read("app/generators/sudoku.html").match(/<title>([^<]*)<\/title>/)[1], "Sudoku Generator · NicheInk");
 });
 
-Deno.test("the Amazon disclaimer stays, with the new name", () => {
-  for (const p of AUTH) assert(read(p).includes(`<p class="auth-legal">${LEGAL_AUTH}</p>`), p);
+// Design 105 (the log in pages) has no disclaimer: a question to the owner.
+Deno.test("the Amazon disclaimer stays on the landing page, with the new name", () => {
   assert(read("landing/index.html").includes(`<span>${LEGAL_LANDING}</span>`));
 });
 
 Deno.test("the wordmark: Niche + Ink spans, colors from the tokens, never wraps", () => {
-  for (const p of [...AUTH, "js/shell.js"]) assert(read(p).includes(WORDMARK), p);
-  assert(read("landing/index.html").includes('<span class="wordmark-niche">Niche</span><span class="wordmark-ink">Ink</span>'));
-  const app = read("css/app.css"), auth = read("css/auth.css"), lp = read("landing/landing.css");
+  assert(read("js/shell.js").includes(WORDMARK), "js/shell.js");
+  for (const p of AUTH) assert(read(p).includes('Niche<span style="margin-left: 2px; color: var(--accent)">Ink</span>'), p);
+  assert(read("landing/index.html").includes('<span>Niche<span style="color: #7FA6F2">Ink</span></span>'));
+  const app = read("css/app.css"), auth = read("css/auth.css");
   assert(/\.sidebar-logo-text \{[^}]*white-space: nowrap;/.test(app));
   assert(app.includes(".sidebar-logo-text .niche { color: var(--brand-navy); }") && app.includes(".sidebar-logo-text .ink { color: var(--brand-blue); margin-left: var(--wordmark-gap); }"));
   assert(/\.auth-logo-text \{[^}]*white-space: nowrap;/.test(auth));
   assert(auth.includes(".auth-logo-text .niche { color: var(--lp-heading); }") && auth.includes(".auth-logo-text .ink { color: var(--lp-accent); margin-left: var(--wordmark-gap); }"));
-  assert(/\.wordmark \{[^}]*white-space: nowrap;/.test(lp));
-  assert(lp.includes(".wordmark-niche { color: var(--lp-heading); }") && lp.includes(".wordmark-ink { color: var(--lp-accent); margin-left: var(--wordmark-gap); }"));
-  for (const [p, s] of [["css/app.css", app], ["css/auth.css", auth], ["landing/landing.css", lp]]) {
+  for (const [p, s] of [["css/app.css", app], ["css/auth.css", auth]]) {
     assert(!/\.kdp\b|\.lab\b|wordmark-kdp|wordmark-lab/.test(s), p);
   }
 });
@@ -85,36 +84,27 @@ Deno.test("the wordmark: Niche + Ink spans, colors from the tokens, never wraps"
 // Design 40c (owner): 22 px everywhere, 21 px on the landing at 900 px and below. The mark never
 // shrinks (flex-shrink: 0). If the row has no room (200% text in the 260 px sidebar), the logo row
 // wraps: the mark on one line, the wordmark under it. Never a squeezed mark, never sideways scroll.
-Deno.test("40b/40c: one 2 px gap token; 22 px everywhere, 21 px on the landing at 900 px and below", () => {
+// The landing and the log in pages have the sizes of designs 104 and 105.
+Deno.test("40b/40c: one 2 px gap token; 22 px in the app; never a space in the name", () => {
   assert(read("design/design-tokens.css").includes("--wordmark-gap: 2px;"));
   assert(read("css/app.css").includes("--app-logo-text: 22px;"));
   assert(read("css/auth.css").includes("--auth-logo-text: 22px;"));
-  const lp = read("landing/landing.css");
-  assert(/:root \{[^}]*--lp-wordmark-size: 22px;/.test(lp));
-  assert(/@media \(max-width: 900px\) \{\s*:root \{[^}]*--lp-wordmark-size: 21px;/.test(lp));
-  assertEquals((lp.match(/--lp-wordmark-size:/g) || []).length, 2);
   // Never a space character between the two spans (the text and the accessible name stay "NicheInk").
-  for (const p of [...AUTH, "js/shell.js", "landing/index.html"]) assert(!/Niche<\/span>\s+<span|Niche <\/span>|<span class="(?:wordmark-)?ink"> /.test(read(p)), p);
+  for (const p of [...AUTH, "js/shell.js", "landing/index.html"]) assert(!/Niche<\/span>\s+<span|Niche <\/span>|<span class="(?:wordmark-)?ink"> |Niche\s+<span[^>]*>\s*Ink/.test(read(p)), p);
 });
 
-Deno.test("40c: the logo row wraps and the mark never shrinks, in all three places", () => {
-  const app = read("css/app.css"), auth = read("css/auth.css"), lp = read("landing/landing.css");
+Deno.test("40c: the logo row wraps and the mark never shrinks", () => {
+  const app = read("css/app.css"), auth = read("css/auth.css");
   assert(/\.sidebar-logo \{[^}]*flex-wrap: wrap;/.test(app));
   assert(/\.sidebar-logo svg \{[^}]*flex-shrink: 0;/.test(app));
   assert(/\.auth-logo \{[^}]*flex-wrap: wrap;/.test(auth));
   assert(/\.auth-logo svg \{[^}]*flex-shrink: 0;/.test(auth));
-  assert(/\.brand \{[^}]*flex-wrap: wrap;/.test(lp));
-  assert(/\.brand-mark \{[^}]*flex-shrink: 0;/.test(lp));
 });
 
-Deno.test("the sidebar says PUZZLE TOOLS; the landing chip and lead are the design 40 text", () => {
+Deno.test("the sidebar says PUZZLE TOOLS; the landing keeps its description", () => {
   const shell = read("js/shell.js"), lp = read("landing/index.html");
   assert(shell.includes(">PUZZLE TOOLS<") && !shell.includes("KDP TOOLS"));
-  assert(lp.includes('<span class="status-dot"></span>IN EARLY TESTING</span>') && !lp.includes("BEING REBUILT"));
-  assert(lp.includes('<p class="lead">NicheInk helps you validate a topic, plan the book, and write it chapter by chapter, in your own voice. It launches after testing on real books.</p>'));
   assert(lp.includes('content="NicheInk is an AI studio that helps you validate a topic, plan the book, and write nonfiction chapter by chapter, in your own voice."'));
-  assert(lp.includes("<span>© 2026 NicheInk · Built by Adnan</span>"));
-  assert(lp.includes('href="https://x.com/3Desso"'));
 });
 
 Deno.test("relative links only: no /KDPLap/, no github.io, no <base>, no root-absolute paths", () => {
@@ -134,7 +124,7 @@ Deno.test("robots.txt asks crawlers to skip project files, not the pages or what
   const off = lines.filter((l) => l.startsWith("Disallow:")).map((l) => l.slice(9).trim());
   for (const p of ["/app/", "/docs/", "/tests/", "/supabase/", "/design/screens/", "/landing/archive/"]) assert(off.includes(p), p);
   for (const p of off) {
-    for (const page of ["/", "/index.html", "/login.html", "/landing/index.html", "/landing/landing.css", "/design/design-tokens.css", "/design/logo/favicon.svg", "/js/supabase.js", "/css/auth.css"]) {
+    for (const page of ["/", "/index.html", "/login.html", "/landing/index.html", "/landing/support.js", "/landing/vendor/react.js", "/landing/assets/app-08-format.webp","/design/design-tokens.css", "/design/logo/favicon.svg", "/js/supabase.js", "/css/auth.css"]) {
       assert(!page.startsWith(p), `"Disallow: ${p}" blocks ${page}`);
     }
   }

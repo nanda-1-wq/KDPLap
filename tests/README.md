@@ -625,6 +625,22 @@ database without the default `EXECUTE` on new functions
 (`KDP_PG_NO_FN_DEFAULTS=1` in `reset.sh`), so it sees only the grants a
 migration writes itself.
 
+## Landing page and log in pages (designs 104 and 105)
+
+The pages are the owner's design files, run by the design's own `landing/support.js`. The four log in files must
+stay the same but for the title.
+
+```sh
+deno test --allow-read tests/auth-pages.test.js   # the four files are one page, no demo left, links, files
+tests/browser/run.sh auth t-login.js     # wrong and right password, no network, Google, keyboard, double click
+tests/browser/run.sh auth t-signup.js    # sign-ups closed and open, back from Google, Resend email
+tests/browser/run.sh auth t-forgot.js    # email, 6-digit code, new password; never says if an email exists
+tests/browser/run.sh auth t-link.js      # the email link, an old link, the way from Settings, reload, Back
+tests/browser/run.sh auth t-frame.js     # evil.html, a foreign page (localhost, not 127.0.0.1), frames login.html
+```
+
+`t-frame.js` prints one PAGEERR about LockManager: in a sandbox the browser closes the storage. That is expected.
+
 ## Browser (mocked, playwright-cli)
 
 ```sh

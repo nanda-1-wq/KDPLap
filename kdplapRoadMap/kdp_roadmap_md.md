@@ -297,6 +297,16 @@ Google Drive export · browser extension.
 - L2: the code of a figure can come back as text in the EPUB, Word or Markdown file when a hand-made text breaks it.
 - L1: 06 opens a section with hundreds of figures in one long hang. Only a text saved through the API has so many.
 
+From the landing and login pages (designs 104 and 105, Dec 27):
+- Supabase, Redirect URLs: add `https://nicheink.com/login.html`.
+- The Terms and Privacy pages. The links in the design go nowhere yet.
+- Our own mail server (SMTP) in Supabase.
+- "Keep me logged in" must work. Today the tick changes nothing.
+- A Resend link on Log in for an email that is not confirmed.
+- The "no emails" tick on Sign up is saved.
+- A busy look on the login buttons while a call runs.
+- `css/auth.css` is unused: remove it.
+
 ## v4 · Business
 Research Vault · Templates · Assets · Launch tracker · Analytics (royalty report upload) ·
 low-content generators return under Puzzle Tools.

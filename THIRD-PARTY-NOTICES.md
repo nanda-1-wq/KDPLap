@@ -4,8 +4,9 @@ NicheInk uses the software and fonts below. This file lists each one, its
 license and where it comes from. Added in E13.1 (08 Format, the print engine).
 It closes E13.0 proof risk 8 (the engine's wasm ships with no license file).
 
-None of these files are in this repository except droplet (vendored, below)
-and the Tabler icon paths (copied into `js/cover/icon-set.js`, below).
+None of these files are in this repository except droplet (vendored, below),
+the Tabler icon paths (copied into `js/cover/icon-set.js`, below) and the
+files of the landing page and the log in pages (`landing/`, below).
 The others load from jsdelivr or unpkg at pinned versions, each checked
 against its sha384 hash (`js/format/files.js`).
 
@@ -516,6 +517,21 @@ OFL 1.1: https://openfontlicense.org. Apache 2.0: https://www.apache.org/license
 - Zeyada: SIL Open Font License 1.1; `@expo-google-fonts/zeyada@0.4.1`, weights 400; https://fonts.google.com/specimen/Zeyada
 - Zilla Slab: SIL Open Font License 1.1; `@expo-google-fonts/zilla-slab@0.4.1`, weights 400, 600, 700; https://fonts.google.com/specimen/Zilla+Slab
 <!-- cover-fonts:end -->
+
+## Landing page and log in pages (designs 104 and 105)
+
+These files are in this repository, unchanged, as the design tool exported them.
+
+### React and React DOM (`landing/vendor/react.js`, `landing/vendor/react-dom.js`, the production UMD files)
+- License: MIT. Copyright (c) Facebook, Inc. and its affiliates.
+- Source: https://github.com/facebook/react
+
+### Fonts (`landing/vendor/google-fonts/`)
+- Bodoni Moda and Newsreader: SIL Open Font License 1.1. The full texts are in `landing/vendor/google-fonts/LICENSES.txt`.
+- The pages also ask Google Fonts for IBM Plex Sans, IBM Plex Mono and Source Serif 4 (SIL Open Font License 1.1).
+
+### Design runtime (`landing/support.js`)
+- The runtime of the Claude Design export. It came with the owner's design files and has no license text of its own.
 
 ## Test fixtures (09 Cover, E21 Split cover)
 

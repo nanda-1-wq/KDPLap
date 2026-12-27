@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>evil</title>
+<!-- The foreign page of t-frame.js. Open it from http://localhost:5500, never from 127.0.0.1. ?box puts the frame in a sandbox. -->
+<iframe id="f" name="draft" style="width:1300px;height:860px"></iframe>
+<script>
+  window.got = [];
+  addEventListener('message', (e) => got.push(JSON.stringify(e.data)));
+  const f = document.getElementById('f');
+  if (location.search === '?box') f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals');
+  f.src = 'http://127.0.0.1:5500/login.html?theme=dark&__dcRuntimeMode=draft#__dcRuntimeMode=draft';
+</script>

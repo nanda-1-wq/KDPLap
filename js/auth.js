@@ -1,196 +1,227 @@
 /* ═══════════════════════════════════════════════════
-   KDP Lab — Shared helpers for the public auth pages
+   NicheInk: the real calls behind the log in pages (design 105)
    /js/auth.js
 
-   Load AFTER js/supabase.js. All Supabase calls stay in window.kdp;
-   this file only handles page behavior (UI states, validation, messages).
+   login.html, signup.html, forgot-password.html and reset-password.html are the owner's design file.
+   Its script keeps the screens and the fields. This file does what the demo did not: it calls
+   window.kdp (js/supabase.js), and says in one answer what the screen shows next.
+
+   Load BEFORE js/supabase.js: it takes the tokens of an email link out of the address first, so they
+   are never in the address bar or in the browser history.
+
+   An answer is a plain object:
+     s        the next screen (login, signup, verify, forgot, code, reset, done)
+     e        words for the design's own error lines, by field. social is the line under Google and Facebook
+     soft     the words are not about that field, so the field does not turn red
+     leave    go to this page (the dashboard)
+     replace  do not add a step to Back
+     cd       start the "Resend in" clock
+     clear    empty the password and code fields
+     resent   'yes' or 'no', for the Resend email button
+     wait     the browser is on its way to Google
 ═══════════════════════════════════════════════════ */
 
 (function () {
   const DASHBOARD = 'app/dashboard.html';
-  const MIN_PASSWORD = 8;
 
-  const ICONS = {
-    error: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-    success: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',
-    smallError: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+  const FILE = {
+    login: 'login.html', signup: 'signup.html', verify: 'signup.html',
+    forgot: 'forgot-password.html', code: 'forgot-password.html',
+    reset: 'reset-password.html', done: 'reset-password.html'
+  };
+  const TITLE = {
+    'login.html': 'Sign in · NicheInk', 'signup.html': 'Create account · NicheInk',
+    'forgot-password.html': 'Reset password · NicheInk', 'reset-password.html': 'Set a new password · NicheInk'
   };
 
-  const PANEL_HTML = `
-    <div class="covers">
-      <div class="cover-pos left"><div class="cover sleep">
-        <div class="cover-title">SLEEP<br>BETTER</div><div class="cover-sub">After 50</div>
-        <div class="moon"></div><div class="cover-author">NORA HALE</div></div></div>
-      <div class="cover-pos mid"><div class="cover yoga">
-        <div class="cover-title">CHAIR<br>YOGA</div><div class="cover-sub">for Seniors Over 60</div>
-        <div class="sun"></div><div class="cover-author">NORA HALE</div></div></div>
-      <div class="cover-pos right"><div class="cover budget">
-        <div class="cover-title">BUDGET<br>SMART</div><div class="cover-sub">for College Students</div>
-        <div class="bar b1"></div><div class="bar b2"></div><div class="bar b3"></div><div class="bar b4"></div>
-        <div class="cover-author">SAM CARTER</div></div></div>
-    </div>
-    <div class="auth-panel-copy">
-      <div class="auth-panel-title">Validate first. Then write.</div>
-      <div class="auth-panel-text">Score each topic with real market data, then build the book step by step, in your own voice.</div>
-    </div>`;
+  const SAY = {
+    match: "That email and password don't match. Try again or reset your password.",
+    tries: 'Too many tries. Wait a minute, then try again.',
+    network: "We couldn't reach the server. Check your connection and try again.",
+    confirm: (email) => `Confirm your email first. Open the link we sent to ${email}.`,
+    closed: 'Sign-ups are not open yet.',
+    account: "We couldn't create the account. If you already have one, sign in or reset your password.",
+    weak: 'This password is too easy to guess. Try a longer phrase.',
+    same: 'Choose a password that is different from your old one.',
+    save: "We couldn't save your password. Try again.",
+    google: "Google sign-in didn't start. Try again.",
+    facebook: 'Facebook login is coming later.',
+    code: 'That code is wrong or too old. Check it, or ask for a new one.',
+    oldLink: 'This link has expired. Reset links work once and for 1 hour. Ask for a new one.'
+  };
 
-  /* ── Page setup ───────────────────────────────── */
+  /* ── The address ──────────────────────────────── */
 
-  function fillPanel() {
-    const panel = document.querySelector('[data-auth-panel]');
-    if (panel) panel.innerHTML = PANEL_HTML;
-  }
+  // GitHub Pages also serves login.html as /login, so the ending does not count.
+  const fileNow = () => {
+    const name = location.pathname.split('/').pop().replace(/\.html$/, '') + '.html';
+    return TITLE[name] ? name : 'login.html';
+  };
+  const screen = () => ({ 'signup.html': 'signup', 'forgot-password.html': 'forgot', 'reset-password.html': 'reset' })[fileNow()] || 'login';
 
-  function initPasswordToggles() {
-    document.querySelectorAll('.pw-toggle').forEach((btn) => {
-      const input = document.getElementById(btn.getAttribute('aria-controls'));
-      btn.addEventListener('click', () => {
-        const show = input.type === 'password';
-        input.type = show ? 'text' : 'password';
-        btn.setAttribute('aria-pressed', String(show));
-        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-      });
-    });
-  }
+  let link = null;      // { access, refresh, recovery } from an email link, until it is used
+  let problem = '';     // the error code Supabase put in the address
 
-  function initGoogle(onError) {
-    const btn = document.getElementById('googleBtn');
-    if (!btn) return;
-    if (!kdp.googleEnabled) {
-      document.querySelectorAll('[data-google]').forEach((el) => { el.hidden = true; });
-      return;
-    }
-    btn.addEventListener('click', async () => {
-      setLoading(btn, true, 'Opening Google…');
-      const redirectTo = new URL(DASHBOARD, location.href).href;
-      const { error } = await kdp.signInWithGoogle(redirectTo);
-      if (error) {
-        setLoading(btn, false);
-        onError(networkMessage(error) || "Google sign-in didn't start. Try again.");
-      }
-    });
-  }
-
-  /** Already signed in: skip the form. Otherwise reveal it (see auth-checking in the page head). */
-  async function redirectIfSignedIn() {
-    let session = null;
-    try { session = await kdp.getSession(); } catch (e) { /* show the form */ }
-    if (session) {
-      location.replace(DASHBOARD);
-      return;
-    }
-    document.documentElement.classList.remove('auth-checking');
-  }
-
-  /* ── UI states ────────────────────────────────── */
-
-  /** Loading state: disable the button and show a spinner with a label. */
-  function setLoading(btn, loading, label) {
-    if (loading) {
-      if (!btn.dataset.label) btn.dataset.label = btn.innerHTML;
-      btn.disabled = true;
-      btn.setAttribute('aria-busy', 'true');
-      btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${label}</span>`;
+  (function takeAddress() {
+    const q = new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1));
+    if (!['access_token', 'refresh_token', 'error', 'error_code', 'error_description'].some((k) => q.has(k))) return;
+    if (q.get('access_token') && q.get('refresh_token')) {
+      link = { access: q.get('access_token'), refresh: q.get('refresh_token'), recovery: q.get('type') === 'recovery' };
     } else {
-      btn.disabled = false;
-      btn.removeAttribute('aria-busy');
-      if (btn.dataset.label) btn.innerHTML = btn.dataset.label;
-      delete btn.dataset.label;
+      problem = q.get('error_code') || q.get('error') || 'unknown';
+    }
+    history.replaceState(null, '', location.pathname);
+  })();
+
+  /** The address and the title follow the screen, so reload and Back work. */
+  function address(s, replace) {
+    const file = FILE[s];
+    if (fileNow() !== file) history[replace ? 'replaceState' : 'pushState'](null, '', file);
+    document.title = TITLE[file];
+  }
+
+  /* ── Calls ────────────────────────────────────── */
+
+  /** Every call ends in { data, error }, also when the network or the library is gone. */
+  async function call(fn) {
+    try {
+      return await fn(window.kdp);
+    } catch (err) {
+      return { data: null, error: { name: 'AuthRetryableFetchError', status: 0 } };
     }
   }
 
-  /**
-   * Show an alert. `parts` is a list of strings and { strong: '...' } items,
-   * set as text (never HTML) so user input such as an email is safe.
-   * Returns the body element so callers can append actions.
-   */
-  function showAlert(el, type, parts) {
-    el.className = `alert alert-${type}`;
-    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
-    el.innerHTML = ICONS[type];
-    const body = document.createElement('div');
-    body.className = 'alert-body';
-    const text = document.createElement('span');
-    [].concat(parts).forEach((part) => {
-      if (typeof part === 'string') text.append(part);
-      else {
-        const s = document.createElement('strong');
-        s.textContent = part.strong;
-        text.append(s);
-      }
-    });
-    body.append(text);
-    el.append(body);
-    el.hidden = false;
-    return body;
-  }
+  const isTries = (error) => error.status === 429 || /rate_limit/.test(error.code || '');
+  const isNetwork = (error) => error.name === 'AuthRetryableFetchError' || error.status === 0 || error.status >= 500;
 
-  function hideAlert(el) {
-    el.hidden = true;
-    el.innerHTML = '';
-  }
-
-  /** Field error under an input. Pass an empty message to clear. */
-  function setFieldError(input, message) {
-    const errEl = document.getElementById(`${input.id}-error`);
-    if (message) {
-      input.setAttribute('aria-invalid', 'true');
-      errEl.innerHTML = ICONS.smallError;
-      errEl.append(message);
-      errEl.hidden = false;
-    } else {
-      input.removeAttribute('aria-invalid');
-      errEl.hidden = true;
-      errEl.textContent = '';
-    }
-  }
-
-  /* ── Validation and error text ────────────────── */
-
-  function isEmail(value) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-  }
-
-  function checkEmail(input) {
-    const ok = isEmail(input.value.trim());
-    setFieldError(input, ok ? '' : 'Enter a valid email, like you@example.com.');
-    return ok;
-  }
-
-  function checkPassword(input) {
-    const ok = input.value.length >= MIN_PASSWORD;
-    setFieldError(input, ok ? '' : `Use ${MIN_PASSWORD} or more characters.`);
-    return ok;
-  }
-
-  function isRateLimit(error) {
-    return error.status === 429 || /rate_limit/.test(error.code || '');
-  }
-
-  function isNetwork(error) {
-    return error.name === 'AuthRetryableFetchError' || error.status === 0 || error.status >= 500;
-  }
-
-  /** Text for errors that are not about the user's input, or null. */
-  function networkMessage(error) {
-    if (isRateLimit(error)) return 'Too many tries. Wait a minute, then try again.';
-    if (isNetwork(error)) return "We couldn't reach the server. Check your connection and try again.";
+  /** Words for errors that are not about what the user typed, or null. */
+  function general(error) {
+    if (isTries(error)) return SAY.tries;
+    if (isNetwork(error)) return SAY.network;
     return null;
   }
 
+  /**
+   * The same for a call that sends an email. Supabase only tries to send when the account exists, so
+   * "too many emails" or a failed send would say that it does. Only errors that every email gets are told.
+   */
+  function generalForEmail(error) {
+    if (error.code === 'over_request_rate_limit') return SAY.tries;
+    if (error.name === 'AuthRetryableFetchError' || error.status === 0) return SAY.network;
+    return null;
+  }
+
+  const isClosed = (error) => error.code === 'signup_disabled' || /sign-?ups not allowed/i.test(error.message || '');
+
+  async function session() {
+    try { return await window.kdp.getSession(); } catch (err) { return null; }
+  }
+
+  /** What the page shows first. again: the page came back from the browser's memory (Back). */
+  async function start(again) {
+    const s = screen();
+    if (again) return s !== 'reset' && await session() ? { leave: DASHBOARD, replace: true } : null;
+
+    if (link) {
+      const recovery = link.recovery || s === 'reset';
+      const error = await useLink();
+      if (!error) return recovery ? { s: 'reset', replace: true } : { leave: DASHBOARD, replace: true };
+      if (s === 'reset') return general(error) ? { e: { pw2: general(error) }, soft: true } : oldLink();
+      return null;
+    }
+    if (s === 'reset') {
+      if (problem) return oldLink();
+      return await session() ? null : { e: { pw1: SAY.oldLink }, soft: true };
+    }
+    if (problem === 'signup_disabled') return { e: { social: SAY.closed } };
+    return await session() ? { leave: DASHBOARD, replace: true } : null;
+  }
+
+  /** The tokens of the link become a session. A lost connection keeps them for the next try. */
+  async function useLink() {
+    const { error } = await call((k) => k.startSession(link.access, link.refresh));
+    if (!error || !general(error)) link = null;
+    return error;
+  }
+
+  /** An old or used link: the screen where a new one is asked for. */
+  const oldLink = () => ({ s: 'forgot', replace: true, e: { email: SAY.oldLink }, soft: true, clear: true });
+
+  async function logIn(v) {
+    const email = v.email.trim();
+    const { error } = await call((k) => k.signIn(email, v.password));
+    if (!error) return { leave: DASHBOARD, clear: true };
+    if (error.code === 'email_not_confirmed') return { e: { password: SAY.confirm(email) }, soft: true };
+    const words = general(error);
+    // One message for a wrong email or a wrong password. Never say which.
+    return words ? { e: { password: words }, soft: true } : { e: { password: SAY.match } };
+  }
+
+  async function signUp(v) {
+    const name = `${v.first.trim()} ${v.last.trim()}`;
+    const { data, error } = await call((k) => k.signUp(name, v.email.trim(), v.password));
+    if (error) {
+      if (isClosed(error)) return { e: { terms: SAY.closed }, soft: true };
+      if (error.code === 'weak_password') return { e: { password: SAY.weak } };
+      return { e: { terms: general(error) || SAY.account }, soft: true };
+    }
+    // Email confirmation turned off in Supabase: the user is signed in already.
+    if (data.session) return { leave: DASHBOARD, clear: true };
+    // Supabase answers the same for an email that has an account, so nobody can tell.
+    return { s: 'verify', clear: true };
+  }
+
+  async function google() {
+    const { error } = await call((k) => k.signInWithGoogle(new URL(DASHBOARD, location.href).href));
+    return error ? { e: { social: general(error) || SAY.google } } : { wait: true };
+  }
+
+  /** No request. The line is a hint, not an error. */
+  const facebook = () => ({ e: { social: SAY.facebook, hint: true } });
+
+  async function resendLink(email) {
+    const { error } = await call((k) => k.resendConfirmation(email.trim()));
+    return { resent: error && generalForEmail(error) ? 'no' : 'yes' };
+  }
+
+  /** Never says if an account exists: the same screen for every email. */
+  async function askCode(email) {
+    const { error } = await call((k) => k.resetPassword(email.trim()));
+    return error ? generalForEmail(error) : null;
+  }
+  async function sendCode(v) {
+    const words = await askCode(v.email);
+    return words ? { e: { email: words }, soft: true } : { s: 'code', cd: true, clear: true };
+  }
+  async function resendCode(v) {
+    const words = await askCode(v.email);
+    return words ? { e: { code: words }, soft: true } : { cd: true };
+  }
+
+  async function checkCode(v) {
+    const { error } = await call((k) => k.verifyResetCode(v.email.trim(), v.code));
+    if (!error) return { s: 'reset', replace: true, clear: true };
+    const words = general(error);
+    return words ? { e: { code: words }, soft: true } : { e: { code: SAY.code } };
+  }
+
+  async function savePassword(v) {
+    if (link) {
+      const problemNow = await useLink();
+      if (problemNow) return general(problemNow) ? { e: { pw2: general(problemNow) }, soft: true } : oldLink();
+    }
+    const { error } = await call((k) => k.updatePassword(v.pw1));
+    if (!error) return { s: 'done', clear: true };
+    if (error.code === 'same_password') return { e: { pw1: SAY.same } };
+    if (error.code === 'weak_password') return { e: { pw1: SAY.weak } };
+    if (error.status === 401 || error.name === 'AuthSessionMissingError') return oldLink();
+    return { e: { pw2: general(error) || SAY.save }, soft: true };
+  }
+
   window.kdpAuth = {
-    DASHBOARD,
-    fillPanel,
-    initPasswordToggles,
-    initGoogle,
-    redirectIfSignedIn,
-    setLoading,
-    showAlert,
-    hideAlert,
-    setFieldError,
-    checkEmail,
-    checkPassword,
-    isRateLimit,
-    networkMessage
+    DASHBOARD, SAY, screen, address, start,
+    file: (s) => FILE[s],
+    show: () => document.documentElement.classList.remove('auth-checking'),
+    logIn, signUp, google, facebook, resendLink, sendCode, resendCode, checkCode, savePassword
   };
 })();

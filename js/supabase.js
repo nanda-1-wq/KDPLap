@@ -134,7 +134,9 @@ window.kdp = {
     return window.sb.auth.signUp({
       email,
       password,
-      options: { data: { full_name: name } }
+      // The link in the confirmation email comes back to the log in page. If that address is not in
+      // Supabase's Redirect URLs, Supabase uses the Site URL, as before.
+      options: { data: { full_name: name }, emailRedirectTo: new URL('login.html', location.href).href }
     });
   },
 
@@ -151,7 +153,7 @@ window.kdp = {
   },
 
   async resendConfirmation(email) {
-    return window.sb.auth.resend({ type: 'signup', email });
+    return window.sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: new URL('login.html', location.href).href } });
   },
 
   async resetPassword(email, page = 'reset-password.html') {
@@ -159,6 +161,16 @@ window.kdp = {
     // From app/settings.html the page is '../reset-password.html'.
     const redirectTo = new URL(page, location.href).href;
     return window.sb.auth.resetPasswordForEmail(email, { redirectTo });
+  },
+
+  /** The 6-digit code from the reset email. A right code signs the user in, so updatePassword works. */
+  async verifyResetCode(email, token) {
+    return window.sb.auth.verifyOtp({ email, token, type: 'recovery' });
+  },
+
+  /** The tokens of an email link. js/auth.js takes them out of the address before this file loads. */
+  async startSession(access_token, refresh_token) {
+    return window.sb.auth.setSession({ access_token, refresh_token });
   },
 
   async updatePassword(password) {
@@ -189,7 +201,9 @@ window.kdp = {
   async requireAuth(loginPath) {
     const session = await this.getSession();
     if (!session) {
-      location.replace(loginPath);
+      // A new person who comes back from Google while sign-ups are closed: the log in page says so.
+      const closed = /[#?&]error_code=signup_disabled\b/.test(location.hash + location.search);
+      location.replace(loginPath + (closed ? '#error_code=signup_disabled' : ''));
       return null;
     }
     return session.user;

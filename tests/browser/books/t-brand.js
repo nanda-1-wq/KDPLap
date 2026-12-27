@@ -1,8 +1,8 @@
 // Rename to NicheInk (design 40): the sidebar wordmark, its label, colors and
 // focus ring, "PUZZLE TOOLS", the page title, the wordmark on one line at 200%
-// text; Sign in (signed out) and the landing page in light and dark, at 1440
+// text; the name on Log in (signed out, design 105) and on the landing page (design 104), at 1440
 // and 390; the root page still sends you to the landing page.
-// 40c: the wordmark is 22 px (21 px on the landing at 900 px and below). The mark
+// 40c: the sidebar wordmark is 22 px. The mark
 // never shrinks; at 200% text the sidebar logo wraps, the wordmark under the mark.
 // Real fonts for this test only (the route is removed at the end).
 // Run: tests/browser/run.sh books t-brand.js
@@ -37,7 +37,7 @@ const test = async (page) => {
   const wrapRule = (row, mark) => page.evaluate(([r, m]) => getComputedStyle(document.querySelector(r)).flexWrap === 'wrap' && getComputedStyle(document.querySelector(m)).flexShrink === '0', [row, mark]);
   /** True if the wordmark sits under the mark (the row wrapped). */
   const under = (mark, wm) => page.evaluate(([m, w]) => document.querySelector(w).getBoundingClientRect().top >= document.querySelector(m).getBoundingClientRect().bottom - 1, [mark, wm]);
-  const NAVY = 'rgb(20, 33, 61)', BLUE = 'rgb(46, 106, 230)', WHITE = 'rgb(255, 255, 255)', LIGHT_BLUE = 'rgb(127, 166, 242)';
+  const NAVY = 'rgb(20, 33, 61)', BLUE = 'rgb(46, 106, 230)', LIGHT_BLUE = 'rgb(127, 166, 242)';
 
   try {
     // 1. Books: the sidebar.
@@ -75,71 +75,37 @@ const test = async (page) => {
     ok('200% text: the sidebar logo wraps, the wordmark on one line under the mark; the mark keeps 30 px; no sideways scroll (40c)', w2 && fits && mk2 === 30 && wr2, { w2, fits, mk2, wr2 });
     await shot('brand-sidebar-200', page.locator('aside.sidebar'));
 
-    // 2. Sign in, signed out: light, then dark.
+    // 2. Log in, signed out (design 105: one look, no dark mode).
     await page.goto(`${E11.base}/login.html?brand=signedout`, { waitUntil: 'domcontentloaded' });
-    await page.locator('#signinForm').waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('.au-form').waitFor({ state: 'visible', timeout: 10000 });
     await page.waitForFunction(() => !document.documentElement.classList.contains('auth-checking'), null, { timeout: 5000 });
     await ready();
     ok('sign in: title "Sign in · NicheInk"', (await page.title()) === 'Sign in · NicheInk', await page.title());
-    ok('sign in: wordmark "NicheInk", link "NicheInk home"', (await T(page.locator('.auth-logo-text'))) === 'NicheInk' && (await page.locator('.auth-logo').getAttribute('aria-label')) === 'NicheInk home');
-    ok('sign in: "New to NicheInk? Create an account"', (await T(page.locator('.auth-switch'))) === 'New to NicheInk? Create an account', await T(page.locator('.auth-switch')));
-    ok('sign in: the disclaimer names NicheInk', (await T(page.locator('.auth-legal'))) === 'KDP is a trademark of Amazon. NicheInk is independent and not affiliated with Amazon.', await T(page.locator('.auth-legal')));
-    const al = { niche: await color('.auth-logo-text .niche'), ink: await color('.auth-logo-text .ink'), line: await oneLine('.auth-logo-text') };
-    ok('sign in, light: "Niche" navy, "Ink" blue, one line', al.niche === NAVY && al.ink === BLUE && al.line, al);
-    ok('sign in: 2 px gap before "Ink", 22 px (40c)', (await gap('.auth-logo-text .ink')) && (await page.evaluate(() => getComputedStyle(document.querySelector('.auth-logo-text')).fontSize)) === '22px');
-    ok('sign in: the logo link may wrap; the mark never shrinks (40c)', await wrapRule('.auth-logo', '.auth-logo svg'));
+    ok('sign in: wordmark "NicheInk", link "NicheInk home"', (await T(page.locator('.au-brand > span').last())) === 'NicheInk' && (await page.locator('.au-brand').getAttribute('aria-label')) === 'NicheInk home', await T(page.locator('.au-brand')));
+    ok('sign in: "New to NicheInk? Create an account"', (await T(page.locator('.au-foot'))) === 'New to NicheInk? Create an account', await T(page.locator('.au-foot')));
+    ok('sign in: 2 px gap before "Ink", no space character (40b)', await gap('.au-brand > span:last-child > span'));
     await shot('brand-signin-1440');
-    await shot('brand-logo-auth', page.locator('.auth-logo'));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(200);
-    ok('sign in 390: 22 px wordmark on one line, no sideways scroll', (await oneLine('.auth-logo-text')) && (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+    ok('sign in 390: the wordmark on one line, no sideways scroll', (await oneLine('.au-brand > span:last-child')) && (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
     await shot('brand-signin-390');
-    await page.addStyleTag({ content: '.auth-logo-text { font-size: 44px; }' });
-    const a2 = await page.evaluate(() => { const m = document.querySelector('.auth-main'); return { sw: document.documentElement.scrollWidth, fits: m.scrollWidth <= m.clientWidth }; });
-    ok('200% text at 390: the auth wordmark stays on one line; the mark keeps 30 px', (await oneLine('.auth-logo-text')) && a2.sw <= 390 && a2.fits && (await markW('.auth-logo svg')) === 30, a2);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.locator('#signinForm').waitFor({ state: 'visible', timeout: 10000 });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.emulateMedia({ colorScheme: 'dark' });
-    ok('sign in, dark: "Niche" white, "Ink" light blue', (await color('.auth-logo-text .niche')) === WHITE && (await color('.auth-logo-text .ink')) === LIGHT_BLUE,
-      [await color('.auth-logo-text .niche'), await color('.auth-logo-text .ink')]);
-    await shot('brand-signin-1440-dark');
-    await page.emulateMedia({ colorScheme: 'light' });
 
-    // 3. Landing: 1440 light and dark, then 390.
+    // 3. Landing (design 104: one look, no dark mode): 1440, then 390.
     await page.goto(`${E11.base}/landing/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.locator('.nb').waitFor({ state: 'visible', timeout: 10000 });
     await ready();
     ok('landing: title and description', (await page.title()) === 'NicheInk · An AI studio for nonfiction books'
       && (await page.locator('meta[name="description"]').getAttribute('content')) === 'NicheInk is an AI studio that helps you validate a topic, plan the book, and write nonfiction chapter by chapter, in your own voice.');
-    ok('landing: wordmark, logo label', (await T(page.locator('.wordmark'))) === 'NicheInk' && (await page.locator('.brand-mark').getAttribute('aria-label')) === 'NicheInk logo');
-    ok('landing: the chip reads "IN EARLY TESTING"', (await T(page.locator('.status'))) === 'IN EARLY TESTING', await T(page.locator('.status')));
-    ok('landing: the new lead', (await T(page.locator('.lead'))) === 'NicheInk helps you validate a topic, plan the book, and write it chapter by chapter, in your own voice. It launches after testing on real books.');
-    ok('landing: the footer and its disclaimer', (await T(page.locator('.foot'))) === '© 2026 NicheInk · Built by Adnan Kindle Direct Publishing (KDP) is a trademark of Amazon. NicheInk is independent and not affiliated with Amazon.', await T(page.locator('.foot')));
-    ok('landing: the X link stays @3Desso', (await page.locator('a.cta').getAttribute('href')) === 'https://x.com/3Desso' && (await page.locator('.social a').first().getAttribute('href')) === 'https://x.com/3Desso');
-    ok('landing, light: "Niche" navy, "Ink" blue, one line', (await color('.wordmark-niche')) === NAVY && (await color('.wordmark-ink')) === BLUE && (await oneLine('.wordmark')));
-    ok('landing: 2 px gap before "Ink", 22 px at 1440 (40c)', (await gap('.wordmark-ink')) && (await page.evaluate(() => getComputedStyle(document.querySelector('.wordmark')).fontSize)) === '22px');
-    ok('landing: the brand row may wrap; the mark never shrinks (40c)', await wrapRule('.brand', '.brand-mark'));
+    const lw = '.nb a[aria-label="NicheInk home"] > span';
+    ok('landing: wordmark, logo label', (await T(page.locator(lw))) === 'NicheInk', await T(page.locator(lw)));
+    ok('landing: the footer and its disclaimer', (await T(page.locator('footer'))).includes('© 2026 NicheInk. All rights reserved. NicheInk is not affiliated with Amazon. Amazon KDP is a trademark of its owner.'), await T(page.locator('footer')));
+    ok('landing: "Ink" light blue, one line', (await color(lw + ' > span')) === LIGHT_BLUE && (await oneLine(lw)));
     await shot('brand-landing-1440');
-    await shot('brand-logo-landing', page.locator('.brand'));
-    await page.emulateMedia({ colorScheme: 'dark' });
-    ok('landing, dark: "Niche" white, "Ink" light blue', (await color('.wordmark-niche')) === WHITE && (await color('.wordmark-ink')) === LIGHT_BLUE);
-    await shot('brand-landing-1440-dark');
-    await page.emulateMedia({ colorScheme: 'light' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(200);
-    const m = await page.evaluate(() => ({ size: getComputedStyle(document.querySelector('.wordmark')).fontSize, sw: document.documentElement.scrollWidth }));
-    ok('landing 390: 21 px wordmark on one line, no sideways scroll', m.size === '21px' && m.sw <= 390 && (await oneLine('.wordmark')), m);
+    ok('landing 390: the wordmark on one line, no sideways scroll', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390 && (await oneLine(lw)));
     await shot('brand-landing-390');
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await shot('brand-landing-390-dark');
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.addStyleTag({ content: '.wordmark { font-size: 42px; }' });
-    const z = await page.evaluate(() => {
-      const top = document.querySelector('.top'), brand = document.querySelector('.brand'), social = document.querySelector('.social');
-      return { sw: document.documentElement.scrollWidth, gap: Math.round(social.getBoundingClientRect().left - brand.getBoundingClientRect().right), fits: top.scrollWidth <= top.clientWidth };
-    });
-    ok('200% text at 390: the landing wordmark stays on one line, beside the buttons; the mark keeps 28 px', (await oneLine('.wordmark')) && z.sw <= 390 && z.fits && z.gap >= 16 && (await markW('.brand-mark')) === 28, z);
-    await shot('brand-landing-390-200');
 
     // 4. The root page still sends you to the landing page (relative refresh).
     await page.setViewportSize({ width: 1440, height: 900 });

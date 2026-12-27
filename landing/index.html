@@ -1,119 +1,1102 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>NicheInk · An AI studio for nonfiction books</title>
-  <meta name="description" content="NicheInk is an AI studio that helps you validate a topic, plan the book, and write nonfiction chapter by chapter, in your own voice.">
-  <link rel="icon" type="image/svg+xml" href="../design/logo/favicon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@500&amp;display=swap">
-  <link rel="stylesheet" href="../design/design-tokens.css">
-  <link rel="stylesheet" href="landing.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NicheInk · An AI studio for nonfiction books</title>
+<meta name="description" content="NicheInk is an AI studio that helps you validate a topic, plan the book, and write nonfiction chapter by chapter, in your own voice.">
+<link rel="icon" type="image/svg+xml" href="../design/logo/favicon.svg">
+<link rel="stylesheet" href="./vendor/google-fonts/fonts.css">
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
 </head>
 <body>
-<div class="page">
+<noscript><style>x-dc{display:none}</style><p style="margin:0;padding:48px 24px;color:#F1F4FA;font:18px/1.5 system-ui,sans-serif">NicheInk needs JavaScript to show this page. Turn it on in your browser, then load the page again.</p></noscript>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..500&amp;family=IBM+Plex+Mono:wght@400;500;700&amp;family=IBM+Plex+Sans:wght@300;400;500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,400&amp;family=Source+Serif+4:ital,opsz,wght@1,8..60,400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#05080F}
+a{color:inherit;text-decoration:none}
+.hp{--mx:0;--my:0;position:relative;height:900px;overflow:hidden;container-type:inline-size;-webkit-font-smoothing:antialiased}
+.hp *{box-sizing:border-box}.hp p,.hp h1{margin:0}
+.hp a:focus-visible,.hp button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.bk-btn{position:absolute;inset:0;padding:0;border:0;background:none;cursor:pointer}.bk-btn canvas,.bk-btn img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bk-btn:focus-visible{outline:2px solid currentColor;outline-offset:-20px}
+.hp{background:#05080F;color:#F1F4FA;font-family:"IBM Plex Sans",system-ui,sans-serif}
+.hp-light{position:absolute;inset:0;background:radial-gradient(46% 62% at 67% 46%,rgba(38,92,224,.52),rgba(22,58,160,.2) 46%,rgba(5,8,15,0) 76%);opacity:calc(.22 + var(--open)*.78);transition:opacity 1.6s ease;transform:translate(calc(var(--mx)*-14px),calc(var(--my)*-10px))}
+.hp-word{position:absolute;left:0;right:0;top:112px;margin:0 auto;max-width:1440px;padding:0 48px;font-family:"Bodoni Moda",Didot,serif;font-weight:400;font-size:min(23.6cqw,340px);line-height:1;letter-spacing:-.035em;white-space:nowrap;transform:translate(calc(var(--mx)*-10px),calc(var(--my)*-5px));transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.hp-word span{display:inline-block;padding-right:.06em!important;padding:.02em 0 .1em;color:transparent;background:linear-gradient(96deg,#FFFFFF,#E9EEFA);-webkit-background-clip:text;background-clip:text;animation:hpRise 1.2s cubic-bezier(.16,.8,.2,1) .1s backwards}
+.st{position:absolute;left:max(480px,calc(50% - 235px));top:92px;width:940px;height:799px;transform:translate(calc(var(--mx)*16px),calc(var(--my)*10px));transition:transform .5s cubic-bezier(.2,.7,.2,1)}.hp-word .wn{padding-right:0!important}.hp-word .wi{background-image:linear-gradient(96deg,#6F9BFA,#3F78F0 55%,#7FA6F2)}.fl{position:absolute;inset:0;animation:fl 6.2s ease-in-out infinite}@keyframes fl{0%,100%{transform:translateY(-4px)}50%{transform:translateY(8px)}}
+.hp-fade{position:absolute;left:0;right:0;bottom:0;height:220px;pointer-events:none;background:linear-gradient(0deg,#05080F 4%,rgba(5,8,15,0))}
+.hp-shade{position:absolute;left:0;top:470px;bottom:0;width:40%;pointer-events:none;background:linear-gradient(90deg,#05080F 54%,rgba(5,8,15,0));-webkit-mask-image:linear-gradient(180deg,transparent,#000 130px);mask-image:linear-gradient(180deg,transparent,#000 130px)}
+.g{position:relative;height:100%;max-width:1440px;margin:0 auto;padding:0 56px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:24px;grid-template-rows:88px 1fr auto;pointer-events:none}.g a,.g button{pointer-events:auto}
+.m{font:500 12px "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase}
+.nv a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:#D5DCEB}.nv a:hover{color:#fff}
+.nv .go{border:1px solid #5E8DF5;padding:0 20px;color:#fff;margin-left:12px}.nv .go:hover{background:#2E6AE6;border-color:#2E6AE6}
+.cta{display:inline-flex;align-items:center;min-height:56px;padding:0 32px;background:#2E6AE6;color:#fff;font-size:17px;font-weight:500;transition:background .2s}.cta:hover{background:#1F57CC}
+.see{display:inline-flex;align-items:center;gap:12px;min-height:56px;font-size:13px;color:#D5DCEB}.see svg{transition:transform .25s}.see:hover{color:#fff}.see:hover svg{transform:translateY(4px)}
+.pp{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0;border:0;background:none;color:#D5DCEB;cursor:pointer}.pp:hover{color:#fff}
+.hp-in{animation:hpUp .9s cubic-bezier(.2,.7,.2,1) backwards}
+@keyframes hpUp{from{transform:translateY(22px);opacity:0}}
+@keyframes hpRise{from{transform:translateY(38%);opacity:0}}
+@media (prefers-reduced-motion:reduce){.hp *{animation:none!important;transition:none!important}}
+/* App window: from the main page (.ni-stage, .ni-device, .ni-bezel), with the numbers inside it clickable */
+.aw{position:relative;background:#AEB6C0;padding:112px 0 120px;overflow:clip;font-family:"IBM Plex Sans",system-ui,sans-serif}
+.aw *{box-sizing:border-box}
+.ni-stage{position:relative;max-width:1240px;margin:0 auto;padding:0 24px;perspective:1800px}.ni-device{transform-origin:50% 100%}
+.ni-bezel{padding:10px;border-radius:22px;background:linear-gradient(160deg,#26324F,#0C1424);box-shadow:0 50px 90px -40px rgba(11,21,48,.6),0 20px 40px -30px rgba(11,21,48,.5)}
+.scr{position:relative;aspect-ratio:2000/1128;border-radius:13px;overflow:hidden;background:#F3F3F1}
+.scr img{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
+.scr img.on{opacity:1;visibility:visible;z-index:1;transition:opacity .3s ease}
+.hs{position:absolute;z-index:2;padding:0;border:0;border-radius:8px;background:transparent;cursor:pointer;transition:background .2s,box-shadow .2s}
+.hs:hover{background:rgba(46,106,230,.12);box-shadow:inset 0 0 0 1.5px rgba(46,106,230,.55)}
+.hs:focus-visible{outline:3px solid #2E6AE6;outline-offset:-2px}
+@media (prefers-reduced-motion:no-preference){@keyframes ni-up{from{opacity:0;transform:translateY(16px)}}@keyframes ni-stand{from{transform:rotateX(18deg) scale(.92)}}
+.ni-stage{animation:ni-up 1.1s .6s cubic-bezier(.2,.8,.2,1) both}
+@supports (animation-timeline:view()){.ni-device{animation:ni-stand linear both;animation-timeline:view();animation-range:entry 0% cover 40%}}}
+@media (prefers-reduced-motion:reduce){.scr img,.hs{transition:none}}
+/* The problem: copied from the main page (.ni-split, .ni-statement, .ni-ink, .ni-mq), in Midnight colours */
+.pb{--bg:#05080F;--head:#F6F8FC;--text2:#B4BED3;--fade:#56648C;--accent:#7FA6F2;--border:rgba(180,190,211,.16);--glow:rgba(94,141,245,.45);background:var(--bg);color:var(--text2);font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:15px;line-height:1.55;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.pb *{box-sizing:border-box}.pb :where(h2,p){margin:0;padding:0}
+.ni-wrap{max-width:1200px;margin:0 auto;padding:0 24px;position:relative}
+.ni-split{display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px}
+.ni-statement{font-size:clamp(24px,2.6vw,34px);line-height:1.32;letter-spacing:-.02em;font-weight:300;max-width:860px}.ni-statement em{font-family:"Source Serif 4",Georgia,serif;font-style:italic;font-weight:400}
+.ni-ink{background:linear-gradient(90deg,var(--head) 0 50%,var(--fade) 50% 100%);background-size:200% 100%;background-position:0 0;-webkit-background-clip:text;background-clip:text;color:transparent}
+.ni-rule{position:absolute;left:0;right:0;top:0;height:1px;background:var(--head);opacity:.3;transform-origin:0 50%}
+.ni-mq{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}.ni-mq-track{display:flex;width:max-content}.ni-mq:hover .ni-mq-track{animation-play-state:paused}.ni-mq-g{display:flex;gap:28px;padding-right:28px}.ni-mq-i{position:relative;flex:none;width:188px;padding-top:18px;display:flex;flex-direction:column;gap:6px}
+@media (prefers-reduced-motion:no-preference){@keyframes ni-mq{to{transform:translateX(-50%)}}@keyframes ni-sweep{from{background-position:100% 0}}@keyframes ni-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes ni-ping{0%{box-shadow:0 0 0 0 var(--glow)}80%,100%{box-shadow:0 0 0 8px transparent}}
+.ni-mq-track{animation:ni-mq 58s linear infinite}.ni-dot{animation:ni-ping 2.4s ease-out infinite}
+@supports (animation-timeline:view()){.ni-ink{animation:ni-sweep linear both;animation-timeline:view();animation-range:entry 20% cover 45%}.ni-rule{animation:ni-grow linear both;animation-timeline:view();animation-range:entry 0% cover 30%}}}
+@media (prefers-reduced-motion:reduce){.ni-mq{overflow:visible;-webkit-mask-image:none;mask-image:none}.ni-mq-track{width:auto}.ni-mq-g{flex-wrap:wrap;row-gap:28px}.ni-mq-g[aria-hidden="true"]{display:none}}
 
-  <header class="top">
-    <div class="brand">
-      <svg class="brand-mark" viewBox="0 0 64 64" role="img" aria-label="NicheInk logo">
-        <path class="mark-fill" d="M32 49C26 43.5 17 41.5 9 43V13c9-1.8 17 .6 23 7z"/>
-        <path class="mark-fill" d="M32 49C38 43.5 47 41.5 55 43V13c-9-1.8-17 .6-23 7z"/>
-        <path class="mark-cut" d="M32 18.5l6 11.5-6 19.5-6-19.5z"/>
-        <path class="mark-line" d="M32 30V46" stroke-width="2"/>
-      </svg>
-      <span class="wordmark"><span class="wordmark-niche">Niche</span><span class="wordmark-ink">Ink</span></span>
-    </div>
-    <nav class="social" aria-label="Social links">
-      <a class="pill" href="https://x.com/3Desso" target="_blank" rel="noopener noreferrer" aria-label="@3Desso on X">
-        <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.8 3h3.3l-7.2 8.2L22.4 21h-6.6l-5.2-6.8L4.7 21H1.4l7.7-8.8L1 3h6.8l4.7 6.2zm-1.2 16h1.8L7.5 4.9H5.6z"/></svg>
-        <span class="pill-label">@3Desso on X</span>
-      </a>
-      <a class="pill" href="https://www.linkedin.com/in/adnan-abdalrhman" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
-        <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.5h4V21H3zM9.5 9.5h3.8v1.6h.1c.5-1 1.8-2 3.8-2 4 0 4.8 2.6 4.8 6V21h-4v-5.2c0-1.3 0-2.9-1.8-2.9s-2 1.4-2 2.8V21h-4z"/></svg>
-        <span class="pill-label">LinkedIn</span>
-      </a>
-    </nav>
-  </header>
+/* How it works: copied from the main page (.hw, .hr-*), in Midnight colours */
+.hw{--surface:#FFFFFF;--stone2:#B8B8B3;padding:88px 24px 80px;border-top:1px solid var(--border);overflow:clip}
+.hw :where(h3,ol){margin:0;padding:0}.hw ol{list-style:none}:where(.hw) button{font:inherit;color:inherit}
+.hw-h2{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:clamp(36px,4vw,56px);line-height:1.05;letter-spacing:-.03em;color:var(--head)}
+.hw-h2 em{font-style:italic;font-weight:400;color:var(--accent)}
+.hw-lead{font-size:18px;color:var(--text2);max-width:560px}
+.hw-mono{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.08em}
+.hw-chips{display:flex;flex-wrap:wrap;gap:8px}.hw-chips li{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:999px;background:var(--chip);color:var(--head);font-size:13px}
+.hw-ctl{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--head);cursor:pointer;transition:background .2s,border-color .2s}.hw-ctl:hover{border-color:var(--head)}
+.hr-grid{display:grid;grid-template-columns:repeat(11,minmax(0,1fr))}
+.hr-band{display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 12px;font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.08em;transition:color .4s}
+.hr-band::after{content:"";align-self:stretch;height:9px;border:1.5px solid currentColor;border-bottom:0;border-radius:7px 7px 0 0}
+.hr-nodes{position:relative;margin-top:14px}
+.hr-track{position:absolute;top:21px;left:calc(100% / 22);width:calc(100% * 8 / 11);height:2px;background:var(--border)}
+.hr-track i{position:absolute;left:0;top:0;bottom:0;background:var(--head);transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.hr-node{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 4px 4px;border:0;background:transparent;cursor:pointer;min-height:44px}
+.hr-num{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:500 13px "IBM Plex Mono",monospace;border:2px solid var(--border);background:var(--surface);color:var(--head);transition:background .4s,color .4s,border-color .4s,transform .4s,box-shadow .4s}
+.hr-name{font-size:13.5px;line-height:1.25;text-align:center;transition:color .4s}
+.hr-node:hover .hr-num{border-color:var(--head)}
+.hr-card{border-radius:28px;background:var(--surface);border:1px solid var(--border);box-shadow:0 30px 60px -40px rgba(20,33,61,.35)}
+.hr-stack{display:grid}
+.hr-panel{grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center;padding:30px 44px 26px;transition:opacity .45s,transform .45s,visibility .45s}
+.hr-big{font-family:"Newsreader",Georgia,serif;font-style:italic;font-size:150px;line-height:.8;letter-spacing:-.06em;color:var(--chip);text-align:right}
+.hr-t{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:40px;line-height:1.05;letter-spacing:-.025em;color:var(--head)}
+.hr-ctrl{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 20px 12px 44px;border-top:1px solid var(--border)}
+@media (prefers-reduced-motion:reduce){.hr-track i,.hr-num,.hr-name,.hr-band,.hr-panel{transition:none}}
+.hw{--bg:#AEB6C0;--head:#0B1530;--text2:#26324F;--border:rgba(11,21,48,.42);--chip:#E6E9ED;--surface:#AEB6C0;--accent:#173B9C;border-top-color:#AEB6C0;background:var(--bg);color:var(--text2);font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;padding-top:112px;padding-bottom:112px}
+.hw *{box-sizing:border-box}:where(.hw) :where(h2,h3,p,ul){margin:0;padding:0}.hw ul{list-style:none}.hw button:focus-visible{outline:2px solid #A9C2FB;outline-offset:3px;border-radius:12px}.hw .hw-ctl:focus-visible{border-radius:50%}
+.hr-track{width:calc(100% * 10 / 11)}
+.hw .hr-card{--head:#0B1530;--text2:#43506F;--border:#DDE1E6;--surface:#FFFFFF;background:#FFFFFF;border:0;box-shadow:0 40px 80px -40px rgba(11,21,48,.55)}
+.hw .hw-chips li{background:#E6E9ED;color:#0B1530}.hw .hw-ctl{background:#0B1530;color:#FFFFFF;border:0}.hw .hw-ctl:hover{background:#1F50D2}.hw .hr-card button:focus-visible{outline-color:#1F50D2}.hw>div>.hr-scroll button:focus-visible{outline-color:#0B1530}
+.hw .hr-node:hover .hr-num{border-color:#0B1530}
+@media (min-width:1100px){.ni-1l{white-space:nowrap}}
 
-  <main class="hero">
-    <div class="hero-text">
-      <span class="status"><span class="status-dot"></span>IN EARLY TESTING</span>
-      <h1>An AI studio for<br class="h1-break"> nonfiction books.</h1>
-      <p class="lead">NicheInk helps you validate a topic, plan the book, and write it chapter by chapter, in your own voice. It launches after testing on real books.</p>
-      <div class="cta-row">
-        <a class="cta" href="https://x.com/3Desso" target="_blank" rel="noopener noreferrer">
-          <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.8 3h3.3l-7.2 8.2L22.4 21h-6.6l-5.2-6.8L4.7 21H1.4l7.7-8.8L1 3h6.8l4.7 6.2zm-1.2 16h1.8L7.5 4.9H5.6z"/></svg>
-          Follow the build on X
-        </a>
-        <span class="cta-note">Progress posts as it happens.</span>
-      </div>
-    </div>
+/* Video tutorials: copied from the main page (.tv, .tc*), on black with a colour for each kind of book */
+.tv{padding:88px 24px 64px;overflow:clip;border-top:1px solid var(--border)}
+.tv *{box-sizing:border-box}.tv :where(h2,p){margin:0}
+.tv-stage{position:relative;height:440px;margin-top:32px}
+.tv-card{position:absolute;left:50%;top:20px;width:640px;margin-left:-320px;aspect-ratio:16/9;padding:0;border:4px solid #FFFFFF;border-radius:18px;background:#FFFFFF;box-shadow:0 30px 70px -30px rgba(20,33,61,.45);cursor:pointer;transform-origin:center bottom;transition:transform .7s cubic-bezier(.2,.8,.2,1),filter .5s;font:inherit;text-align:left;color:inherit}
+.tv-card:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.tc{position:absolute;inset:0;border-radius:14px;overflow:hidden}
+@media (prefers-reduced-motion:no-preference){@keyframes tv-in{from{translate:calc(var(--dx) * -1) 0;scale:.5;opacity:0}}.tv-card{animation:tv-in .6s cubic-bezier(.215,.61,.355,1) both;animation-delay:var(--dl)}@supports (animation-timeline:view()){.tv-card{animation:tv-in linear both;animation-timeline:view();animation-range:entry calc(var(--dn) * 10%) cover calc(30% + var(--dn) * 6%)}}}
+@media (prefers-reduced-motion:reduce){.tv-card{transition:none}}
+.tc5-play{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:rgba(12,20,36,.78);color:#FFFFFF;box-shadow:0 0 0 10px rgba(255,255,255,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:transform .3s}.tv-card:hover .tc5-play{transform:translate(-50%,-50%) scale(1.08)}.tc5-kind{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.1em;opacity:.8}.tc5-title{font-family:"Newsreader",Georgia,serif;font-size:30px;line-height:1.05}.tcA-cap{position:absolute;left:0;right:0;bottom:0;padding:70px 32px 24px;background:linear-gradient(transparent,rgba(6,11,20,.92));color:#FFFFFF;display:flex;flex-direction:column;gap:6px}.tcA-title{font-family:"Newsreader",Georgia,serif;font-size:38px;line-height:1.05}.tcA-desc{font-size:14.5px;opacity:.8}.tv-card{border-radius:24px}.tc{border-radius:20px}.nt{position:absolute;left:50%;top:0;transform:translateX(-50%);width:116px;height:20px;border-radius:0 0 12px 12px;background:#0B0B0C;z-index:3;display:grid;place-items:center}.nt i{width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#3A5A8C 0 25%,#141820 45%,#0B0B0C 70%);box-shadow:0 0 0 1.5px #1A1C20}.tv-card{border:10px solid #0B0B0C!important;background:#0B0B0C!important;box-shadow:0 0 0 1px #2A2C30,0 40px 80px -30px rgba(20,33,61,.6)!important}.tc4e{background:#FFFFFF}.tc4e img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}.tc4e-tint{position:absolute;inset:0;opacity:.28;mix-blend-mode:multiply}.tc4e .nt{top:0;width:130px;height:22px}.tv-card{width:780px;margin-left:-390px;aspect-ratio:16/9}.tv-stage{height:480px}
+.tv{--bg:#05080F;--head:#F6F8FC;--text2:#B4BED3;--accent:#7FA6F2;--border:#05080F;background:var(--bg);color:var(--text2);font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:15px;line-height:1.55;padding-top:112px;padding-bottom:104px;-webkit-font-smoothing:antialiased}
+.tv .tv-card{border-color:#171D2E!important;background:#171D2E!important;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 40px 80px -30px rgba(0,0,0,.9)!important}.tv .nt{background:#171D2E}
+.tv>p{position:relative;z-index:12;color:#B4BED3}
+.tv .tc4e-tint{opacity:.86}.tv .tc5-kind{opacity:1;font-size:12px}.tv .tcA-desc{opacity:1;font-size:16px}
+.sh{--bg:#AEB6C0;--head:#0B1530;--text2:#26324F;--accent:#173B9C;--border:rgba(11,21,48,.28);background:var(--bg);color:var(--text2);font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;padding:112px 0;overflow:clip}
+.sh *{box-sizing:border-box}.sh :where(h2,p){margin:0;padding:0}.sh .ni-wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+.ni-scene{position:relative;height:640px;perspective:3000px;overflow:hidden}.ni-track{position:absolute;bottom:64px;left:50%;transform-style:preserve-3d}.ni-bw{position:absolute;bottom:0;left:0;padding:0;margin:0;border:0;background:none;font:inherit;cursor:pointer;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.2,.8,.2,1)}.ni-bw:focus-visible{outline:none}.ni-bw:focus-visible .ni-front{outline:3px solid var(--accent);outline-offset:-3px}
+.ni-bk{position:relative;width:240px;transform-style:preserve-3d;transform-origin:left center;transition:transform .9s cubic-bezier(.2,.8,.2,1)}.ni-f{position:absolute;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}.ni-hinge{position:absolute;width:240px;height:100%;top:0;left:0;transform-origin:left center;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.65,0,.35,1)}
+.ni-front{top:0;left:0;width:240px;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:22px 20px;text-align:left}.ni-front::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to right,rgba(255,255,255,.18),rgba(255,255,255,0) 9%,rgba(0,0,0,.08) 94%,rgba(0,0,0,.18))}.ni-inside{top:0;left:0;width:240px;height:100%;background:#E6E6E2;transform:rotateY(180deg) translateZ(1px);background-image:linear-gradient(to right,rgba(0,0,0,.18),rgba(0,0,0,0) 10%)}
+.ni-page{width:236px;height:calc(100% - 4px);top:2px;left:2px;background:#FDFDFB;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;color:#1C1C1A}.ni-back{top:0;left:0;width:240px;height:100%}
+.ni-spine{height:100%;top:0;transform:rotateY(-90deg);display:flex;align-items:center;justify-content:center;box-shadow:inset 5px 0 10px rgba(255,255,255,.15),inset -5px 0 10px rgba(0,0,0,.28);transition:filter .9s}.ni-spine span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.ni-pg{background:#F4F4F2;background-image:repeating-linear-gradient(to right,transparent 0 2px,rgba(0,0,0,.05) 2px 3px)}.ni-pgr{height:100%;top:0;transform:rotateY(90deg)}.ni-pgt{width:240px;left:0;transform:rotateX(90deg);background-image:repeating-linear-gradient(to bottom,transparent 0 2px,rgba(0,0,0,.05) 2px 3px)}.ni-pgb{width:240px;left:0;transform:rotateX(-90deg);box-shadow:0 0 18px 6px rgba(0,0,0,.18)}
+.ni-hint-touch{display:none}@media (hover:none){.ni-hint-desk{display:none}.ni-hint-touch{display:inline}}
+@media (max-width:720px){.ni-scene{height:500px;perspective:2000px}.ni-track{transform:scale(.7);transform-origin:0 100%;bottom:48px}}@media (prefers-reduced-motion:reduce){.ni-bw,.ni-bk,.ni-hinge,.ni-spine{transition:none}}
+.ni-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border-radius:999px;font-size:15px;font-weight:500;border:0;cursor:pointer;font-family:inherit;transition:translate .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}.ni-btn:hover{translate:0 -1px}@property --ni-a{syntax:"<angle>";initial-value:0deg;inherits:false}.ni-btn-pri{position:relative;isolation:isolate;background:var(--cta);color:var(--ctat);box-shadow:0 0 0 1px var(--gline),0 10px 30px -10px var(--gglow),inset 0 1px 0 var(--ghi);transition:translate .25s cubic-bezier(.2,.8,.2,1),box-shadow .3s}.ni-btn-pri::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;background:conic-gradient(from var(--ni-a),transparent 0 50%,var(--accent) 66%,#C9D3E8 76%,var(--accent) 84%,transparent 96%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}.ni-btn-pri:hover{box-shadow:0 0 0 1px var(--gline),0 14px 40px -8px var(--gglow),inset 0 1px 0 var(--ghi)}
+.sty-glass .ni-btn{border-radius:12px;white-space:nowrap}.sty-glass .ni-btn-lg{min-height:56px;padding:0 30px;font-size:16.5px}
+.pr{--bg:#F3F3F1;--surface:#FFFFFF;--text:#1C1C1A;--head:#14213D;--text2:#55554F;--border:#D9D9D5;--chip:#E6E6E2;--accent:#2E6AE6;--okt:#1E7A46;--okb:#E7F4EC;background:var(--bg);color:var(--text);font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.pr *{box-sizing:border-box}.pr :where(h2,h3,p,ul){margin:0;padding:0}.pr ul{list-style:none}.pr :where(a){text-decoration:none;color:inherit}.pr :where(a,button,input):focus-visible{outline:2px solid var(--text);outline-offset:3px}
+.pr-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 24px;border-radius:12px;font:500 15px "IBM Plex Sans",sans-serif;border:0;cursor:pointer;white-space:nowrap;transition:translate .2s,box-shadow .2s}.pr-btn:hover{translate:0 -1px}
+.pr-pri{background:#14213D;color:#FFFFFF;box-shadow:0 10px 26px -12px rgba(46,106,230,.6)}.pr-sec{background:var(--surface);color:var(--head);border:1px solid var(--border)}.pr-inv{background:#FFFFFF;color:#14213D}
+.pr-h2{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:clamp(36px,4vw,56px);line-height:1.05;letter-spacing:-.03em;color:var(--head)}.pr-h2 em{font-style:italic;font-weight:400;color:var(--accent)}
+.pr-mono{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.08em;color:var(--text2)}
+.pr-li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px}.pr-li svg{flex:none;margin-top:4px}
+.ft-a{transition:color .2s}.ft-a:hover{color:var(--head)!important}.ft-pill{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #D9D9D5;background:#FFFFFF;font-size:13.5px;color:#14213D;transition:border-color .2s,translate .2s}.ft-pill:hover{border-color:#14213D;translate:0 -1px}.ft-big{font-family:"Newsreader",Georgia,serif;font-size:clamp(28px,3vw,40px);letter-spacing:-.02em;color:#14213D;text-decoration:underline;text-decoration-color:#B8B8B3;text-underline-offset:6px;transition:text-decoration-color .2s}.ft-big:hover{text-decoration-color:#2E6AE6}.ft-mail{display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:14px;border:1px solid #D9D9D5;background:#FFFFFF;color:#14213D;transition:border-color .2s,translate .2s}.ft-mail:hover{border-color:#14213D;translate:0 -1px}.ft-slot{width:22px;height:22px;flex:none;border-radius:6px;border:1.5px dashed #B8B8B3}.wm{display:flex;justify-content:center;font-family:"IBM Plex Sans",sans-serif;font-weight:600;font-size:clamp(110px,18.5vw,270px);line-height:.8;letter-spacing:-.05em;user-select:none;overflow:clip;padding-top:.06em}.wm span{display:inline-block;color:transparent;-webkit-background-clip:text;background-clip:text}.wm4{margin-top:40px;margin-bottom:-.16em;padding-top:.12em}.wm4 span{-webkit-text-stroke:1px rgba(20,33,61,.25);background-image:linear-gradient(180deg,rgba(20,33,61,.3),rgba(20,33,61,.03) 80%);transition:translate .35s cubic-bezier(.2,.8,.2,1)}.wm4 .wm-ink{-webkit-text-stroke-color:rgba(46,106,230,.5);background-image:linear-gradient(180deg,#2E6AE6,rgba(46,106,230,.05) 80%)}.wm4 span:hover{translate:0 -.08em}@media (prefers-reduced-motion:no-preference){@keyframes wm-wave{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6%)}}.wm4 span{animation:wm-wave 3.2s ease-in-out infinite;animation-delay:calc(var(--i) * .12s)}}
+.ft{--surface:#FFFFFF;--surface2:#F8F8F6;--stone2:#B8B8B3;--soon:#8A5A00;--soonb:#FBF1DC;padding:88px 24px 80px;border-top:1px solid var(--border);overflow:clip}
+.ni-dark .ft{--surface:#13203A;--surface2:#162442;--stone2:#34425F;--soon:#F2C46B;--soonb:#3A2C0E}
+.ni-dark .ft-ph-soon{border-color:#6B5320;background:repeating-linear-gradient(135deg,rgba(242,196,107,.06) 0 10px,transparent 10px 20px),#1E1A10}
+.ft :where(h3,ol){margin:0;padding:0}.ft ol{list-style:none}
+:where(.ft) button{font:inherit;color:inherit}
+.ft-wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+.ft-head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
+.ft-eyebrow{display:flex;align-items:center;gap:10px;font-family:"IBM Plex Mono",monospace;font-size:12.5px;letter-spacing:.04em;color:var(--head)}
+.ft-eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block}
+.ft-h2{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:clamp(36px,4vw,56px);line-height:1.05;letter-spacing:-.03em;color:var(--head)}
+.ft-h2 em{font-style:italic;font-weight:400;color:var(--accent)}
+.ft-lead{font-size:18px;color:var(--text2)}
+.ft-mono{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.08em}
+.ft-tag{display:inline-flex;align-items:center;font:500 10.5px "IBM Plex Mono",monospace;letter-spacing:.08em;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.ft-live{background:var(--okb);color:var(--okt)}.ft-soon{background:var(--soonb);color:var(--soon)}
+.ft-shot{display:block;width:100%;height:100%;object-position:center top;background:#F3F3F1}
+.ft-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;height:100%;border:1.5px dashed var(--stone2);border-radius:12px;background:repeating-linear-gradient(135deg,rgba(20,33,61,.035) 0 10px,transparent 10px 20px),var(--surface2);color:var(--text2);text-align:center;padding:12px}
+.ft-ph b{font:500 10.5px "IBM Plex Mono",monospace;letter-spacing:.08em;color:var(--head)}.ft-ph span{font-size:12.5px}
+.ft-ph-soon{border-color:#D9B977;background:repeating-linear-gradient(135deg,rgba(138,90,0,.05) 0 10px,transparent 10px 20px),#FDF8EE}
+.ft-chips{display:flex;flex-wrap:wrap;gap:6px}.ft-chips li{display:inline-flex;align-items:center;min-height:28px;padding:0 11px;border-radius:999px;background:var(--chip);color:var(--head);font-size:12.5px}
+.ft-ctl{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--head);cursor:pointer;transition:border-color .2s,opacity .2s}.ft-ctl:hover{border-color:var(--head)}
+.a4{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:48px;align-items:start}
+.a4-gl{padding:18px 0 6px;font:500 11px "IBM Plex Mono",monospace;letter-spacing:.08em;color:var(--text2)}
+.a4-gl:first-child{padding-top:0}
+.a4-item{border-top:1px solid var(--border)}
+.a4-btn{display:grid;grid-template-columns:36px minmax(0,1fr) auto 20px;align-items:center;gap:14px;width:100%;min-height:52px;padding:6px 4px;border:0;background:transparent;cursor:pointer;text-align:left}
+.a4-ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--chip);color:var(--head);transition:background .3s,color .3s}
+.a4-name{font-size:16.5px;font-weight:500;color:var(--head)}
+.a4-chev{color:var(--text2);transition:transform .35s}
+.a4-body{display:grid;transition:grid-template-rows .4s cubic-bezier(.2,.8,.2,1)}
+.a4-body>div{overflow:hidden;min-height:0}
+.a4-in{display:flex;flex-direction:column;gap:10px;padding:0 4px 18px 54px}
+.a4-win{position:sticky;top:96px;border-radius:18px;background:var(--surface);border:1px solid var(--border);box-shadow:0 40px 80px -50px rgba(20,33,61,.5);overflow:hidden}
+.a4-chrome{display:flex;align-items:center;gap:6px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--surface2)}
+.a4-chrome i{width:9px;height:9px;border-radius:50%;background:var(--border)}
+.a4-chrome span{margin-left:10px;font:11px "IBM Plex Mono",monospace;color:var(--text2)}
+.a4-screens{display:grid;height:430px;background:var(--bg)}
+.a4-scr{grid-area:1/1;padding:18px;transition:opacity .45s,transform .45s,visibility .45s;display:flex}
+.a4-scr img{border-radius:10px;border:1px solid var(--border)}
+.a4-cap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 18px;border-top:1px solid var(--border)}
+@media (prefers-reduced-motion:reduce){.a4-body,.a4-chev,.a4-scr,.a4-ic{transition:none}}
+.sty-glass :is(.hr-card,.a4-win,.hw-ctl,.ft-ctl,.hw-chips li,.ft-chips li,.a4-ic):not(.ni-hero *), .sty-glass :where(#pricing) [style*="background: var(--surface)"]{background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.30))!important;-webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);border:1px solid rgba(255,255,255,.85)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),0 24px 60px -30px rgba(20,33,61,.42)!important}
+.sty-glass.ni-dark :is(.hr-card,.a4-win,.hw-ctl,.ft-ctl,.hw-chips li,.ft-chips li,.a4-ic):not(.ni-hero *), .sty-glass.ni-dark :where(#pricing) [style*="background: var(--surface)"]{background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.03))!important;border-color:rgba(255,255,255,.14)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 24px 60px -30px rgba(0,0,0,.6)!important}
+.sty-glass .ft .a4-ic[style*="background"]{background:#14213D!important}
+.sty-glass #pricing [style*="background: #14213D"]{background:linear-gradient(135deg,rgba(20,33,61,.88),rgba(20,33,61,.68))!important;-webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);border:1px solid rgba(255,255,255,.22)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 40px 80px -40px rgba(20,33,61,.6)!important}
+.sty-glass :is(.hr-card,.a4-win,[style*="border-radius: 24px"],[style*="border-radius: 22px"],[style*="border-radius: 28px"],[style*="border-radius: 20px"],[style*="border-radius: 18px"],[style*="border-radius: 16px"]):not(.ni-hero *){border-radius:28px!important}
+.sty-glass .a4-screens{background:rgba(255,255,255,.35)}
+.sty-glass.ni-dark .a4-screens{background:rgba(255,255,255,.03)}
+.sty-glass :is(section,footer):is([style*="border-top"],.tv,.hw,.ft){border-top-color:rgba(255,255,255,.7)!important}
+.a4-chrome{gap:8px!important}.a4-chrome .a4-tl{width:12px;height:12px;border-radius:50%!important;display:grid;place-items:center;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.2)}.a4-chrome .a4-tl svg{width:9px;height:9px;display:block}.a4-chrome .a4-tl-r{background:#FF5F57;color:#8E1D14}.a4-chrome .a4-tl-y{background:#FEBC2E;color:#985712}.a4-chrome .a4-tl-g{background:#28C840;color:#0A6317}
+/* dark fixes */
+.sty-glass.ni-dark footer{border-top-color:var(--border)!important}
+.sty-glass.ni-dark footer [style*="color: #14213D"]{color:var(--head)!important}
+.sty-glass.ni-dark footer [style*="color: #55554F"]{color:var(--text2)!important}
+.sty-glass.ni-dark footer [style*="border-top: 1px solid #D9D9D5"]{border-top-color:var(--border)!important}
+.sty-glass.ni-dark .ft-a:hover{color:var(--head)!important}
+.sty-glass.ni-dark .ft-slot{border-color:var(--stone2)}
+.sty-glass.ni-dark .wm4 span{-webkit-text-stroke-color:rgba(255,255,255,.18);background-image:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.02) 80%)}
+.sty-glass.ni-dark .wm4 .wm-ink{-webkit-text-stroke-color:rgba(127,166,242,.5);background-image:linear-gradient(180deg,#7FA6F2,rgba(127,166,242,.05) 80%)}
+.sty-glass.ni-dark .pr-pri{background:var(--cta);color:var(--ctat)}
+.sty-glass.ni-dark .ft .a4-ic[style*="background"]{background:var(--cta)!important;color:var(--ctat)!important}
+.sty-glass.ni-dark .ni-eng{border-color:rgba(255,255,255,.28)!important}
+.wg{padding:88px 24px 80px;border-top:1px solid rgba(255,255,255,.7);overflow:clip}
+.ni-dark .wg{border-top-color:var(--border)}
+.wg :where(h2,h3,p,ul,ol){margin:0;padding:0}.wg :where(ul,ol){list-style:none}
+:where(.wg) button{font:inherit;color:inherit}
+.wg-wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+.wg-head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
+.wg-eyebrow{display:flex;align-items:center;gap:10px;font-family:"IBM Plex Mono",monospace;font-size:12.5px;letter-spacing:.04em;color:var(--head)}.wg-eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block}
+.wg-h2{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:clamp(36px,4vw,56px);line-height:1.05;letter-spacing:-.03em;color:var(--head)}.wg-h2 em{font-style:italic;font-weight:400;color:var(--accent)}
+.wg-lead{font-size:18px;color:var(--text2)}
+.wg-mono{font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.08em}
+.wg-glass{background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.30));-webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),0 24px 60px -30px rgba(20,33,61,.42)}
+.wg-chips{display:flex;flex-wrap:wrap;gap:6px}.wg-chips li{display:inline-flex;align-items:center;min-height:28px;padding:0 11px;border-radius:999px;background:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.9);color:var(--head);font-size:12.5px}
+.wg-fmt{display:inline-flex;align-items:center;font:500 10.5px "IBM Plex Mono",monospace;letter-spacing:.08em;padding:3px 9px;border-radius:999px;background:#14213D;color:#FFFFFF}
+.wg-note{text-align:center;font-size:14px;color:var(--text2)}
+/* objects (em-sized) */
+.o{position:relative;font-size:10px}
+.o-pdf{width:30em;height:19em;display:flex;filter:drop-shadow(0 1.6em 2em rgba(20,33,61,.22))}
+.o-pg{position:relative;width:15em;height:19em;background:#FFFFFF;padding:2.2em 2em;display:flex;flex-direction:column;gap:.7em}
+.o-pg:first-child{border-radius:.5em 0 0 .5em;background:linear-gradient(270deg,rgba(20,33,61,.08),transparent 18%),#FFFFFF}
+.o-pg:last-child{border-radius:0 .5em .5em 0;background:linear-gradient(90deg,rgba(20,33,61,.08),transparent 18%),#FFFFFF}
+.o-ch{font:500 .9em "IBM Plex Mono",monospace;letter-spacing:.12em;color:#55554F}
+.o-tt{font-family:"Newsreader",Georgia,serif;font-size:1.9em;line-height:1.05;color:#14213D}
+.o-ln{height:.42em;border-radius:.2em;background:#E6E6E2}
+.o-fol{position:absolute;bottom:1.1em;left:0;right:0;text-align:center;font:.85em "IBM Plex Mono",monospace;color:#75756F}
+.o-dc{float:left;font-family:"Newsreader",Georgia,serif;font-size:3.2em;line-height:.8;color:#2E6AE6;margin:.05em .18em 0 0}
+.o-er{width:14em;height:20em;border-radius:1.6em;background:linear-gradient(160deg,#2A2C31,#16171A);padding:1.2em 1.1em 2.4em;box-shadow:0 1.6em 2.6em -1em rgba(20,33,61,.45),inset 0 1px 0 rgba(255,255,255,.15)}
+.o-scr{height:100%;border-radius:.5em;background:#F6F4EE;padding:1.4em 1.2em;display:flex;flex-direction:column;gap:.6em;position:relative}
+.o-aa{position:absolute;top:.8em;right:.9em;font:600 .85em "IBM Plex Sans",sans-serif;color:#55554F}
+.o-er .o-ln{background:#D9D6CC}
+.o-cv{width:31em;height:19.5em;display:flex;filter:drop-shadow(0 1.6em 2em rgba(20,33,61,.25));position:relative}
+.o-back,.o-front{width:13.5em;height:100%;padding:1.8em 1.5em;display:flex;flex-direction:column;gap:.7em;background:linear-gradient(160deg,#1C2C52,#14213D);color:#FFFFFF}
+.o-back{border-radius:.4em 0 0 .4em}.o-front{border-radius:0 .4em .4em 0;justify-content:space-between}
+.o-spine{width:4em;height:100%;background:linear-gradient(90deg,#0F1A33,#14213D 40%,#0F1A33);display:flex;align-items:center;justify-content:center}
+.o-spine span{writing-mode:vertical-rl;font:500 .95em "IBM Plex Sans",sans-serif;letter-spacing:.06em;color:#C9D3E8;white-space:nowrap}
+.o-ft{font-family:"Newsreader",Georgia,serif;font-size:2em;line-height:1.02}
+.o-fa{font:500 .85em "IBM Plex Mono",monospace;letter-spacing:.12em;color:#C9D3E8}
+.o-bl{height:.4em;border-radius:.2em;background:rgba(255,255,255,.22)}
+.o-bar{margin-top:auto;align-self:flex-end;width:6.4em;height:3.8em;border-radius:.3em;background:#FFFFFF;display:grid;place-items:center;font:500 .7em "IBM Plex Mono",monospace;letter-spacing:.06em;color:#55554F;text-align:center;line-height:1.2}
+.o-bleed{position:absolute;inset:.9em;border:1px dashed rgba(127,166,242,.9);border-radius:.2em;pointer-events:none}
+.c1{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.c1-card{display:flex;flex-direction:column;border-radius:28px;overflow:hidden;transition:translate .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+.c1-stage{height:280px;display:grid;place-items:center;border-bottom:1px solid rgba(255,255,255,.8);background:radial-gradient(ellipse at 50% 70%,rgba(255,255,255,.9),rgba(255,255,255,0) 70%)}
+.c1-stage .o{transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.c1-card:hover{translate:0 -4px}.c1-card:hover .o{transform:translateY(-6px) rotate(-1.5deg) scale(1.03)}
+.c1-b{display:flex;flex-direction:column;gap:10px;padding:22px 24px 26px}
+.c1-t{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:28px;line-height:1.1;letter-spacing:-.02em;color:var(--head)}
+@media (prefers-reduced-motion:reduce){.c1-card,.c1-stage .o{transition:none}.c1-card:hover{translate:none}.c1-card:hover .o{transform:none}}
+@media (max-width:900px){.c1{grid-template-columns:1fr}}
 
-    <div class="covers" aria-hidden="true">
-      <div class="covers-stage">
-        <div class="cover-slot cover-slot-left">
-          <div class="cover cover-sleep">
-            <div class="cover-title">SLEEP<br>BETTER</div>
-            <div class="cover-sub">After 50</div>
-            <div class="sleep-moon"></div>
-            <div class="cover-author">NORA HALE</div>
-          </div>
-        </div>
-        <div class="cover-slot cover-slot-center">
-          <div class="cover cover-large cover-yoga">
-            <div class="cover-title">CHAIR<br>YOGA</div>
-            <div class="cover-sub">for Seniors Over 60</div>
-            <div class="yoga-sun"></div>
-            <div class="cover-author">NORA HALE</div>
-          </div>
-        </div>
-        <div class="cover-slot cover-slot-right">
-          <div class="cover cover-budget">
-            <div class="cover-title">BUDGET<br>SMART</div>
-            <div class="cover-sub">for College Students</div>
-            <div class="budget-bar budget-bar-1"></div>
-            <div class="budget-bar budget-bar-2"></div>
-            <div class="budget-bar budget-bar-3"></div>
-            <div class="budget-bar budget-bar-4"></div>
-            <div class="cover-author">SAM CARTER</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </main>
+.ni-dark .wg-glass{background:linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.02));border-color:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 24px 60px -30px rgba(0,0,0,.65)}
+.ni-dark .wg-chips li{background:var(--chip);border-color:var(--border);color:var(--head)}
+.ni-dark .c1-stage{border-bottom-color:var(--border);background:radial-gradient(ellipse at 50% 70%,rgba(255,255,255,.07),rgba(255,255,255,0) 70%)}
+.ni-dark .wg-fmt{background:var(--cta);color:var(--ctat)}
+/* ---- Trust ---- */
+.tg{padding:88px 24px 80px;border-top:1px solid rgba(255,255,255,.7);overflow:clip}
+.ni-dark .tg{border-top-color:var(--border)}
+.tg :where(h2,h3,p,ul,ol){margin:0;padding:0}.tg :where(ul,ol){list-style:none}
+:where(.tg) button{font:inherit;color:inherit}.tg :where(a,button):focus-visible{outline:2px solid var(--head);outline-offset:3px}
+.tg-wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+.tg-head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
+.tg-eyebrow{display:flex;align-items:center;gap:10px;font-family:"IBM Plex Mono",monospace;font-size:12.5px;letter-spacing:.04em;color:var(--head)}.tg-eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block}
+.tg-h2{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:clamp(36px,4vw,56px);line-height:1.05;letter-spacing:-.03em;color:var(--head)}.tg-h2 em{font-style:italic;font-weight:400;color:var(--accent)}
+.tg-lead{font-size:18px;color:var(--text2)}
+.tg-mono{font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.08em}
+.tg-glass{background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.30));-webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),0 24px 60px -30px rgba(20,33,61,.42)}
+.tg-navy{background:linear-gradient(135deg,rgba(20,33,61,.94),rgba(20,33,61,.80));border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 40px 80px -40px rgba(20,33,61,.6);color:#FFFFFF}
+.tg-ic{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:14px;background:#14213D;color:#FFFFFF}
+.tg-t{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:24px;line-height:1.15;letter-spacing:-.02em;color:var(--head)}
+.t2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.t2-col{border-radius:32px;padding:34px 34px 30px;display:flex;flex-direction:column;gap:18px}
+.t2-hd{display:flex;align-items:center;gap:14px}
+.t2-li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start;padding:14px 0;border-top:1px solid rgba(20,33,61,.1)}
+.t2-mk{display:grid;place-items:center;width:28px;height:28px;border-radius:50%}
+.t2-mk svg{width:15px;height:15px}
+.t2-navy .t2-li{border-top-color:rgba(255,255,255,.14)}
 
-  <section class="features" aria-label="What NicheInk will do">
-    <div class="feature">
-      <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg></span>
-      <div class="feature-text">
-        <span class="feature-title">Validate first</span>
-        <span class="feature-body">Score each topic with real Amazon page-1 data before you write.</span>
-      </div>
-    </div>
-    <div class="feature">
-      <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6"/></svg></span>
-      <div class="feature-text">
-        <span class="feature-title">Plan with a clear path</span>
-        <span class="feature-body">Brief, research, positioning, title, and outline, step by step.</span>
-      </div>
-    </div>
-    <div class="feature">
-      <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></span>
-      <div class="feature-text">
-        <span class="feature-title">Write in your voice</span>
-        <span class="feature-body">Chapter by chapter with AI, saved versions, and fact checks.</span>
-      </div>
-    </div>
-  </section>
+.ni-dark .tg-glass{background:linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.02));border-color:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 24px 60px -30px rgba(0,0,0,.65)}
+.ni-dark .tg-navy{background:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.04));border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 40px 80px -40px rgba(0,0,0,.7)}
+.ni-dark .tg-glass .tg-ic,.ni-dark .tg-glass .t2-mk{background:var(--cta)!important;color:var(--ctat)!important}
+.ni-dark .tg-glass .t2-li{border-top-color:var(--border)}
+/* ---- Final call to action ---- */
+.k5{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:32px;align-items:center;border-radius:40px;padding:48px 56px;overflow:hidden}
+.k5-h{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:clamp(38px,4.4vw,60px);line-height:1.03;letter-spacing:-.03em;color:var(--head)}.k5-h em{font-style:italic;font-weight:400;color:var(--accent)}
+.k5-scene{position:relative;height:300px;perspective:1400px;display:grid;place-items:center}
+.k5-book{position:relative;width:190px;height:270px;transform-style:preserve-3d;transform:rotateY(-18deg) rotateX(6deg);transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.k5-page{position:absolute;inset:0;border-radius:4px 10px 10px 4px;background:#FFFFFF;padding:26px 22px;display:flex;flex-direction:column;gap:9px;box-shadow:0 30px 50px -24px rgba(20,33,61,.5)}
+.k5-page i{display:block;height:6px;border-radius:3px;background:#E6E6E2}
+.k5-cover{position:absolute;inset:0;border-radius:4px 10px 10px 4px;transform-origin:left center;transform-style:preserve-3d;transition:transform 1.1s cubic-bezier(.65,0,.25,1)}
+.k5-front,.k5-in{position:absolute;inset:0;border-radius:inherit;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.k5-front{background:linear-gradient(160deg,#1C2C52,#14213D);color:#FFFFFF;padding:24px 20px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:inset 8px 0 0 rgba(0,0,0,.2)}
+.k5-front p{font-family:"Newsreader",Georgia,serif;font-size:24px;line-height:1.05}
+.k5-front span{font:500 9.5px "IBM Plex Mono",monospace;letter-spacing:.1em;color:#C9D3E8}
+.k5-in{transform:rotateY(180deg);background:#F3F3F1}
+.k5:hover .k5-cover{transform:rotateY(-150deg)}.k5:hover .k5-book{transform:rotateY(-6deg) rotateX(4deg) translateX(40px)}
+@media (prefers-reduced-motion:reduce){.k5-cover,.k5-book{transition:none}}
+@media (max-width:900px){
+.ni-split{grid-template-columns:minmax(0,1fr)!important}.ni-split>*{min-width:0}
+footer.pr>div>div:first-child{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:32px 20px!important}
+footer.pr>div>div:first-child>div:first-child{grid-column:1/-1}
+.a4{grid-template-columns:minmax(0,1fr)!important;gap:24px!important}
+.a4-win{position:relative!important;top:auto!important;order:-1}
+.a4-screens{height:280px!important}
+.t2{grid-template-columns:minmax(0,1fr)!important}
+.k5{grid-template-columns:minmax(0,1fr)!important}
+}
+@media (max-width:720px){
+}
+@media (max-width:600px){
+.t2-col{padding:26px 22px 22px!important}
+.k5{padding:36px 24px!important}
+.k5-scene{height:260px}
+.wm{font-size:21vw!important}
+.wg .c1-stage{height:240px}
+}
+footer .ft-a{min-height:44px!important;min-width:44px}
+[role="switch"]{position:relative}
+[role="switch"]::after{content:"";position:absolute;left:-2px;right:-2px;top:-9px;bottom:-9px}
+@keyframes ni-spin{to{--ni-a:360deg}}@media (prefers-reduced-motion:no-preference){.ni-btn-pri::before{animation:ni-spin 3.5s linear infinite}}
+/* Midnight colours for these sections: black, and Storm Gray */
+.bk7,.bk7 :is(.ft,.pr,.tg){--bg:#05080F;--text:#E9EDF6;--head:#F6F8FC;--text2:#B4BED3;--border:rgba(255,255,255,.14);--chip:rgba(255,255,255,.08);--surface:rgba(255,255,255,.05);--surface2:rgba(255,255,255,.04);--stone2:#34425F;--accent:#7FA6F2;--cta:#7FA6F2;--ctat:#05080F;--okt:#7FD1A2;--okb:#12301F;--soon:#F2C46B;--soonb:#3A2C0E;--gline:rgba(127,166,242,.35);--gglow:rgba(127,166,242,.45);--ghi:rgba(255,255,255,.18)}
+.gy7,.gy7 :is(.wg,.tg){--bg:#AEB6C0;--text:#0B1530;--head:#0B1530;--text2:#26324F;--border:rgba(11,21,48,.28);--chip:#E6E9ED;--accent:#173B9C;--cta:#0B1530;--ctat:#FFFFFF;--gline:rgba(23,59,156,.35);--gglow:rgba(23,59,156,.45);--ghi:rgba(255,255,255,.3)}
+.bk7,.gy7{background:var(--bg);color:var(--text2);font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+:is(.bk7,.gy7) *{box-sizing:border-box}:is(.bk7,.gy7) :where(h2,h3,p,ul){margin:0;padding:0}:is(.bk7,.gy7) :where(ul){list-style:none}
+:is(.bk7,.gy7) section{padding-top:112px!important;padding-bottom:112px!important;border-top:0!important}
 
-  <footer class="foot">
-    <span>© 2026 NicheInk · Built by Adnan</span>
-    <span>Kindle Direct Publishing (KDP) is a trademark of Amazon. NicheInk is independent and not affiliated with Amazon.</span>
-  </footer>
-
+.bk7 :where(a,button):focus-visible{outline:2px solid #A9C2FB;outline-offset:3px}
+.bk7 .tg-navy,.bk7 #pricing .stu{background:linear-gradient(150deg,#2350C8,#152C78)!important;border-color:rgba(255,255,255,.22)!important}
+.bk7 .tg-navy .tg-mono,.bk7 .tg-navy .t2-li p+p{color:#DCE5FA!important}
+.bk7 .a4-win{background:#0D1322!important}
+.gy7 .wg-glass,.gy7 .tg-glass{background:linear-gradient(135deg,rgba(255,255,255,.78),rgba(255,255,255,.5))}
+.bk7 .ft-shot{height:auto;max-height:100%;align-self:center;background:none}.k5-h em{display:block}
+/* Section titles: the letters of the big NicheInk in the hero */
+.kl{font-family:"Bodoni Moda",Didot,serif;font-weight:500;font-size:clamp(30px,2.9vw,42px);line-height:1.1;letter-spacing:.005em;color:var(--head);font-variation-settings:"opsz" 22}
+p.kl{margin:0 0 12px!important}#ni-problem.kl{margin:0;height:max-content;font-size:clamp(26px,2.3vw,33px)}
+/* Pricing: three plans, the middle one in front */
+.pc-wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:64px}
+.pc-head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px}.pc-lead{font-size:18px;color:var(--text2)}
+.pc-bill{display:flex;align-items:center;gap:14px;margin-top:14px;font-size:15px;color:var(--head)}
+.pc-save{padding:3px 9px;border-radius:999px;background:var(--okb);color:var(--okt);font:11px "IBM Plex Mono",monospace;letter-spacing:.08em}
+.pc-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:stretch}
+.pc{position:relative;display:flex;flex-direction:column;gap:24px;padding:36px 30px 34px;border-radius:28px;background:linear-gradient(135deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.pc h3{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:32px;line-height:1.2;letter-spacing:-.02em;color:var(--head)}.pc-sub{margin-top:6px!important;min-height:47px;color:var(--text2)}
+.pc-price{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.pc-price b{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:56px;line-height:1;letter-spacing:-.03em;color:var(--head)}.pc-price>span:last-child{font-size:14px;color:var(--text2)}
+.pc-note{margin-top:10px!important;font:11px "IBM Plex Mono",monospace;letter-spacing:.08em;color:var(--text2)}
+.pc-btn{width:100%;background:transparent;color:var(--head);border:1px solid rgba(255,255,255,.34)}.pc-btn:hover{border-color:#FFFFFF}
+.pc ul{display:flex;flex-direction:column;gap:12px;padding-top:24px;border-top:1px solid var(--border)}.pc li{color:var(--text)}.pr-li>span{color:var(--okt)}
+.pc.stu{margin:-22px 0;padding:58px 34px 56px;background:linear-gradient(150deg,#2350C8,#152C78);border-color:rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 40px 110px -30px rgba(46,106,230,.75)}
+.stu .pc-sub,.stu .pc-price>span:last-child,.stu .pc-note{color:#DCE5FA}.stu li{color:#F1F4FA}.stu li>span{color:#A9F0C4}.stu ul{border-top-color:rgba(255,255,255,.24)}
+a.cta.cta{color:#FFFFFF}a.cta-dk{background:#0B1530}a.cta-dk:hover,a.cta-dk:focus-visible{background:#2E6AE6}
+.stu .pc-btn{min-height:56px;background:#FFFFFF;border-color:#FFFFFF;color:#0B1530}.stu .pc-price b{font-size:68px}
+.pc-tag{position:absolute;top:-14px;left:50%;translate:-50% 0;padding:6px 14px;border-radius:999px;background:#7FA6F2;color:#05080F;font:500 11.5px/1.4 "IBM Plex Mono",monospace;letter-spacing:.08em}
+.pc-foot{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 36px}
+@media (max-width:900px){.pc-grid{grid-template-columns:minmax(0,1fr);max-width:520px;margin:0 auto;width:100%;gap:32px}.pc.stu{order:-1;margin:0}.pc-sub{min-height:0}}
+/* Pricing and footer on Storm Gray, the final call on black */
+.gy7,.gy7 .pr{--bg:#AEB6C0;--text:#0B1530;--head:#0B1530;--text2:#26324F;--border:rgba(11,21,48,.28);--accent:#173B9C;--okt:#14532F;--okb:#DDF1E5;--stone2:#4A5670}
+.gy7 .pc:not(.stu){background:linear-gradient(135deg,rgba(255,255,255,.8),rgba(255,255,255,.52));border-color:rgba(255,255,255,.9);box-shadow:inset 0 1px 0 #FFFFFF,0 24px 60px -30px rgba(20,33,61,.42)}
+.gy7 .pc:not(.stu) .pc-btn{border-color:#0B1530}.gy7 .pc:not(.stu) .pc-btn:hover{background:#0B1530;color:#FFFFFF}
+.gy7 .pc.stu{--head:#FFFFFF;--text2:#DCE5FA;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 40px 90px -34px rgba(18,42,120,.8)}.gy7 .stu .pc-btn{color:#0B1530}
+.gy7 .pc-tag{background:#0B1530;color:#FFFFFF}
+.gy7 :where(a,button):focus-visible{outline:2px solid #0B1530!important;outline-offset:3px}
+.bk7 footer{border-top:1px solid rgba(255,255,255,.14)!important}.dk7{background:#05080F}.dk7 .tg-glass{background:linear-gradient(135deg,#EDF0F4,#CDD5DF);border-color:#FFFFFF;box-shadow:0 40px 120px -40px rgba(46,106,230,.6)}
+.ftlogo{display:flex}.ftlogo a{zoom:1.7}
+/* ---- Top bar: stays while you scroll ---- */
+.nb{position:fixed;inset:0 0 auto;z-index:50;color:#F1F4FA;font-family:"IBM Plex Sans",system-ui,sans-serif;border-bottom:1px solid transparent;transition:background .3s,border-color .3s}
+.nb *{box-sizing:border-box}
+.nb-in{height:88px;max-width:1440px;margin:0 auto;padding:0 56px;display:flex;align-items:center;justify-content:space-between;transition:height .3s cubic-bezier(.2,.7,.2,1)}
+.nb.on{background:rgba(5,8,15,.93);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);border-bottom-color:rgba(180,190,211,.18)}
+.nb.on .nb-in{height:68px}
+.nb-burger{display:none;width:44px;height:44px;padding:0;align-items:center;justify-content:center;border-radius:14px;border:1px solid rgba(180,190,211,.34);background:rgba(5,8,15,.4);color:#F1F4FA;cursor:pointer}
+:is(.nb,.mn,.aw-bar) :is(a,button):focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.pc-bill button::after{content:"";position:absolute;inset:-9px -6px}.nw{white-space:nowrap}.scr-pan{border-radius:13px}.aw-bar,.tv-swipe,.ph-top,.ph-home{display:none}
+.tv-stage{--u:175px}
+/* phone and tablet menu: the drop-down card */
+.mn{position:fixed;inset:0;z-index:60;visibility:hidden;transition:visibility 0s linear .42s;font-family:"IBM Plex Sans",system-ui,sans-serif;color:#F1F4FA}.mn *{box-sizing:border-box}
+.mn.is-open{visibility:visible;transition:none}
+.mn-scrim{position:absolute;inset:0;background:rgba(3,5,10,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s}.mn.is-open .mn-scrim{opacity:1}
+.mn-card{position:absolute;top:10px;left:10px;right:10px;max-width:460px;margin-left:auto;max-height:calc(100% - 20px);overflow:auto;overscroll-behavior:contain;border-radius:26px;padding:8px 10px 12px;background:linear-gradient(135deg,rgba(24,34,60,.97),rgba(11,17,32,.97));border:1px solid rgba(180,190,211,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 30px 80px -24px rgba(0,0,0,.8);opacity:0;transform:translateY(-12px) scale(.97);transform-origin:top right;transition:opacity .26s,transform .4s cubic-bezier(.2,.8,.2,1)}
+.mn.is-open .mn-card{opacity:1;transform:none}
+.mn-top{display:flex;align-items:center;justify-content:space-between;height:56px;padding-left:8px}
+.mn-x{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid rgba(180,190,211,.26);background:rgba(255,255,255,.07);color:#F1F4FA;cursor:pointer}.mn-x:hover{background:rgba(255,255,255,.14)}
+.mn-links{display:flex;flex-direction:column;margin:4px 0 12px}
+.mn-links a{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 10px;font-size:18px;font-weight:500}.mn-links a+a{border-top:1px solid rgba(180,190,211,.16)}.mn-links svg{color:#94A0BA}.mn-links a:hover svg{color:#7FA6F2}
+.mn-cta{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mn-cta a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:16px;font-size:16px;font-weight:500;border:1px solid rgba(180,190,211,.3)}.mn-cta .go{border-color:#5E8DF5;color:#fff}.mn-cta .go:is(:hover,:active){background:#2E6AE6;border-color:#2E6AE6}
+@media (min-width:901px){.mn{display:none}}
+@media (min-width:901px) and (max-width:1180px){.nb-in{padding:0 32px}.nv a{padding:0 9px;font-size:11.5px}.nv a[href="../login.html"]{margin-left:8px!important}}
+@media (prefers-reduced-motion:reduce){.nb,.nb *,.mn,.mn *{transition:none!important}}
+@media (min-width:901px) and (max-width:1320px){.st{left:35.5cqw;width:64cqw;height:54.4cqw;top:calc(92px + (1320px - 100cqw)*.2)}}
+@media (min-width:901px) and (max-width:1180px){.g{padding:0 32px}.hp-word{padding:0 32px}.hp-h1{font-size:38px!important}.hp-txt p{max-width:330px!important}.hp-txt{padding-bottom:36px!important}}
+/* ---- Tablet and phone ---- */
+@media (max-width:900px){
+.nb .nv{display:none!important}.nb-burger{display:inline-flex}
+.nb-in{height:72px;padding:0 32px}.nb.on .nb-in{height:64px}
+.hp{height:auto;overflow:clip}
+.hp-word{position:relative;top:auto;padding:92px 0 0;text-align:center;font-size:22.4cqw}
+.st{position:relative;left:50%;top:auto;width:104cqw;height:88.4cqw;margin:-9cqw 0 0 -52cqw}
+.hp-light{background:radial-gradient(70% 34% at 50% 38%,rgba(38,92,224,.55),rgba(22,58,160,.2) 52%,rgba(5,8,15,0) 82%)}
+.hp-shade{display:none}
+.g{display:block;height:auto;padding:0 32px;margin-top:-3cqw}
+.hp-txt{padding-bottom:40px!important}.hp-h1{font-size:clamp(35px,9.4vw,60px)!important}
+.hp-strip{grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:start!important;gap:20px 12px}
+.hp-strip>div{grid-column:auto!important}
+.hp-strip>.hp-play{grid-column:1/-1!important;flex-direction:row!important;align-items:center!important;justify-content:space-between;gap:16px!important;border-top:1px solid rgba(180,190,211,.22);padding-top:10px}
+.aw{padding:72px 0}
+.aw-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;color:#0B1530}
+.aw-bar p{margin:0;text-align:center}.aw-bar b{display:block;font-size:17px;font-weight:600}.aw-bar p>span{display:none;margin-top:2px;font-size:13.5px;color:#2B3650}
+.aw-bar button{width:48px;height:48px;flex:none;display:grid;place-items:center;padding:0;border-radius:50%;border:0;background:#0B1530;color:#fff;cursor:pointer}
+.hr-scroll{overflow-x:auto;margin:0 -24px;padding:0 24px 6px;scrollbar-width:none;overscroll-behavior-x:contain;position:relative}.hr-scroll::-webkit-scrollbar{display:none}
+.hr-scroll .hr-grid{width:900px}.hr-nodes{padding-top:12px;margin-top:4px!important}.hr-track{top:33px!important}
+.tv-stage{--u:120px;height:380px}.tv-card{width:560px;margin-left:-280px}
+#features .a4 .a4-win{position:sticky!important;top:76px!important;z-index:5;background:#0D1322!important}.a4-screens{height:340px!important}
+#path,#tutorials,#shelf,#features,#files,#trust,#pricing,#cta{padding-top:84px!important;padding-bottom:84px!important}
+}
+/* ---- Phone ---- */
+@media (max-width:600px){
+.nb-in{height:64px;padding:0 16px 0 20px}.nb.on .nb-in{height:60px}
+.hp-word{padding-top:80px}
+.st{width:128cqw;height:108.8cqw;margin:-14cqw 0 0 -65.5cqw}
+.g{padding:0 20px;margin-top:-9cqw}
+.hp-h1{text-wrap:balance}.hp-h1 br{display:none}
+.hp-txt p{font-size:17px!important}
+.hp-cta{flex-direction:column;align-items:stretch!important;gap:8px!important;margin-top:28px!important}.hp-cta .cta,.hp-cta .see{justify-content:center}
+.hp-strip p:last-child{font-size:14px!important}.hp-strip .m{letter-spacing:.05em}
+.hp-strip>.hp-play{flex-direction:column!important;align-items:flex-start!important;gap:0!important}
+.aw{padding:56px 0 60px}.ni-stage{padding:0 14px;--pw:min(304px,calc(100vw - 68px))}
+/* the app in a phone screen, 1320 x 2868 shape */
+.ni-device{width:calc(var(--pw) + 16px);margin:0 auto}
+.ni-bezel{position:relative;height:calc(var(--pw)*2.1727 + 16px);padding:8px;border-radius:54px;background:#05070C;box-shadow:inset 0 0 0 1.5px #3A4560,0 0 0 2.5px #1B2540,0 0 0 3.5px #56648C,0 44px 70px -34px rgba(11,21,48,.7),0 18px 34px -24px rgba(11,21,48,.5)}
+.ph-top{display:block;height:100px;border-radius:46px 46px 0 0;background:#fff;color:#141414;border-bottom:1px solid #E6E6E1}
+.ph-stat{position:relative;display:flex;align-items:center;justify-content:space-between;height:44px;padding:6px 24px 0 30px;font-size:14px}.ph-stat b{font-weight:600}
+.ph-stat i{position:absolute;left:50%;top:12px;width:62px;height:20px;margin-left:-31px;border-radius:999px;background:#000}
+.ph-bar{display:grid;grid-template-columns:58px minmax(0,1fr) 58px;align-items:center;height:55px;padding:0 10px}
+.ph-bar p{margin:0;text-align:center;line-height:1.2}.ph-bar p b{display:block;font-size:16px;font-weight:600}.ph-k{display:block;font:500 9.5px "IBM Plex Mono",monospace;letter-spacing:.06em;color:#5B5B57}
+.ph-b{min-width:44px;height:44px;padding:0;border:0;background:none;color:#141414;font:500 14px "IBM Plex Sans",system-ui,sans-serif;cursor:pointer;display:grid;place-items:center;justify-self:start}
+.ph-n{justify-self:end;width:56px;color:#fff;position:relative;z-index:0}.ph-n::before{content:"";position:absolute;inset:5px 0;border-radius:10px;background:#1B1B1A;z-index:-1}
+.ph-b:focus-visible{outline:2px solid #2E6AE6;outline-offset:-2px}
+.ph-home{display:block;position:absolute;left:50%;bottom:15px;width:104px;height:4px;margin-left:-52px;border-radius:9px;background:#EBEBEB;mix-blend-mode:difference;z-index:3;pointer-events:none}
+.scr-pan{height:calc(var(--pw)*2.1727 - 100px);border-radius:0 0 46px 46px;background:#F3F3F1;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}.scr-pan::-webkit-scrollbar{display:none}
+.scr{height:calc((var(--pw)*2.1727 - 100px)*1.0931);margin-top:calc((var(--pw)*2.1727 - 100px)*-.0931);border-radius:0;width:calc((var(--pw)*2.1727 - 100px)*1.0931*2000/1128)}.hs{display:none}.aw-bar{padding:0 6px}.aw-bar p>span{display:block}
+.hr-panel{grid-template-columns:minmax(0,1fr)!important;align-items:start!important;padding:26px 22px 24px!important;position:relative}
+.hr-big{position:absolute;right:18px;top:26px;font-size:76px!important}.hr-t{font-size:34px!important}
+.hr-ctrl{padding:12px 14px 12px 22px!important}
+.tv-stage{--u:42px;height:366px;margin-top:20px!important}
+.tv-card{width:calc(100vw - 76px);margin-left:calc((100vw - 76px) / -2);aspect-ratio:1/1.02}
+.tv-card .tc5-play{top:31%!important;width:54px;height:54px;box-shadow:0 0 0 7px rgba(255,255,255,.18)}.tv-card .tcA-cap{padding:40px 20px 18px}.tv-card .tcA-title{font-size:25px!important}
+.tv-swipe{display:block;margin-top:8px!important;text-align:center;font-size:13.5px;color:var(--text2)}
+.a4-screens{height:210px!important}.a4-scr{padding:10px!important}.a4-chrome{display:none!important}#features .a4 .a4-win{top:68px!important}
+#path,#tutorials,#shelf,#features,#files,#trust,#pricing,#cta{padding-top:72px!important;padding-bottom:72px!important}
+#pricing{padding-left:20px!important;padding-right:20px!important}
+}
+</style>
+</helmet>
+<header class="nb {{nbCls}}"><div class="nb-in">
+<a href="#top" aria-label="NicheInk home" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 19px; font-weight: 600; letter-spacing: -.02em"><svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true" style="flex: none"><path d="M31 54C24 49 13 47 2 49V16l3-1v33c10-2 19 0 26 5z" fill="#1F4FB8"></path><path d="M33 54C40 49 51 47 62 49V16l-3-1v33c-10-2-19 0-26 5z" fill="#1F4FB8"></path><path d="M31.5 51.5C25 47 15 45 5.5 47V14.5l3-.8v31c9-1.6 17 .3 23 5z" fill="#2E6AE6"></path><path d="M32.5 51.5C39 47 49 45 58.5 47V14.5l-3-.8v31c-9-1.6-17 .3-23 5z" fill="#2E6AE6"></path><path d="M32 49C26 43.5 17 41.5 9 43V13c9-1.8 17 .6 23 7z" fill="#FFFFFF"></path><path d="M32 49C38 43.5 47 41.5 55 43V13c-9-1.8-17 .6-23 7z" fill="#FFFFFF"></path><path d="M32 18.5l6 11.5-6 19.5-6-19.5z" fill="#05080F"></path><circle cx="32" cy="29.5" r="2.1" fill="#FFFFFF"></circle><path d="M32 31.6V46" stroke="#FFFFFF" stroke-width="1.3"></path></svg><span>Niche<span style="color: #7FA6F2">Ink</span></span></a>
+<nav class="nv m" aria-label="Primary" style="display: flex; align-items: center"><a href="#path">How it works</a><a href="#features">Features</a><a href="#files">What you get</a><a href="#pricing">Pricing</a><a href="../login.html" style="margin-left: 28px">Log in</a><a class="go" href="../signup.html">Get started</a></nav>
+<button class="nb-burger" type="button" aria-label="{{menuLabel}}" aria-expanded="{{menuOpen}}" aria-controls="ni-menu" onClick="{{toggleMenu}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"></path></svg></button></div></header>
+<div class="mn {{menuCls}}" id="ni-menu" aria-hidden="{{menuHidden}}">
+<div class="mn-scrim" onClick="{{closeMenu}}"></div>
+<div class="mn-card" role="dialog" aria-modal="true" aria-label="Menu">
+<div class="mn-top"><a href="#top" onClick="{{navClose}}" aria-label="NicheInk home" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 19px; font-weight: 600; letter-spacing: -.02em"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true" style="flex: none"><path d="M31 54C24 49 13 47 2 49V16l3-1v33c10-2 19 0 26 5z" fill="#1F4FB8"></path><path d="M33 54C40 49 51 47 62 49V16l-3-1v33c-10-2-19 0-26 5z" fill="#1F4FB8"></path><path d="M31.5 51.5C25 47 15 45 5.5 47V14.5l3-.8v31c9-1.6 17 .3 23 5z" fill="#2E6AE6"></path><path d="M32.5 51.5C39 47 49 45 58.5 47V14.5l-3-.8v31c-9-1.6-17 .3-23 5z" fill="#2E6AE6"></path><path d="M32 49C26 43.5 17 41.5 9 43V13c9-1.8 17 .6 23 7z" fill="#FFFFFF"></path><path d="M32 49C38 43.5 47 41.5 55 43V13c-9-1.8-17 .6-23 7z" fill="#FFFFFF"></path><path d="M32 18.5l6 11.5-6 19.5-6-19.5z" fill="#05080F"></path><circle cx="32" cy="29.5" r="2.1" fill="#FFFFFF"></circle><path d="M32 31.6V46" stroke="#FFFFFF" stroke-width="1.3"></path></svg><span>Niche<span style="color: #7FA6F2">Ink</span></span></a><button class="mn-x" type="button" aria-label="Close menu" onClick="{{closeMenu}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<nav class="mn-links" aria-label="Menu">
+<a href="#path" onClick="{{navClose}}">How it works<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<a href="#features" onClick="{{navClose}}">Features<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<a href="#files" onClick="{{navClose}}">What you get<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<a href="#pricing" onClick="{{navClose}}">Pricing<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+</nav>
+<div class="mn-cta"><a href="../login.html" onClick="{{navClose}}">Log in</a><a class="go" href="../signup.html" onClick="{{navClose}}">Get started</a></div>
 </div>
+</div>
+<div class="hp" onMouseMove="{{move}}" onMouseLeave="{{leave}}" style="--open: {{openVar}}">
+<div class="hp-light" aria-hidden="true"></div>
+<div class="hp-word" aria-hidden="true"><span class="wn">Niche</span><span class="wi">Ink</span></div>
+<div class="st"><div class="fl" style="animation-play-state: {{floatState}}"><button class="bk-btn" type="button" aria-label="{{toggleLabel}}" onClick="{{toggle}}"><canvas ref="{{canvas}}" width="940" height="799" aria-hidden="true"></canvas><img src="./assets/136a160007be19cc944148020babd584.webp" alt="" width="940" height="799" style="opacity: {{poster}}"></button></div></div>
+<div class="hp-shade" aria-hidden="true"></div><div class="hp-fade" aria-hidden="true"></div>
+<div class="g">
+<div class="hp-txt" style="grid-column: 1 / span 6; grid-row: 2; align-self: end; padding-bottom: 44px">
+<h1 class="hp-in hp-h1" style="font-size: 50px; line-height: 1.08; font-weight: 500; letter-spacing: -.025em; animation-delay: .45s">Meet your <span class="nw">AI-powered</span> <br>publishing studio.</h1>
+<p class="hp-in" style="margin-top: 20px; max-width: 440px; font-size: 18px; line-height: 1.55; color: #B4BED3; animation-delay: .58s">Research, write, organize, and prepare your next book in one workspace.</p>
+<div class="hp-in hp-cta" style="margin-top: 32px; display: flex; align-items: center; gap: 28px; animation-delay: .7s"><a class="cta" href="../signup.html">Start your first book</a><a class="see m" href="#path">See how it works <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg></a></div>
+</div>
+<div class="hp-in hp-strip" style="grid-column: 1 / -1; grid-row: 3; padding: 20px 0 28px; border-top: 1px solid rgba(180,190,211,.22); display: grid; grid-template-columns: subgrid; align-items: end; animation-delay: .82s">
+<div style="grid-column: span 2"><p class="m" style="font-weight: 400; color: #94A0BA">Nonfiction</p><p style="margin-top: 6px; font-size: 15px">Guides, workbooks</p></div><div style="grid-column: span 2"><p class="m" style="font-weight: 400; color: #94A0BA">Fiction</p><p style="margin-top: 6px; font-size: 15px">Novels, short stories</p></div><div style="grid-column: span 2"><p class="m" style="font-weight: 400; color: #94A0BA">Low-content</p><p style="margin-top: 6px; font-size: 15px">Journals, planners</p></div>
+<div class="hp-play" style="grid-column: 8 / -1; display: flex; flex-direction: column; align-items: flex-end; gap: 2px"><button class="pp m" type="button" onClick="{{playPause}}"><sc-if value="{{playing}}" hint-placeholder-val="{{true}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg></sc-if><sc-if value="{{paused}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5l12 7-12 7z"></path></svg></sc-if>{{playText}}</button><p style="font: 400 12px 'IBM Plex Mono', monospace; letter-spacing: .06em; color: #B4BED3">AI-assisted · You write, review and decide</p></div>
+</div>
+</div>
+</div>
+<section class="aw" id="app" aria-label="NicheInk app, step by step">
+<div class="ni-stage"><div class="ni-device"><div class="ni-bezel"><div class="ph-top"><div class="ph-stat" aria-hidden="true"><b>9:41</b><i></i><svg width="46" height="12" viewBox="0 0 46 12" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx=".8"></rect><rect x="4.5" y="5" width="3" height="6" rx=".8"></rect><rect x="9" y="2.5" width="3" height="8.5" rx=".8"></rect><rect x="21" y="1.5" width="20" height="9.5" rx="3" fill="none" stroke="currentColor" opacity=".45"></rect><rect x="22.8" y="3.3" width="16.4" height="5.9" rx="1.6"></rect><rect x="42.2" y="4.6" width="1.6" height="3.4" rx=".8" opacity=".45"></rect></svg></div><div class="ph-bar"><button type="button" class="ph-b" aria-label="Back" style="{{awBackSt}}" onClick="{{awPrev}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><p><span class="ph-k">{{awPhase}}</span><b>{{awTitle}}</b></p><button type="button" class="ph-b ph-n" style="{{awNextSt}}" onClick="{{awNext}}">Next</button></div></div><div class="scr-pan"><div class="scr">
+<sc-for list="{{shots}}" as="p" hint-placeholder-count="12"><img class="{{p.cls}}" src="{{p.src}}" alt="{{p.alt}}" aria-hidden="{{p.hide}}" width="2000" height="1128"></sc-for>
+<sc-for list="{{spots}}" as="h" hint-placeholder-count="13"><button type="button" class="hs" aria-label="{{h.label}}" aria-current="{{h.cur}}" style="{{h.box}}" onClick="{{h.go}}"></button></sc-for>
+</div></div><span class="ph-home" aria-hidden="true"></span></div></div>
+<div class="aw-bar"><button type="button" aria-label="Previous screen" onClick="{{awPrev}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><p aria-live="polite"><b>{{awName}}</b><span>Swipe the screen to look around</span></p><button type="button" aria-label="Next screen" onClick="{{awNext}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button></div></div>
+</section>
+<section class="pb" aria-labelledby="ni-problem" style="padding: 120px 0; border-top: 1px solid var(--border)">
+<div class="ni-wrap ni-split">
+<h2 id="ni-problem" class="kl">THE PROBLEM</h2>
+<div>
+<p class="ni-statement"><span class="ni-ink">Publishing a well-made book usually means <em>many tools and many guesses.</em> A draft in Word, a cover in Canva, the ebook in Kindle Create and a spreadsheet to hold it together. NicheInk puts every step on <em>one path,</em> in order, from the first idea to the final files.</span></p>
+<div class="ni-mq" style="margin-top: 72px; max-width: 860px">
+<div class="ni-mq-track">
+<div class="ni-mq-g" role="list" aria-label="Steps and files">
+<sc-for list="{{facts}}" as="f" hint-placeholder-count="17">
+<div class="ni-mq-i" role="listitem"><span class="ni-rule" aria-hidden="true"></span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: .1em; color: var(--text2)">{{f.tag}}</span><b style="font-size: 48px; font-weight: 300; letter-spacing: -.04em; line-height: 1; color: var(--head)">{{f.big}}</b><span style="font-size: 14px; color: var(--text2)">{{f.small}}</span></div>
+</sc-for>
+</div>
+<div class="ni-mq-g" aria-hidden="true">
+<sc-for list="{{facts}}" as="f" hint-placeholder-count="17">
+<div class="ni-mq-i"><span class="ni-rule" aria-hidden="true"></span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: .1em; color: var(--text2)">{{f.tag}}</span><b style="font-size: 48px; font-weight: 300; letter-spacing: -.04em; line-height: 1; color: var(--head)">{{f.big}}</b><span style="font-size: 14px; color: var(--text2)">{{f.small}}</span></div>
+</sc-for>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="path" class="hw" aria-labelledby="hw-h">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center">
+<p class="kl">HOW IT WORKS</p>
+<h2 id="hw-h" class="hw-h2 ni-1l">One guided path, <em>from idea to KDP-ready files.</em></h2>
+<p class="hw-lead ni-1l" style="max-width: none">Eleven steps in four phases. AI helps at every step. You write, review and decide.</p>
+</div>
+<div class="hr-scroll">
+<div class="hr-grid" aria-hidden="true">
+<p class="hr-band" style="{{hwBand0}}">PLAN</p>
+<p class="hr-band" style="{{hwBand1}}">PRODUCE</p>
+<p class="hr-band" style="{{hwBand2}}">PACKAGE</p>
+<p class="hr-band" style="{{hwBand3}}">RELEASE</p>
+</div>
+<div class="hr-grid hr-nodes" role="group" aria-label="Steps">
+<span class="hr-track" aria-hidden="true"><i style="{{hwFill}}"></i></span>
+<sc-for list="{{hwSteps}}" as="s" hint-placeholder-count="11">
+<button type="button" class="hr-node" onClick="{{s.pick}}" aria-pressed="{{s.on}}"><span class="hr-num" style="{{s.dot}}">{{s.n}}</span> <span class="hr-name" style="{{s.name}}">{{s.t}}</span></button>
+</sc-for>
+</div>
+</div>
+<div class="hr-card">
+<div class="hr-stack" aria-live="{{hwLive}}">
+<sc-for list="{{hwSteps}}" as="s" hint-placeholder-count="11">
+<article class="hr-panel" style="{{s.panel}}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p class="hw-mono" style="color: var(--head)">STEP {{s.n}} · {{s.ph}}</p>
+<h3 class="hr-t">{{s.t}}</h3>
+<p style="font-size: 17px; color: var(--text2)">{{s.d}}</p>
+<ul class="hw-chips" style="margin-top: 4px" aria-label="In this step">
+<sc-for list="{{s.chips}}" as="c" hint-placeholder-count="4"><li>{{c}}</li></sc-for>
+</ul>
+</div>
+<p class="hr-big" aria-hidden="true">{{s.n}}</p>
+</article>
+</sc-for>
+</div>
+<div class="hr-ctrl">
+<p class="hw-mono" style="color: var(--text2)">{{hwCount}}</p>
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" class="hw-ctl" aria-label="Previous step" onClick="{{hwPrev}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<button type="button" class="hw-ctl" aria-label="{{hwPlayLabel}}" onClick="{{hwTogglePlay}}"><sc-if value="{{hwPlaying}}" hint-placeholder-val="{{true}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg></sc-if><sc-if value="{{hwPaused}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"></path></svg></sc-if></button>
+<button type="button" class="hw-ctl" aria-label="Next step" onClick="{{hwNext}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+</div>
+</div>
+</div>
+<p style="text-align: center; font-size: 14px; color: var(--text2)">NicheInk prepares the files. You upload them to KDP yourself.</p>
+</div>
+</section>
+<section id="tutorials" class="tv" aria-labelledby="tv-h">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px">
+<p class="kl">VIDEO TUTORIALS</p>
+<h2 id="tv-h" class="ni-1l" style="font-family: 'Newsreader', Georgia, serif; font-weight: 500; font-size: clamp(36px, 4vw, 56px); line-height: 1.05; letter-spacing: -.03em; color: var(--head)">See how each kind of book <em style="font-style: italic; font-weight: 400; color: var(--accent)">comes together.</em></h2>
+<p class="ni-1l" style="font-size: 18px; color: var(--text2)">Short tutorials for every niche, from nonfiction guides to journals and puzzle books. Videos are on the way.</p>
+</div>
+<div class="tv-stage" onTouchStart="{{tuDown}}" onTouchEnd="{{tuUp}}">
+<sc-for list="{{tuts}}" as="t" hint-placeholder-count="5">
+<button type="button" class="tv-card" style="{{t.style}}" onMouseEnter="{{t.hover}}" onFocus="{{t.click}}" onClick="{{t.click}}" aria-pressed="{{t.on}}">
+<span class="tc tc4e"><span class="nt"><i></i></span><img src="{{t.shot}}" alt=""><span class="tc4e-tint" style="{{t.grad}}"></span><span class="tc5-play"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></span><span class="tcA-cap"><span class="tc5-kind">{{t.kind}} · {{t.status}}</span><span class="tcA-title">{{t.title}}</span><span class="tcA-desc">{{t.desc}}</span></span></span>
+</button>
+</sc-for>
+</div>
+<p aria-live="polite" style="text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: .08em; color: var(--text2)">{{tuCaption}}</p>
+<p class="tv-swipe">Swipe to see the others</p>
+</section>
+<section id="shelf" class="sh" aria-labelledby="ni-shelf-h">
+<div class="ni-wrap" style="display: flex; flex-direction: column; align-items: center; text-align: center">
+<p class="kl">FROM SPINE TO COVER</p>
+<h2 id="ni-shelf-h" style="margin-top: 20px; font-family: 'Source Serif 4', Georgia, serif; font-style: italic; font-weight: 400; font-size: clamp(19px, 2vw, 24px); line-height: 1.55; color: var(--head)">First a thought, then a page, then a patient, steady hand.<br><span style="color: var(--accent)">Ink becomes a spine,</span> and a spine learns how to stand.</h2>
+</div>
+<div class="ni-scene" aria-label="Book shelf" onMouseMove="{{shelfMove}}" onMouseLeave="{{shelfLeave}}" onTouchStart="{{touchStart}}" onTouchEnd="{{touchEnd}}">
+<div aria-hidden="true" style="{{edgeL}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></div>
+<div aria-hidden="true" style="{{edgeR}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></div>
+<div style="position: absolute; top: 28px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 5; pointer-events: none">
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; letter-spacing: .08em; color: var(--text2)">{{activeKind}}</span>
+<span aria-live="polite" style="font-size: 15px; letter-spacing: .22em; text-transform: uppercase; color: var(--head); text-align: center; padding: 0 24px">{{activeTitle}}</span>
+</div>
+<div class="ni-track">
+<sc-for list="{{books}}" as="b" hint-placeholder-count="9">
+<button class="ni-bw" type="button" aria-label="{{b.label}}" onClick="{{b.pick}}" style="{{b.wrap}}">
+<div class="ni-bk" aria-hidden="true" style="{{b.book}}">
+<div class="ni-hinge" style="{{b.hinge}}">
+<div class="ni-f ni-front" style="{{b.front}}">
+<span style="position: relative; z-index: 1; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: .1em; opacity: .8">{{b.kind}}</span>
+<span style="position: relative; z-index: 1; font-family: 'Source Serif 4', Georgia, serif; font-size: 26px; line-height: 1.12; letter-spacing: -.01em">{{b.t}}</span>
+<span style="position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; font-size: 11px; letter-spacing: .06em; opacity: .85"><i style="display: block; width: 28px; height: 1px; background: currentColor"></i>YOUR NAME</span>
+</div>
+<div class="ni-f ni-inside"></div>
+</div>
+<div class="ni-f ni-page" style="{{b.page}}">
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: .12em; color: #55554F">{{b.kind}}</span>
+<span style="font-family: 'Source Serif 4', Georgia, serif; font-size: 20px; line-height: 1.25">{{b.t}}</span>
+<i style="display: block; width: 24px; height: 1px; background: #1C1C1A"></i>
+<span style="font-size: 12px; color: #3D3D39">{{b.pageNote}}</span>
+</div>
+<div class="ni-f ni-back" style="{{b.back}}"></div>
+<div class="ni-f ni-spine" style="{{b.spine}}"><span>{{b.t}}</span></div>
+<div class="ni-f ni-pg ni-pgr" style="{{b.pagesR}}"></div>
+<div class="ni-f ni-pg ni-pgt" style="{{b.pagesT}}"></div>
+<div class="ni-f ni-pg ni-pgb" style="{{b.pagesB}}"></div>
+</div>
+</button>
+</sc-for>
+</div>
+</div>
+<div class="ni-wrap" style="display: flex; flex-direction: column; align-items: center; gap: 16px">
+<div style="width: 200px; height: 2px; background: var(--border)"><div style="{{progress}}"></div></div>
+<p style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--text2); text-align: center"><span class="ni-hint-desk">Hover near the left or right edge to browse · click a cover to open it</span><span class="ni-hint-touch">Swipe to browse · tap a cover to open it</span> · Sample covers</p>
+</div>
+</section>
+<div class="sty-glass ni-dark bk7">
+<section id="features" class="ft" aria-labelledby="ft-h">
+<div class="ft-wrap">
+<div class="ft-head">
+<p class="kl">FEATURES</p>
+<h2 id="ft-h" class="ft-h2 ni-1l">Everything a book needs, <em>in one studio.</em></h2>
+<p class="ft-lead ni-1l">From the first idea to the final cover, plus puzzle and coloring tools for low-content books.</p>
+</div>
+<div class="a4" onMouseEnter="{{ftEnter}}" onMouseLeave="{{ftLeave}}">
+<ul>
+<li class="a4-gl" aria-hidden="true">BEFORE THE BOOK</li>
+<li class="a4-item" onMouseMove="{{ftMove.topic}}"><button type="button" class="a4-btn" aria-expanded="{{ftOn.topic}}" aria-controls="a4-topic" onClick="{{ftPick.topic}}"><span class="a4-ic" style="{{ftIc.topic}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"></path></svg></span><span class="a4-name">Topic Lab</span><span class="ft-tag ft-live">LIVE</span><span class="a4-chev" style="{{ftChev.topic}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></button><div class="a4-body" id="a4-topic" style="{{ftBody.topic}}"><div><div class="a4-in"><p style="font-size: 15px; color: var(--text2)">Score each idea with real Amazon page-1 data before you write a chapter.</p><ul class="ft-chips"><li>Market checks</li><li>Excitement score</li><li>Idea to book</li></ul></div></div></div></li>
+<li class="a4-item" onMouseMove="{{ftMove.pen}}"><button type="button" class="a4-btn" aria-expanded="{{ftOn.pen}}" aria-controls="a4-pen" onClick="{{ftPick.pen}}"><span class="a4-ic" style="{{ftIc.pen}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></span><span class="a4-name">Pen names</span><span class="ft-tag ft-live">LIVE</span><span class="a4-chev" style="{{ftChev.pen}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></button><div class="a4-body" id="a4-pen" style="{{ftBody.pen}}"><div><div class="a4-in"><p style="font-size: 15px; color: var(--text2)">Give each pen name one voice and one bio, with AI help for the bio.</p><ul class="ft-chips"><li>Voice profile</li><li>Author bio</li><li>Books per name</li></ul></div></div></div></li>
+<li class="a4-item" onMouseMove="{{ftMove.import}}"><button type="button" class="a4-btn" aria-expanded="{{ftOn.import}}" aria-controls="a4-import" onClick="{{ftPick.import}}"><span class="a4-ic" style="{{ftIc.import}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg></span><span class="a4-name">Import from Amazon</span><span class="ft-tag ft-live">LIVE</span><span class="a4-chev" style="{{ftChev.import}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></button><div class="a4-body" id="a4-import" style="{{ftBody.import}}"><div><div class="a4-in"><p style="font-size: 15px; color: var(--text2)">Paste an Amazon page to pull in competitor books with title, author, rank and reviews.</p><ul class="ft-chips"><li>Title and author</li><li>Sales rank</li><li>Reviews</li></ul></div></div></div></li>
+<li class="a4-gl" aria-hidden="true">MAKE THE BOOK</li>
+<li class="a4-item" onMouseMove="{{ftMove.write}}"><button type="button" class="a4-btn" aria-expanded="{{ftOn.write}}" aria-controls="a4-write" onClick="{{ftPick.write}}"><span class="a4-ic" style="{{ftIc.write}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"></path><path d="M14 6l3 3"></path></svg></span><span class="a4-name">Write with AI</span><span class="ft-tag ft-live">LIVE</span><span class="a4-chev" style="{{ftChev.write}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></button><div class="a4-body" id="a4-write" style="{{ftBody.write}}"><div><div class="a4-in"><p style="font-size: 15px; color: var(--text2)">AI drafts, Expand, Shorten and Improve, with version history and Verify marks.</p><ul class="ft-chips"><li>AI drafts</li><li>Verify marks</li><li>Version history</li><li>Book parts</li></ul></div></div></div></li>
+<li class="a4-item" onMouseMove="{{ftMove.cover}}"><button type="button" class="a4-btn" aria-expanded="{{ftOn.cover}}" aria-controls="a4-cover" onClick="{{ftPick.cover}}"><span class="a4-ic" style="{{ftIc.cover}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"></rect><circle cx="9.5" cy="10" r="1.5"></circle><path d="M20 16l-5-5-9 8"></path></svg></span><span class="a4-name">Cover editor</span><span class="ft-tag ft-live">LIVE</span><span class="a4-chev" style="{{ftChev.cover}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></button><div class="a4-body" id="a4-cover" style="{{ftBody.cover}}"><div><div class="a4-in"><p style="font-size: 15px; color: var(--text2)">KDP’s template built in, with bleed, spine and barcode area, stock photos and an AI blurb.</p><ul class="ft-chips"><li>Bleed and spine</li><li>Stock photos</li><li>Print cover PDF</li><li>Kindle cover</li></ul></div></div></div></li>
+<li class="a4-gl" aria-hidden="true">LOW-CONTENT TOOLS</li>
+<li class="a4-item" onMouseMove="{{ftMove.wordsearch}}"><button type="button" class="a4-btn" aria-expanded="{{ftOn.wordsearch}}" aria-controls="a4-wordsearch" onClick="{{ftPick.wordsearch}}"><span class="a4-ic" style="{{ftIc.wordsearch}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"></path></svg></span><span class="a4-name">Word Search maker</span><span class="ft-tag ft-live">LIVE</span><span class="a4-chev" style="{{ftChev.wordsearch}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></button><div class="a4-body" id="a4-wordsearch" style="{{ftBody.wordsearch}}"><div><div class="a4-in"><p style="font-size: 15px; color: var(--text2)">Make word search puzzles for your low-content puzzle books.</p></div></div></div></li>
+<li class="a4-item" onMouseMove="{{ftMove.sudoku}}"><button type="button" class="a4-btn" aria-expanded="{{ftOn.sudoku}}" aria-controls="a4-sudoku" onClick="{{ftPick.sudoku}}"><span class="a4-ic" style="{{ftIc.sudoku}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"></rect><rect x="13" y="4" width="7" height="7" rx="1"></rect><rect x="4" y="13" width="7" height="7" rx="1"></rect><rect x="13" y="13" width="7" height="7" rx="1"></rect></svg></span><span class="a4-name">Sudoku maker</span><span class="ft-tag ft-live">LIVE</span><span class="a4-chev" style="{{ftChev.sudoku}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></button><div class="a4-body" id="a4-sudoku" style="{{ftBody.sudoku}}"><div><div class="a4-in"><p style="font-size: 15px; color: var(--text2)">Make sudoku puzzles for your low-content puzzle books.</p></div></div></div></li>
+<li class="a4-item" onMouseMove="{{ftMove.coloring}}"><button type="button" class="a4-btn" aria-expanded="{{ftOn.coloring}}" aria-controls="a4-coloring" onClick="{{ftPick.coloring}}"><span class="a4-ic" style="{{ftIc.coloring}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.1 0 1.6-.8 1.3-1.8-.3-1-.1-2.2 1.2-2.2H17a4 4 0 004-4c0-5.5-4-10-9-10z"></path><circle cx="7.5" cy="11" r="1"></circle><circle cx="10" cy="7" r="1"></circle><circle cx="14.5" cy="7" r="1"></circle></svg></span><span class="a4-name">Coloring Book maker</span><span class="ft-tag ft-soon">COMING SOON</span><span class="a4-chev" style="{{ftChev.coloring}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></button><div class="a4-body" id="a4-coloring" style="{{ftBody.coloring}}"><div><div class="a4-in"><p style="font-size: 15px; color: var(--text2)">Make coloring pages for your low-content coloring books.</p></div></div></div></li>
+<li class="a4-gl" aria-hidden="true">COMING SOON</li>
+<li class="a4-item" onMouseMove="{{ftMove.lowcontent}}"><button type="button" class="a4-btn" aria-expanded="{{ftOn.lowcontent}}" aria-controls="a4-lowcontent" onClick="{{ftPick.lowcontent}}"><span class="a4-ic" style="{{ftIc.lowcontent}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"></path><path d="M12 6v13.5"></path></svg></span><span class="a4-name">Low-content books</span><span class="ft-tag ft-soon">COMING SOON</span><span class="a4-chev" style="{{ftChev.lowcontent}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></button><div class="a4-body" id="a4-lowcontent" style="{{ftBody.lowcontent}}"><div><div class="a4-in"><p style="font-size: 15px; color: var(--text2)">Journals, planners and puzzle books, with interiors made for KDP.</p><ul class="ft-chips"><li>Journals</li><li>Planners</li><li>Puzzle books</li></ul></div></div></div></li>
+<li class="a4-item" onMouseMove="{{ftMove.fiction}}"><button type="button" class="a4-btn" aria-expanded="{{ftOn.fiction}}" aria-controls="a4-fiction" onClick="{{ftPick.fiction}}"><span class="a4-ic" style="{{ftIc.fiction}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4c-6 0-12 4-13 13l-3 3"></path><path d="M7 17c5 0 9-3 10-8"></path></svg></span><span class="a4-name">Fiction</span><span class="ft-tag ft-soon">COMING SOON</span><span class="a4-chev" style="{{ftChev.fiction}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></button><div class="a4-body" id="a4-fiction" style="{{ftBody.fiction}}"><div><div class="a4-in"><p style="font-size: 15px; color: var(--text2)">Novels and short stories: plan, write and format your story.</p><ul class="ft-chips"><li>Novels</li><li>Short stories</li></ul></div></div></div></li>
+</ul>
+<div class="a4-win">
+<div class="a4-chrome" aria-hidden="true"><i class="a4-tl a4-tl-r"><svg viewBox="0 0 12 12"><path d="M3.8 3.8l4.4 4.4M8.2 3.8l-4.4 4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg></i><i class="a4-tl a4-tl-y"><svg viewBox="0 0 12 12"><path d="M3.3 6h5.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg></i><i class="a4-tl a4-tl-g"><svg viewBox="0 0 12 12"><path d="M3.6 8.4V4.9l3.5 3.5zM8.4 3.6v3.5L4.9 3.6z" fill="currentColor"></path></svg></i><span>NicheInk</span></div>
+<div class="a4-screens">
+<div class="a4-scr" style="{{ftScr.topic}}"><img class="ft-shot" src="./assets/app-topic-lab.webp" alt="NicheInk Topic Lab: book ideas with status, market checks, excitement score and the next action" style="object-fit: contain;"></div>
+<div class="a4-scr" style="{{ftScr.pen}}"><img class="ft-shot" src="./assets/app-pen-names.webp" alt="NicheInk Pen Names: three pen names, each with a niche, a voice and a bio status" style="object-fit: contain;"></div>
+<div class="a4-scr" style="{{ftScr.import}}"><img class="ft-shot" src="./assets/app-02-research.webp" alt="NicheInk Research step with competitor books" style="object-fit: contain;"></div>
+<div class="a4-scr" style="{{ftScr.write}}"><img class="ft-shot" src="./assets/app-06-write.webp" alt="NicheInk Write step" style="object-fit: contain;"></div>
+<div class="a4-scr" style="{{ftScr.cover}}"><img class="ft-shot" src="./assets/app-09-cover.webp" alt="NicheInk Cover step" style="object-fit: contain;"></div>
+<div class="a4-scr" style="{{ftScr.wordsearch}}"><div class="ft-ph" style=""><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"></rect><circle cx="9.5" cy="10" r="1.5"></circle><path d="M20 16l-5-5-9 8"></path></svg><b>SCREENSHOT · WORD SEARCH</b><span>Add this screen from the app</span></div></div>
+<div class="a4-scr" style="{{ftScr.sudoku}}"><div class="ft-ph" style=""><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"></rect><circle cx="9.5" cy="10" r="1.5"></circle><path d="M20 16l-5-5-9 8"></path></svg><b>SCREENSHOT · SUDOKU</b><span>Add this screen from the app</span></div></div>
+<div class="a4-scr" style="{{ftScr.coloring}}"><div class="ft-ph ft-ph-soon" style=""><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.1 0 1.6-.8 1.3-1.8-.3-1-.1-2.2 1.2-2.2H17a4 4 0 004-4c0-5.5-4-10-9-10z"></path><circle cx="7.5" cy="11" r="1"></circle><circle cx="10" cy="7" r="1"></circle><circle cx="14.5" cy="7" r="1"></circle></svg><b>COMING SOON · COLORING BOOK MAKER</b><span>Screen to come</span></div></div>
+<div class="a4-scr" style="{{ftScr.lowcontent}}"><div class="ft-ph ft-ph-soon" style=""><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"></path><path d="M12 6v13.5"></path></svg><b>COMING SOON · LOW-CONTENT BOOKS</b><span>Screen to come</span></div></div>
+<div class="a4-scr" style="{{ftScr.fiction}}"><div class="ft-ph ft-ph-soon" style=""><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4c-6 0-12 4-13 13l-3 3"></path><path d="M7 17c5 0 9-3 10-8"></path></svg><b>COMING SOON · FICTION</b><span>Screen to come</span></div></div>
+</div>
+<div class="a4-cap"><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><p style="font-size: 15px; font-weight: 500; color: var(--head)">{{ftCapT}}</p><p class="ft-mono" style="font-size: 11px; color: var(--text2)">{{ftCapG}}</p></div><button type="button" class="ft-ctl" aria-label="{{ftPlayLabel}}" onClick="{{ftTogglePlay}}"><sc-if value="{{ftPlaying}}" hint-placeholder-val="{{true}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg></sc-if><sc-if value="{{ftStopped}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"></path></svg></sc-if></button></div>
+</div>
+</div>
+</div>
+</section>
+</div>
+<div class="sty-glass gy7">
+<section id="files" class="wg" aria-labelledby="wg-h">
+<div class="wg-wrap">
+<div class="wg-head">
+<p class="kl">WHAT YOU GET</p>
+<h2 id="wg-h" class="wg-h2 ni-1l">Three files, <em>ready for KDP.</em></h2>
+<p class="wg-lead ni-1l">The files Amazon KDP asks for, sized to its rules. You upload them yourself.</p>
+</div>
+<div class="c1"><article class="c1-card wg-glass"><div class="c1-stage"><div style="font-size: 8.6px"><div class="o o-pdf" aria-hidden="true"><div class="o-pg"><p class="o-ch">CHAPTER 1</p><p class="o-tt">Why compost at home</p><span class="o-ln" style="width: 100%"></span><span class="o-ln" style="width: 94%"></span><span class="o-ln" style="width: 98%"></span><span class="o-ln" style="width: 70%"></span><span class="o-fol">1</span></div><div class="o-pg"><span class="o-ln" style="width: 100%; margin-top: 1.4em"></span><span class="o-ln" style="width: 96%"></span><span class="o-ln" style="width: 99%"></span><span class="o-ln" style="width: 91%"></span><span class="o-ln" style="width: 97%"></span><span class="o-ln" style="width: 100%"></span><span class="o-ln" style="width: 62%"></span><span class="o-fol">2</span></div></div></div></div><div class="c1-b"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h3 class="c1-t">Print interior</h3><span class="wg-fmt">PDF</span></div><p style="font-size: 15px; color: var(--text2)">A print-ready interior with KDP margins, in 4 book styles and 6 trim sizes. Chapters start on a right-hand page.</p><ul class="wg-chips"><li>4 book styles</li><li>6 trim sizes</li><li>KDP margins</li><li>Right-hand chapters</li></ul></div></article><article class="c1-card wg-glass"><div class="c1-stage"><div style="font-size: 11.5px"><div class="o o-er" aria-hidden="true"><div class="o-scr"><span class="o-aa">Aa</span><p class="o-ch" style="margin-top: .6em">CHAPTER 1</p><p class="o-tt" style="font-size: 1.6em">Why compost at home</p><span class="o-ln" style="width: 100%"></span><span class="o-ln" style="width: 92%"></span><span class="o-ln" style="width: 97%"></span><span class="o-ln" style="width: 88%"></span><span class="o-ln" style="width: 95%"></span><span class="o-ln" style="width: 60%"></span></div></div></div></div><div class="c1-b"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h3 class="c1-t">Kindle ebook</h3><span class="wg-fmt">EPUB</span></div><p style="font-size: 15px; color: var(--text2)">A reflowable ebook for Kindle, checked in a live Kindle preview before you export it.</p><ul class="wg-chips"><li>Reflowable text</li><li>Live Kindle preview</li><li>Word and Markdown too</li></ul></div></article><article class="c1-card wg-glass"><div class="c1-stage"><div style="font-size: 8.4px"><div class="o o-cv" aria-hidden="true"><div class="o-back"><p class="o-fa">ABOUT THIS BOOK</p><span class="o-bl" style="width: 100%"></span><span class="o-bl" style="width: 90%"></span><span class="o-bl" style="width: 96%"></span><span class="o-bl" style="width: 70%"></span><span class="o-bar">BARCODE<br>AREA</span></div><div class="o-spine"><span>HOME COMPOSTING · PEN NAME</span></div><div class="o-front"><p class="o-fa">NONFICTION · GUIDE</p><p class="o-ft">Home Composting for Beginners</p><p class="o-fa">PEN NAME</p></div><span class="o-bleed"></span></div></div></div><div class="c1-b"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h3 class="c1-t">Full cover</h3><span class="wg-fmt">PDF</span></div><p style="font-size: 15px; color: var(--text2)">Front, spine and back on KDP’s template, with bleed and a barcode area. Also exports an image and a Kindle cover.</p><ul class="wg-chips"><li>Bleed and spine</li><li>Barcode area</li><li>Kindle cover</li></ul></div></article></div>
+<p class="wg-note">Word (.docx) and Markdown exports are included too. NicheInk does not upload to Amazon for you.</p>
+</div>
+</section>
+</div>
+<div class="sty-glass ni-dark bk7">
+<section id="trust" class="tg" aria-labelledby="tg-h">
+<div class="tg-wrap">
+<div class="tg-head">
+<p class="kl">TRUST AND HONESTY</p>
+<h2 id="tg-h" class="tg-h2 ni-1l">AI that assists. <em>You stay the author.</em></h2>
+<p class="tg-lead ni-1l">Clear rules for how NicheInk helps, and where it stops.</p>
+</div>
+<div class="t2"><div class="t2-col tg-glass"><div class="t2-hd"><span class="tg-ic" style=""><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"></path></svg></span><div><h3 class="tg-t" style="color: var(--head)">What the AI does</h3><p class="tg-mono" style="color: var(--text2)">IT ASSISTS</p></div></div><ul><li class="t2-li"><span class="t2-mk" style="background: #14213D; color: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span><div><p style="font-size: 16px; font-weight: 500; color: var(--head)">Suggests drafts, outlines and titles</p><p style="font-size: 14px; color: var(--text2)">You choose what to keep.</p></div></li><li class="t2-li"><span class="t2-mk" style="background: #14213D; color: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span><div><p style="font-size: 16px; font-weight: 500; color: var(--head)">Reads competitor reviews</p><p style="font-size: 14px; color: var(--text2)">It shows what readers love and miss.</p></div></li><li class="t2-li"><span class="t2-mk" style="background: #14213D; color: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span><div><p style="font-size: 16px; font-weight: 500; color: var(--head)">Flags facts and numbers</p><p style="font-size: 14px; color: var(--text2)">Verify marks show what to check.</p></div></li><li class="t2-li"><span class="t2-mk" style="background: #14213D; color: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span><div><p style="font-size: 16px; font-weight: 500; color: var(--head)">Checks your files against KDP rules</p><p style="font-size: 14px; color: var(--text2)">Margins, trim sizes, bleed and more.</p></div></li></ul></div><div class="t2-col tg-navy t2-navy"><div class="t2-hd"><span class="tg-ic" style="background: rgba(255,255,255,.14)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></span><div><h3 class="tg-t" style="color: #FFFFFF">What only you do</h3><p class="tg-mono" style="color: #C9D3E8">YOU DECIDE</p></div></div><ul><li class="t2-li"><span class="t2-mk" style="background: rgba(255,255,255,.14); color: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span><div><p style="font-size: 16px; font-weight: 500; color: #FFFFFF">Write, edit and approve every word</p><p style="font-size: 14px; color: #C9D3E8">Nothing goes in without you.</p></div></li><li class="t2-li"><span class="t2-mk" style="background: rgba(255,255,255,.14); color: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span><div><p style="font-size: 16px; font-weight: 500; color: #FFFFFF">Lock your book’s promise</p><p style="font-size: 14px; color: #C9D3E8">A drift check keeps later chapters on track.</p></div></li><li class="t2-li"><span class="t2-mk" style="background: rgba(255,255,255,.14); color: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span><div><p style="font-size: 16px; font-weight: 500; color: #FFFFFF">Check every flagged claim</p><p style="font-size: 14px; color: #C9D3E8">You decide what stays.</p></div></li><li class="t2-li"><span class="t2-mk" style="background: rgba(255,255,255,.14); color: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span><div><p style="font-size: 16px; font-weight: 500; color: #FFFFFF">Upload to KDP yourself</p><p style="font-size: 14px; color: #C9D3E8">NicheInk never publishes for you.</p></div></li></ul></div></div>
+</div>
+</section>
+</div>
+<div class="sty-glass gy7">
+<section id="pricing" class="pr" aria-labelledby="pr-h">
+<div class="pc-wrap">
+<div class="pc-head">
+<p class="kl">PRICING</p>
+<h2 id="pr-h" class="pr-h2 ni-1l">Pick the plan for <em>your next book.</em></h2>
+<p class="pc-lead">Every plan includes the full guided path, all 11 steps.</p>
+<div class="pc-bill"><span>Monthly</span><button type="button" role="switch" aria-checked="{{yearly}}" aria-label="Bill yearly" onClick="{{prToggle}}" style="{{track}}"><span style="{{knob}}"></span></button><span>Yearly</span><span class="pc-save">SAVE [20%]</span></div>
+</div>
+<div class="pc-grid">
+<article class="pc ">
+<div><h3>Author</h3><p class="pc-sub">For your first books.</p></div>
+<div><p class="pc-price"><b>{{pA}}</b><span>{{unit}}</span></p><p class="pc-note">EXAMPLE PRICE</p></div>
+<a class="pr-btn pc-btn" href="../signup.html">Start your first book <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<ul><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>[N] book projects</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Guided steps 01 to 11</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Free Quality Control checks</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Print PDF, Kindle EPUB and full cover</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Cover editor with the KDP template</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Import competitor books from Amazon</li></ul>
+</article>
+<article class="pc stu"><span class="pc-tag">RECOMMENDED</span>
+<div><h3>Studio</h3><p class="pc-sub">For a steady release plan and several pen names.</p></div>
+<div><p class="pc-price"><b>{{pS}}</b><span>{{unit}}</span></p><p class="pc-note">EXAMPLE PRICE</p></div>
+<a class="pr-btn pc-btn" href="../signup.html">Choose Studio <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<ul><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Everything in Author</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>[N] book projects</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>AI promise check in Quality Control</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Stock photos in the cover editor</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Several pen names, with AI help on bios</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Fiction and low-content engines when they launch</li></ul>
+</article>
+<article class="pc ">
+<div><h3>Publisher</h3><p class="pc-sub">For a publishing business with a large catalog.</p></div>
+<div><p class="pc-price"><b>{{pP}}</b><span>{{unit}}</span></p><p class="pc-note">EXAMPLE PRICE</p></div>
+<a class="pr-btn pc-btn" href="../signup.html">Choose Publisher <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<ul><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Everything in Studio</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>[N] book projects, our highest limit</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>[N] pen names, our highest limit</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>The most AI help each month</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Priority email support</li></ul>
+</article>
+</div>
+<ul class="pc-foot"><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Change or cancel your plan at any time</li><li class="pr-li"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg></span>Your books and files stay yours</li></ul>
+</div>
+</section>
+</div>
+<div class="sty-glass gy7 dk7">
+<section id="cta" class="tg" aria-labelledby="cta-h">
+<div class="tg-wrap">
+<div class="k5 tg-glass"><div style="display: flex; flex-direction: column; align-items: flex-start; gap: 18px"><p class="kl">PAGE ONE IS WAITING</p><h2 id="cta-h" class="k5-h">Open a new book. <em>Write it your way.</em></h2><p style="font-size: 17px; color: var(--text2); max-width: 500px">From the first idea to KDP-ready files, with AI help at every step and you in charge.</p><a class="cta cta-dk" href="../signup.html" style="margin-top: 6px">Start your first book</a></div>
+<div class="k5-scene" aria-hidden="true"><div class="k5-book"><div class="k5-page"><p style="font: 500 10px 'IBM Plex Mono', monospace; letter-spacing: .12em; color: #55554F">CHAPTER 1</p><p style="font-family: 'Newsreader', Georgia, serif; font-size: 22px; line-height: 1.05; color: #14213D">Your first page</p><i style="width: 100%"></i><i style="width: 92%"></i><i style="width: 97%"></i><i style="width: 64%"></i></div><div class="k5-cover"><div class="k5-front"><span>YOUR BOOK</span><p>Your title goes here</p><span>YOUR PEN NAME</span></div><div class="k5-in"></div></div></div></div></div>
+</div>
+</section>
+</div>
+<div class="sty-glass ni-dark bk7">
+<footer class="pr" style="padding: 88px 24px 0; border-top: 1px solid var(--border); overflow: clip"><div style="max-width: 1200px; margin: 0 auto"><div style="display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, .85fr)); gap: 40px; align-items: start"><div style="display: flex; flex-direction: column; gap: 20px"><div class="ftlogo"><a href="#top" aria-label="NicheInk home" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 19px; font-weight: 600; letter-spacing: -.02em"><svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true" style="flex: none"><path d="M31 54C24 49 13 47 2 49V16l3-1v33c10-2 19 0 26 5z" fill="#1F4FB8"></path><path d="M33 54C40 49 51 47 62 49V16l-3-1v33c-10-2-19 0-26 5z" fill="#1F4FB8"></path><path d="M31.5 51.5C25 47 15 45 5.5 47V14.5l3-.8v31c9-1.6 17 .3 23 5z" fill="#2E6AE6"></path><path d="M32.5 51.5C39 47 49 45 58.5 47V14.5l-3-.8v31c-9-1.6-17 .3-23 5z" fill="#2E6AE6"></path><path d="M32 49C26 43.5 17 41.5 9 43V13c9-1.8 17 .6 23 7z" fill="#FFFFFF"></path><path d="M32 49C38 43.5 47 41.5 55 43V13c-9-1.8-17 .6-23 7z" fill="#FFFFFF"></path><path d="M32 18.5l6 11.5-6 19.5-6-19.5z" fill="#05080F"></path><circle cx="32" cy="29.5" r="2.1" fill="#FFFFFF"></circle><path d="M32 31.6V46" stroke="#FFFFFF" stroke-width="1.3"></path></svg><span>Niche<span style="color: #7FA6F2">Ink</span></span></a></div><p style="max-width: 340px; font-size: 16px; color: var(--text2)">Your AI-powered publishing studio for Amazon KDP.</p><a class="cta" href="../signup.html" style="align-self: flex-start">Start your first book</a></div><div><p class="pr-mono" style="color: var(--head); margin-bottom: 10px">BOOKS</p><ul><li><a href="#" class="ft-a" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text2)">Nonfiction</a></li><li><a href="#" class="ft-a" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text2)">Fiction</a></li><li><a href="#" class="ft-a" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text2)">Low-content</a></li></ul></div><div><p class="pr-mono" style="color: var(--head); margin-bottom: 10px">COMPANY</p><ul><li><a href="#about" class="ft-a" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text2)">About</a></li><li><a href="mailto:nicheinkai@gmail.com" class="ft-a" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text2)">Contact</a></li><li><a href="#terms" class="ft-a" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text2)">Terms</a></li><li><a href="#privacy" class="ft-a" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text2)">Privacy</a></li></ul></div><div><p class="pr-mono" style="color: var(--head); margin-bottom: 10px">HANDLES</p><ul><li><a href="#" target="_blank" rel="noopener" class="ft-a" style="display: inline-flex; align-items: center; gap: 10px; min-height: 40px; color: var(--text2)"><span class="ft-slot" aria-hidden="true"></span>YouTube</a></li><li><a href="#" target="_blank" rel="noopener" class="ft-a" style="display: inline-flex; align-items: center; gap: 10px; min-height: 40px; color: var(--text2)"><span class="ft-slot" aria-hidden="true"></span>TikTok</a></li><li><a href="#" target="_blank" rel="noopener" class="ft-a" style="display: inline-flex; align-items: center; gap: 10px; min-height: 40px; color: var(--text2)"><span class="ft-slot" aria-hidden="true"></span>Instagram</a></li><li><a href="#" target="_blank" rel="noopener" class="ft-a" style="display: inline-flex; align-items: center; gap: 10px; min-height: 40px; color: var(--text2)"><span class="ft-slot" aria-hidden="true"></span>Facebook</a></li></ul></div><div><p class="pr-mono" style="color: var(--head); margin-bottom: 10px">PRODUCT</p><ul><li><a href="#path" class="ft-a" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text2)">How it works</a></li><li><a href="#features" class="ft-a" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text2)">Features</a></li><li><a href="#files" class="ft-a" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text2)">What you get</a></li><li><a href="#pricing" class="ft-a" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text2)">Pricing</a></li></ul></div></div><div style="margin-top: 48px"><div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; padding: 20px 0; border-top: 1px solid var(--border); font-size: 13.5px; color: var(--text2)">
+<span>© 2026 NicheInk. All rights reserved.</span><span>NicheInk is not affiliated with Amazon. Amazon KDP is a trademark of its owner.</span></div></div></div><div class="wm wm4" aria-hidden="true"><span class="wm-l" style="--i: 0;">N</span><span class="wm-l" style="--i: 1;">i</span><span class="wm-l" style="--i: 2;">c</span><span class="wm-l" style="--i: 3;">h</span><span class="wm-l" style="--i: 4;">e</span><span class="wm-l wm-ink" style="--i: 5; margin-left: .02em;">I</span><span class="wm-l wm-ink" style="--i: 6;">n</span><span class="wm-l wm-ink" style="--i: 7;">k</span></div></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2430}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.cfg = {"end": ["./assets/136a160007be19cc944148020babd584.webp", "./assets/2b44475b380047426bd59cb78ccbedba.webp", "./assets/1418d3cbaa128c5987ef01b77f213144.webp", "./assets/0a7e385aa38dd4369eb11c4e0e04e2a7.webp", "./assets/bd42242722ad8c2bc57895df91dbeacc.webp"], "w": 940, "h": 799, "fw": 1000, "fh": 850, "seq": {"O": {"T": 2.6, "ts": [0.0, 0.2879, 0.3997, 0.4829, 0.5551, 0.6201, 0.6819, 0.7417, 0.8008, 0.8619, 0.9256, 0.9951, 1.0745, 1.1739, 1.3208, 1.4066, 1.4632, 1.5087, 1.5477, 1.5821, 1.6146, 1.6445, 1.6724, 1.6998, 1.7257, 1.7511, 1.7758, 1.7999, 1.8239, 1.8473, 1.8714, 1.8947, 1.9182, 1.9422, 1.9663, 1.9909, 2.0156, 2.0417, 2.0683, 2.0962, 2.1255, 2.1567, 2.1905, 2.2276, 2.2698, 2.3218, 2.3927, 2.6], "box": [107, 37, 772, 711], "sheets": ["./assets/016bc7d876225bee5dbcdd17cdc5ff9e.webp", "./assets/e0a64aab1560d6bfcd0a8837094ef1ee.webp", "./assets/4cc39838c9c26e7bf964559a4920d22e.webp", "./assets/8e082d9edab3a5795af0a282c5ac3571.webp", "./assets/9c38331052b996fa021a5d1980cac5dd.webp", "./assets/315ad934931919ae048fd66b973e19cd.webp"]}, "F0": {"T": 0.98, "ts": [0.0, 0.157, 0.2149, 0.2575, 0.2928, 0.3241, 0.353, 0.3797, 0.4055, 0.4302, 0.4545, 0.4782, 0.502, 0.5258, 0.55, 0.5748, 0.6005, 0.6272, 0.6561, 0.6875, 0.7228, 0.7654, 0.8232, 0.98], "box": [130, 73, 749, 670], "sheets": ["./assets/7be232a21c9172dbf625c2e6fbaeb717.webp", "./assets/de67adfcf467a821e52cccf15e2cc890.webp", "./assets/a1f605e75970f62f02a580c11f94fdbd.webp"]}, "F1": {"T": 0.98, "ts": [0.0, 0.157, 0.2149, 0.2575, 0.2928, 0.3241, 0.353, 0.3797, 0.4055, 0.4302, 0.4545, 0.4782, 0.502, 0.5258, 0.55, 0.5748, 0.6005, 0.6272, 0.6561, 0.6875, 0.7228, 0.7654, 0.8232, 0.98], "box": [130, 73, 749, 670], "sheets": ["./assets/9e431f31881670235cc1c9994e150d83.webp", "./assets/7b630348b9b550dbed3ebb3c3c28205d.webp", "./assets/cc027235f7c9fb56ad15ebe89316ae9a.webp"]}, "F2": {"T": 0.98, "ts": [0.0, 0.157, 0.2149, 0.2575, 0.2928, 0.3241, 0.353, 0.3797, 0.4055, 0.4302, 0.4545, 0.4782, 0.502, 0.5258, 0.55, 0.5748, 0.6005, 0.6272, 0.6561, 0.6875, 0.7228, 0.7654, 0.8232, 0.98], "box": [130, 73, 749, 670], "sheets": ["./assets/c1a426512d3fb8469d5a0bcd970c6836.webp", "./assets/9562bc982e3018b8c666741a16787bac.webp", "./assets/57cafd240289defa3c554e123c8c0e2e.webp"]}, "C": {"T": 1.58, "ts": [0.0, 0.1868, 0.2504, 0.2994, 0.3417, 0.3812, 0.4187, 0.4558, 0.4941, 0.5344, 0.5767, 0.6162, 0.6537, 0.6913, 0.7292, 0.7691, 0.8113, 0.8512, 0.8891, 0.9267, 0.9642, 1.0037, 1.046, 1.0862, 1.1246, 1.1617, 1.1992, 1.2387, 1.281, 1.33, 1.3936, 1.58], "box": [130, 73, 749, 670], "sheets": ["./assets/45ef09832209aac4b48e779717cf2eaa.webp", "./assets/38ee45601b73ab8829e38054d98d6ae1.webp", "./assets/cd9e59bf72f00d4cde7b052fc1e17f68.webp", "./assets/da4217995c9057da762842f2cfe8c2cf.webp"]}}};
+    this.state = { ready: false, playing: true, want: 0, step: 7, all: false, hwA: 0, hwPaused: false, tu: 2, sh: 1, shOpen: false, shDir: 0, ftK: 'topic', ftPaused: false, ftHov: false, yearly: true, menuOpen: false, nbOn: false }; // step 7 = 08 Format, 11 = A+ Content
+    // closed -> O (cover opens) -> pages 1-2 -> F0 -> pages 3-4 -> F1 -> pages 5-6 -> F2 -> pages 7-8 -> C (pages flick back) -> O reversed
+    this.fd = 1; // F turns forward, or back when the book is closed half way
+    this.phase = 'closed'; this.t = 0; this.dir = 1; this.wait = 0; this.pages = 0; this.goal = null;
+    this.setCanvas = (el) => { this.cv = el; };
+    this.tick = this.tick.bind(this);
+    this.onMQ = () => this.applyMotion();
+  }
+  still() { return !!(this.mq && this.mq.matches); }
+  load(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); }
+  componentDidMount() {
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) this.setState({ hwPaused: true });
+    this.hwIv = setInterval(() => { if (!this.state.hwPaused) this.setState({ hwA: (this.state.hwA + 1) % 11 }); }, 3400); // the How it works tour
+    this.allT = setTimeout(() => this.setState({ all: true }), 1200); // the other screens load after the first one
+    this.mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+    if (this.mq && this.mq.addEventListener) this.mq.addEventListener('change', this.onMQ);
+    this.shWalk(); this.ftWalk(); this.scrollFeel();
+    if (this.small()) this.setState({ ftPaused: true }); // on phones the tour would move the page while you read
+    this.onScr = () => { const on = scrollY > 24; if (on !== this.state.nbOn) this.setState({ nbOn: on }); };
+    this.onKey = (e) => this.menuKey(e);
+    this.awSee(); this.onSize = () => { this.awSee(); if (this.state.menuOpen && !this.small()) this.closeMenu(false); };
+    addEventListener('scroll', this.onScr, { passive: true }); addEventListener('resize', this.onSize); document.addEventListener('keydown', this.onKey); this.onScr();
+    const s = this.cfg.seq, k = Object.keys(s);
+    Promise.all([Promise.all(this.cfg.end.map(this.load)), Promise.all(k.map((n) => Promise.all(s[n].sheets.map(this.load))))]).then(([end, all]) => {
+      if (this.gone) return;
+      this.sheets = {}; k.forEach((n, i) => { this.sheets[n] = all[i]; });
+      this.end = end; this.applyMotion();
+    }).catch(() => {});
+  }
+  awSee() { // phone: each screen opens on its most useful part (places on the 2000 px screens)
+    const p = document.querySelector('.scr-pan'), w = p && p.firstElementChild.offsetWidth; this.awAt = this.state.step;
+    if (w && w > p.clientWidth + 2) p.scrollLeft = [572, 306, 362, 336, 336, 722, 362, 1250, 1262, 142, 138, 380][this.state.step] / 2000 * w;
+  }
+  componentDidUpdate() {
+    if (this.awAt !== this.state.step) this.awSee();
+    if (this.seen === this.state.hwA) return; this.seen = this.state.hwA; // small screens: keep the current step in the middle of its row
+    const b = document.querySelector('.hr-scroll'), n = b && b.querySelectorAll('.hr-node')[this.seen];
+    if (n && b.scrollWidth > b.clientWidth + 2) b.scrollTo({ left: n.offsetLeft + n.offsetWidth / 2 - b.clientWidth / 2, behavior: this.mq && this.mq.matches ? 'instant' : 'smooth' });
+  }
+  ftSee(k) { // small screens: the tapped tool stays visible under its picture
+    if (!this.small()) return; clearTimeout(this.seeT);
+    this.seeT = setTimeout(() => {
+      const w = document.querySelector('.a4-win'), b = document.querySelector('[aria-controls="a4-' + k + '"]'); if (!w || !b) return;
+      const gap = b.getBoundingClientRect().top - (parseFloat(getComputedStyle(w).top) + w.offsetHeight + 10), low = b.parentElement.getBoundingClientRect().bottom - innerHeight + 12;
+      const by = gap < 0 ? gap : low > 0 ? Math.min(low, gap) : 0; if (by) scrollBy({ top: by, behavior: this.mq && this.mq.matches ? 'instant' : 'smooth' });
+    }, 430);
+  }
+  small() { return typeof matchMedia === 'function' && matchMedia('(max-width: 900px)').matches; }
+  openMenu() { this.setState({ menuOpen: true }); document.documentElement.style.overflow = 'hidden'; setTimeout(() => { const x = document.querySelector('.mn-x'); if (x) x.focus(); }, 80); }
+  closeMenu(back) { this.setState({ menuOpen: false }); document.documentElement.style.overflow = ''; if (back) setTimeout(() => { const b = document.querySelector('.nb-burger'); if (b) b.focus(); }, 40); }
+  menuKey(e) {
+    if (!this.state.menuOpen) return;
+    if (e.key === 'Escape') { e.preventDefault(); this.closeMenu(true); return; }
+    if (e.key !== 'Tab') return;
+    const f = Array.from(document.querySelectorAll('.mn-card a[href],.mn-card button')), i = f.indexOf(document.activeElement);
+    if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); f[i > 0 || !e.shiftKey ? 0 : f.length - 1].focus(); }
+  }
+  componentWillUnmount() { this.gone = true; removeEventListener('scroll', this.onScr); removeEventListener('resize', this.onSize); document.removeEventListener('keydown', this.onKey); document.documentElement.style.overflow = ''; cancelAnimationFrame(this.scR); if (this.scOff) this.scOff(); clearTimeout(this.allT); clearInterval(this.hwIv); clearInterval(this.shIv); clearInterval(this.ftIv); clearInterval(this.shT); clearTimeout(this.ht); cancelAnimationFrame(this.raf); if (this.mq && this.mq.removeEventListener) this.mq.removeEventListener('change', this.onMQ); }
+  applyMotion() {
+    if (!this.end) return;
+    if (this.still()) { cancelAnimationFrame(this.raf); this.running = false; this.phase = 'spread'; this.wait = 999; this.draw(); this.setState({ ready: true, playing: false, want: 1 }); return; }
+    this.wait = 0; this.draw();
+    this.setState({ ready: true, playing: !this.held });
+    this.start();
+  }
+  start() { if (this.running || !this.end) return; this.running = true; this.last = 0; this.raf = requestAnimationFrame(this.tick); }
+  want(v) { if (this.state.want !== v) this.setState({ want: v }); }
+  tick(now) {
+    if (this.gone) return;
+    const dt = this.last ? Math.min(50, now - this.last) / 1000 : .016; this.last = now;
+    this.step(dt); this.draw();
+    if (this.held && this.goal === null && (this.phase === 'closed' || this.phase === 'spread') && this.wait > .25) { this.running = false; return; }
+    this.raf = requestAnimationFrame(this.tick);
+  }
+  step(dt) {
+    const s = this.cfg.seq, auto = !this.held, g = this.goal;
+    if (this.phase === 'closed') {
+      this.wait += dt; if (g === 0) this.goal = null;
+      if (g === 1 || (auto && this.wait > 1.3)) { this.phase = 'O'; this.dir = 1; this.t = 0; this.want(1); }
+    } else if (this.phase === 'O') {
+      if (g !== null) this.dir = g ? 1 : -1;
+      this.t += dt * (this.dir > 0 ? 1 : -1.2);
+      if (this.t >= s.O.T) { this.phase = 'spread'; this.pages = 0; this.wait = 0; this.goal = null; }
+      else if (this.t <= 0) { this.phase = 'closed'; this.wait = 0; this.goal = null; }
+    } else if (this.phase === 'spread') {
+      this.wait += dt; if (g === 1) this.goal = null;
+      if (g === 0 || (auto && this.pages >= 3 && this.wait > 2.4)) { this.want(0); if (this.pages === 3) { this.phase = 'C'; this.t = 0; } else if (this.pages) { this.pages--; this.phase = 'F'; this.fd = -1; this.t = s.F0.T; } else { this.phase = 'O'; this.dir = -1; this.t = s.O.T; } }
+      else if (auto && this.pages < 3 && this.wait > 2.4) { this.phase = 'F'; this.fd = 1; this.t = 0; }
+    } else if (this.phase === 'F') {
+      this.t += dt * this.fd * (g === 0 ? 1.6 : 1); // while it turns, this.pages is the pair of pages on the left
+      if (this.t >= s.F0.T) { this.phase = 'spread'; this.pages++; this.wait = 0; } else if (this.t <= 0) { this.phase = 'spread'; this.wait = 0; }
+    } else {
+      this.t += dt;
+      if (this.t >= s.C.T) { this.pages = 0; if (g === 1) { this.phase = 'spread'; this.wait = 0; this.goal = null; } else { this.phase = 'O'; this.dir = -1; this.t = s.O.T; } }
+    }
+  }
+  draw() {
+    const cv = this.cv, c = this.cfg; if (!cv || !this.end) return;
+    const rest = this.phase === 'closed' ? 0 : this.phase === 'spread' ? 1 : -1;
+    const name = this.phase === 'F' ? 'F' + this.pages : this.phase;
+    const key = rest < 0 ? name + this.t : rest * (1 + this.pages) + ':' + (this.wait > .2 ? 1 : this.wait);
+    if (key === this.key) return; this.key = key;
+    const k = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1), W = Math.round(c.w * k), H = Math.round(c.h * k);
+    if (cv.width !== W) { cv.width = W; cv.height = H; }
+    const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+    const put = (n, i, a) => { // one frame, drawn back at its place on the stage
+      const q = c.seq[n], b = q.box, m = i % 8; if (a <= 0) return;
+      g.globalAlpha = a; g.drawImage(this.sheets[n][Math.floor(i / 8)], (m % 4) * b[2], Math.floor(m / 4) * b[3], b[2], b[3], b[0] / c.fw * W, b[1] / c.fh * H, b[2] / c.fw * W, b[3] / c.fh * H);
+    };
+    if (rest >= 0) { // settle softly from the last moving frame into the sharp still
+      if (this.wait < .2) { if (rest && this.pages) put('F' + (this.pages - 1), c.seq.F0.ts.length - 1, 1); else put('O', rest ? c.seq.O.ts.length - 1 : 0, 1); }
+      g.globalAlpha = Math.min(1, this.wait / .2); g.drawImage(this.end[rest ? 1 + this.pages : 0], 0, 0, W, H); g.globalAlpha = 1; return;
+    }
+    const ts = c.seq[name].ts; let i = 0; while (i < ts.length - 2 && ts[i + 1] <= this.t) i++;
+    const f = Math.max(0, Math.min(1, (this.t - ts[i]) / (ts[i + 1] - ts[i]))), m = ts[i + 1] - ts[i] < .05 ? (f < .5 ? 0 : 1) : Math.max(0, Math.min(1, (f - .2) / .6)); // blend only the slow frames, so fast pages stay crisp
+    put(name, i, 1 - m); g.globalCompositeOperation = 'lighter'; put(name, i + 1, m);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  }
+  pickTu(i) {
+    clearTimeout(this.ht);
+    this.ht = setTimeout(() => { if (Date.now() < (this.lock || 0) || this.state.tu === i) return; this.lock = Date.now() + 750; this.setState({ tu: i }); }, 130);
+  }
+  tutorials() {
+    const TU = [["LOW-CONTENT", "Journals and planners", "Prompts, pages and layouts for low-content books.", "#9A6BFF", "#5B2FC4", "./assets/app-01-brief.webp"], ["FICTION", "Novels and short stories", "Outline, draft and format your story.", "#FF6A4D", "#B8321A", "./assets/app-06-write.webp"], ["NONFICTION", "Guides and how-to books", "Plan, write and package a guide, step by step.", "", "", "./assets/app-08-format.webp"], ["NONFICTION", "Workbooks", "Exercises and worksheets built into your chapters.", "#1FC48A", "#08794F", "./assets/app-05-outline.webp"], ["LOW-CONTENT", "Puzzle books", "Crossword, word search and sudoku interiors.", "#FFB92E", "#C97A00", "./assets/app-09-cover.webp"]], ta = this.state.tu, tn = TU.length;
+    const tuts = TU.map((t, i) => {
+      let o = ((i - ta) % tn + tn) % tn; if (o > tn / 2) o -= tn;
+      const d = Math.abs(o);
+      return { kind: t[0], title: t[1], desc: t[2], status: 'COMING SOON', on: o === 0 ? 'true' : 'false', shot: t[5],
+        hover: () => this.pickTu(i), click: () => { this.lock = 0; clearTimeout(this.ht); this.setState({ tu: i }); },
+        grad: t[3] ? { background: 'linear-gradient(150deg,' + t[3] + ',' + t[4] + ')' } : { background: 'linear-gradient(transparent 52%, rgba(5,8,15,.82) 76%)', mixBlendMode: 'normal', opacity: 1 }, // no colour: the app in its own white
+        style: { transform: 'translateX(calc(var(--u) * ' + o + ')) scale(' + (1 - d * 0.1) + ')', zIndex: 10 - d, filter: 'brightness(' + (1 - d * 0.05) + ')', '--dx': 'calc(var(--u) * ' + o + ')', '--dl': (d * 0.7) + 's', '--dn': String(d) } };
+    });
+    const swipe = (e) => e.changedTouches[0];
+    return { tuts, tuDown: (e) => { this.tx = swipe(e).clientX; this.ty = swipe(e).clientY; }, tuUp: (e) => { const x = swipe(e).clientX - this.tx, y = swipe(e).clientY - this.ty; if (Math.abs(x) > 36 && Math.abs(x) > Math.abs(y) * 1.4) this.setState({ tu: (ta + (x < 0 ? 1 : tn - 1)) % tn }); }, tuCaption: TU[ta][1].toUpperCase() + ' · VIDEO COMING SOON' };
+  }
+  // Book shelf: walks by itself, stops for the pointer, the keyboard and an open book
+  shStepBy(d) { if (this.state.shOpen) return; const n = Math.max(0, Math.min(8, this.state.sh + d)); if (n !== this.state.sh) this.setState({ sh: n }); }
+  shSetDir(dir, fast) {
+    if (dir === this.shD && fast === this.shF) return;
+    this.shD = dir; this.shF = fast; clearInterval(this.shT); this.shT = null;
+    this.setState({ shDir: dir });
+    if (dir) { this.shStepBy(dir); this.shT = setInterval(() => this.shStepBy(dir), fast ? 300 : 520); }
+  }
+  shWalk() {
+    this.shStep = 1; this.shLast = Date.now(); this.shD = 0;
+    this.shIv = setInterval(() => {
+      const el = document.getElementById('shelf'), f = document.activeElement;
+      if (!el) return;
+      const b = el.getBoundingClientRect();
+      if (b.bottom < 0 || b.top > innerHeight || (this.mq && this.mq.matches)) { this.shLast = Date.now(); return; } // rests while out of view
+      if (this.shD || this.shHover || this.state.shOpen || (f && el.contains(f) && f.matches(':focus-visible')) || Date.now() - this.shLast < 1500) return;
+      let n = this.state.sh + this.shStep;
+      if (n > 8 || n < 0) { this.shStep = -this.shStep; n = this.state.sh + this.shStep; }
+      this.shLast = Date.now(); this.setState({ sh: n });
+    }, 250);
+  }
+  shelf() {
+    const BOOKS = [
+      { t: 'Home Composting for Beginners', kind: 'NONFICTION · GUIDE', soon: false, bg: '#14213D', fg: '#FFFFFF', sW: 46, h: 350 },
+      { t: 'Twelve Pots and a Railing', kind: 'NONFICTION · GUIDE', soon: false, bg: '#E6E6E2', fg: '#1C1C1A', sW: 38, h: 360 },
+      { t: 'The Small Budget Kitchen', kind: 'NONFICTION · HOW-TO', soon: false, bg: '#2E6AE6', fg: '#FFFFFF', sW: 52, h: 330, rotZ: -2.5 },
+      { t: 'Field Notes on Focus', kind: 'NONFICTION · WORKBOOK', soon: false, bg: '#1C1C1A', fg: '#F3F3F1', sW: 30, h: 340 },
+      { t: 'The Lighthouse Keeper\'s Daughter', kind: 'FICTION · NOVEL', soon: true, bg: '#7A2E25', fg: '#F8F0E6', sW: 60, h: 370 },
+      { t: 'Starting a Backyard Garden', kind: 'NONFICTION · GUIDE', soon: false, bg: '#1E5A46', fg: '#F3F3F1', sW: 40, h: 320 },
+      { t: 'Ninety Days of Gratitude', kind: 'LOW-CONTENT · JOURNAL', soon: true, bg: '#C9D3E8', fg: '#14213D', sW: 34, h: 300, rotZ: -4 },
+      { t: 'Money Basics for First Jobs', kind: 'NONFICTION · GUIDE', soon: false, bg: '#8A5A00', fg: '#FFFFFF', sW: 44, h: 350 },
+      { t: 'Weekly Planner', kind: 'LOW-CONTENT · PLANNER', soon: true, bg: '#55554F', fg: '#F3F3F1', sW: 26, h: 330 }
+    ];
+    const OPEN = 240, GAP = 56;
+    const a = this.state.sh, isOpen = this.state.shOpen;
+    const pos = []; let left = 0;
+    BOOKS.forEach((b, i) => { pos[i] = left; left += (i === a ? OPEN : b.sW) + GAP; });
+    const cam = pos[a] + OPEN / 2;
+    const books = BOOKS.map((b, i) => {
+      const act = i === a, op = act && isOpen;
+      let x = pos[i] - cam + (act ? 0 : b.sW / 2), y = 0, z = act ? 60 : 0;
+      if (op) { x += OPEN / 2; z += 150; y -= 110; }
+      return {
+        t: b.t, kind: b.kind,
+        pageNote: b.soon ? 'Coming soon to NicheInk' : 'Interior PDF · Kindle EPUB · Cover',
+        label: act ? (op ? 'Close ' + b.t : 'Open ' + b.t) : 'Show ' + b.t,
+        pick: () => { this.shLast = Date.now() + 5000; this.setState(act ? { shOpen: !this.state.shOpen } : { sh: i, shOpen: false }); }, // stays a while after a tap
+        wrap: { transform: 'translateX(' + x + 'px) translateY(' + y + 'px) translateZ(' + z + 'px) scale(' + (act ? 1.05 : 1) + ') rotateZ(' + (act ? 0 : (b.rotZ || 0)) + 'deg)', zIndex: 100 - Math.abs(i - a) * 10 },
+        book: { height: b.h + 'px', transform: 'rotateY(' + (act ? 0 : 90) + 'deg)' },
+        hinge: { transform: 'translateZ(' + b.sW / 2 + 'px) rotateY(' + (op ? -140 : 0) + 'deg)' },
+        front: { background: b.bg, color: b.fg },
+        page: { transform: 'translateZ(' + (b.sW / 2 - 1) + 'px)' },
+        back: { background: b.bg, transform: 'rotateY(180deg) translateZ(' + b.sW / 2 + 'px)' },
+        spine: { width: b.sW + 'px', left: -b.sW / 2 + 'px', background: b.bg, color: b.fg, filter: 'brightness(' + (act ? 1 : 0.85) + ')' },
+        pagesR: { width: b.sW + 'px', left: (OPEN - b.sW / 2) + 'px' },
+        pagesT: { height: b.sW + 'px', top: -b.sW / 2 + 'px' },
+        pagesB: { height: b.sW + 'px', bottom: -b.sW / 2 + 'px' }
+      };
+    });
+    const edge = (side) => ({ position: 'absolute', top: 0, bottom: 0, [side]: 0, width: '18%', zIndex: 6, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: side === 'left' ? 'flex-start' : 'flex-end', padding: '0 28px', color: 'var(--head)', background: 'linear-gradient(to ' + (side === 'left' ? 'right' : 'left') + ', var(--bg), transparent)', opacity: this.state.shDir === (side === 'left' ? -1 : 1) && !isOpen ? 1 : 0, transition: 'opacity .3s' });
+    return {
+      books: books,
+      activeTitle: BOOKS[a].t,
+      activeKind: BOOKS[a].kind + (BOOKS[a].soon ? ' · COMING SOON' : ''),
+      edgeL: edge('left'), edgeR: edge('right'),
+      shelfMove: (e) => { this.shHover = true; const r = e.currentTarget.getBoundingClientRect(); const f = (e.clientX - r.left) / r.width; this.shSetDir(f < 0.3 ? -1 : f > 0.7 ? 1 : 0, f < 0.12 || f > 0.88); },
+      shelfLeave: () => { this.shHover = false; this.shLast = Date.now(); this.shSetDir(0, false); }, 
+      touchStart: (e) => { this.tx = e.touches[0].clientX; },
+      touchEnd: (e) => { if (this.tx == null) return; const dx = e.changedTouches[0].clientX - this.tx; this.tx = null; if (Math.abs(dx) > 40) this.shStepBy(dx < 0 ? 1 : -1); },
+      progress: { height: '100%', width: (a / (BOOKS.length - 1) * 100) + '%', background: 'var(--head)', transition: 'width .6s' }
+    };
+  }
+  // Scrolling: the wheel is a little heavy and glides to a stop; menu links glide to their section
+  scrollFeel() {
+    const WEIGHT = .55, GLIDE = 5; // smaller = heavier, longer glide
+    const calm = () => this.mq && this.mq.matches, end = () => document.documentElement.scrollHeight - innerHeight;
+    let mode = '', cur = 0, to = 0, from = 0, t0 = 0, dur = 0, last = 0, set = -1, done = null;
+    const stop = () => { mode = ''; cancelAnimationFrame(this.scR); };
+    const put = (y) => { scrollTo({ top: y, behavior: 'instant' }); set = scrollY; };
+    const run = (now) => {
+      if (this.gone || !mode) return;
+      if (Math.abs(scrollY - set) > 3) { stop(); return; } // the scrollbar or the keyboard took over
+      if (mode === 'wheel') {
+        const dt = Math.min(.05, (now - last) / 1000); last = now;
+        cur += (to - cur) * (1 - Math.exp(-GLIDE * dt));
+        if (Math.abs(to - cur) < .5) { put(to); stop(); return; }
+        put(cur);
+      } else {
+        const p = Math.min(1, (now - t0) / dur), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+        put(from + (Math.min(to, end()) - from) * e);
+        if (p === 1) { stop(); if (done) done(); return; }
+      }
+      this.scR = requestAnimationFrame(run);
+    };
+    const wheel = (e) => {
+      if (this.state.menuOpen || e.defaultPrevented || e.ctrlKey || e.metaKey || calm() || Math.abs(e.deltaX) > Math.abs(e.deltaY) || end() <= 0) return;
+      e.preventDefault();
+      if (mode !== 'wheel') { stop(); mode = 'wheel'; cur = to = set = scrollY; last = performance.now(); this.scR = requestAnimationFrame(run); }
+      to = Math.max(0, Math.min(end(), to + e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1) * WEIGHT));
+    };
+    const click = (e) => {
+      const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const id = a.getAttribute('href').slice(1), el = id === 'top' ? document.querySelector('.hp') : id && document.getElementById(id); if (!el) return;
+      e.preventDefault(); stop();
+      const y = Math.max(0, Math.min(end(), el.getBoundingClientRect().top + scrollY));
+      done = () => { el.setAttribute('tabindex', '-1'); el.style.outline = 'none'; el.focus({ preventScroll: true }); }; // the keyboard continues from here
+      if (calm()) { put(y); done(); return; }
+      mode = 'link'; from = set = scrollY; to = y; t0 = performance.now(); dur = Math.min(2200, 900 + Math.abs(y - from) * .16);
+      this.scR = requestAnimationFrame(run);
+    };
+    const touch = () => stop();
+    addEventListener('wheel', wheel, { passive: false }); addEventListener('touchstart', touch, { passive: true }); document.addEventListener('click', click, true);
+    this.scOff = () => { removeEventListener('wheel', wheel); removeEventListener('touchstart', touch); document.removeEventListener('click', click, true); };
+  }
+  // Features: opens one tool at a time, stops while you point at it
+  ftGo(k, extra) { this.ftLast = Date.now(); this.setState(Object.assign({ ftK: k }, extra || {})); }
+  ftHover(k) { if (k === this.state.ftK || Date.now() < (this.ftLock || 0)) return; this.ftLock = Date.now() + 450; this.ftGo(k); }
+  ftWalk() {
+    this.ftLast = Date.now();
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) this.setState({ ftPaused: true });
+    this.ftIv = setInterval(() => {
+      const el = document.getElementById('features'); if (!el) return;
+      const b = el.getBoundingClientRect();
+      if (b.bottom < 0 || b.top > innerHeight) { this.ftLast = Date.now(); return; }
+      if (this.state.ftPaused || this.state.ftHov || Date.now() - this.ftLast < 3600) return;
+      this.ftGo(this.ftKeys[(this.ftKeys.indexOf(this.state.ftK) + 1) % this.ftKeys.length]);
+    }, 300);
+  }
+  rest() {
+    const y = this.state.yearly;
+    const FT = [{"k": "topic", "t": "Topic Lab", "g": "BEFORE THE BOOK", "live": true}, {"k": "pen", "t": "Pen names", "g": "BEFORE THE BOOK", "live": true}, {"k": "import", "t": "Import from Amazon", "g": "BEFORE THE BOOK", "live": true}, {"k": "write", "t": "Write with AI", "g": "MAKE THE BOOK", "live": true}, {"k": "cover", "t": "Cover editor", "g": "MAKE THE BOOK", "live": true}, {"k": "wordsearch", "t": "Word Search maker", "g": "LOW-CONTENT TOOLS", "live": true}, {"k": "sudoku", "t": "Sudoku maker", "g": "LOW-CONTENT TOOLS", "live": true}, {"k": "coloring", "t": "Coloring Book maker", "g": "LOW-CONTENT TOOLS", "live": false}, {"k": "lowcontent", "t": "Low-content books", "g": "COMING SOON", "live": false}, {"k": "fiction", "t": "Fiction", "g": "COMING SOON", "live": false}];
+    const ftA = this.state.ftK, FK = FT.map((x) => x.k); this.ftKeys = FK;
+    const ftCur = FT.find((x) => x.k === ftA);
+    const ftMap = (fn) => Object.fromEntries(FK.map((k) => [k, fn(k === ftA)]));
+    return {
+      ftOn: ftMap((o) => o),
+      ftPick: Object.fromEntries(FK.map((k) => [k, () => { this.ftGo(k, { ftPaused: true }); this.ftSee(k); }])),
+      ftMove: Object.fromEntries(FK.map((k) => [k, () => this.ftHover(k)])),
+      ftEnter: () => this.setState({ ftHov: true }),
+      ftLeave: () => { this.ftLast = Date.now(); this.setState({ ftHov: false }); },
+      ftIc: ftMap((o) => o ? { background: '#14213D', color: '#FFFFFF' } : {}),
+      ftChev: ftMap((o) => ({ transform: o ? 'rotate(180deg)' : 'none' })),
+      ftBody: ftMap((o) => ({ gridTemplateRows: o ? '1fr' : '0fr' })),
+      ftScr: ftMap((o) => o ? { opacity: 1, transform: 'scale(1)', visibility: 'visible' } : { opacity: 0, transform: 'scale(.98)', visibility: 'hidden' }),
+      ftCapT: ftCur.t, ftCapG: ftCur.g + (ftCur.live ? ' · LIVE' : ' · COMING SOON'),
+      ftPlaying: !this.state.ftPaused, ftStopped: this.state.ftPaused,
+      ftPlayLabel: this.state.ftPaused ? 'Play the feature tour' : 'Pause the feature tour',
+      ftTogglePlay: () => { this.ftLast = Date.now(); this.setState({ ftPaused: !this.state.ftPaused }); },
+      pA: y ? '$15' : '$19', pS: y ? '$31' : '$39', pP: y ? '$159' : '$199', // example prices, the yearly ones are 20% lower
+      yearly: y, unit: y ? '/ month, billed yearly' : '/ month',
+      knob: { position: 'absolute', top: '3px', left: y ? '25px' : '3px', width: '22px', height: '22px', borderRadius: '50%', background: '#FFFFFF', boxShadow: '0 1px 3px rgba(0,0,0,.25)', transition: 'left .25s' },
+      track: { position: 'relative', width: '50px', height: '28px', borderRadius: '999px', border: 0, padding: 0, cursor: 'pointer', background: y ? '#2E6AE6' : '#4A5670', transition: 'background .25s' },
+      prToggle: () => this.setState({ yearly: !this.state.yearly }),
+    };
+  }
+  howItWorks() {
+    const HS = [{"n": "01", "t": "Brief", "ph": "PLAN", "d": "Set who the book is for, the problem it solves, its length and its trim size. “Help me fill” suggests answers.", "chips": ["Audience", "Problem", "Length", "Trim size"]}, {"n": "02", "t": "Research", "ph": "PLAN", "d": "Collect competitor books and sources. AI reads their reviews to find what readers love and what they miss.", "chips": ["Competitor books", "Reader reviews", "Sources"]}, {"n": "03", "t": "Positioning", "ph": "PLAN", "d": "Shape the book’s promise and angle, then lock it. A drift check warns you if later work moves away from it.", "chips": ["Promise", "Angle", "Lock", "Drift check"]}, {"n": "04", "t": "Title", "ph": "PLAN", "d": "Get title and subtitle options built from your positioning.", "chips": ["Title options", "Subtitle options"]}, {"n": "05", "t": "Outline", "ph": "PRODUCE", "d": "Plan chapters and sections, each with a word target.", "chips": ["Chapters", "Sections", "Word targets"]}, {"n": "06", "t": "Write", "ph": "PRODUCE", "d": "Write in an editor with AI drafts, Expand, Shorten and Improve, version history and live checks.", "chips": ["AI drafts", "Expand", "Shorten", "Improve", "Version history"]}, {"n": "07", "t": "Quality Control", "ph": "PRODUCE", "d": "Check completeness, sources, repeats, consistency and KDP rules before you format.", "chips": ["Completeness", "Sources", "Repeats", "Consistency", "KDP rules"]}, {"n": "08", "t": "Format", "ph": "PACKAGE", "d": "Export a print-ready PDF interior and a Kindle EPUB, with 4 book styles and 6 trim sizes.", "chips": ["Print PDF", "Kindle EPUB", "Word", "Markdown"]}, {"n": "09", "t": "Cover", "ph": "PACKAGE", "d": "Design the cover on KDP’s template, with the bleed, spine and barcode area built in.", "chips": ["KDP template", "Bleed", "Spine", "Barcode area"]}, {"n": "10", "t": "Metadata", "ph": "RELEASE", "d": "Fill in the description, keywords and categories. NicheInk checks that the title and author match your cover word for word.", "chips": ["Description", "Keywords", "Categories", "Listing preview"]}, {"n": "11", "t": "Publish", "ph": "RELEASE", "d": "Copy each field into KDP in order and download your files. You upload them and press Publish on KDP yourself.", "chips": ["Copy fields", "Print PDF", "Kindle EPUB", "A+ Content"]}];
+    const hwa = this.state.hwA, paused = this.state.hwPaused, cur = HS[hwa].ph, go = (i) => this.setState({ hwA: (i + 11) % 11, hwPaused: true });
+    const band = (p, col) => ({ gridColumn: col, color: p === cur ? 'var(--head)' : 'var(--text2)' });
+    return {
+      hwBand0: band('PLAN', '1 / span 4'), hwBand1: band('PRODUCE', '5 / span 3'), hwBand2: band('PACKAGE', '8 / span 2'), hwBand3: band('RELEASE', '10 / span 2'),
+      hwLive: paused ? 'polite' : 'off', hwFill: { width: (hwa / 10 * 100) + '%' },
+      hwSteps: HS.map((s, i) => {
+        const on = i === hwa, done = i < hwa;
+        return { n: s.n, t: s.t, ph: s.ph, d: s.d, chips: s.chips, on, pick: () => go(i),
+          dot: on ? { background: '#1F50D2', borderColor: '#1F50D2', color: '#FFFFFF', transform: 'scale(1.12)', boxShadow: '0 0 0 7px rgba(31,80,210,.24)' }
+             : done ? { background: 'var(--head)', borderColor: 'var(--head)', color: '#FFFFFF' } : {},
+          name: { color: on ? 'var(--head)' : 'var(--text2)', fontWeight: on ? 600 : 400 },
+          panel: on ? { opacity: 1, transform: 'translateY(0)', visibility: 'visible' } : { opacity: 0, transform: 'translateY(14px)', visibility: 'hidden' } };
+      }),
+      hwCount: 'STEP ' + HS[hwa].n + ' OF 11 · ' + (paused ? 'PAUSED' : 'PLAYING'), hwPlaying: !paused, hwPaused: paused,
+      hwPlayLabel: paused ? 'Play the tour' : 'Pause the tour', hwTogglePlay: () => this.setState({ hwPaused: !paused }), hwPrev: () => go(hwa - 1), hwNext: () => go(hwa + 1)
+    };
+  }
+  appWindow() {
+    const IMG = ["./assets/app-01-brief.webp", "./assets/app-02-research.webp", "./assets/app-03-positioning.webp", "./assets/app-04-title.webp", "./assets/app-05-outline.webp", "./assets/app-06-write.webp", "./assets/app-07-quality-control.webp", "./assets/app-08-format.webp", "./assets/app-09-cover.webp", "./assets/app-10-metadata.webp", "./assets/app-11-publish.webp", "./assets/app-aplus.webp"], N = ["Brief", "Research", "Positioning", "Title", "Outline", "Write", "Quality Control", "Format", "Cover", "Metadata", "Publish"], c = this.state.step, go = (n) => () => this.setState({ step: n, all: true });
+    const at = (x, y, w, h) => ({ left: x / 20 + '%', top: y / 11.28 + '%', width: w / 20 + '%', height: h / 11.28 + '%' }); // places measured on the 2000 x 1128 screens
+    const num = (n) => String(n + 1).padStart(2, '0');
+    const spots = N.map((t, n) => ({ label: num(n) + ' ' + t, cur: n === Math.min(c, 10) ? 'step' : 'false', box: at(6, 244.5 + n * 75.8, 84, 75.8), go: go(n) }));
+    const add = (label, box, n) => spots.push({ label, cur: 'false', box, go: go(n) });
+    if (c > 0 && c < 11) add('Back to ' + num(c - 1) + ' ' + N[c - 1], at(142, 12, 124, 68), c - 1);
+    if (c < 10) add('Next: ' + num(c + 1) + ' ' + N[c + 1], at(1836, 12, 128, 68), c + 1);
+    if (c === 6) add('Go to 08 Format', at(396, 244, 188, 62), 7);
+    if (c === 10) add('Open A+ Content', at(1500, 976, 456, 152), 11);
+    if (c === 11) add('Back to 11 Publish', at(142, 12, 246, 68), 10);
+    const shots = IMG.map((src, n) => ({ src: this.state.all || n === c ? src : IMG[7], cls: n === c ? 'on' : '', hide: n === c ? 'false' : 'true', alt: 'NicheInk app: ' + (n === 11 ? 'A+ Content' : 'step ' + num(n) + ' ' + N[n]) }));
+    return { spots, shots, awTitle: c === 11 ? 'A+ Content' : N[c], awPhase: ['PLAN', 'PRODUCE', 'PACKAGE', 'RELEASE'][c < 4 ? 0 : c < 7 ? 1 : c < 9 ? 2 : 3] + ' · STEP ' + (Math.min(c, 10) + 1) + ' OF 11', awBackSt: { visibility: c ? 'visible' : 'hidden' }, awNextSt: { visibility: c < 11 ? 'visible' : 'hidden' }, awName: c === 11 ? 'A+ Content' : num(c) + ' ' + N[c], awPrev: go((c + 11) % 12), awNext: go((c + 1) % 12) };
+  }
+  renderVals() {
+    const s = this.state;
+    return {
+      ...this.appWindow(), ...this.howItWorks(), ...this.tutorials(), ...this.shelf(), ...this.rest(),
+      facts: [['STEP', '01', 'Brief'], ['STEP', '02', 'Research'], ['STEP', '03', 'Positioning'], ['STEP', '04', 'Title'], ['STEP', '05', 'Outline'], ['STEP', '06', 'Write'], ['STEP', '07', 'Quality Control'], ['STEP', '08', 'Format'], ['STEP', '09', 'Cover'], ['STEP', '10', 'Metadata'], ['STEP', '11', 'Publish'], ['YOU GET', 'PDF', 'Print interior'], ['YOU GET', 'EPUB', 'Kindle ebook'], ['YOU GET', 'Cover', 'Front, spine and back, sized to KDP'], ['YOU GET', 'A+', 'Pictures for your Amazon book page'], ['INTERIOR', '6', 'Trim sizes'], ['INTERIOR', '4', 'Book styles']].map((x) => ({ tag: x[0], big: x[1], small: x[2] })),
+      nbCls: s.nbOn ? 'on' : '', menuOpen: s.menuOpen ? 'true' : 'false', menuLabel: s.menuOpen ? 'Close menu' : 'Open menu', menuCls: s.menuOpen ? 'is-open' : '', menuHidden: s.menuOpen ? 'false' : 'true',
+      toggleMenu: () => (s.menuOpen ? this.closeMenu(true) : this.openMenu()), closeMenu: () => this.closeMenu(true), navClose: () => this.closeMenu(false),
+      canvas: this.setCanvas, poster: s.ready ? 0 : 1, openVar: s.want,
+      playing: s.playing, paused: !s.playing, floatState: s.playing ? 'running' : 'paused', playText: s.playing ? 'Pause the book' : 'Play the book',
+      toggleLabel: s.want ? 'Close the book' : 'Open the book',
+      toggle: () => {
+        if (!this.end) return; const to = s.want ? 0 : 1;
+        if (this.still()) { this.phase = to ? 'spread' : 'closed'; this.wait = 999; this.draw(); this.setState({ want: to }); return; }
+        this.goal = to; this.setState({ want: to }); this.start();
+      },
+      playPause: () => {
+        this.held = s.playing; this.setState({ playing: !s.playing });
+        if (this.held) { this.goal = null; cancelAnimationFrame(this.raf); this.running = false; } else this.start();
+      },
+      move: (e) => { if (this.still()) return; const el = e.currentTarget, r = el.getBoundingClientRect(); el.style.setProperty('--mx', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3)); el.style.setProperty('--my', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3)); },
+      leave: (e) => { e.currentTarget.style.setProperty('--mx', 0); e.currentTarget.style.setProperty('--my', 0); }
+    };
+  }
+}
+
+</script>
 </body>
 </html>
