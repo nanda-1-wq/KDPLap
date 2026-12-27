@@ -306,6 +306,7 @@ From the landing and login pages (designs 104 and 105, Dec 27):
 - The "no emails" tick on Sign up is saved.
 - A busy look on the login buttons while a call runs.
 - `css/auth.css` is unused: remove it.
+- Google recommends "Sign in with Google" or "Continue with Google"; our button says "Log in with Google".
 
 ## v4 · Business
 Research Vault · Templates · Assets · Launch tracker · Analytics (royalty report upload) ·

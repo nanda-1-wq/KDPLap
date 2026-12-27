@@ -55,6 +55,21 @@ Deno.test("every file the two designs name is there", () => {
   for (const m of read("landing/vendor/google-fonts/fonts.css").matchAll(/url\(["']?([^"')]+)/g)) assert(exists("landing/vendor/google-fonts/" + m[1]), m[1]);
 });
 
+Deno.test("the logos: Google's own file, simple-icons shapes, no empty box, hidden from screen readers", async () => {
+  const sha = async (b) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  assertEquals(await sha(Deno.readFileSync(new URL("landing/assets/logos/google-signin-light.png", ROOT))), "2bc2ae8e4c67de66d74bf1deed12cd8f22981270266a487576b671b0b4df361c");
+  const s = read("login.html"), l = read("landing/index.html");
+  for (const [w, c] of [["Google", "google"], ["Facebook", "facebook"]]) for (const v of ["Log in", "Sign up"]) assert(s.includes(`<span class="au-ico-slot au-ico-${c}" aria-hidden="true"></span><span>${v} with ${w}</span>`), `${v} ${w}`);
+  // The sha256 of each shape as it is in simple-icons 16.42.0.
+  const shape = Object.fromEntries([...l.matchAll(/<span class="ft-slot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="([^"]+)"><\/path><\/svg><\/span>(\w+)<\/a>/g)].map((m) => [m[2], m[1]]));
+  const got = {};
+  for (const [k, d] of Object.entries(shape)) got[k] = (await sha(new TextEncoder().encode(d))).slice(0, 16);
+  assertEquals(got, { YouTube: "8142fbc0e697bc1b", TikTok: "4ad895b5783ca940", Instagram: "acf15f9fb76fd2bd", Facebook: "910dcaa575f731d3" });
+  const fb = read("landing/assets/logos/facebook.svg");
+  assert(fb.includes(`d="${shape.Facebook}"`) && fb.includes('fill="#0866FF"'));
+  for (const x of [s, l]) assert(!/-slot\{[^}]*dashed/.test(x));
+});
+
 Deno.test("nothing of the real book is on the public pages", () => {
   for (const p of ["landing/index.html", "login.html"]) assert(!/Micro Study Habits/i.test(read(p)), p);
 });

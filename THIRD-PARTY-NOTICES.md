@@ -520,7 +520,7 @@ OFL 1.1: https://openfontlicense.org. Apache 2.0: https://www.apache.org/license
 
 ## Landing page and log in pages (designs 104 and 105)
 
-These files are in this repository, unchanged, as the design tool exported them.
+These files are in this repository. React, the fonts and the runtime are unchanged, as the design tool exported them.
 
 ### React and React DOM (`landing/vendor/react.js`, `landing/vendor/react-dom.js`, the production UMD files)
 - License: MIT. Copyright (c) Facebook, Inc. and its affiliates.
@@ -532,6 +532,19 @@ These files are in this repository, unchanged, as the design tool exported them.
 
 ### Design runtime (`landing/support.js`)
 - The runtime of the Claude Design export. It came with the owner's design files and has no license text of its own.
+
+### Logos on the log in buttons and in the landing footer
+The logos are trademarks of their owners. They only name the service that a button or a link opens. NicheInk is not
+connected with these companies.
+- Google "G" (`landing/assets/logos/google-signin-light.png`): Google's own file, byte for byte. Source: the download
+  bundle `signin-assets.zip` (dated June 29, 2026) of https://developers.google.com/identity/branding-guidelines, file
+  "Android + Web / PNG @4x / Light / Theme=Light, Show text=No, Shape=Square". No open license: used under Google's
+  Sign in with Google Branding Guidelines. sha256 `2bc2ae8e4c67de66d74bf1deed12cd8f22981270266a487576b671b0b4df361c`.
+  Trademark of Google LLC. Do not redraw or recolor it.
+- YouTube, TikTok, Instagram and Facebook: the shapes of the npm package `simple-icons@16.42.0`, unchanged. Package
+  license: CC0 1.0 (the package says that this does not cover the brands' own rights). In `landing/index.html` they have
+  the text color; in `landing/assets/logos/facebook.svg` Facebook has the package's brand color `#0866FF`.
+  YouTube is a trademark of Google LLC, TikTok of its owner (ByteDance), Instagram and Facebook of Meta Platforms, Inc.
 
 ## Test fixtures (09 Cover, E21 Split cover)
 
