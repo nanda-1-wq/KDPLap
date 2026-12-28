@@ -28,8 +28,9 @@ runtime it shows raw template text such as `{{PLAYTEXT}}`. With reduced motion I
 | 12 | `#cta` | Last call, a book | The book opens on hover | Closed book | No opening move |
 | 13 | Footer `.pr` | Links, disclaimer, giant word | A letter wave of 3.2 s | Same | No wave |
 
-For the whole page: mouse wheel scroll is heavier (weight 0.55), and menu links glide 0.9 to 2.2 s, then move the focus
-to the section. Both are off with reduced motion. The main button has a border that turns every 3.5 s.
+For the whole page: menu links glide 0.9 to 2.2 s, then move the focus to the section; with reduced motion they jump.
+The wheel and the trackpad are the browser's own (the design made the wheel heavier, weight 0.55; the owner changed it
+on Dec 28), and a scroll by hand ends a glide. The main button has a border that turns every 3.5 s.
 
 **Breakpoints.** 1320: the hero book gets smaller with the page. 1180: side space 32 px, h1 38 px, smaller menu text.
 900: burger menu, everything in one column, the Studio plan first, the Features picture above its list.
@@ -185,7 +186,7 @@ a key and changes at once. The hero shows the closed book. The message box. The 
 **Part 2: all the motion of the design.** Nothing from the list in 1 is left out: the header that shrinks, the hero book
 with its float and its mouse move, the rising text, the turning button border, the window tilt and its screen changes,
 the ink, the facts loop, the tour of the 11 steps, the video cards, the shelf walk and the opening book, the tour of the
-features, the file cards, the book of the last call, the letter wave, and the wheel and menu glide. Proof:
+features, the file cards, the book of the last call, the letter wave, and the menu glide (not the heavier wheel: owner, Dec 28). Proof:
 - One row for each move above: seen in the design, seen in our page, same timing. No row may be empty.
 - The timings in 1, checked with a stopped clock, not by waiting.
 - With reduced motion: no running animation, no timer, no motion sheet loaded.

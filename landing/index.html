@@ -1042,33 +1042,19 @@ class Component extends DCLogic {
       progress: { height: '100%', width: (a / (BOOKS.length - 1) * 100) + '%', background: 'var(--head)', transition: 'width .6s' }
     };
   }
-  // Scrolling: the wheel is a little heavy and glides to a stop; menu links glide to their section
+  // Scrolling: the wheel and the trackpad are the browser's own; menu links glide to their section, and a scroll by hand ends the glide
   scrollFeel() {
-    const WEIGHT = .55, GLIDE = 5; // smaller = heavier, longer glide
     const calm = () => this.mq && this.mq.matches, end = () => document.documentElement.scrollHeight - innerHeight;
-    let mode = '', cur = 0, to = 0, from = 0, t0 = 0, dur = 0, last = 0, set = -1, done = null;
-    const stop = () => { mode = ''; cancelAnimationFrame(this.scR); };
+    let going = false, to = 0, from = 0, t0 = 0, dur = 0, set = -1, done = null;
+    const stop = () => { going = false; cancelAnimationFrame(this.scR); };
     const put = (y) => { scrollTo({ top: y, behavior: 'instant' }); set = scrollY; };
     const run = (now) => {
-      if (this.gone || !mode) return;
+      if (this.gone || !going) return;
       if (Math.abs(scrollY - set) > 3) { stop(); return; } // the scrollbar or the keyboard took over
-      if (mode === 'wheel') {
-        const dt = Math.min(.05, (now - last) / 1000); last = now;
-        cur += (to - cur) * (1 - Math.exp(-GLIDE * dt));
-        if (Math.abs(to - cur) < .5) { put(to); stop(); return; }
-        put(cur);
-      } else {
-        const p = Math.min(1, (now - t0) / dur), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-        put(from + (Math.min(to, end()) - from) * e);
-        if (p === 1) { stop(); if (done) done(); return; }
-      }
+      const p = Math.min(1, (now - t0) / dur), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      put(from + (Math.min(to, end()) - from) * e);
+      if (p === 1) { stop(); if (done) done(); return; }
       this.scR = requestAnimationFrame(run);
-    };
-    const wheel = (e) => {
-      if (this.state.menuOpen || e.defaultPrevented || e.ctrlKey || e.metaKey || calm() || Math.abs(e.deltaX) > Math.abs(e.deltaY) || end() <= 0) return;
-      e.preventDefault();
-      if (mode !== 'wheel') { stop(); mode = 'wheel'; cur = to = set = scrollY; last = performance.now(); this.scR = requestAnimationFrame(run); }
-      to = Math.max(0, Math.min(end(), to + e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1) * WEIGHT));
     };
     const click = (e) => {
       const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -1078,12 +1064,12 @@ class Component extends DCLogic {
       const y = Math.max(0, Math.min(end(), el.getBoundingClientRect().top + scrollY));
       done = () => { el.setAttribute('tabindex', '-1'); el.style.outline = 'none'; el.focus({ preventScroll: true }); }; // the keyboard continues from here
       if (calm()) { put(y); done(); return; }
-      mode = 'link'; from = set = scrollY; to = y; t0 = performance.now(); dur = Math.min(2200, 900 + Math.abs(y - from) * .16);
+      going = true; from = set = scrollY; to = y; t0 = performance.now(); dur = Math.min(2200, 900 + Math.abs(y - from) * .16);
       this.scR = requestAnimationFrame(run);
     };
-    const touch = () => stop();
-    addEventListener('wheel', wheel, { passive: false }); addEventListener('touchstart', touch, { passive: true }); document.addEventListener('click', click, true);
-    this.scOff = () => { removeEventListener('wheel', wheel); removeEventListener('touchstart', touch); document.removeEventListener('click', click, true); };
+    const hand = () => stop();
+    addEventListener('wheel', hand, { passive: true }); addEventListener('touchstart', hand, { passive: true }); document.addEventListener('click', click, true);
+    this.scOff = () => { removeEventListener('wheel', hand); removeEventListener('touchstart', hand); document.removeEventListener('click', click, true); };
   }
   // Features: opens one tool at a time, stops while you point at it
   ftGo(k, extra) { this.ftLast = Date.now(); this.setState(Object.assign({ ftK: k }, extra || {})); }
