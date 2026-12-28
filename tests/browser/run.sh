@@ -23,7 +23,9 @@
 # -three, -tick, -900. The rules: t-rules, t-rules-mark, t-rules-go. The zip, read by fixture-zip.js: t-download,
 # t-download-stop, t-download-net. The whole page: t-head-back, t-leave, t-leave-tabs, t-safe. t-shots-p5 to t-shots-p10
 # and t-shots-p12b are pictures. t-templates-real.mjs runs with node, not here; it uses harness.js and engine.html).
-# auth (the log in pages, design 105: t-login, t-signup, t-forgot, t-link; t-frame, a foreign page that frames them).
+# auth (the log in pages, design 105: t-login, t-signup, t-forgot, t-link; t-frame, a foreign page that frames them),
+# landing (the landing page, design 104, when its pictures load: t-load, the hero book; t-load-fail, failed pictures,
+# reduced motion, the hero out of view; t-load-app, the app pictures and the menu links).
 # A suite's mock.js defines setup(page); each test file defines test(page).
 set -euo pipefail
 HERE=${0:A:h}
