@@ -1045,14 +1045,16 @@ class Component extends DCLogic {
   // Scrolling: the wheel and the trackpad are the browser's own; menu links glide to their section, and a scroll by hand ends the glide
   scrollFeel() {
     const calm = () => this.mq && this.mq.matches, end = () => document.documentElement.scrollHeight - innerHeight;
-    let going = false, to = 0, from = 0, t0 = 0, dur = 0, set = -1, done = null;
+    let going = false, goal = null, from = 0, t0 = 0, dur = 0, set = -1, size = 0, done = null;
     const stop = () => { going = false; cancelAnimationFrame(this.scR); };
     const put = (y) => { scrollTo({ top: y, behavior: 'instant' }); set = scrollY; };
     const run = (now) => {
       if (this.gone || !going) return;
-      if (Math.abs(scrollY - set) > 3) { stop(); return; } // the scrollbar or the keyboard took over
+      const to = goal(), was = size; size = to + end();
+      if (Math.abs(size - was) > 1) from += scrollY - set; // the page changed its size (the fonts came), and the browser may have moved the place
+      else if (Math.abs(scrollY - set) > 3) { stop(); return; } // the scrollbar or the keyboard took over
       const p = Math.min(1, (now - t0) / dur), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-      put(from + (Math.min(to, end()) - from) * e);
+      put(from + (to - from) * e);
       if (p === 1) { stop(); if (done) done(); return; }
       this.scR = requestAnimationFrame(run);
     };
@@ -1061,10 +1063,10 @@ class Component extends DCLogic {
       const id = a.getAttribute('href').slice(1), el = id === 'top' ? document.querySelector('.hp') : id && document.getElementById(id); if (!el) return;
       e.preventDefault(); stop();
       if (this.near[id]) this.near[id](); // the pictures of the place it goes to come first, not those it flies past
-      const y = Math.max(0, Math.min(end(), el.getBoundingClientRect().top + scrollY));
+      goal = () => Math.max(0, Math.min(end(), el.getBoundingClientRect().top + scrollY)); // asked again at every step
       done = () => { el.setAttribute('tabindex', '-1'); el.style.outline = 'none'; el.focus({ preventScroll: true }); }; // the keyboard continues from here
-      if (calm()) { put(y); done(); return; }
-      going = true; from = set = scrollY; to = y; t0 = performance.now(); dur = Math.min(2200, 900 + Math.abs(y - from) * .16);
+      if (calm()) { put(goal()); done(); return; }
+      going = true; from = set = scrollY; size = goal() + end(); t0 = performance.now(); dur = Math.min(2200, 900 + Math.abs(goal() - from) * .16);
       this.scR = requestAnimationFrame(run);
     };
     const hand = () => stop();

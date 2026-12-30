@@ -641,10 +641,12 @@ tests/browser/run.sh landing t-load.js       # the hero book: the order of its p
 tests/browser/run.sh landing t-load-fail.js  # failed pictures, reduced motion, 3 pictures at a time, the hero out of view
 tests/browser/run.sh landing t-load-app.js   # the app pictures load when they are near, a pressed one first, menu links
 tests/browser/run.sh landing t-scroll.js     # the wheel is the browser's own, menu links glide, a scroll by hand ends the glide, the phone menu
+tests/browser/run.sh landing t-glide.js      # a menu link lands on its section when the fonts arrive during the glide, down and up the page
+tests/browser/run.sh landing t-glide-size.js # the same when a part of the page gets taller or shorter; a scroll by hand still ends it
 ```
 
 The `landing` suite needs no sign-in and no Supabase. Its `mock.js` opens each scene in a browser context of its own
-with a stopped clock, and holds pictures back (or lets them fail) with routes. Each file takes about 20 s.
+with a stopped clock, and holds pictures and font files back (or lets pictures fail) with routes. Each file takes about 20 s.
 
 `t-frame.js` prints one PAGEERR about LockManager: in a sandbox the browser closes the storage. That is expected.
 

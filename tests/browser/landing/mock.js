@@ -5,10 +5,11 @@ const LP = {
   base: 'http://127.0.0.1:5500',
   cfg: null, // the book's own list: end (5 stills) and seq (O, F0, F1, F2, C)
   file: (src) => src.split('/').pop(),
+  fonts: Array.from({ length: 10 }, (_, i) => `${i + 1}.woff2`), // every font file of the page, for hold
   group: (n) => (n === 'end' ? LP.cfg.end : LP.cfg.seq[n].sheets).map(LP.file),
   check(out, name, ok, got) { out.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : `  got: ${JSON.stringify(got)}`}`); return ok; },
 
-  /** opt: w, h, hold (pictures that wait for release), fail { file: how many times }, reduced, hash, y (where the page starts) */
+  /** opt: w, h, hold (pictures or font files that wait for release), fail { file: how many times }, reduced, hash, y (where the page starts) */
   async open(page, opt = {}) {
     const w = opt.w || 1440, h = opt.h || 900;
     const ctx = await page.context().browser().newContext({ viewport: { width: w, height: h }, reducedMotion: opt.reduced ? 'reduce' : 'no-preference', hasTouch: w <= 900, isMobile: w <= 900 });
@@ -22,6 +23,7 @@ const LP = {
     await ctx.route((u) => u.hostname !== '127.0.0.1', (r) => r.abort());
     await ctx.route('**/landing/**', async (r) => {
       const f = decodeURIComponent(LP.file(r.request().url().split('?')[0]));
+      if (/\.woff2$/.test(f) && o.held.has(f)) { await o.held.get(f).gate; return r.continue().catch(() => {}); }
       if (!/\.webp$|\{\{/.test(f)) return r.continue();
       o.asked.push(f);
       if (o.held.has(f)) await o.held.get(f).gate;
@@ -57,6 +59,11 @@ const LP = {
     /** Move the clock in frames until the book is in this phase; says how long it took, in ms, or -1. */
     o.reach = async (name, max = 9000) => { for (let t = 0; t <= max; t += 48) { if ((await o.phase()) === name) return t; await o.run(48); } return -1; };
     o.scroll = async (sel, dy = 0) => { await p.evaluate(([s, d]) => scrollTo({ top: s ? document.querySelector(s).getBoundingClientRect().top + scrollY + d : d, behavior: 'instant' }), [sel, dy]); await p.waitForTimeout(80); };
+    /** A menu link and its glide: press it, move the clock in steps with a moment of real time (the browser draws, and may move the scroll place itself), and see where it landed. */
+    o.press = (sel) => p.evaluate((s) => { document.activeElement.blur(); document.querySelector(s).click(); }, sel);
+    o.glide = async (ms) => { for (let t = 0; t < ms; t += 50) { await o.run(50); await p.waitForTimeout(12); } };
+    o.at = (sel) => p.evaluate((s) => { const e = document.querySelector(s); return { top: Math.round(e.getBoundingClientRect().top * 10) / 10, focus: document.activeElement === e }; }, sel);
+    o.tall = () => p.evaluate(() => document.documentElement.scrollHeight);
     o.close = async () => { o.release(); await ctx.close(); };
     return o;
   }
