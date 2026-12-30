@@ -1,0 +1,7 @@
+# These pages keep the layout of the owner's design files: no formatter.
+landing/
+login.html
+signup.html
+forgot-password.html
+reset-password.html
+design/

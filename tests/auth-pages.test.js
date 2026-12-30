@@ -70,14 +70,14 @@ Deno.test("the logos: Google's own file, simple-icons shapes, no empty box, hidd
   for (const x of [s, l]) assert(!/-slot\{[^}]*dashed/.test(x));
 });
 
-Deno.test("the footer: the 4 links under HANDLES go to the nicheinkai accounts", () => {
+Deno.test("the footer: the 4 links under HANDLES go to the owner's accounts", () => {
   const s = read("landing/index.html"), column = s.match(/>HANDLES<\/p><ul>(.*?)<\/ul>/s)[1];
   const links = [...column.matchAll(/<a href="([^"]*)" target="_blank" rel="noopener"[^>]*>.*?<\/span>(\w+)<\/a>/gs)].map((m) => [m[2], m[1]]);
   assertEquals(links, [
-    ["YouTube", "https://www.youtube.com/@nicheinkai"],
+    ["YouTube", "https://www.youtube.com/@nicheink"],
     ["TikTok", "https://www.tiktok.com/@nicheinkai"],
     ["Instagram", "https://www.instagram.com/nicheinkai/"],
-    ["Facebook", "https://www.facebook.com/nicheinkai"],
+    ["Facebook", "https://www.facebook.com/nicheink"],
   ]);
   assertEquals(count(column, "<a "), 4);
   for (const [name, url] of links) assertEquals(count(s, `"${url}"`), 1, name);
