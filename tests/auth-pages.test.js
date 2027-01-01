@@ -84,6 +84,29 @@ Deno.test("the footer: the 4 links under HANDLES go to the owner's accounts", ()
   assert(!column.includes('href="#"'));
 });
 
+Deno.test("the landing: no brackets and no note to ourselves, each plan has its own words (owner, Jan 1, 2027)", () => {
+  const s = read("landing/index.html");
+  for (const x of ["[N]", "[20%]", "Add this screen", "SCREENSHOT"]) assert(!s.includes(x), x);
+  const plan = (name) => {
+    const a = s.match(new RegExp(`<h3>${name}</h3>.*?</article>`, "s"))[0];
+    return [...a.matchAll(/<li class="pr-li">.*?<\/span>([^<]*)<\/li>/gs)].map((m) => m[1]);
+  };
+  for (const [name, at, words] of [
+    ["Author", 0, "A few book projects at a time"],
+    ["Studio", 1, "More book projects than Author"],
+    ["Publisher", 1, "The most book projects of any plan"],
+    ["Publisher", 2, "The most pen names of any plan"],
+  ]) {
+    assertEquals(plan(name)[at], words, name);
+    assertEquals(count(s, words), 1, words);
+  }
+  assertEquals(count(s, "SAVE 20%"), 1);
+  // The two boxes wait for their pictures until the whole website is done, like the 3 "coming soon" boxes.
+  for (const x of ["WORD SEARCH MAKER", "SUDOKU MAKER"]) assertEquals(count(s, `<b>${x}</b><span>Screen to come</span>`), 1, x);
+  // The owner keeps it: he will build the crossword tool.
+  assert(s.includes("Crossword, word search and sudoku interiors."));
+});
+
 Deno.test("nothing of the real book is on the public pages", () => {
   for (const p of ["landing/index.html", "login.html"]) assert(!/Micro Study Habits/i.test(read(p)), p);
 });

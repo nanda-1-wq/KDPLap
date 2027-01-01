@@ -59,7 +59,7 @@ design files stay as the owner wrote them, so those files do not open by themsel
 | 12 app screens (all new, Part 0b) | 1,264 KB | 08 Format near the view. The others on the first press |
 | The 5 of them on the video cards (01, 05, 06, 08, 09) | 572 KB of the 1,264 | Near the view. A smaller copy is enough for a card |
 | Topic Lab, Pen Names (new webp files) | 137 KB | Near the view |
-| Word Search, Sudoku (new) | 135 KB | When their row opens |
+| Word Search, Sudoku (new) | 135 KB | Not now: their boxes have no picture until the whole website is done (owner, Jan 1, 2027) |
 | React and the runtime | 233 KB | Never |
 | Fonts, 7 Latin files | 251 KB | Bodoni Moda and Plex Sans first, the others with `swap` |
 
@@ -177,7 +177,7 @@ the branch, so that every word, picture and button is right before anything move
 **Part 1: all sections, no motion.** Every section, word, picture and font at all widths. Everything works on a click or
 a key and changes at once. The hero shows the closed book. The message box. The faults in 7 are fixed. Proof:
 - Each section next to its design PNG at 1440, 820 and 390, looked at one by one, with a list of every difference.
-- New Deno test: no `{{`, no brackets, no "Crossword", no outside address, every picture has a size and an alt text, one h1,
+- New Deno test: no `{{`, no brackets, "Crossword" is still there (owner, Dec 30), no outside address, every picture has a size and an alt text, one h1,
   the 4 menu links point to real sections. The changed brand test passes.
 - New browser suite: every button by mouse and by keyboard, focus and Escape, menu, message box, no JavaScript, 200%
   text, no sideways scroll, click areas of 44 px, contrast of 4.5:1, no request to another site, and the weight targets.
@@ -203,10 +203,12 @@ says merge, after Part 2. A merge puts the page live.
 - **Q3. Prices:** the demo prices and EXAMPLE PRICE stay. No brackets: "SAVE 20%". The `[N]` lines become words without
   a number, see the table.
 - **Q4. Fiction, low-content, coloring:** "Coming soon" in the hero strip and in the Features text. The coloring page in
-  the hero book may stay. "Crossword" goes out: the Puzzle books card says "Word search and sudoku interiors."
+  the hero book may stay. "Crossword" stays (owner, Dec 30: he will build the tool): the Puzzle books card says
+  "Crossword, word search and sudoku interiors."
 - **Q5. AI words:** "AI-assisted", and "AI helps at most steps".
 - **Q6. The message:** the words in 5, as written.
-- **Q7. Word Search and Sudoku:** only the puzzle card, cut by CSS.
+- **Q7. Word Search and Sudoku:** the two boxes stay without pictures until the whole website is done (owner,
+  Jan 1, 2027). They say "WORD SEARCH MAKER" and "SUDOKU MAKER", with "Screen to come".
 - **Q8. Footer:** About, Terms and Privacy stay as plain words, not links. The 4 empty social squares go out. Contact stays.
 - **Q9. Page title:** "NicheInk · An AI studio for nonfiction books".
 - **Q10.** Yes: fix the faults in 7, download the 7 fonts, add the 2 lines to `CLAUDE.md`.
